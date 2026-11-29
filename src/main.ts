@@ -28,6 +28,7 @@ import {
   tabStore,
   takePendingJoin,
 } from './game/lobby_memory';
+import { makeWarmup, readLineHints } from './game/map_warmup';
 import { appNav, installNav, sectionFromHash } from './game/nav';
 import { loadPlanetRecords, planetWalk } from './game/planet_records';
 import { type PracticeBots, practiceOpponents } from './game/practice_bots';
@@ -271,6 +272,16 @@ async function loadOrchardRecords(): Promise<StarOrchard | null> {
     return null;
   }
 }
+
+// The map starts downloading a few seconds after the landing or the home
+// shows (game/map_warmup.ts), so a first 5v5 waits less for it after its
+// select; the play paths below still ask for it themselves. The champion
+// models stay with the select: their many files at once would hold up the
+// queue's and the select's own requests.
+const warmMap = makeWarmup({
+  setTimer: (fn, ms) => window.setTimeout(fn, ms),
+  start: prefetchStarOrchard,
+});
 
 // The practice match draws the same wall as the rest of the game (ADR
 // 0018). It runs offline and may run with no account at all, so it asks
@@ -2239,6 +2250,7 @@ async function boot(): Promise<void> {
       }
       const invite = joinCode;
       joinCode = null;
+      warmMap(readLineHints(navigator));
       const entry = await showLanding(container, discordResult, invite);
       if (entry.kind === 'account') {
         // Signing in starts the page over rather than swapping the home
@@ -2284,6 +2296,7 @@ async function boot(): Promise<void> {
       returning = true;
     }
     rememberedLobby = null;
+    if (next === null) warmMap(readLineHints(navigator));
     const choice: HomeChoice =
       next ??
       (await showHome(
