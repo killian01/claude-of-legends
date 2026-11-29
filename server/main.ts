@@ -198,6 +198,7 @@ import {
 } from './seat_report';
 import { leaveAbsentToBots } from './select_absent';
 import { COOKIE_NAME, SESSION_TTL_MS, SessionStore } from './sessions';
+import { MessageBudget, ProbeClock } from './socket_budget';
 import { BOOT_OPEN_RETRY, openWithRetry } from './sqlite_open';
 import { starOrchard } from './star_orchard';
 import { planStatic, readFileStamps, type StaticRequest, statStaticFile } from './static_files';
@@ -250,7 +251,6 @@ const MATCH_LINGER_MS = 20_000;
 // player (or a reloading solo player) can claim their seat back.
 const REJOIN_GRACE_MS = 60_000;
 const MAX_MSG_BYTES = 4096;
-const MAX_MSGS_PER_SEC = 60;
 // Abuse bound on live sims per process. Sockets per address are capped by
 // server/conn_limit.ts.
 const MAX_MATCHES = 50;
@@ -315,8 +315,6 @@ interface Client {
   // (server/code_guess.ts budgetKey): in memory only, never logged.
   budgetKey: string;
   matchId: number | null;
-  msgWindowStart: number;
-  msgCount: number;
 }
 
 const clients = new Map<number, Client>();
@@ -3028,8 +3026,6 @@ wss.on('connection', (ws, req) => {
     fps: [],
     quality: null,
     matchId: null,
-    msgWindowStart: now,
-    msgCount: 0,
   };
   clients.set(id, client);
   // The round trip as the player lives it: a probe every few seconds that
@@ -3038,19 +3034,19 @@ wss.on('connection', (ws, req) => {
   // a proxy on the way (Cloudflare, Caddy) may answer itself: this one has
   // to reach the page and come back, the page's own delay included. The
   // last ones are kept for the seat report (median and worst).
-  let probeN = 0;
-  let probeSentAt = 0;
+  // An echo that comes back after the next probe went out is timed all the
+  // same (server/socket_budget.ts): a stall of up to a minute is counted at
+  // its full length.
+  const probes = new ProbeClock();
   const pinger = setInterval(() => {
     if (ws.readyState !== ws.OPEN) return;
-    probeN += 1;
-    probeSentAt = performance.now();
-    send(id, { t: 'probe', n: probeN });
+    send(id, { t: 'probe', n: probes.send(performance.now()) });
   }, PING_EVERY_MS);
   const probeAnswered = (n: unknown, fps: unknown, q: unknown): void => {
-    if (n !== probeN || probeSentAt === 0) return;
-    client.pings.push(performance.now() - probeSentAt);
+    const rtt = probes.answered(n, performance.now());
+    if (rtt === null) return;
+    client.pings.push(rtt);
     if (client.pings.length > PINGS_KEPT) client.pings.shift();
-    probeSentAt = 0;
     const rate = fpsOnWire(fps);
     if (rate !== null) {
       client.fps.push(rate);
@@ -3061,18 +3057,19 @@ wss.on('connection', (ws, req) => {
   };
   send(id, { t: 'welcome', clientId: id, name: who.name });
 
+  // What the socket may send (server/socket_budget.ts): sixty messages a
+  // second, with two seconds of them in hand, so the burst a stalled
+  // connection delivers at once reaches the match whole, its newest
+  // orders too. What it refused is told once, when the socket closes.
+  const budget = new MessageBudget();
   ws.on('message', (data) => {
     // A socket being closed (taken over by another tab) has already left
     // its queues and its match: a late message must not put it back.
     if (ws.readyState !== ws.OPEN) return;
     const raw = data.toString();
     if (raw.length > MAX_MSG_BYTES) return;
+    if (!budget.take(performance.now())) return;
     const now = Date.now();
-    if (now - client.msgWindowStart > 1000) {
-      client.msgWindowStart = now;
-      client.msgCount = 0;
-    }
-    if (++client.msgCount > MAX_MSGS_PER_SEC) return;
 
     const msg = parseClientMsg(raw);
     if (!msg) return;
@@ -3313,6 +3310,11 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     clearInterval(pinger);
+    if (budget.dropped > 0) {
+      console.log(
+        `[ws] client ${id} sent past its budget: ${budget.dropped} of ${budget.taken + budget.dropped} messages refused`,
+      );
+    }
     connections.release(ip);
     // A drop, not a leave: a private lobby waits for this member through a
     // grace (a reload keeps the lobby), and a seat in its play stays held.
