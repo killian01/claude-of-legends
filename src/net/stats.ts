@@ -190,6 +190,34 @@ export function beforeSend<T extends StatsPayload>(_type: string, payload: T): T
   return out;
 }
 
+// A browser driven by a program is not a visitor, and the counter's own
+// filter reads only the name a browser gives itself, which such a program
+// sets to an ordinary one. Two signs, both read in the page and neither
+// sent anywhere: the flag a driven browser carries, and a name its own
+// engine contradicts (a version the engine is not, or Safari on an engine
+// that is Chromium), which no browser does left to itself.
+export interface BrowserSigns {
+  webdriver?: boolean;
+  userAgent?: string;
+  userAgentData?: { brands?: ReadonlyArray<{ brand: string; version: string }> };
+}
+
+export function driven(nav: BrowserSigns): boolean {
+  if (nav.webdriver === true) return true;
+  const engine = nav.userAgentData?.brands?.find((b) => b.brand === 'Chromium');
+  if (!engine) return false;
+  const name = nav.userAgent ?? '';
+  const named = /\bChrome\/(\d+)\./.exec(name);
+  if (named) return named[1] !== engine.version;
+  return /\bVersion\/[\d.]+ .*Safari\//.test(name);
+}
+
+// What a driven browser's records are reduced to: the tracker sends only
+// what its hook hands back, and this hands back nothing.
+export function sendNothing(): null {
+  return null;
+}
+
 // The site a link was posted on when it says so itself: an app that opens
 // links without a referrer (an assistant's answer, a chat) often tags them
 // with its own domain in utm_source. Read as the referrer, so the counter
@@ -226,7 +254,7 @@ export function visitIdFrom(doc: Document): string | null {
 
 export interface StatsWindow {
   umami?: Tracker;
-  [BEFORE_SEND_NAME]?: typeof beforeSend;
+  [BEFORE_SEND_NAME]?: typeof beforeSend | typeof sendNothing;
 }
 
 // One pace past arriving. Fire and forget, like everything the tracker
@@ -353,9 +381,16 @@ export function installStats(
   // Read at call time rather than defaulted, so a test without a DOM can
   // install the hook and the opt-out without one.
   doc: Document | null = typeof document === 'undefined' ? null : document,
+  nav: BrowserSigns | null = typeof navigator === 'undefined' ? null : navigator,
 ): void {
   forgetOldLine(store);
   applyChoice(store, statsChoice(search));
+  // A driven browser is not counted: no view goes from here, and the hook
+  // empties whatever the tracker would send on its own.
+  if (nav && driven(nav)) {
+    win[BEFORE_SEND_NAME] = sendNothing;
+    return;
+  }
   win[BEFORE_SEND_NAME] = beforeSend;
   // A browser that asked out is not named and sends no view. The tracker
   // checks the same key before every record of its own, so this is the

@@ -163,6 +163,11 @@ it, and everything it takes away before a record leaves your browser.
   operating system, the kind of device, the screen size, the language, and
   the country, region and city your address resolves to. Not the address.
 
+A browser driven by a program is not counted at all. The page reads two
+signs in the browser itself, the flag such a browser carries and a name its
+own engine contradicts, and on either one nothing is sent (`driven`). The
+signs are read in the page and go nowhere.
+
 What ties one view to the next is a visitor id that Umami computes from
 your address and your browser's identification string under a salt that
 changes with the month. The id is what is stored; the address is not, the

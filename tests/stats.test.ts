@@ -7,6 +7,7 @@ import {
   BEFORE_SEND_NAME,
   beforeSend,
   DISABLED_KEY,
+  driven,
   forgetOldLine,
   installStats,
   MATCH_ENDS,
@@ -22,6 +23,7 @@ import {
   type StatsStore,
   type StatsWindow,
   scrubUrl,
+  sendNothing,
   statsChoice,
   trackAgain,
   trackStep,
@@ -446,5 +448,99 @@ describe('opening a visit', () => {
 
   it('minds a page with no tracker on it', () => {
     expect(() => installStats({}, '', memory(), fakeDoc('a'.repeat(32)))).not.toThrow();
+  });
+
+  it('says nothing at all for a browser a program drives', () => {
+    const calls: string[] = [];
+    const win: StatsWindow = {
+      umami: { track: () => calls.push('track'), identify: () => calls.push('identify') },
+    };
+    installStats(win, '', memory(), fakeDoc('f'.repeat(32)), { webdriver: true });
+    expect(calls).toEqual([]);
+    // Whatever the tracker sends on its own goes through the hook, and the
+    // hook hands back nothing.
+    expect(win[BEFORE_SEND_NAME]).toBe(sendNothing);
+    expect(win[BEFORE_SEND_NAME]?.('event', { url: '/' })).toBeNull();
+  });
+});
+
+describe('a browser driven by a program', () => {
+  const MAC =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)';
+  const brands = (version: string, ...more: string[]) => ({
+    brands: [
+      { brand: 'Chromium', version },
+      { brand: 'Not/A)Brand', version: '8' },
+      ...more.map((brand) => ({ brand, version })),
+    ],
+  });
+
+  it('carries the flag', () => {
+    expect(driven({ webdriver: true, userAgent: `${MAC} Chrome/158.0.0.0 Safari/537.36` })).toBe(
+      true,
+    );
+  });
+
+  it('names a version its engine is not', () => {
+    expect(
+      driven({
+        webdriver: false,
+        userAgent: `${MAC} Chrome/130.0.0.0 Safari/537.36`,
+        userAgentData: brands('159'),
+      }),
+    ).toBe(true);
+  });
+
+  it('names Safari on an engine that is Chromium', () => {
+    expect(
+      driven({
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1',
+        userAgentData: brands('159'),
+      }),
+    ).toBe(true);
+  });
+
+  it('is not a browser that names itself as its engine does', () => {
+    const chrome = `${MAC} Chrome/158.0.0.0 Safari/537.36`;
+    expect(driven({ userAgent: chrome, userAgentData: brands('158', 'Google Chrome') })).toBe(
+      false,
+    );
+    // Another browser on the same engine: its own name beside the engine's.
+    expect(
+      driven({
+        webdriver: false,
+        userAgent: `${chrome} Edg/158.0.0.0`,
+        userAgentData: brands('158', 'Microsoft Edge'),
+      }),
+    ).toBe(false);
+    // An engine's version read by its first number only.
+    expect(
+      driven({
+        userAgent: `${MAC} Chrome/15.0.0.0 Safari/537.36`,
+        userAgentData: brands('158', 'Google Chrome'),
+      }),
+    ).toBe(true);
+  });
+
+  it('is not a browser that says nothing of its engine', () => {
+    // Safari and Firefox carry no such list, on a phone or a desktop.
+    expect(
+      driven({
+        webdriver: false,
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+      }),
+    ).toBe(false);
+    expect(
+      driven({
+        userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      }),
+    ).toBe(false);
+    expect(driven({})).toBe(false);
+    // An app's own name over the engine's, with no claim to be another browser.
+    expect(driven({ userAgent: 'SomeApp/3.2 (Android 15)', userAgentData: brands('158') })).toBe(
+      false,
+    );
   });
 });
