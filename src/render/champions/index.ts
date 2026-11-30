@@ -2,6 +2,7 @@
 // asks for a visual per on-screen champion and drives it every frame.
 
 import {
+  championAssetsStarted,
   championTemplateNow,
   instantiateChampion,
   preloadChampionAssets,
@@ -15,7 +16,7 @@ export { forgedBarY, registerForgedModel } from './forged';
 export { championVisualDef } from './manifest';
 export { cinematicPortraitUrl, ensurePortraitAssets } from './portrait';
 export { type ModelProgress, matchModelIds, whenChampionModelsReady } from './readiness';
-export { ChampionVisual, preloadChampionAssets };
+export { ChampionVisual, championAssetsStarted, preloadChampionAssets };
 
 // The visual at once when the champion's template is already on hand, null
 // otherwise (no def, not loaded yet, or failed). A host that waited for

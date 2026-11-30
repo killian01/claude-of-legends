@@ -9,6 +9,7 @@
 // leaving the site, and a match is guarded, so Back opens the pause menu
 // and closing the tab asks first.
 
+import { versioned } from './game/asset_version';
 import { attacksFrom } from './game/attack_notes';
 import { type KillNote, type Presentation, startPresentation, type WorldNotes } from './game/boot';
 import { creatureNowFrom, riseCreatureNow } from './game/creature_now';
@@ -29,6 +30,7 @@ import {
   takePendingJoin,
 } from './game/lobby_memory';
 import { makeWarmup, readLineHints } from './game/map_warmup';
+import { warmModelFiles } from './game/model_warmup';
 import { appNav, installNav, sectionFromHash } from './game/nav';
 import { loadPlanetRecords, planetWalk } from './game/planet_records';
 import { type PracticeBots, practiceOpponents } from './game/practice_bots';
@@ -87,7 +89,8 @@ import {
   thornfrayResultOf,
   thornfrayStartMsg,
 } from './net/thornfray_client';
-import { whenChampionModelsReady } from './render/champions';
+import { championAssetsStarted, whenChampionModelsReady } from './render/champions';
+import { championWarmFiles } from './render/champions/warm_files';
 import { loadPlanetTerrain } from './render/planet_terrain';
 import type { RenderTerrain } from './render/terrain';
 import { installVersionedLoading } from './render/versioned_loading';
@@ -275,12 +278,21 @@ async function loadOrchardRecords(): Promise<StarOrchard | null> {
 
 // The map starts downloading a few seconds after the landing or the home
 // shows (game/map_warmup.ts), so a first 5v5 waits less for it after its
-// select; the play paths below still ask for it themselves. The champion
-// models stay with the select: their many files at once would hold up the
+// select; the play paths below still ask for it themselves. Once the map
+// is in, the champion models and spell effects follow one file at a time
+// (game/model_warmup.ts), never many at once: those would hold up the
 // queue's and the select's own requests.
 const warmMap = makeWarmup({
   setTimer: (fn, ms) => window.setTimeout(fn, ms),
-  start: prefetchStarOrchard,
+  start: () => {
+    void prefetchStarOrchard().then(() =>
+      warmModelFiles(championWarmFiles(), {
+        fetchOne: (url) =>
+          fetch(versioned(url), { priority: 'low' }).then((res) => res.arrayBuffer()),
+        taken: championAssetsStarted,
+      }),
+    );
+  },
 });
 
 // The practice match draws the same wall as the rest of the game (ADR
@@ -295,7 +307,7 @@ async function pickForPractice(): Promise<OfflinePick | null> {
   // The map downloads while the player picks, as the online queue has it
   // do: a pick takes long enough (8 s at the median) to hide most of it,
   // where it used to start only at lock-in.
-  prefetchStarOrchard();
+  void prefetchStarOrchard();
   const collection = await loadCollection();
   return new Promise((resolve) => {
     const leave = (): void => {
@@ -1543,7 +1555,7 @@ async function pickForRoyale(
   thornfray = false,
 ): Promise<RoyalePick | null> {
   // The map downloads while the person picks, as for every other match.
-  prefetchStarOrchard();
+  void prefetchStarOrchard();
   return new Promise((resolve) => {
     const leave = (): void => {
       picker.remove();

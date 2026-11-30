@@ -229,6 +229,12 @@ export function preloadChampionAssets(renderer?: THREE.WebGLRenderer): void {
   }
 }
 
+// Whether preloadChampionAssets has begun: the cache warm-up from the
+// landing (src/game/model_warmup.ts) stands down from then on.
+export function championAssetsStarted(): boolean {
+  return pending.size > 0;
+}
+
 // The template when it is already loaded, else null: for a host that has
 // waited for the models (readiness.ts) and builds its view in one go.
 export function championTemplateNow(championId: string | null): ChampionTemplate | null {
