@@ -92,11 +92,15 @@ export function loadStarOrchardModel(
 // Starts the records and the model downloading for a match about to be
 // chosen (the practice select, as the online queue does with the records
 // it already holds), so the card at the match's door is brief. A failure
-// is left to that card: the loads forget it and ask again there.
-export function prefetchStarOrchard(): void {
-  loadStarOrchard()
+// is left to that card: the loads forget it and ask again there. Resolves
+// once the download has ended, either way.
+export function prefetchStarOrchard(): Promise<void> {
+  return loadStarOrchard()
     .then((orchard) => loadStarOrchardModel(orchard, () => {}))
-    .catch(() => undefined);
+    .then(
+      () => undefined,
+      () => undefined,
+    );
 }
 
 // A match's terrain: the shared bytes parsed over a grid of their own (the

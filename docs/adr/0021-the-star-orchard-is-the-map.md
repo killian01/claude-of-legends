@@ -49,7 +49,8 @@ environment. The test mode and its tile are gone.
 
 - The first match on a device downloads the model (44 MB) behind a card that says how far
   it is; the landing and the home start the download a few seconds after they show
-  (`src/game/map_warmup.ts`, never on a line that saves data), and the online session
+  (`src/game/map_warmup.ts`, never on a line that saves data), then the champion models
+  and spell effects follow it one file at a time (`src/game/model_warmup.ts`), and the online session
   starts it while the queue and the select run when it has not begun. The
   records are half a megabyte. The textures decode to about 1 GB on the GPU
   (`docs/star-orchard.md`, known limits); phones are measured after the switch, and a
