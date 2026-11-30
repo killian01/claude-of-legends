@@ -3407,7 +3407,8 @@ setInterval(() => {
           if (score) send(player.clientId, score);
         }
         for (const cid of entry.match.spectators.keys()) {
-          const events = pacedEvents(clients.get(cid)?.pace, entry.match, tickEvents, over);
+          // The watch screen never echoes the probe: no pace of its own.
+          const events = pacedEvents(undefined, entry.match, tickEvents, over);
           const snap = events ? entry.match.buildSpectatorSnapshotFor(cid, events) : null;
           if (snap) send(cid, snap);
           if (score) send(cid, score);
