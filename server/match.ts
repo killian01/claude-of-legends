@@ -504,10 +504,15 @@ export class Match {
     applySimCommand(this.sim, p.team, p.unitId, cmd);
   }
 
-  buildSnapshotFor(clientId: number): ServerMsg | null {
+  // `events`: what the snapshot tells, this tick's unless the connection
+  // skipped some (server/snap_pace.ts) and their events ride this one.
+  buildSnapshotFor(
+    clientId: number,
+    events: readonly SimEvent[] = this.eventsThisTick,
+  ): ServerMsg | null {
     const p = this.players.get(clientId);
     if (!p) return null;
-    return buildSnapshot(this.sim, p.team, p.unitId, p.known, this.eventsThisTick, p);
+    return buildSnapshot(this.sim, p.team, p.unitId, p.known, events, p);
   }
 
   // Spectators: seatless viewers on one team's fog. selfUnitId 0 makes the
@@ -523,9 +528,12 @@ export class Match {
     this.spectators.delete(clientId);
   }
 
-  buildSpectatorSnapshotFor(clientId: number): ServerMsg | null {
+  buildSpectatorSnapshotFor(
+    clientId: number,
+    events: readonly SimEvent[] = this.eventsThisTick,
+  ): ServerMsg | null {
     const s = this.spectators.get(clientId);
     if (!s) return null;
-    return buildSnapshot(this.sim, s.team, 0, s.known, this.eventsThisTick);
+    return buildSnapshot(this.sim, s.team, 0, s.known, events);
   }
 }

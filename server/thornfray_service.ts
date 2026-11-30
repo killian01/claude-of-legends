@@ -33,6 +33,7 @@ import {
 import type { RoyaleSimFactory } from './royale_sim';
 import { type ChangedSeat, type SeatChange, seatChangeSends } from './seat_change';
 import { buildSeatReport, type SeatEnd, type SeatReport } from './seat_report';
+import { pacedEvents, type SnapPace } from './snap_pace';
 import {
   type Gathering,
   gatheringStarts,
@@ -82,6 +83,9 @@ const ENTERING: ReadonlySet<string> = new Set([
 
 export interface ThornfrayDeps {
   send(clientId: number, msg: ServerMsg): void;
+  // How often a person's connection takes its snapshots (server/
+  // snap_pace.ts); unset, every tick.
+  pace?(clientId: number): SnapPace | undefined;
   client(clientId: number): RoyaleClient | undefined;
   // The bouts' sim builder (the battle royale's factory, handed the bout);
   // null while the mode is not open.
@@ -769,8 +773,11 @@ export class ThornfrayService {
     entry.seatChanged = false;
     let score = toAll ? m.buildScore() : null;
     for (const p of m.players.values()) {
-      const snap = m.snapshotFor(p.clientId);
-      if (snap) send(p.clientId, snap);
+      const events = pacedEvents(this.deps.pace?.(p.clientId), m, m.lastEvents, m.over);
+      if (events) {
+        const snap = m.snapshotFor(p.clientId, events);
+        if (snap) send(p.clientId, snap);
+      } else m.skipSnapshotFor(p.clientId);
       if (!score && !p.scoreSent) score = m.buildScore();
       if (score && (!p.scoreSent || toAll)) send(p.clientId, score);
       p.scoreSent = true;

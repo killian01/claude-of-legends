@@ -19,6 +19,7 @@ import {
   RoyaleService,
 } from '../server/royale_service';
 import type { SeatReport } from '../server/seat_report';
+import { BEHIND_EVERY, BUFFERED_LIMIT, SnapPace } from '../server/snap_pace';
 import { starOrchard } from '../server/star_orchard';
 import { ClientWorld } from '../src/net/client_world';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
@@ -53,6 +54,8 @@ function harness(
     raiseThrowsFor?: number;
     // A send to this person that throws, for messages of this kind.
     sendThrows?: { to: number; t: ServerMsg['t'] };
+    // Each person's snapshot pace (server/snap_pace.ts).
+    pace?: (clientId: number) => SnapPace | undefined;
   } = {},
 ) {
   const sent: { to: number; msg: ServerMsg }[] = [];
@@ -96,6 +99,7 @@ function harness(
     },
     ...(opts.bests === 'none' ? {} : { raiseBest }),
     ...(opts.elsewhere ? { seatedElsewhere: opts.elsewhere } : {}),
+    ...(opts.pace ? { pace: opts.pace } : {}),
     appendSeat: (rec) => seats.push(rec),
     saveReplay: (id, record) => replays.set(id, record),
     now: () => now,
@@ -368,6 +372,45 @@ describe('playing', () => {
     // The kill feed: everyone hears it, with the names.
     const death = h.last(1, 'snap')?.events.find((e) => e.e === 'death');
     expect(death).toMatchObject({ e: 'death', unitId: victim.id, kn: 'alice', vb: 1 });
+  });
+});
+
+describe('a connection that falls behind', () => {
+  it('gets a fifth of the snapshots, missing no kill and no caches list, then every one again', () => {
+    let buffered = BUFFERED_LIMIT + 1;
+    const pace = new SnapPace({ now: () => 0, buffered: () => buffered, oldestProbe: () => null });
+    const h = harness({ pace: (id) => (id === 1 ? pace : undefined) });
+    const a = h.connect(1, 'alice');
+    const b = h.connect(2, 'bob');
+    h.enter(a);
+    h.enter(b);
+    h.runTo(DROP_S + 1);
+    const sim = h.fake.sims[0]!;
+    sim.addCache({ x: 80, y: 0, z: 0 });
+    const self = h.last(1, 'match_start')!.selfUnitId;
+    // Snapshots kept are the last 40: counted by their match time.
+    const t0 = sim.time;
+    const since = (id: number, t: number) => h.to(id, 'snap').filter((s) => s.time > t + 1e-6);
+    h.step(1);
+    const victim = [...sim.units.values()].find(
+      (u) =>
+        u.kind === 'champion' && u.id !== self && u.id !== h.last(2, 'match_start')!.selfUnitId,
+    )!;
+    sim.takedown(victim.id, self);
+    h.step(39);
+    expect(since(2, t0)).toHaveLength(40);
+    const told = since(1, t0);
+    expect(told).toHaveLength(40 / BEHIND_EVERY);
+    expect(told.flatMap((s) => s.events).filter((e) => e.e === 'death')).toEqual([
+      expect.objectContaining({ e: 'death', unitId: victim.id }),
+    ]);
+    expect(told.filter((s) => s.royale?.caches !== undefined).length).toBeGreaterThanOrEqual(2);
+    // Caught up: an echo back quickly with the buffer drained.
+    buffered = 0;
+    pace.echoed(100);
+    const t1 = sim.time;
+    h.step(10);
+    expect(since(1, t1)).toHaveLength(10);
   });
 });
 

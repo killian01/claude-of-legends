@@ -198,6 +198,7 @@ import {
 } from './seat_report';
 import { leaveAbsentToBots } from './select_absent';
 import { COOKIE_NAME, SESSION_TTL_MS, SessionStore } from './sessions';
+import { pacedEvents, SnapPace } from './snap_pace';
 import { MessageBudget, ProbeClock } from './socket_budget';
 import { BOOT_OPEN_RETRY, openWithRetry } from './sqlite_open';
 import { starOrchard } from './star_orchard';
@@ -308,6 +309,9 @@ interface Client {
   // how finely over the whole socket.
   fps: number[];
   quality: SeenQuality | null;
+  // How often the socket takes its match's snapshots (server/snap_pace.ts):
+  // a fifth of them while it falls behind.
+  pace: SnapPace;
   // The session this socket came in on, so closing it can be traced back
   // to a logout elsewhere.
   sessionId: string;
@@ -1121,6 +1125,7 @@ const royaleVeterans = RoyaleVeterans.atFile(path.join(DATA_DIR, 'royale_veteran
 const royale = new RoyaleService({
   send,
   client: (id) => clients.get(id),
+  pace: (id) => clients.get(id)?.pace,
   factory: royaleFactory,
   newMatchId: () => nextMatchId++,
   newSeed: (id) => (Date.now() % 2_000_000_000) + id,
@@ -1155,6 +1160,7 @@ const royale = new RoyaleService({
 const thornfray = new ThornfrayService({
   send,
   client: (id) => clients.get(id),
+  pace: (id) => clients.get(id)?.pace,
   factory: royaleFactory,
   pool: thornfrayPool(process.env),
   newMatchId: () => nextMatchId++,
@@ -3012,6 +3018,7 @@ wss.on('connection', (ws, req) => {
   }
 
   const id = nextClientId++;
+  const probes = new ProbeClock();
   const client: Client = {
     id,
     ws,
@@ -3025,6 +3032,11 @@ wss.on('connection', (ws, req) => {
     pings: [],
     fps: [],
     quality: null,
+    pace: new SnapPace({
+      now: () => performance.now(),
+      buffered: () => ws.bufferedAmount,
+      oldestProbe: () => probes.oldestSentAt(),
+    }),
     matchId: null,
   };
   clients.set(id, client);
@@ -3037,7 +3049,6 @@ wss.on('connection', (ws, req) => {
   // An echo that comes back after the next probe went out is timed all the
   // same (server/socket_budget.ts): a stall of up to a minute is counted at
   // its full length.
-  const probes = new ProbeClock();
   const pinger = setInterval(() => {
     if (ws.readyState !== ws.OPEN) return;
     send(id, { t: 'probe', n: probes.send(performance.now()) });
@@ -3045,6 +3056,7 @@ wss.on('connection', (ws, req) => {
   const probeAnswered = (n: unknown, fps: unknown, q: unknown): void => {
     const rtt = probes.answered(n, performance.now());
     if (rtt === null) return;
+    client.pace.echoed(rtt);
     client.pings.push(rtt);
     if (client.pings.length > PINGS_KEPT) client.pings.shift();
     const rate = fpsOnWire(fps);
@@ -3385,13 +3397,18 @@ setInterval(() => {
           entry.ledger.observe(entry.match.sim.tickCount, entry.match.lastEvents, entry.match.sim);
         }
         const score = entry.match.sim.tickCount % 40 === 0 ? entry.match.buildScore() : null;
+        const over = entry.match.sim.winner !== null;
+        const tickEvents = entry.match.lastEvents;
         for (const player of entry.match.players.values()) {
-          const snap = entry.match.buildSnapshotFor(player.clientId);
+          const pace = clients.get(player.clientId)?.pace;
+          const events = pacedEvents(pace, entry.match, tickEvents, over);
+          const snap = events ? entry.match.buildSnapshotFor(player.clientId, events) : null;
           if (snap) send(player.clientId, snap);
           if (score) send(player.clientId, score);
         }
         for (const cid of entry.match.spectators.keys()) {
-          const snap = entry.match.buildSpectatorSnapshotFor(cid);
+          const events = pacedEvents(clients.get(cid)?.pace, entry.match, tickEvents, over);
+          const snap = events ? entry.match.buildSpectatorSnapshotFor(cid, events) : null;
           if (snap) send(cid, snap);
           if (score) send(cid, score);
         }
