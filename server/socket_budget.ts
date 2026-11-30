@@ -81,6 +81,12 @@ export class ProbeClock {
     return this.n;
   }
 
+  // When the oldest probe still waiting for its echo went out, or null with
+  // none waiting.
+  oldestSentAt(): number | null {
+    return this.waiting[0]?.at ?? null;
+  }
+
   // The round trip of the probe `n` echoed at `nowMs`, or null for an echo
   // of no probe still waiting (answered already, too old, or made up). A
   // socket delivers in order, so the probes sent before this one and still

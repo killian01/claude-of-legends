@@ -25,6 +25,7 @@ import { type RoyalePerson, type RoyalePick, royalePick } from './royale_seats';
 import type { RoyaleSimFactory } from './royale_sim';
 import { type ChangedSeat, type SeatChange, seatChangeSends } from './seat_change';
 import { buildSeatReport, type SeatEnd, type SeatReport, type SeenQuality } from './seat_report';
+import { pacedEvents, type SnapPace } from './snap_pace';
 
 // What a match of fifty champions costs the server, counted in 5v5
 // matches against MAX_MATCHES (server/main.ts): its champions are five
@@ -63,6 +64,9 @@ export interface RoyaleClient {
 
 export interface RoyaleDeps {
   send(clientId: number, msg: ServerMsg): void;
+  // How often a person's connection takes its snapshots (server/
+  // snap_pace.ts); unset, every tick.
+  pace?(clientId: number): SnapPace | undefined;
   client(clientId: number): RoyaleClient | undefined;
   // The mode's sim builder; null while the mode is not open.
   factory: RoyaleSimFactory | null;
@@ -569,8 +573,11 @@ export class RoyaleService {
     entry.seatChanged = false;
     let score = toAll ? m.buildScore() : null;
     for (const p of m.players.values()) {
-      const snap = m.snapshotFor(p.clientId);
-      if (snap) send(p.clientId, snap);
+      const events = pacedEvents(this.deps.pace?.(p.clientId), m, m.lastEvents, m.over);
+      if (events) {
+        const snap = m.snapshotFor(p.clientId, events);
+        if (snap) send(p.clientId, snap);
+      } else m.skipSnapshotFor(p.clientId);
       if (!score && !p.scoreSent) score = m.buildScore();
       if (score && (!p.scoreSent || toAll)) send(p.clientId, score);
       p.scoreSent = true;

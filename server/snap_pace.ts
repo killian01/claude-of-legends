@@ -1,0 +1,98 @@
+// How often one connection gets its snapshots. The server builds one a
+// tick (20 a second, about 21 KB a second in a battle royale) for every
+// seat, and a link slower than that, or a page too busy to read them,
+// cannot keep up: what it cannot take waits in the socket's buffers, and
+// every snapshot after it waits behind the queue. The queue only grows, so
+// the seat plays further and further in the past (tens of seconds), its
+// orders answered by a world it sees long after.
+//
+// A connection is behind when the server's round-trip probe has waited
+// over BEHIND_MS for its echo, an echo returned that late, or the socket
+// holds over BUFFERED_LIMIT bytes not yet sent. While behind it gets one
+// snapshot in BEHIND_EVERY, a fifth of the stream, so the queue drains and
+// what it sees is close to now; the ticks it skips are not lost, their
+// events (a death, a cast, a cache opened) ride the next snapshot it gets.
+// It is back to every tick once an echo comes back under CLEAR_MS with the
+// buffer drained. The last snapshot of a match always goes.
+//
+// Only the server's sending changes: the snapshot itself, and what the
+// sim decides, are the same for every connection. The clock, the buffer
+// and the probe are handed in, so a test drives them.
+
+export const BEHIND_MS = 2000;
+export const CLEAR_MS = 1000;
+export const BUFFERED_LIMIT = 64 * 1024;
+export const BEHIND_EVERY = 5;
+// The most events held for one connection: far more than five ticks make.
+export const HELD_EVENTS_MAX = 2000;
+
+export interface PaceSources {
+  // A clock that never steps back, ms.
+  now(): number;
+  // Bytes the socket holds not yet sent.
+  buffered(): number;
+  // When the oldest probe still waiting for its echo went out, or null.
+  oldestProbe(): number | null;
+}
+
+export class SnapPace {
+  private behind = false;
+  private skipped = 0;
+  private held: unknown[] = [];
+  // The match the held events are from: another match's are never carried.
+  private heldFor: object | null = null;
+
+  constructor(private readonly sources: PaceSources) {}
+
+  get isBehind(): boolean {
+    return this.behind;
+  }
+
+  // The round trip of a probe just echoed, ms.
+  echoed(rttMs: number): void {
+    if (rttMs > BEHIND_MS) this.behind = true;
+    else if (rttMs < CLEAR_MS && this.sources.buffered() <= BUFFERED_LIMIT) this.behind = false;
+  }
+
+  // This tick's snapshot of `match` for the connection: the events to build
+  // it with (those held from the ticks skipped, then this tick's), or null
+  // to skip it, its events held. `last`: the match's last snapshot, which
+  // always goes.
+  take<E>(match: object, events: readonly E[], last = false): readonly E[] | null {
+    if (this.heldFor !== match) {
+      this.held = [];
+      this.heldFor = match;
+    }
+    const oldest = this.sources.oldestProbe();
+    if (
+      this.sources.buffered() > BUFFERED_LIMIT ||
+      (oldest !== null && this.sources.now() - oldest > BEHIND_MS)
+    ) {
+      this.behind = true;
+    }
+    if (this.behind && !last && this.skipped < BEHIND_EVERY - 1) {
+      this.skipped += 1;
+      for (const e of events) this.held.push(e);
+      if (this.held.length > HELD_EVENTS_MAX) {
+        this.held.splice(0, this.held.length - HELD_EVENTS_MAX);
+      }
+      return null;
+    }
+    this.skipped = 0;
+    if (this.held.length === 0) return events;
+    const out = [...(this.held as E[]), ...events];
+    this.held = [];
+    return out;
+  }
+}
+
+// The events for a snapshot when the connection may have no pace of its
+// own (a test's, a bot's): every tick, this tick's events.
+export function pacedEvents<E>(
+  pace: SnapPace | undefined,
+  match: object,
+  events: readonly E[],
+  last = false,
+): readonly E[] | null {
+  return pace ? pace.take(match, events, last) : events;
+}

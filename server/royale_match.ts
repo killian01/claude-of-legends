@@ -518,7 +518,9 @@ export class RoyaleMatch {
     return out;
   }
 
-  snapshotFor(clientId: number): ServerMsg | null {
+  // `events`: what the snapshot tells, this tick's unless the connection
+  // skipped some (server/snap_pace.ts) and their events ride this one.
+  snapshotFor(clientId: number, events: readonly RoyaleSimEvent[] = this.events): ServerMsg | null {
     const p = this.players.get(clientId);
     if (!p) return null;
     const caches = !p.cachesSent || this.sim.tickCount % CACHES_EVERY_TICKS === 0;
@@ -528,7 +530,7 @@ export class RoyaleMatch {
     return buildRoyaleSnapshot(
       this.sim,
       { unitId: p.unitId, team: p.team, known: p.known, seat: p },
-      this.events,
+      events,
       {
         seat: (id) => this.seatLabel(id),
         seats: this.seats.size,
@@ -539,6 +541,13 @@ export class RoyaleMatch {
         ...(this.bout ? { bout: this.bout } : {}),
       },
     );
+  }
+
+  // This tick's snapshot does not go to the connection (server/
+  // snap_pace.ts): a caches list it would have carried comes with the next.
+  skipSnapshotFor(clientId: number): void {
+    const p = this.players.get(clientId);
+    if (p && this.sim.tickCount % CACHES_EVERY_TICKS === 0) p.cachesSent = false;
   }
 
   // The scoreboard, the seat's name and bot mark on every line.
