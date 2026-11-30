@@ -93,7 +93,6 @@ describe('champion visual manifest', () => {
           if (prop.stowed) {
             expect(hasNode(meta, prop.stowed.bone), `stowed bone ${prop.stowed.bone}`).toBe(true);
           }
-          expect(prop.kind ?? prop.url, 'a prop names a kind or a url').toBeTruthy();
           // A GLB prop must ship; readGlbMeta throws when the file is absent.
           if (prop.url) expect(readGlbMeta(prop.url).meshes.length).toBeGreaterThan(0);
         }

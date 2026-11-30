@@ -12,8 +12,7 @@ import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { skinOf } from '../../sim/content/skins';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
-import { CHAMPION_VISUALS, type ChampionVisualDef } from './manifest';
-import { buildChampionProp } from './props';
+import { CHAMPION_VISUALS, type ChampionVisualDef, propMaterialRole } from './manifest';
 import { pinTrackToFirstKey } from './tracks';
 
 export interface ChampionTemplate {
@@ -135,7 +134,7 @@ function toInPlace(clip: THREE.AnimationClip, def: ChampionVisualDef): THREE.Ani
 }
 
 // Wraps a GLB prop scaled so its longest axis spans `size` world units; the
-// anchor then poses it exactly like a procedural prop. By default the
+// anchor then poses it by the manifest's rot and pos. By default the
 // bounding-box center sits on the origin; anchor 'origin' instead trusts the
 // GLB's authored origin (placed on the bone point in Blender), so the file
 // itself decides how the hand holds it and translation offsets in the
@@ -180,13 +179,13 @@ export function preloadChampionAssets(renderer?: THREE.WebGLRenderer): void {
   for (const [championId, def] of Object.entries(CHAMPION_VISUALS)) {
     // GLB props load alongside the champion; one failing never blocks the
     // rig, the prop is just absent from the template.
-    const propDefs = (def.props ?? []).filter((p) => p.url !== undefined);
+    const propDefs = def.props ?? [];
     const propScenes = Promise.all(
       propDefs.map((p) =>
         loader
-          .loadAsync(p.url as string)
+          .loadAsync(p.url)
           .then((g) => ({
-            url: p.url as string,
+            url: p.url,
             scene: g.scene,
             size: p.size ?? 1,
             anchor: p.anchor,
@@ -207,7 +206,9 @@ export function preloadChampionAssets(renderer?: THREE.WebGLRenderer): void {
         const props = new Map<string, THREE.Group>();
         for (const p of loadedProps) {
           if (!p) continue;
-          toLambert(p.scene, def);
+          // A prop keeps its authored colors (no body tint or recolor) and
+          // fades with its champion.
+          toLambert(p.scene, { fades: def.fades });
           props.set(p.url, normalizeProp(p.scene, p.size, p.anchor));
         }
         const template: ChampionTemplate = {
@@ -282,8 +283,8 @@ export interface PropAnchor {
   // (see the manifest's fixedPose).
   fixedPose: boolean;
   // Muzzle point in the prop's local space (the +Y tip of a GLB weapon),
-  // for spawning projectiles at the barrel's actual end. Null for
-  // procedural props.
+  // for spawning projectiles at the barrel's actual end. Null where a
+  // host mounts a prop of its own (the workshop's preview).
   tip: THREE.Vector3 | null;
   restInv: THREE.Quaternion | null;
 }
@@ -356,6 +357,31 @@ export function syncPropAnchors(
   }
 }
 
+// One GLB prop material for one champion, by its authored role
+// (propMaterialRole): the accent takes the skin's accent with a soft glow,
+// like the procedural props' bands did; a light is drawn unlit, never dimmed by
+// the scene or the tone mapping (the procedural lantern's flame did the
+// same); any other is a plain per-instance copy.
+function propMaterial(mat: THREE.Material, accent: number): THREE.Material {
+  const role = propMaterialRole(mat.name);
+  if (role === 'light') {
+    const color = (mat as THREE.MeshLambertMaterial).color?.clone() ?? new THREE.Color(0xffc76a);
+    const lit = new THREE.MeshBasicMaterial({ color });
+    lit.name = mat.name;
+    lit.toneMapped = false;
+    return lit;
+  }
+  const out = mat.clone();
+  if (role === 'accent') {
+    const lambert = out as THREE.MeshLambertMaterial;
+    if (lambert.isMeshLambertMaterial) {
+      lambert.color.setHex(accent);
+      lambert.emissive.setHex(accent).multiplyScalar(0.35);
+    }
+  }
+  return out;
+}
+
 // Clones the template into a ready-to-mount rig: grounded, scaled, skinned
 // with per-instance materials (team cape tint, accent glows), props on their
 // bone anchors. The returned root carries the clone the mixer should bind to.
@@ -403,24 +429,18 @@ export function instantiateChampion(
     const bone = findBone(rig, propDef.bone);
     if (!bone) continue;
     const holder = new THREE.Group();
-    // A GLB prop clones from the template with per-instance materials, so a
-    // hit flash on one champion never lights another's weapon; a procedural
-    // prop is built fresh each time.
-    let prop: THREE.Object3D;
-    if (propDef.url !== undefined) {
-      const source = template.props.get(propDef.url);
-      if (!source) continue;
-      prop = source.clone(true);
-      prop.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (!(mesh as { isMesh?: boolean }).isMesh) return;
-        mesh.userData.sharedGeo = true;
-        const own = (mat: THREE.Material): THREE.Material => mat.clone();
-        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
-      });
-    } else {
-      prop = buildChampionProp(propDef.kind ?? 'sword', palette.accent);
-    }
+    // A prop clones from the template with per-instance materials, so a hit
+    // flash on one champion never lights another's weapon.
+    const source = template.props.get(propDef.url);
+    if (!source) continue;
+    const prop = source.clone(true);
+    prop.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (!(mesh as { isMesh?: boolean }).isMesh) return;
+      mesh.userData.sharedGeo = true;
+      const own = (mat: THREE.Material): THREE.Material => propMaterial(mat, palette.accent);
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+    });
     // The pose is authored in the manifest, relative to the champion's
     // facing; the anchor follows the bone's position, plus its rotation
     // delta once syncPropAnchors has captured the rest orientation.
@@ -438,7 +458,7 @@ export function instantiateChampion(
       // Champions spawn at rest: a prop with a stowed mount starts on it.
       armed: false,
       fixedPose: propDef.fixedPose ?? false,
-      tip: propDef.url !== undefined ? new THREE.Vector3(0, (propDef.size ?? 1) / 2, 0) : null,
+      tip: new THREE.Vector3(0, (propDef.size ?? 1) / 2, 0),
       restInv: null,
     };
     applyMountPose(anchor);

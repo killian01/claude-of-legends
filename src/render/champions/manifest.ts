@@ -23,19 +23,17 @@ export interface ChampionClipNames {
 // per spell slot). An absent key plays the shared cast clip.
 export type SpellClipNames = Partial<Record<'Q' | 'W' | 'E' | 'R', string>>;
 
-// A signature prop built procedurally (props.ts) and riding a rig bone. The
+// A signature prop, a static GLB loaded alongside the champion, riding a rig bone. The
 // anchor follows the bone's POSITION only: bone orientations and scales vary
 // wildly across these rigs (quantization compensation, per-pack conventions),
 // so each prop's pose is authored here, relative to the champion's facing.
 // Bone names are tried raw and GLTFLoader-sanitized ("handslot.r" arrives as
 // "handslotr").
 export interface ChampionPropDef {
-  // A procedural prop shape built in props.ts, or, when url is set instead,
-  // a static GLB loaded alongside the champion (a Meshy weapon export).
-  kind?: 'sword' | 'shield' | 'daggers' | 'staff' | 'rifle' | 'bow' | 'blowgun' | 'lantern';
-  // GLB prop model; overrides kind. Normalized at load so its bounding-box
+  // The prop's GLB (a Meshy weapon export, or an Armory weapon built by
+  // scripts/build_armory.py). Normalized at load so its bounding-box
   // center sits on the anchor and its longest axis spans `size` world units.
-  url?: string;
+  url: string;
   size?: number;
   bone: string;
   // 'origin' anchors the GLB's authored origin on the bone instead of the
@@ -62,6 +60,19 @@ export interface ChampionPropDef {
   rot?: readonly [number, number, number];
   // Position offset inside the anchor, world units, for fine placement.
   pos?: readonly [number, number, number];
+}
+
+// A GLB prop's materials are named for the role they play
+// (scripts/build_armory.py authors them so): 'accent' takes the skin's
+// accent color, as the procedural props' bands did, and a name starting
+// with 'light' is drawn unlit in its authored color (a lantern's flame).
+// Any other material keeps its authored color.
+export type PropMaterialRole = 'accent' | 'light' | null;
+
+export function propMaterialRole(materialName: string): PropMaterialRole {
+  if (materialName === 'accent') return 'accent';
+  if (materialName.startsWith('light')) return 'light';
+  return null;
 }
 
 // How the cinematic portrait poses this champion: which clip, how far into
@@ -144,6 +155,27 @@ const KAYKIT_CLIPS = {
   death: 'Death_A',
   hit: 'Hit_A',
 } as const;
+
+// The Armory: held weapons built in Blender by scripts/build_armory.py, in
+// world units with the grip at the file's origin and the long axis up, as
+// the procedural props they replaced were. `size` is each file's longest
+// span, so the loader keeps it at scale 1 (tests/armory.test.ts pins both).
+export const ARMORY_FILES = [
+  'ostrand_blade',
+  'fenn_dagger',
+  'ashvyn_bow',
+  'nisk_blowgun',
+  'ysmer_lantern',
+] as const;
+
+function armory(
+  file: (typeof ARMORY_FILES)[number],
+  size: number,
+): Pick<ChampionPropDef, 'url' | 'size' | 'anchor'> {
+  return { url: `/models/champions/${file}.glb`, size, anchor: 'origin' };
+}
+
+const FENN_DAGGER = armory('fenn_dagger', 0.8846);
 
 const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // Korrath, the Bulwark: a living rampart golem forged from fortress iron
@@ -263,8 +295,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     runSpeed: 3.9,
     portrait: { clip: 'attack', time: 0.45, yaw: 0.6 },
     props: [
-      { kind: 'daggers', bone: 'handslot.r', rot: [Math.PI, 0, 0] },
-      { kind: 'daggers', bone: 'handslot.l', rot: [Math.PI, 0, 0] },
+      { ...FENN_DAGGER, bone: 'handslot.r', rot: [Math.PI, 0, 0] },
+      { ...FENN_DAGGER, bone: 'handslot.l', rot: [Math.PI, 0, 0] },
     ],
   },
   // Elowen, Mistward: a translucent mist spirit that never touches the
@@ -359,7 +391,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     teamMeshes: ['Skeleton_Rogue_Cape'],
     portrait: { clip: 'attack', time: 0.25, yaw: 0.55 },
     // Bow at a three-quarter angle: reads as a bow from the top-down camera.
-    props: [{ kind: 'bow', bone: 'handslot.l', rot: [0, 0.6, 0] }],
+    props: [{ ...armory('ashvyn_bow', 1.5365), bone: 'handslot.l', rot: [0, 0.6, 0] }],
   },
   // Maera, Tidecaller: a small winged water spirit riding its own swell.
   // The source glub is a dusk purple; the recolor turns it seafoam.
@@ -444,7 +476,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     runSpeed: 3.2,
     // Facing the camera: the goblin's eyes are the face of the card.
     portrait: { clip: 'idle', time: 0.3, yaw: -0.4, zoom: 0.75 },
-    props: [{ kind: 'blowgun', bone: 'Arm.R', rot: [-1.35, 0, 0.15] }],
+    props: [{ ...armory('nisk_blowgun', 1.35), bone: 'Arm.R', rot: [-1.35, 0, 0.15] }],
   },
   // Ostrand, the Pledgeblade: a knight in steel plate, a long blade in his
   // sword hand. KayKit's knight (CREDITS.md), scaled up a little over the
@@ -462,11 +494,11 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     teamMeshes: ['Knight_Cape'],
     runSpeed: 3.9,
     portrait: { clip: 'attack', time: 0.4, yaw: 0.5 },
-    props: [{ kind: 'sword', bone: 'handslot.r' }],
+    props: [{ ...armory('ostrand_blade', 1.53), bone: 'handslot.r' }],
   },
   // Ysmer, the Turnlamp: a hooded lamplighter, KayKit's mage (CREDITS.md),
   // the cape in the skin's body color, an iron lantern hung from a pole in
-  // her hand (props.ts).
+  // her hand (the Armory, scripts/build_armory.py).
   ysmer: {
     url: '/models/champions/mage.glb',
     height: 2.3,
@@ -474,7 +506,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     clips: { ...KAYKIT_CLIPS, attack: '2H_Ranged_Shoot', cast: 'Spellcast_Raise' },
     teamMeshes: ['Mage_Cape'],
     portrait: { clip: 'cast', time: 0.4, yaw: 0.45 },
-    props: [{ kind: 'lantern', bone: 'handslot.r' }],
+    props: [{ ...armory('ysmer_lantern', 2.124), bone: 'handslot.r' }],
   },
 };
 
