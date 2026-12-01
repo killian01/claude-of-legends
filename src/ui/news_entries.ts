@@ -35,6 +35,21 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-01',
+    title: 'Five champions take up new weapons',
+    body: [
+      'Ysmer, Ostrand, Fenn, Ashvyn and Nisk have put down the plain shapes they used to carry. ' +
+        "Ysmer's pole now ends in an iron crook with a caged lantern hung from a chain, its " +
+        'panes lit amber. Ostrand holds a broad longsword with a swept guard, Fenn a pair of ' +
+        'daggers, Ashvyn a strung recurve bow, and Nisk a jointed reed blowgun with a ' +
+        'dart tucked in its binding.',
+      "Every skin still colors its champion's weapon: the fuller of the sword, the bow's limbs, " +
+        "the dagger guards and the lantern's cap all take the skin's own color.",
+    ],
+    image: 'armory.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
     day: '2026-11-28',
     title: 'The opening shop steps aside after your first item',
     body: [

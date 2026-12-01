@@ -121,7 +121,7 @@ Slice 2 (`src/sim/content/bots/hints.ts`, a playbook under `content/playbooks/`)
    renderer draws the thread of amber light between the two spots, a flash and a ring at each
    end (`render/vfx/ysmer_fx.ts`). Her looks in the catalog: a bead of lamplight for Q and the
    autos, the iron lantern on its post for W, the two-colored spark for E, a column of light
-   for R. The lantern prop (`props.ts`) replaces the staff. The aim of a champion-targeted
+   for R. The lantern prop (`ysmer_lantern.glb`, built by `scripts/build_armory.py`) replaces the staff. The aim of a champion-targeted
    cast shows its search circle at the cursor. The portrait and the four paintings are in
    `public/`, listed and credited.
 4. Balance with the headless tools, skins and laurel price, the news entry with her portrait,

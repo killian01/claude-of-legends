@@ -9,7 +9,7 @@ import { buildRoyaleSnapshot } from '../server/royale_snapshot';
 import { buildSnapshot } from '../server/snapshot';
 import { swapsFrom } from '../src/game/swap_notes';
 import type { ServerMsg } from '../src/net/protocol';
-import { buildChampionProp } from '../src/render/champions/props';
+import { ALL_CHAMPION_VISUALS } from '../src/render/champions/manifest';
 import { SPELL_VFX } from '../src/render/vfx/catalog';
 import { tradePlaces } from '../src/sim/combat/swap';
 import { Sim, type SimEvent } from '../src/sim/sim';
@@ -120,6 +120,6 @@ describe('her looks', () => {
     }
     expect(SPELL_VFX.ysmer_W?.zone).toBeDefined();
     expect(SPELL_VFX.ysmer_E?.projectile).toBeDefined();
-    expect(buildChampionProp('lantern', 0x88aaff).children.length).toBeGreaterThan(3);
+    expect(ALL_CHAMPION_VISUALS.ysmer?.props?.[0]?.url).toBe('/models/champions/ysmer_lantern.glb');
   });
 });

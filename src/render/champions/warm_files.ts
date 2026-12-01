@@ -24,7 +24,7 @@ export function championWarmFiles(): string[] {
   const urls = new Set<string>();
   for (const def of Object.values(CHAMPION_VISUALS)) {
     urls.add(def.url);
-    for (const prop of def.props ?? []) if (prop.url !== undefined) urls.add(prop.url);
+    for (const prop of def.props ?? []) urls.add(prop.url);
   }
   for (const file of EFFECT_FILES) urls.add(`/models/effects/${file}`);
   return [...urls];

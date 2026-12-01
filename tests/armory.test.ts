@@ -1,0 +1,111 @@
+// The Armory: the held weapons scripts/build_armory.py builds in Blender.
+// Each file ships, is credited, is worn, stays a weapon's weight, keeps the
+// scale it was authored at (size is its own longest span, so the grip at
+// the origin lands on the bone as authored), and names the materials the
+// loader recolors: an accent for the skin, a light for a flame.
+
+import { readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  ALL_CHAMPION_VISUALS,
+  ARMORY_FILES,
+  propMaterialRole,
+} from '../src/render/champions/manifest';
+
+interface Accessor {
+  min?: number[];
+  max?: number[];
+}
+interface Gltf {
+  materials?: { name?: string }[];
+  meshes: { primitives: { attributes: { POSITION: number }; material?: number }[] }[];
+  accessors: Accessor[];
+  nodes: { translation?: number[]; rotation?: number[]; scale?: number[]; matrix?: number[] }[];
+}
+
+const publicPath = (url: string): string =>
+  fileURLToPath(new URL(`../public${url}`, import.meta.url));
+
+function readGltf(url: string): Gltf {
+  const buf = readFileSync(publicPath(url));
+  const len = buf.readUInt32LE(12);
+  return JSON.parse(buf.subarray(20, 20 + len).toString('utf8')) as Gltf;
+}
+
+// The longest side of the bounding box of every position accessor.
+function longestSpan(g: Gltf): number {
+  let longest = 0;
+  for (const axis of [0, 1, 2]) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const mesh of g.meshes) {
+      for (const prim of mesh.primitives) {
+        const a = g.accessors[prim.attributes.POSITION];
+        lo = Math.min(lo, a?.min?.[axis] ?? Infinity);
+        hi = Math.max(hi, a?.max?.[axis] ?? -Infinity);
+      }
+    }
+    longest = Math.max(longest, hi - lo);
+  }
+  return longest;
+}
+
+const url = (file: string): string => `/models/champions/${file}.glb`;
+const worn = Object.entries(ALL_CHAMPION_VISUALS).flatMap(([id, def]) =>
+  (def.props ?? []).map((p) => ({ id, prop: p })),
+);
+
+describe('the Armory', () => {
+  it('is worn: every file by some champion, at its authored scale, grip on the bone', () => {
+    for (const file of ARMORY_FILES) {
+      const wearers = worn.filter((w) => w.prop.url === url(file));
+      expect(wearers.length, file).toBeGreaterThan(0);
+      const span = longestSpan(readGltf(url(file)));
+      for (const { id, prop } of wearers) {
+        expect(prop.anchor, `${id} ${file}`).toBe('origin');
+        expect(Math.abs((prop.size ?? 1) - span), `${id} ${file} size vs span`).toBeLessThan(0.002);
+      }
+    }
+  });
+
+  it('ships every file at a weapon weight, with its node at the origin', () => {
+    for (const file of ARMORY_FILES) {
+      expect(statSync(publicPath(url(file))).size, file).toBeLessThan(1_000_000);
+      for (const node of readGltf(url(file)).nodes) {
+        expect(node.translation ?? [0, 0, 0], file).toEqual([0, 0, 0]);
+        expect(node.matrix, file).toBeUndefined();
+        expect(node.rotation ?? [0, 0, 0, 1], file).toEqual([0, 0, 0, 1]);
+        expect(node.scale ?? [1, 1, 1], file).toEqual([1, 1, 1]);
+      }
+    }
+  });
+
+  it('carries the skin on every weapon, and the lantern its own light', () => {
+    for (const file of ARMORY_FILES) {
+      const g = readGltf(url(file));
+      const used = g.meshes.flatMap((m) =>
+        m.primitives.map((p) => g.materials?.[p.material ?? -1]?.name ?? ''),
+      );
+      expect(used.map(propMaterialRole), file).toContain('accent');
+    }
+    const lantern = readGltf(url('ysmer_lantern'));
+    const lit = lantern.meshes.flatMap((m) =>
+      m.primitives.map((p) => lantern.materials?.[p.material ?? -1]?.name ?? ''),
+    );
+    expect(lit.map(propMaterialRole)).toContain('light');
+  });
+
+  it('reads material roles by name', () => {
+    expect(propMaterialRole('accent')).toBe('accent');
+    expect(propMaterialRole('light')).toBe('light');
+    expect(propMaterialRole('light_pane')).toBe('light');
+    expect(propMaterialRole('steel')).toBeNull();
+    expect(propMaterialRole('accent_dark')).toBeNull();
+  });
+
+  it('credits every file', () => {
+    const credits = readFileSync(fileURLToPath(new URL('../CREDITS.md', import.meta.url)), 'utf8');
+    for (const file of ARMORY_FILES) expect(credits, file).toContain(`${file}.glb`);
+  });
+});
