@@ -35,6 +35,18 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-02',
+    title: 'The fog of war clears where you stand',
+    body: [
+      'On the Star Orchard, the clear circle in the fog of war used to sit a few steps up the ' +
+        'screen from your champion, so an enemy close by on the near side could stand in the ' +
+        'dark while open ground showed at the far side.',
+      'The fog now lies where the camera sees the ground, so every clear circle is centered ' +
+        'on the champion, minion or tower whose sight it is, and an enemy you can see stands ' +
+        'in the light.',
+    ],
+  },
+  {
     day: '2026-12-01',
     title: 'Five champions take up new weapons',
     body: [

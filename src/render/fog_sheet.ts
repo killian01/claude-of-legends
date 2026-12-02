@@ -83,3 +83,71 @@ export function fogSheetGeometry(size: number, heightAt: HeightAt): THREE.Buffer
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   return geometry;
 }
+
+// The ground the camera sees through a point of the sheet. The sheet
+// floats FOG_LIFT over the ground and the camera looks down at a slant, so
+// a point of the sheet covers the ground a little farther along the view
+// ray, not the ground under it: at the game camera's tilt about two and a
+// half meters up the screen. Mapped by its own point, the sheet drew every
+// clear circle that far off the unit it is around, and an enemy in sight at
+// its near edge stood in the dark. Each vertex reads the canvas at this
+// point instead, so the clear circle lands on the ground the unit sees.
+// The vertex shader below does the same sum; this one is its test.
+export function groundBehind(
+  p: { x: number; y: number; z: number },
+  camera: { x: number; y: number; z: number },
+  lift = FOG_LIFT,
+): { x: number; z: number } {
+  const drop = camera.y - p.y;
+  if (drop <= 1e-6) return { x: p.x, z: p.z };
+  const k = lift / drop;
+  return { x: p.x + (p.x - camera.x) * k, z: p.z + (p.z - camera.z) * k };
+}
+
+// The sheet's material: dark by the fog canvas's alpha, as the plain
+// textured material drew it, read at groundBehind's point. `cameraLocal`
+// is the camera in the sheet's own frame (the scene mirrors z), set every
+// frame.
+export function fogSheetMaterial(
+  map: THREE.Texture,
+  size: number,
+  lift = FOG_LIFT,
+): THREE.ShaderMaterial & { uniforms: FogSheetUniforms } {
+  const uniforms: FogSheetUniforms = {
+    fogMap: { value: map },
+    fogSize: { value: size },
+    fogLift: { value: lift },
+    cameraLocal: { value: new THREE.Vector3(size / 2, 1000, size / 2) },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: `
+uniform float fogSize;
+uniform float fogLift;
+uniform vec3 cameraLocal;
+varying vec2 vFogUv;
+void main() {
+  float drop = max(cameraLocal.y - position.y, 1e-3);
+  vec2 ground = position.xz + (position.xz - cameraLocal.xz) * (fogLift / drop);
+  vFogUv = vec2(ground.x / fogSize, 1.0 - ground.y / fogSize);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `
+uniform sampler2D fogMap;
+varying vec2 vFogUv;
+void main() {
+  gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(fogMap, vFogUv).a);
+}`,
+    transparent: true,
+    depthWrite: false,
+  });
+  return material as THREE.ShaderMaterial & { uniforms: FogSheetUniforms };
+}
+
+export interface FogSheetUniforms {
+  [name: string]: THREE.IUniform;
+  fogMap: { value: THREE.Texture };
+  fogSize: { value: number };
+  fogLift: { value: number };
+  cameraLocal: { value: THREE.Vector3 };
+}
