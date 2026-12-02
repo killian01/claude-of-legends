@@ -71,7 +71,7 @@ import {
   VoidmaulVisual,
 } from './creatures/voidmaul_visual';
 import { FloatingText, makeTextSprite } from './floating_text';
-import { fogSheetGeometry } from './fog_sheet';
+import { type FogSheetUniforms, fogSheetGeometry, fogSheetMaterial } from './fog_sheet';
 import { FrameMemo } from './frame_memo';
 import { LOW_HEALTH_STYLE, lowHealthOpacity } from './low_health';
 import { buildMinionMesh } from './minion_shapes';
@@ -443,6 +443,8 @@ export class Renderer {
   private readonly selfRing: THREE.Mesh;
   private readonly fogCanvas = document.createElement('canvas');
   private readonly fogTexture: THREE.CanvasTexture;
+  private readonly fogMesh: THREE.Mesh;
+  private readonly fogUniforms: FogSheetUniforms;
   // Bodies fading out after their removal. A rigged creature first plays
   // its fall for holdMs, its mixer stepped by `step`, then fades.
   private readonly dying: {
@@ -770,19 +772,19 @@ export class Renderer {
     this.fogCanvas.width = 128;
     this.fogCanvas.height = 128;
     this.fogTexture = new THREE.CanvasTexture(this.fogCanvas);
-    const fogMesh = new THREE.Mesh(
+    // It reads the canvas where the camera's ray through it meets the
+    // ground (fog_sheet.ts groundBehind), so a clear circle lands on the
+    // ground its unit sees, not a few meters up the screen. Scene haze
+    // never lightens it: the material takes no scene fog.
+    const fogMaterial = fogSheetMaterial(this.fogTexture, this.world.map.size);
+    this.fogMesh = new THREE.Mesh(
       fogSheetGeometry(this.world.map.size, this.terrain.heightAt),
-      new THREE.MeshBasicMaterial({
-        map: this.fogTexture,
-        transparent: true,
-        depthWrite: false,
-        // Scene haze must not lighten the fog of war.
-        fog: false,
-      }),
+      fogMaterial,
     );
+    this.fogUniforms = fogMaterial.uniforms;
     // On the planet the ground darkens by the fog canvas itself
     // (planet_dusk.ts): no sheet over it.
-    if (!this.planet) this.scene.add(fogMesh);
+    if (!this.planet) this.scene.add(this.fogMesh);
 
     this.fct = new FloatingText(this.scene, this.terrain.heightAt);
     this.selfRing = new THREE.Mesh(
@@ -3995,6 +3997,10 @@ export class Renderer {
     this.camera.lookAt(eye);
     this.camera.getWorldDirection(this.camDir);
     this.camDirScene.set(this.camDir.x, this.camDir.y, -this.camDir.z);
+    // The fog sheet reads the canvas along the camera's rays, in its own
+    // (mirrored) frame.
+    this.fogMesh.updateWorldMatrix(true, false);
+    this.fogMesh.worldToLocal(this.fogUniforms.cameraLocal.value.copy(this.camera.position));
     this.gl.render(this.scene, this.camera);
     this.programs.keep(this.gl.info.programs ?? []);
     this.shown();
@@ -4149,6 +4155,8 @@ export class Renderer {
     this.creatureVisuals.clear();
     this.championVisuals.clear();
     this.fogTexture.dispose();
+    this.fogMesh.geometry.dispose();
+    (this.fogMesh.material as THREE.Material).dispose();
     this.vignette.remove();
     this.lowHpFrame.remove();
     this.frost.remove();
