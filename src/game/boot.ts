@@ -19,7 +19,6 @@ import { copy, dirTo, dist, onSphere } from '../sim/geo';
 import type { RoyaleVariant } from '../sim/royale/types';
 import { effectiveRank } from '../sim/stats';
 import type { AbilityKey, TeamId, Vec2 } from '../sim/types';
-import { DT } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import { AFK_KEPT_LINE, afkTitle, afkWarnLine } from '../ui/afk_warn';
 import { boutRules } from '../ui/bout_rules';
@@ -73,6 +72,7 @@ import {
   shouldResend,
   stickYields,
 } from './thumb_stick';
+import { TickEase } from './tick_ease';
 import { setupTouchControls } from './touch';
 import type { VoidmaulSlamNote } from './voidmaul_slam_notes';
 
@@ -162,7 +162,6 @@ export interface Presentation {
   dispose(): void;
 }
 
-const TICK_MS = DT * 1000;
 const HOVER_CHECK_MS = 40;
 
 export function startPresentation(
@@ -859,7 +858,9 @@ export function startPresentation(
   });
   let { beat, crewCam } = camerasFor(options.royale);
 
-  let lastTick = performance.now();
+  // The world's last two states are eased between over the match time
+  // apart (game/tick_ease.ts): one tick, or more on a paced connection.
+  const ease = new TickEase();
   let wardenWasUp = false;
   const ringWasUp = new Map<string, boolean>();
   // The champion's last two positions, for the arrow to ride between ticks
@@ -867,7 +868,7 @@ export function startPresentation(
   let selfPrev: Vec2 | null = null;
   let selfCurr: Vec2 | null = null;
   const onWorldTick = (notes?: WorldNotes): void => {
-    lastTick = performance.now();
+    ease.tick(world.time, performance.now());
     const me = world.units.get(selfId);
     // A death ends the attack in the sim: the stick keeps nothing after it.
     if (me?.dead) attackHold = null;
@@ -895,7 +896,7 @@ export function startPresentation(
       }
       ringWasUp.set(clock.ring, up);
     }
-    renderer.onSimTick();
+    renderer.onSimTick(ease.gapS);
     hud.update();
     minimap.setLaneGuide(hud.laneGuide());
     minimap.update();
@@ -965,7 +966,7 @@ export function startPresentation(
   let rafId = 0;
   function frame(now: number): void {
     if (disposed) return;
-    const alpha = Math.max(0, Math.min(1, (now - lastTick) / TICK_MS));
+    const alpha = ease.alpha(now);
     renderer.render(alpha, now);
     placeArrow(alpha);
     stepKeyWalk(now / 1000);

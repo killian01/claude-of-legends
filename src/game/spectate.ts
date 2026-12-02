@@ -6,14 +6,12 @@
 import { Renderer } from '../render/renderer';
 import type { RenderTerrain } from '../render/terrain';
 import type { TeamId } from '../sim/types';
-import { DT } from '../sim/types';
 import { Minimap } from '../ui/minimap';
 import { SEAT_LINE_MS, type SeatLine, seatLinesPast } from '../ui/seat_lines';
 import type { IWorld } from '../world_api';
 import type { WorldNotes } from './boot';
 import { startMusic, stopMusic } from './music';
-
-const TICK_MS = DT * 1000;
+import { TickEase } from './tick_ease';
 
 const CSS = `
 .spec-bar {
@@ -122,21 +120,20 @@ export function startSpectator(
   window.addEventListener('keydown', onKeyDown);
 
   startMusic();
-  let lastTick = performance.now();
+  const ease = new TickEase();
   let disposed = false;
   let rafId = 0;
   function frame(now: number): void {
     if (disposed) return;
-    const alpha = Math.max(0, Math.min(1, (now - lastTick) / TICK_MS));
-    renderer.render(alpha, now);
+    renderer.render(ease.alpha(now), now);
     rafId = requestAnimationFrame(frame);
   }
   rafId = requestAnimationFrame(frame);
 
   return {
     onWorldTick(notes?: WorldNotes): void {
-      lastTick = performance.now();
-      renderer.onSimTick();
+      ease.tick(world.time, performance.now());
+      renderer.onSimTick(ease.gapS);
       minimap.update();
       if (
         notes &&

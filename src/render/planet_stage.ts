@@ -831,7 +831,9 @@ export class PlanetStage {
   }
 
   // Per tick: who is in a pad's flight (fast, on its great circle).
-  onTick(): void {
+  // `gapS`: the match time since the state before (one tick, or a few on a
+  // paced connection).
+  onTick(gapS = DT): void {
     const pads = this.ground.layout.pads;
     for (const u of this.base.units.values()) {
       if (u.kind !== 'champion' || u.pos.y === undefined) continue;
@@ -839,7 +841,7 @@ export class PlanetStage {
       const last = this.lastPos.get(u.id);
       this.lastPos.set(u.id, { x: p.x, y: p.y, z: p.z });
       if (!last) continue;
-      const speed = Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) / DT;
+      const speed = Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) / gapS;
       const flying = this.flights.get(u.id);
       if (speed < 12) {
         if (flying) this.flights.delete(u.id);
