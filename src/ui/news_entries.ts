@@ -36,6 +36,17 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-02',
+    title: 'Smooth movement on a slow connection',
+    body: [
+      'When your connection cannot keep up, the server sends your match a little less often ' +
+        'so what you see stays close to now. Champions and minions used to dart across each ' +
+        'gap and then stand still until the next update. They now walk the whole way between ' +
+        'updates at their real pace, and their stride matches it.',
+      'A far connection that has caught up also gets the full stream back sooner.',
+    ],
+  },
+  {
+    day: '2026-12-02',
     title: 'The fog of war clears where you stand',
     body: [
       'On the Star Orchard, the clear circle in the fog of war used to sit a few steps up the ' +

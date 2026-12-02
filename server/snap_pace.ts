@@ -12,8 +12,12 @@
 // snapshot in BEHIND_EVERY, a fifth of the stream, so the queue drains and
 // what it sees is close to now; the ticks it skips are not lost, their
 // events (a death, a cast, a cache opened) ride the next snapshot it gets.
-// It is back to every tick once an echo comes back under CLEAR_MS with the
-// buffer drained. The last snapshot of a match always goes.
+// It is back to every tick once an echo comes back with the buffer drained
+// under CLEAR_MS, or within CLEAR_MARGIN_MS of the quickest of its last
+// QUICKEST_OF echoes (a far link whose every trip takes over a second has
+// drained its queue once it is back near its own quickest), never past
+// BEHIND_MS less CLEAR_MARGIN_MS, so a link near BEHIND_MS does not flip
+// every probe. The last snapshot of a match always goes.
 //
 // Only the server's sending changes: the snapshot itself, and what the
 // sim decides, are the same for every connection. The clock, the buffer
@@ -21,6 +25,9 @@
 
 export const BEHIND_MS = 2000;
 export const CLEAR_MS = 1000;
+export const CLEAR_MARGIN_MS = 500;
+// How many recent echoes a link's quickest is read over.
+export const QUICKEST_OF = 12;
 export const BUFFERED_LIMIT = 64 * 1024;
 export const BEHIND_EVERY = 5;
 // The most events held for one connection: far more than five ticks make.
@@ -41,6 +48,8 @@ export class SnapPace {
   private held: unknown[] = [];
   // The match the held events are from: another match's are never carried.
   private heldFor: object | null = null;
+  // The connection's last QUICKEST_OF echoes, ms.
+  private recent: number[] = [];
 
   constructor(private readonly sources: PaceSources) {}
 
@@ -50,8 +59,17 @@ export class SnapPace {
 
   // The round trip of a probe just echoed, ms.
   echoed(rttMs: number): void {
+    this.recent.push(rttMs);
+    if (this.recent.length > QUICKEST_OF) this.recent.shift();
+    const quickest = Math.min(...this.recent);
     if (rttMs > BEHIND_MS) this.behind = true;
-    else if (rttMs < CLEAR_MS && this.sources.buffered() <= BUFFERED_LIMIT) this.behind = false;
+    else if (
+      (rttMs < CLEAR_MS ||
+        (rttMs <= quickest + CLEAR_MARGIN_MS && rttMs <= BEHIND_MS - CLEAR_MARGIN_MS)) &&
+      this.sources.buffered() <= BUFFERED_LIMIT
+    ) {
+      this.behind = false;
+    }
   }
 
   // This tick's snapshot of `match` for the connection: the events to build

@@ -13,8 +13,10 @@ import {
   BEHIND_EVERY,
   BEHIND_MS,
   BUFFERED_LIMIT,
+  CLEAR_MARGIN_MS,
   HELD_EVENTS_MAX,
   pacedEvents,
+  QUICKEST_OF,
   SnapPace,
 } from '../server/snap_pace';
 import { ProbeClock } from '../server/socket_budget';
@@ -97,6 +99,51 @@ describe('the snapshot pace', () => {
     expect(pace.isBehind).toBe(false);
     // The two ticks held come with the next, then every tick its own.
     expect(sends(pace, 3, 3)).toEqual([[0, 1, 2, 3], [4], [5]]);
+  });
+
+  it('lets a far link keep up again once its echo is back near its own quickest', () => {
+    const { state, pace } = link();
+    // A link whose quickest trip is 1.4 s: never under CLEAR_MS.
+    pace.echoed(1400);
+    pace.echoed(1600);
+    expect(pace.isBehind).toBe(false);
+    pace.echoed(BEHIND_MS + 100);
+    expect(pace.isBehind).toBe(true);
+    // Still queued: an echo well past its quickest keeps it behind.
+    pace.echoed(1400 + CLEAR_MARGIN_MS + 100);
+    expect(pace.isBehind).toBe(true);
+    // Not with the socket's buffer full, either.
+    state.buffered = BUFFERED_LIMIT + 1;
+    pace.echoed(1500);
+    expect(pace.isBehind).toBe(true);
+    state.buffered = 0;
+    pace.echoed(1500);
+    expect(pace.isBehind).toBe(false);
+  });
+
+  it('keeps a margin under BEHIND_MS, so a link near it does not flip every probe', () => {
+    const { pace } = link();
+    pace.echoed(BEHIND_MS - 100);
+    pace.echoed(BEHIND_MS + 200);
+    expect(pace.isBehind).toBe(true);
+    // Within its quickest's margin, but too near BEHIND_MS to call it drained.
+    pace.echoed(BEHIND_MS);
+    pace.echoed(BEHIND_MS - CLEAR_MARGIN_MS + 1);
+    expect(pace.isBehind).toBe(true);
+    pace.echoed(BEHIND_MS - CLEAR_MARGIN_MS);
+    expect(pace.isBehind).toBe(false);
+  });
+
+  it("reads a link's quickest over its recent echoes only", () => {
+    const { pace } = link();
+    // Quick once, in the lobby; then the link settles at 1.3 s.
+    pace.echoed(80);
+    for (let i = 0; i < QUICKEST_OF - 1; i++) pace.echoed(1300);
+    pace.echoed(BEHIND_MS + 500);
+    expect(pace.isBehind).toBe(true);
+    // The 80 ms echo has left the window: 1.4 s is near the link's quickest.
+    pace.echoed(1400);
+    expect(pace.isBehind).toBe(false);
   });
 
   it("always sends a match's last snapshot, with what was held", () => {

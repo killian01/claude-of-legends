@@ -474,6 +474,8 @@ export class Renderer {
   private attackTargetId: number | null = null;
   private hoverTargetId: number | null = null;
   private lastFrameAt = performance.now();
+  // The match time between the world's last two states, s (onSimTick).
+  private tickGapS = DT;
   // Free camera: null follows the player; edge pan or a minimap look sets
   // it, Space clears it back to following.
   private freeCam: THREE.Vector3 | null = null;
@@ -2392,8 +2394,11 @@ export class Renderer {
 
   // Called once after every sim tick: shifts interpolation history and syncs
   // the mesh sets with the world's units, projectiles, and zones.
-  onSimTick(): void {
-    this.planet?.onTick();
+  // `gapS`: the match time since the state before (one tick, or a few on a
+  // paced connection, game/tick_ease.ts), over which speeds are read.
+  onSimTick(gapS = DT): void {
+    this.tickGapS = gapS;
+    this.planet?.onTick(gapS);
     const scoreRows = this.world.scoreboard();
     // The marked champions on the planet and the mark each wears.
     const auras = this.planet ? markAuras(this.planet.base.royaleView?.() ?? null) : null;
@@ -3558,6 +3563,9 @@ export class Renderer {
       const { x, z } = this.drawnXZ(id, t, alpha);
       const dx = ahead ? (ahead.heading?.x ?? 0) : t.curr.x - t.prev.x;
       const dz = ahead ? (ahead.heading?.z ?? 0) : t.curr.z - t.prev.z;
+      // The time that step took: the prediction's heading is one tick's,
+      // two snapshots are the gap between them apart.
+      const stepS = ahead ? DT : this.tickGapS;
       const creature = this.creatureVisuals.get(id);
       // A rigged creature turns and walks like the living do.
       const living = t.kind === 'champion' || t.kind === 'minion' || creature !== undefined;
@@ -3637,7 +3645,7 @@ export class Renderer {
       }
 
       const anim = t.mesh.userData.anim as AnimParts | undefined;
-      creature?.update(dtMs, { moving, speed: Math.hypot(dx, dz) / DT }, (at) =>
+      creature?.update(dtMs, { moving, speed: Math.hypot(dx, dz) / stepS }, (at) =>
         this.vfx.particles.spawn({
           x: at.x + (Math.random() - 0.5) * 0.4,
           y: at.y,
@@ -3666,7 +3674,7 @@ export class Renderer {
           moving,
           windingUp: this.windups.has(id),
           dead: this.world.units.get(id)?.dead ?? false,
-          speed: Math.hypot(dx, dz) / DT,
+          speed: Math.hypot(dx, dz) / stepS,
         });
       } else if (anim) {
         // Walk cycle on the limb pivots; a slow breath at rest.
