@@ -50,6 +50,10 @@ describe('painted icon manifest', () => {
     }
   });
 
+  it('paints every item the shop sells, the consumables too', () => {
+    for (const id of Object.keys(ITEMS)) expect(ITEM_ICON_IMAGES.has(id), id).toBe(true);
+  });
+
   it('names real champions, keys, items and sigils', () => {
     for (const id of ABILITY_ICON_IMAGES) {
       const cut = id.lastIndexOf('_');
