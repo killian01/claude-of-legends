@@ -1,10 +1,10 @@
 # Thornfray, eight champions in six bouts
 
 Status: built, and opened with its first two bouts, Lastwick and Starglean (slice 7 of the
-plan); Emberstray joined them on 2026-11-23 (`docs/design/emberstray.md`) and Mauldrum on 2026-11-28
-(`docs/design/mauldrum.md`). The decision
+plan); Emberstray joined them on 2026-11-23 (`docs/design/emberstray.md`), Mauldrum on 2026-11-28
+(`docs/design/mauldrum.md`) and Seedwrest on 2026-12-03 (`docs/design/seedwrest.md`). The decision
 record is ADR 0035; the build is `docs/plan-thornfray.md`; the words are in
-`CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean, Emberstray, Mauldrum). Every number
+`CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest). Every number
 below is a first pass, measured and tuned by the slices that land it.
 
 ## What it is
@@ -398,6 +398,13 @@ Respawn's death. Its design, numbers and measure are `docs/design/mauldrum.md`; 
 `src/sim/content/bouts/mauldrum.ts`, its count `src/sim/royale/bouts/score_mauldrum.ts`, its
 bots' errand `maulCall` (`src/sim/royale/bot/bout_calls.ts`).
 
+## Seedwrest
+
+The most seconds carrying the Sunpith, one glowing pith at the Thornyard's heart, in the Ruins or
+the Cliffs. Respawn's death. Its design, numbers and measure are `docs/design/seedwrest.md`; its
+data `src/sim/content/bouts/seedwrest.ts`, its goal `src/sim/royale/bouts/goal_seedwrest.ts`, its
+count `src/sim/royale/bouts/score_seedwrest.ts`, its bots' errand `wrestCall`.
+
 ## How a person plays a bout
 
 - **Lastwick.** The Lull: read the table, see the Thornyard on the globe, tap a landing (near a
@@ -576,7 +583,8 @@ The bouts the maintainer has named for the weeks after:
 - **A moving circle to hold**: a `'circle'` goal and a held-time scorer (the loop).
 - **A damage race on the Voidmaul**: `systems.risings.voidmaul` with its time and a scorer on
   the tick's `damage` events against it (the loop).
-- **Carrying the Burr**: a `'carrier'` goal and a held-time scorer (the loop).
+- **Carrying the Burr**: a `'carrier'` goal and a held-time scorer (the loop). Landed as
+  Seedwrest (2026-12-03): the carried thing is its own, the Sunpith, so the Burr keeps its one meaning.
 - **A gallery of Strikeposts**: engine work. Strikeposts stand only on the 5v5 map, through the
   Range's `options.range`; standing them on the planet is a new system, with a rules bump and
   the maintainer's review.

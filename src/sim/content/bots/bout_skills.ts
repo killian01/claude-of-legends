@@ -96,6 +96,24 @@ export const MAULDRUM_BOTS: BoutBots = {
   pace: null,
 };
 
+// Seedwrest: the wrest errand (bout_calls.ts wrestCall) from 30 percent
+// health, anywhere in the Thornyard (80 m, its width): to the Sunpith
+// lying loose, after the enemy carrying it, or, carrying it, held still
+// in the light. The rest as Lastwick's.
+export const SEEDWREST_BOTS: BoutBots = {
+  errand: 'wrest',
+  floor: 0.3,
+  reach: 80,
+  duskMargin: 0.5,
+  cornered: 8,
+  calm: 0,
+  pace: null,
+};
+
+// The wrest errand's carrier holds still this deep inside the light, else
+// walks back toward the light's heart.
+export const WREST_KEEP_DEPTH_M = 6;
+
 // The maul errand waits for a Voidmaul not yet risen this far from its
 // ring's heart.
 export const MAUL_WAIT_M = 9;

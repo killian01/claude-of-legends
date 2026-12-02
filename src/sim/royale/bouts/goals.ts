@@ -42,6 +42,7 @@ export function boutView(mode: RoyaleMode, sim: Sim): BoutView {
         hp: u.hp,
         maxHp: u.maxHp,
         dead: u.dead,
+        untargetable: u.statuses.some((s) => s.kind === 'untargetable' && s.until > sim.time),
       };
     },
     hpBefore: (seat) => {

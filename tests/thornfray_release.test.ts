@@ -17,18 +17,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string): string => readFileSync(path.join(ROOT, rel), 'utf8');
 
 describe('the release', () => {
-  it('opens the mode on Lastwick, Starglean, Emberstray and Mauldrum, with no knob set', () => {
+  it('opens the mode on Lastwick, Starglean, Emberstray, Mauldrum and Seedwrest, with no knob set', () => {
     expect(boutPool().map((k) => k.id)).toEqual([
       'lastwick',
       'starglean',
       'emberstray',
       'mauldrum',
+      'seedwrest',
     ]);
     expect(thornfrayPool({}).map((k) => k.id)).toEqual([
       'lastwick',
       'starglean',
       'emberstray',
       'mauldrum',
+      'seedwrest',
     ]);
     expect(BOUT_KINDS.every((k) => k.released)).toBe(true);
   });

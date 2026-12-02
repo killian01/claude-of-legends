@@ -54,6 +54,7 @@ function view(
       hp: 100,
       maxHp: 100,
       dead: false,
+      untargetable: false,
     }),
     hpBefore: (seat) => opts.hpBefore?.[seat] ?? 0,
     cacheKind: (id) => opts.caches?.[id] ?? null,
