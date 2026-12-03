@@ -1007,6 +1007,7 @@ export function startPresentation(
       if (!kind) return;
       const rules = boutRules(variant, kind);
       hud.setBout(rules.variant, kind, start);
+      renderer.setBoutKind(kind.id);
       // The last bout's camera lets go: the new one starts on the champion.
       renderer.watchUnit(null);
       renderer.recenterCamera();

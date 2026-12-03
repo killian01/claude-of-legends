@@ -299,7 +299,8 @@ export function maulCall(sense: Sense, bots: BoutBots): BoutErrand | null {
 
 // Seedwrest's errand, the wrest: from the kind's health floor, to the
 // Sunpith (its 'carrier' goal, goal_seedwrest.ts) within the kind's reach.
-// Lying loose, the bot walks onto it. Carried by an enemy in sight, the
+// Lying loose in the light, the bot walks onto it; lying in the dark, it is
+// left to go home. Carried by an enemy in sight, the
 // bot strikes the carrier; out of sight, it walks to where the carrier
 // stands (every champion sees the Sunpith, as a person does). Carried by the
 // bot itself, it holds still WREST_KEEP_DEPTH_M deep in the light, else
@@ -318,7 +319,13 @@ export function wrestCall(sense: Sense, bots: BoutBots): BoutErrand | null {
     return { why: 'wrest-home', action: moveTo(sense, sense.now.center) };
   }
   if (dist(sense.me, at) > bots.reach) return null;
-  if (pith.holder === null) return { why: 'wrest-take', action: moveTo(sense, at) };
+  // A Sunpith lying out in the dark is left: it goes home to the light
+  // ten seconds later, and a walk toward it would only fight the bot's
+  // own way back from the burning. With the light out, nowhere is lit.
+  if (pith.holder === null) {
+    if (sense.now.radius > 0 && !insideCap(sense.now, at)) return null;
+    return { why: 'wrest-take', action: moveTo(sense, at) };
+  }
   const carrier = sense.enemies.find((e) => e.id === pith.holder);
   if (carrier) return { why: 'wrest-strike', action: { kind: 'attack', targetId: carrier.id } };
   return { why: 'wrest-chase', action: moveTo(sense, at) };

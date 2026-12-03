@@ -23,6 +23,7 @@ import { ITEMS } from '../sim/content/items';
 import type { RoyaleVariant } from '../sim/royale/types';
 import type { TeamId } from '../sim/types';
 import type { IWorld } from '../world_api';
+import { GOAL_ARROW_COLOR, goalTarget } from './bout_goal_arrow';
 import { itemIconUrl } from './icons';
 import { BURR_COLOR, burrTarget } from './royale_burr';
 import { CACHE_ARROW_COLOR, cacheTarget } from './royale_cache_arrow';
@@ -157,6 +158,10 @@ const CSS = `
 .br-edge[data-kind='burr'] i { background: radial-gradient(circle at 40% 40%, #ffe0e8, ${BURR_COLOR} 60%, #6a0a24);
   box-shadow: 0 0 14px rgba(255, 90, 130, 0.9); }
 .br-edge[data-kind='burr'] b { color: ${BURR_COLOR}; }
+/* A bout's carried goal (ui/bout_goal_arrow.ts): the Sunpith's sun gold. */
+.br-edge[data-kind='goal'] i { background: radial-gradient(circle at 40% 40%, #fffbe8, ${GOAL_ARROW_COLOR} 60%, #7a5208);
+  box-shadow: 0 0 14px rgba(255, 211, 90, 0.9); }
+.br-edge[data-kind='goal'] b { color: ${GOAL_ARROW_COLOR}; }
 /* The way to a first cache (ui/royale_cache_arrow.ts): the plain chest's glow. */
 .br-edge[data-kind='cache'] i { background: radial-gradient(circle at 40% 40%, #f0f6ff, ${CACHE_ARROW_COLOR} 60%, #2a4a80);
   box-shadow: 0 0 14px rgba(140, 190, 255, 0.85); }
@@ -671,7 +676,8 @@ export class RoyaleHudMoments {
   // The edge arrows, every frame: the Seedfalls not on the screen (a
   // landed one left unopened past an interval no longer), with their
   // seconds left while they fall, and the own Burr's carrier while the own
-  // champion stands, with the Burr's seconds left. On a phone they stand on a ring round the
+  // champion stands, with the Burr's seconds left; a bout's carried goal
+  // (ui/bout_goal_arrow.ts) and the way to a first cache after them. On a phone they stand on a ring round the
   // champion, inside the thumbs; on a desktop on the screen's border.
   private placeArrows(): void {
     const r = this.view();
@@ -685,7 +691,13 @@ export class RoyaleHudMoments {
     const burr = standing ? burrTarget(r, this.host.world.time) : null;
     const own = world.units.get(selfId);
     const cache = standing && own ? cacheTarget(r, own.pos, this.openedCache !== null) : null;
-    const pointed = [...hunted, ...(burr ? [burr] : []), ...(cache ? [cache] : [])];
+    const goal = standing ? goalTarget(r, selfId) : null;
+    const pointed = [
+      ...hunted,
+      ...(burr ? [burr] : []),
+      ...(goal ? [goal] : []),
+      ...(cache ? [cache] : []),
+    ];
     const any = (r?.sf?.length ?? 0) > 0 || pointed.length > 0;
     if (r && projector && stage && r.st === 'play' && any) {
       const self = projector.self();

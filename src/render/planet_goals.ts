@@ -1,6 +1,7 @@
 // A bout's goals on the Wanderseed (ADR 0035, the closed set of goal
 // primitives: a circle, a carrier, a target), drawn by the engine for every
-// kind from the shape alone, so a kind brings no drawing of its own: on the
+// kind from the shape alone, so a kind brings no drawing of its own (save a
+// carried thing's body, named in sunpith.ts CARRIED_MODELS): on the
 // planet and on the globe (the same marks, in sphere coordinates, turned
 // with it), and on the minimap (planet_minimap.ts paints goalDots). A
 // circle is a ring of its radius on the ground with a tall column at its
@@ -13,6 +14,7 @@
 import * as THREE from 'three';
 import type { WireGoal } from '../net/goal_wire';
 import type { Vec3 } from '../sim/geo';
+import { CARRIED_SCALE, carriedModelFor, carriedPose, loadCarried } from './sunpith';
 
 export const MAX_GOALS = 8;
 export const GOAL_SELF = 0xffd35a;
@@ -61,6 +63,8 @@ interface Mark {
   ring: THREE.Mesh;
   outer: THREE.Mesh;
   column: THREE.Mesh;
+  // The carried thing's own body (sunpith.ts), for a kind that has one.
+  body: THREE.Object3D | null;
 }
 
 export class PlanetGoals {
@@ -68,6 +72,10 @@ export class PlanetGoals {
   private readonly ringGeo: THREE.RingGeometry;
   private readonly columnGeo: THREE.CylinderGeometry;
   private readonly pool: Mark[] = [];
+  // The body a carrier goal of this bout's kind is drawn as, once loaded.
+  private carriedUrl: string | null = null;
+  private carried: THREE.Object3D | null = null;
+  private readonly spin = new THREE.Matrix4();
 
   constructor(
     // A mark standing on the ground at p, its up the normal there, lifted
@@ -100,6 +108,7 @@ export class PlanetGoals {
       ring: new THREE.Mesh(this.ringGeo, mat()),
       outer: new THREE.Mesh(this.ringGeo, mat()),
       column: new THREE.Mesh(this.columnGeo, mat()),
+      body: null,
     };
     for (const mesh of [m.ring, m.outer, m.column]) {
       mesh.matrixAutoUpdate = false;
@@ -111,12 +120,41 @@ export class PlanetGoals {
     return m;
   }
 
+  // The bout's kind, by id (null outside a bout): a carrier goal of a kind
+  // with a body of its own (sunpith.ts CARRIED_MODELS) is drawn as it.
+  setKind(kindId: string | null): void {
+    const url = carriedModelFor(kindId);
+    if (url === this.carriedUrl) return;
+    this.carriedUrl = url;
+    this.carried = null;
+    for (const m of this.pool) this.dropBody(m);
+    if (!url) return;
+    void loadCarried(url).then((scene) => {
+      if (this.carriedUrl === url) this.carried = scene;
+    });
+  }
+
+  private dropBody(m: Mark): void {
+    if (!m.body) return;
+    this.group.remove(m.body);
+    m.body = null;
+  }
+
   // One frame: the bout's goals, the viewer's unit for the holder's color.
-  update(goals: readonly WireGoal[], selfId: number | null, nowMs: number): void {
+  // A held goal stands where its holder is drawn, when `holderAt` knows it
+  // (the snapshot's point trails the walk between two snapshots).
+  update(
+    goals: readonly WireGoal[],
+    selfId: number | null,
+    nowMs: number,
+    holderAt?: (id: number) => Vec3 | null,
+  ): void {
     const shown = goals.slice(0, MAX_GOALS);
     const pulse = 0.55 + 0.2 * Math.sin((nowMs / 1000) * 2.2 * Math.PI);
-    for (const [i, g] of shown.entries()) {
+    for (const [i, raw] of shown.entries()) {
       const m = this.take(i);
+      const drawn = raw.holder !== null ? (holderAt?.(raw.holder) ?? null) : null;
+      const g = drawn ? { ...raw, at: drawn } : raw;
       const look = goalLook(g, selfId);
       for (const mesh of [m.ring, m.outer, m.column]) {
         (mesh.material as THREE.MeshBasicMaterial).color.setHex(look.color);
@@ -134,18 +172,39 @@ export class PlanetGoals {
       column.multiply(new THREE.Matrix4().makeScale(1, look.column, 1));
       m.column.matrix.copy(column);
       (m.column.material as THREE.MeshBasicMaterial).opacity = 0.35;
-      m.column.visible = true;
+      // A carrier with a body of its own shows it in place of the column:
+      // over its carrier's head, or lying loose and bobbing.
+      const bodied = g.shape === 'carrier' && this.carried !== null;
+      m.column.visible = !bodied;
+      if (bodied) {
+        if (!m.body) {
+          m.body = this.carried!.clone();
+          m.body.matrixAutoUpdate = false;
+          this.group.add(m.body);
+        }
+        const pose = carriedPose(g.holder !== null, nowMs);
+        m.body.matrix
+          .copy(this.standing(g.at, pose.lift, CARRIED_SCALE))
+          .multiply(this.spin.makeRotationY(pose.spin));
+        m.body.visible = true;
+      } else if (m.body) {
+        m.body.visible = false;
+      }
     }
     for (let i = shown.length; i < this.pool.length; i++) {
       const m = this.pool[i]!;
       m.ring.visible = false;
       m.outer.visible = false;
       m.column.visible = false;
+      if (m.body) m.body.visible = false;
     }
   }
 
   dispose(): void {
     for (const m of this.pool) {
+      // A body shares the loaded model's geometry and materials (kept for
+      // the next bout): only taken off.
+      this.dropBody(m);
       this.group.remove(m.ring, m.outer, m.column);
       for (const mesh of [m.ring, m.outer, m.column]) {
         (mesh.material as THREE.Material).dispose();

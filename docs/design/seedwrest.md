@@ -43,14 +43,14 @@ another walks off with the Sunpith.
 The house brain with `SEEDWREST_BOTS` (`src/sim/content/bots/bout_skills.ts`) and the `wrest`
 errand (`src/sim/royale/bot/bout_calls.ts` `wrestCall`), asked after the fight block like every
 errand, so a bot with an enemy in reach fights it first. From 30 percent health: a Sunpith lying
-loose is walked onto; an enemy carrier in sight is struck, one out of sight is walked to; a bot
+loose in the light is walked onto (one lying out in the dark is left to go home); an enemy carrier in sight is struck, one out of sight is walked to; a bot
 carrying it holds still 6 m deep in the light, and walks back toward the light's heart from
 nearer its edge.
 
 ## Numbers (seeds 1 to 6, `scripts/thornfray_report.mjs --bout seedwrest --seeds 6 --standin`)
 
 36 bouts, every one ended by its clock at 1:40; first fall at 9 s (median); 18.9 takedowns a
-bout; the winner's count 49.5 s (median), every champion's 5.5 s; fighting 85.5 percent; a stand-in
+bout; the winner's count 49.3 s (median; 49.5 before bots left a Sunpith in the dark alone), every champion's 5.5 s; fighting 85.5 percent; a stand-in
 that gives no order places 6.2 and never wins. The gentle skill places better (3.7) than
 the strong (5.1): a carrier that does not go looking for the next fight keeps the Sunpith longer,
 which is the bout's own lesson.
@@ -62,13 +62,22 @@ takedown fixed both.
 
 ## Art
 
-No new art in the first slice: the engine's carrier mark (ring and column) shows it. The next
-slice gives the Sunpith a body of its own made in Blender (a glowing pith, held over the
-carrier's head and lying on the ground when loose), as the bout's set piece.
+The Sunpith has a body of its own, modelled from nothing in Blender by
+`scripts/build_sunpith.py` (`public/models/effects/sunpith.glb`, under 30 KB): a sun-gold core
+drawn unlit, held in five curled husk fronds of bark, three short shoots of light at its crown
+and a root knot under it. `src/render/sunpith.ts` names it as Seedwrest's carried body
+(`CARRIED_MODELS`, by bout kind); `src/render/planet_goals.ts` draws it in place of the carrier
+mark's column, at twice its authored size: lying loose it bobs a hand off the ground, carried
+it floats over the carrier's head where the carrier is drawn, turning slowly either way. The
+ring at its foot keeps the holder's color.
+
+While it is off the screen and not the viewer's own, a gold edge arrow points the way to it
+with its distance (`src/ui/bout_goal_arrow.ts`, ranked after a Seedfall and the own Burr's
+carrier).
 
 ## Slices
 
 1. (2026-12-03) The kind, its goal, its count, its errand, its tests and pinned bouts, released
    with News.
-2. The Sunpith's model (Blender, `scripts/build_sunpith.py`), drawn in place of the column for a
-   carrier goal of this kind; an edge marker toward it when it is off screen.
+2. (2026-12-04) The Sunpith's model (Blender, `scripts/build_sunpith.py`), drawn in place of the
+   column for a carrier goal of this kind; an edge arrow toward it when it is off the screen.

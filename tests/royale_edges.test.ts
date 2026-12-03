@@ -120,6 +120,7 @@ describe('the arrows', () => {
     expect(EDGE_PRIORITY).toEqual([
       'seedfall',
       'burr',
+      'goal',
       'rising',
       'wrath',
       'lodestar',
@@ -152,6 +153,21 @@ describe('the arrows', () => {
     );
     expect(arrows.map((a) => a.key)).toEqual(['sf', 'burr', 'ri']);
     expect(arrows[1]!.label).toBe('42 m \u00b7 0:38');
+  });
+
+  it("rank a bout's carried goal after the own Burr's carrier and before a Rising", () => {
+    const off = { x: -500, y: 200 };
+    const arrows = edgeArrows(
+      [
+        target({ ...off, key: 'ca', kind: 'cache', distance: 3 }),
+        target({ ...off, key: 'ri', kind: 'rising', distance: 10 }),
+        target({ ...off, key: 'goal', kind: 'goal', distance: 36 }),
+        target({ ...off, key: 'burr', kind: 'burr', distance: 42, secondsLeft: 20 }),
+      ],
+      VIEW,
+    );
+    expect(arrows.map((a) => a.key)).toEqual(['burr', 'goal', 'ri']);
+    expect(arrows[1]!.label).toBe('36 m');
   });
 
   it('take the nearest first within a kind', () => {
