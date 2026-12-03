@@ -62,13 +62,22 @@ takedown fixed both.
 
 ## Art
 
-No new art in the first slice: the engine's carrier mark (ring and column) shows it. The next
-slice gives the Sunpith a body of its own made in Blender (a glowing pith, held over the
-carrier's head and lying on the ground when loose), as the bout's set piece.
+The Sunpith has a body of its own, modelled from nothing in Blender by
+`scripts/build_sunpith.py` (`public/models/effects/sunpith.glb`, under 30 KB): a sun-gold core
+drawn unlit, held in five curled husk fronds of bark, three short shoots of light at its crown
+and a root knot under it. `src/render/sunpith.ts` names it as Seedwrest's carried body
+(`CARRIED_MODELS`, by bout kind); `src/render/planet_goals.ts` draws it in place of the carrier
+mark's column, at twice its authored size: lying loose it bobs a hand off the ground, carried
+it floats over the carrier's head where the carrier is drawn, turning slowly either way. The
+ring at its foot keeps the holder's color.
+
+While it is off the screen and not the viewer's own, a gold edge arrow points the way to it
+with its distance (`src/ui/bout_goal_arrow.ts`, ranked after a Seedfall and the own Burr's
+carrier).
 
 ## Slices
 
 1. (2026-12-03) The kind, its goal, its count, its errand, its tests and pinned bouts, released
    with News.
-2. The Sunpith's model (Blender, `scripts/build_sunpith.py`), drawn in place of the column for a
-   carrier goal of this kind; an edge marker toward it when it is off screen.
+2. (2026-12-04) The Sunpith's model (Blender, `scripts/build_sunpith.py`), drawn in place of the
+   column for a carrier goal of this kind; an edge arrow toward it when it is off the screen.

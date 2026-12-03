@@ -1,0 +1,66 @@
+// The carrier mark with a body of its own (render/planet_goals.ts over
+// render/sunpith.ts): Seedwrest's Sunpith stands in place of the column,
+// over its holder where the holder is drawn, and goes with its kind.
+
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import type { WireGoal } from '../src/net/goal_wire';
+
+vi.mock('../src/render/sunpith', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/render/sunpith')>();
+  const body = new THREE.Group();
+  body.name = 'sunpith';
+  return { ...real, loadCarried: () => Promise.resolve(body) };
+});
+
+const { PlanetGoals } = await import('../src/render/planet_goals');
+const { CARRIED_HELD_LIFT_M } = await import('../src/render/sunpith');
+
+// A flat ground: the mark stands at p lifted along +y.
+const standing = (p: { x: number; y: number; z: number }, lift: number, scale: number) =>
+  new THREE.Matrix4().compose(
+    new THREE.Vector3(p.x, p.y + lift, p.z),
+    new THREE.Quaternion(),
+    new THREE.Vector3(scale, scale, scale),
+  );
+
+const goal = (holder: number | null): WireGoal => ({
+  shape: 'carrier',
+  at: { x: 1, y: 0, z: 2 },
+  radius: 2.5,
+  holder,
+});
+const bodies = (g: InstanceType<typeof PlanetGoals>) =>
+  g.group.children.filter((c) => c.name === 'sunpith');
+const columns = (g: InstanceType<typeof PlanetGoals>) =>
+  g.group.children.filter((c) => (c as THREE.Mesh).geometry?.type === 'CylinderGeometry');
+
+describe('the carried body', () => {
+  it('replaces the column for a Seedwrest carrier and stands over the drawn holder', async () => {
+    const goals = new PlanetGoals(standing);
+    goals.setKind('seedwrest');
+    await Promise.resolve();
+    await Promise.resolve();
+    goals.update([goal(9)], 3, 0, (id) => (id === 9 ? { x: 5, y: 0, z: 6 } : null));
+    const [body] = bodies(goals);
+    expect(body?.visible).toBe(true);
+    expect(columns(goals)[0]?.visible).toBe(false);
+    const at = new THREE.Vector3().setFromMatrixPosition(body!.matrix);
+    expect(at.x).toBeCloseTo(5);
+    expect(at.z).toBeCloseTo(6);
+    expect(at.y).toBeCloseTo(CARRIED_HELD_LIFT_M, 0);
+  });
+
+  it('keeps the column for a kind without a body, and drops the body when the kind changes', async () => {
+    const goals = new PlanetGoals(standing);
+    goals.setKind('seedwrest');
+    await Promise.resolve();
+    await Promise.resolve();
+    goals.update([goal(null)], 3, 0);
+    expect(bodies(goals)).toHaveLength(1);
+    goals.setKind('starglean');
+    goals.update([goal(null)], 3, 0);
+    expect(bodies(goals)).toHaveLength(0);
+    expect(columns(goals)[0]?.visible).toBe(true);
+  });
+});

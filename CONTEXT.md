@@ -1468,5 +1468,7 @@ _Avoid_: capture the flag, keep away, ball carrier, the Burr (Respawn's own)
 **Sunpith**:
 Seedwrest's goal: one glowing pith lying at the heart of the Thornyard. A champion walking over
 it takes it up and carries it at its feet; when the carrier falls it lies where they fell, and
-left alone ten seconds it goes back to the heart. Every champion sees where it is.
+left alone ten seconds it goes back to the heart. Every champion sees where it is: a sun-gold
+pith in husk fronds, floating over its carrier's head, and a gold arrow at the screen's edge
+while it is off the screen.
 _Avoid_: the flag, the ball, the seed (a Seedfall's), the Burr, the orb

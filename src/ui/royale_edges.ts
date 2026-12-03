@@ -10,13 +10,23 @@
 import { SEEDFALL_EVERY_S } from '../sim/content/royale_events';
 
 // What an arrow points at, in priority order: a Seedfall before the own
-// Burr's carrier (the viewer's alone, and counting down) before a Rising
+// Burr's carrier (the viewer's alone, and counting down) before a bout's
+// carried goal (ui/bout_goal_arrow.ts) before a Rising
 // before the Wrath before the Lodestar before an Ablaze run, and the way to
 // a first cache (ui/royale_cache_arrow.ts) after them all.
-export type EdgeKind = 'seedfall' | 'burr' | 'rising' | 'wrath' | 'lodestar' | 'ablaze' | 'cache';
+export type EdgeKind =
+  | 'seedfall'
+  | 'burr'
+  | 'goal'
+  | 'rising'
+  | 'wrath'
+  | 'lodestar'
+  | 'ablaze'
+  | 'cache';
 export const EDGE_PRIORITY: readonly EdgeKind[] = [
   'seedfall',
   'burr',
+  'goal',
   'rising',
   'wrath',
   'lodestar',

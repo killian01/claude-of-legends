@@ -1010,6 +1010,11 @@ export class Renderer {
     this.watchId = id;
   }
 
+  // A Thornfray bout's kind, by id: how its goals are drawn on the planet.
+  setBoutKind(kindId: string | null): void {
+    this.planet?.setBoutKind(kindId);
+  }
+
   // The team whose fog of war this client renders.
   setViewerTeam(team: number): void {
     this.viewerTeam = team;

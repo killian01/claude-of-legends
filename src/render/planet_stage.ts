@@ -650,7 +650,17 @@ export class PlanetStage {
     this.marks.graftAura.update(royale?.st === 'play' ? this.heartwoods(drawnAt) : [], now);
     // A Thornfray bout's goals, on the planet and the globe alike.
     const goals = boutLineOf(royale)?.goals ?? [];
-    this.marks.goals.update(goals, this.picker, now);
+    this.marks.goals.update(
+      goals,
+      this.picker,
+      now,
+      drawnAt
+        ? (id) => {
+            const p = drawnAt(id);
+            return p ? this.window.toSphere(p.x, p.z) : null;
+          }
+        : undefined,
+    );
     // An own Grace just begun (an Arrival, a Respawn return): the champion
     // has come down, and lands with the drop's dust and thud.
     const graceUntil =
@@ -833,6 +843,12 @@ export class PlanetStage {
   // Per tick: who is in a pad's flight (fast, on its great circle).
   // `gapS`: the match time since the state before (one tick, or a few on a
   // paced connection).
+  // The bout's kind, by id (null outside a bout): its carrier goal's look
+  // (planet_goals.ts setKind).
+  setBoutKind(kindId: string | null): void {
+    this.marks.goals.setKind(kindId);
+  }
+
   onTick(gapS = DT): void {
     const pads = this.ground.layout.pads;
     for (const u of this.base.units.values()) {

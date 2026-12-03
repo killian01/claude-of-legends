@@ -129,7 +129,11 @@ this way.
 Only when the bout stands something on the planet: `src/sim/royale/bouts/goal_<id>.ts`, a
 `BoutGoal` stepping primitives of the closed set (`'circle'`, `'carrier'`, `'target'`) on the
 bout's stream, referenced from the kind's `goals`. The observation, the wire and the renderers
-already carry every primitive; the kind touches none of them. Lastwick stands none.
+already carry every primitive; the kind touches none of them. Lastwick stands none. A carrier
+kind may give the carried thing a body of its own: a GLB built by a script under `scripts/`
+(`scripts/build_sunpith.py`), named by kind id in `CARRIED_MODELS` (`src/render/sunpith.ts`),
+credited, and drawn in place of the carrier mark's column. Every carrier goal not the viewer's
+own gets the edge arrow (`src/ui/bout_goal_arrow.ts`) whether it has a body or not.
 
 ### 5. The bots
 

@@ -35,6 +35,18 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-04',
+    title: 'The Sunpith takes shape',
+    body: [
+      'In a Seedwrest bout the Sunpith is no longer a column of light: it is a pith of its ' +
+        'own, a sun-gold core held in curled husk fronds, lying at the heart of the Thornyard ' +
+        "and floating over its carrier's head once someone takes it up.",
+      'When it is off your screen, a gold arrow at the edge points the way to it, with how ' +
+        'far it is, whether it lies loose or another champion carries it.',
+    ],
+    link: { label: 'Play a Thornfray', to: 'play' },
+  },
+  {
     day: '2026-12-03',
     title: 'The Star Orchard opens sooner on a slow connection',
     body: [
