@@ -261,6 +261,18 @@ describe('the wrest errand', () => {
     expect(out.action).toMatchObject({ kind: 'move', x: heart.x, y: heart.y, z: heart.z });
   });
 
+  it('lets a Sunpith lying out in the dark go home alone', () => {
+    const dark = along(heart, heading(heart, 1) as Vec3, 46, R0);
+    const out: ObsGoal = { shape: 'carrier', ...dark, radius: SUNPITH_REACH_M, holder: null };
+    expect(wrestCall(sense(far, out), SEEDWREST.bots)).toBeNull();
+    const lit = along(heart, heading(heart, 1) as Vec3, 30, R0);
+    const near: ObsGoal = { shape: 'carrier', ...lit, radius: SUNPITH_REACH_M, holder: null };
+    expect(wrestCall(sense(far, near), SEEDWREST.bots)!.why).toBe('wrest-take');
+    // With the light out there is no lit ground to prefer.
+    const unlit = { ...sense(far, out), now: { center: heart, radius: 0 } } as unknown as Sense;
+    expect(wrestCall(unlit, SEEDWREST.bots)!.why).toBe('wrest-take');
+  });
+
   it('strikes an enemy carrier in sight, and walks to one out of sight', () => {
     const held: ObsGoal = { ...loose, holder: 9 };
     const enemy = { id: 9, x: heart.x, y: heart.y, z: heart.z } as ObsUnit;

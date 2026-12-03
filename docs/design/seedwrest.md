@@ -43,14 +43,14 @@ another walks off with the Sunpith.
 The house brain with `SEEDWREST_BOTS` (`src/sim/content/bots/bout_skills.ts`) and the `wrest`
 errand (`src/sim/royale/bot/bout_calls.ts` `wrestCall`), asked after the fight block like every
 errand, so a bot with an enemy in reach fights it first. From 30 percent health: a Sunpith lying
-loose is walked onto; an enemy carrier in sight is struck, one out of sight is walked to; a bot
+loose in the light is walked onto (one lying out in the dark is left to go home); an enemy carrier in sight is struck, one out of sight is walked to; a bot
 carrying it holds still 6 m deep in the light, and walks back toward the light's heart from
 nearer its edge.
 
 ## Numbers (seeds 1 to 6, `scripts/thornfray_report.mjs --bout seedwrest --seeds 6 --standin`)
 
 36 bouts, every one ended by its clock at 1:40; first fall at 9 s (median); 18.9 takedowns a
-bout; the winner's count 49.5 s (median), every champion's 5.5 s; fighting 85.5 percent; a stand-in
+bout; the winner's count 49.3 s (median; 49.5 before bots left a Sunpith in the dark alone), every champion's 5.5 s; fighting 85.5 percent; a stand-in
 that gives no order places 6.2 and never wins. The gentle skill places better (3.7) than
 the strong (5.1): a carrier that does not go looking for the next fight keeps the Sunpith longer,
 which is the bout's own lesson.
