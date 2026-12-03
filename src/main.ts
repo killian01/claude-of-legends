@@ -30,6 +30,7 @@ import {
   takePendingJoin,
 } from './game/lobby_memory';
 import { makeWarmup, readLineHints } from './game/map_warmup';
+import { CHAMPION_GRACE_MS, withinGrace } from './game/model_grace';
 import { warmModelFiles } from './game/model_warmup';
 import { appNav, installNav, sectionFromHash } from './game/nav';
 import { loadPlanetRecords, planetWalk } from './game/planet_records';
@@ -213,8 +214,9 @@ function errorText(err: unknown): string {
 // had, after the notice that says why. The records are cached for the
 // page, the model is downloaded once and the champions are usually in by
 // the end of select, so the card is brief on every match but the first.
-// A match is shown only once everything is loaded: nobody plays a
-// procedural figure while a model downloads. forgedIds: the forged
+// A match is shown once the map is in and the models have landed, or had
+// a short grace to: only a line too slow for them shows the procedural
+// figure, and only until each model lands. forgedIds: the forged
 // champions this match brought, waited on beside the roster's.
 async function loadOrchard(forgedIds: readonly string[] = []): Promise<LoadedOrchard | null> {
   const { root, card } = screen(container);
@@ -239,10 +241,20 @@ async function loadOrchard(forgedIds: readonly string[] = []): Promise<LoadedOrc
           : `Loading the terrain: ${Math.round(fraction * 100)}%`;
       showDone(fraction * 0.75);
     });
-    await whenChampionModelsReady(forgedIds, (loaded, total) => {
-      line.textContent = `Loading the champions: ${loaded} / ${total}`;
-      showDone(0.75 + 0.25 * (total > 0 ? loaded / total : 1));
-    });
+    // The champions get a short grace once the map is in (game/
+    // model_grace.ts): any still coming then stand in as the figure and
+    // take their model when it lands, so a slow line opens its match.
+    await withinGrace(
+      whenChampionModelsReady(forgedIds, (loaded, total) => {
+        line.textContent = `Loading the champions: ${loaded} / ${total}`;
+        showDone(0.75 + 0.25 * (total > 0 ? loaded / total : 1));
+      }),
+      CHAMPION_GRACE_MS,
+      {
+        set: (fn, ms) => window.setTimeout(fn, ms),
+        clear: (h) => window.clearTimeout(h as number),
+      },
+    );
     showDone(1);
     return { orchard, terrain };
   } catch (err) {

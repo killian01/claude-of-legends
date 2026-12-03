@@ -36,6 +36,18 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-03',
+    title: 'The Star Orchard opens sooner on a slow connection',
+    body: [
+      'On a slow connection, a 5v5 could sit on its loading card for minutes. The map and ' +
+        'every champion model downloaded at the same time, so the map came in last, and the ' +
+        'match then waited for the very last model.',
+      'The map now comes first, and the champions start once it is in. The match waits for ' +
+        'them a few seconds at most: a champion whose model is still coming shows as a simple ' +
+        'figure and takes its model the moment it lands.',
+    ],
+  },
+  {
+    day: '2026-12-03',
     title: 'Towers and trees stand in the fog of war',
     body: [
       'On the Star Orchard, the fog of war darkened the ground, but the tops of tall things ' +

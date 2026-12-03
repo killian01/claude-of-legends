@@ -1,7 +1,8 @@
 // What a match waits for before it is shown: every champion model the match
-// can put on the field, and the authored spell effects. A match starts when
-// everything is loaded, so nobody ever plays, or plays against, the
-// procedural figure that stands in for a model while it downloads. The
+// can put on the field, and the authored spell effects. The Star Orchard's
+// card waits on them for a short grace at most (game/model_grace.ts), so
+// only a slow line ever shows the procedural figure that stands in for a
+// model while it downloads. The
 // renderer still fails soft on a model that never loads (the figure stays,
 // the match plays), so this resolves on every answer, loaded or not: it
 // only ever waits, never blocks.

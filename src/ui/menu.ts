@@ -7,6 +7,7 @@
 
 import { requestGameFullscreen } from '../game/fullscreen';
 import { inviteUrl } from '../game/invite';
+import { modelsAfterMap } from '../game/model_grace';
 import { appNav } from '../game/nav';
 import {
   PRACTICE_BOTS,
@@ -17,6 +18,7 @@ import {
   practiceLaneNote,
 } from '../game/practice_bots';
 import { getSettings } from '../game/settings';
+import { prefetchStarOrchard } from '../game/star_orchard';
 import { applyUiScale, effectiveUiScale } from '../game/ui_scale';
 import type { SelectClaim, SelectPlayer } from '../net/protocol';
 import { preloadChampionAssets } from '../render/champions';
@@ -817,10 +819,11 @@ export interface SelectOptions {
 export function showSelect(container: HTMLElement, opts: SelectOptions): SelectController {
   const { roster, self, team, deadline, onLock, forged, community, bots, collection, onBack } =
     opts;
-  // The champion models start downloading while the player picks: the
-  // match waits for them before it is shown, and a pick takes long enough
-  // for most of them to land in the meantime.
-  preloadChampionAssets();
+  // The champion models start downloading while the player picks, once
+  // the Star Orchard's model is in (game/model_grace.ts): the match cannot
+  // open without the map, and on a slow line the models beside it made it
+  // come in last. Usually the map is in long before, and they start at once.
+  void modelsAfterMap(prefetchStarOrchard, () => preloadChampionAssets());
   const { root, card } = screen(container);
   card.classList.add('select');
   card.append(el('h1', 'menu-title', 'Champion select'));
