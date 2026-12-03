@@ -109,6 +109,8 @@ export interface BoutSeatView {
   hp: number;
   maxHp: number;
   dead: boolean;
+  // Untargetable (a returning champion's grace): nothing can strike it.
+  untargetable: boolean;
 }
 
 // The bout as its scorer and goals see it (src/sim/royale/bouts/goals.ts

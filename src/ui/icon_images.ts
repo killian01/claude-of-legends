@@ -103,6 +103,7 @@ export const ITEM_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'skyshear',
   'worldheart',
   'runeblade',
+  'sapdraught',
 ]);
 
 export function abilityImageUrl(championId: string | null | undefined, key: string): string | null {

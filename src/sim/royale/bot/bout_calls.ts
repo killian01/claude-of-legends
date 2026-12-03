@@ -24,6 +24,7 @@ import {
   HUNT_LIT_MARGIN_S,
   HUNT_STALE_S,
   MAUL_WAIT_M,
+  WREST_KEEP_DEPTH_M,
 } from '../../content/bots/bout_skills';
 import type { BoutBots } from '../../content/bouts/types';
 import { dist, type Vec3 } from '../../geo';
@@ -296,12 +297,40 @@ export function maulCall(sense: Sense, bots: BoutBots): BoutErrand | null {
   return { why: 'maul-walk', action: moveTo(sense, at) };
 }
 
+// Seedwrest's errand, the wrest: from the kind's health floor, to the
+// Sunpith (its 'carrier' goal, goal_seedwrest.ts) within the kind's reach.
+// Lying loose, the bot walks onto it. Carried by an enemy in sight, the
+// bot strikes the carrier; out of sight, it walks to where the carrier
+// stands (every champion sees the Sunpith, as a person does). Carried by the
+// bot itself, it holds still WREST_KEEP_DEPTH_M deep in the light, else
+// walks toward the light's heart. Asked after the fight block, so a
+// carrier with an enemy in reach has already fought it when its odds say
+// so, and a bot that passed on that fight was given room first.
+export function wrestCall(sense: Sense, bots: BoutBots): BoutErrand | null {
+  if (sense.s.hpFrac < bots.floor) return null;
+  const pith = (sense.r.bout?.goals ?? []).find((g) => g.shape === 'carrier');
+  if (!pith) return null;
+  const at = p3(pith);
+  if (pith.holder === sense.s.id) {
+    if (insideCap(sense.now, sense.me) && depthInside(sense.now, sense.me) >= WREST_KEEP_DEPTH_M) {
+      return { why: 'wrest-keep', action: holdStill(sense) };
+    }
+    return { why: 'wrest-home', action: moveTo(sense, sense.now.center) };
+  }
+  if (dist(sense.me, at) > bots.reach) return null;
+  if (pith.holder === null) return { why: 'wrest-take', action: moveTo(sense, at) };
+  const carrier = sense.enemies.find((e) => e.id === pith.holder);
+  if (carrier) return { why: 'wrest-strike', action: { kind: 'attack', targetId: carrier.id } };
+  return { why: 'wrest-chase', action: moveTo(sense, at) };
+}
+
 // Every errand a kind may name, by its id.
 export const BOUT_CALLS: Readonly<Record<string, BoutCall>> = {
   glean: gleanCall,
   hunt: huntCall,
   tend: tendCall,
   maul: maulCall,
+  wrest: wrestCall,
 };
 
 // The errand the bout's kind names, asked for this slot; null on the

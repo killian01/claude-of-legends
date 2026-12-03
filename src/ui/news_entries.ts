@@ -35,6 +35,22 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-03',
+    title: 'Seedwrest, a new Thornfray bout',
+    body: [
+      'A fifth kind of bout joins the Thornfray. In Seedwrest there is one thing to hold: the ' +
+        'Sunpith, a glowing pith lying at the heart of the Thornyard. Walk over it to take it ' +
+        'up. Every second you carry it counts, and the most seconds carried when the clock ' +
+        'runs out at 1:40 wins the bout.',
+      'Everyone can see who has it. When its carrier falls, the Sunpith drops right there for ' +
+        'anyone to grab, and the champion who took the carrier down counts five seconds on ' +
+        'the spot. Left alone for ten seconds, it goes back to the heart. A fall keeps you ' +
+        'out five seconds, then the walk back.',
+      'The house bots go after it too, and after whoever carries it.',
+    ],
+    link: { label: 'Play a Thornfray', to: 'play' },
+  },
+  {
     day: '2026-12-02',
     title: 'Smooth movement on a slow connection',
     body: [

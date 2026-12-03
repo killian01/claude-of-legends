@@ -1458,3 +1458,15 @@ The Thornfray bout fought in the Cliffs around a Voidmaul risen early: a fall co
 and the most struck on the Voidmaul when its clock runs out wins. Each blow on it counts its damage, rounded,
 the blow that fells it 400 more, and a takedown takes a fifth of the fallen's struck.
 _Avoid_: boss race, raid, damage meter, maul (the creature's own name is the Voidmaul)
+
+**Seedwrest**:
+The Thornfray bout where a fall costs five seconds and the most seconds carrying the Sunpith
+when its clock runs out wins. Only its carrier counts, so the way to count is to take it from
+whoever holds it and live.
+_Avoid_: capture the flag, keep away, ball carrier, the Burr (Respawn's own)
+
+**Sunpith**:
+Seedwrest's goal: one glowing pith lying at the heart of the Thornyard. A champion walking over
+it takes it up and carries it at its feet; when the carrier falls it lies where they fell, and
+left alone ten seconds it goes back to the heart. Every champion sees where it is.
+_Avoid_: the flag, the ball, the seed (a Seedfall's), the Burr, the orb
