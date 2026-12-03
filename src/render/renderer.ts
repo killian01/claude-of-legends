@@ -1959,8 +1959,9 @@ export class Renderer {
     const forgedBar = forgedBarY(u.championId);
     const barY = def?.barY ?? forgedBar ?? 3.0;
     // The match waited for the models before it was shown (readiness.ts),
-    // so the rig is normally on hand and mounts in one go: the procedural
-    // figure is never seen, not even for the frame an upgrade would take.
+    // so the rig is normally on hand and mounts in one go; on a line too
+    // slow for the grace (game/model_grace.ts) the figure stands in below
+    // until the model lands.
     const poolKey = `${u.championId}|${u.skin}|${color}`;
     const pooled = this.planet ? this.visualPool.get(poolKey)?.pop() : undefined;
     const ready = pooled ?? createChampionVisualNow(u.championId, color, u.skin);
