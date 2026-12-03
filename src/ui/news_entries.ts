@@ -36,6 +36,18 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-03',
+    title: 'Towers and trees stand in the fog of war',
+    body: [
+      'On the Star Orchard, the fog of war darkened the ground, but the tops of tall things ' +
+        'rose out of it: an enemy tower, the crowns of the forest and the spires stood fully ' +
+        'lit in the dark, as if someone could see them.',
+      'The fog now reaches all the way up. What your team cannot see is dark from its foot ' +
+        'to its top, so the edge of your sight reads the same on the ground and on everything ' +
+        'standing on it.',
+    ],
+  },
+  {
+    day: '2026-12-03',
     title: 'Seedwrest, a new Thornfray bout',
     body: [
       'A fifth kind of bout joins the Thornfray. In Seedwrest there is one thing to hold: the ' +

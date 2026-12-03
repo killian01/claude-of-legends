@@ -71,6 +71,7 @@ import {
   VoidmaulVisual,
 } from './creatures/voidmaul_visual';
 import { FloatingText, makeTextSprite } from './floating_text';
+import { type FogDimUniforms, fogDimTree, fogDimUniforms } from './fog_dim';
 import { type FogSheetUniforms, fogSheetGeometry, fogSheetMaterial } from './fog_sheet';
 import { FrameMemo } from './frame_memo';
 import { LOW_HEALTH_STYLE, lowHealthOpacity } from './low_health';
@@ -445,6 +446,9 @@ export class Renderer {
   private readonly fogTexture: THREE.CanvasTexture;
   private readonly fogMesh: THREE.Mesh;
   private readonly fogUniforms: FogSheetUniforms;
+  // The map's scenery darkened by the fog where it rises past the sheet
+  // (fog_dim.ts); null on the planet, which has no sheet.
+  private readonly fogDim: FogDimUniforms | null;
   // Bodies fading out after their removal. A rigged creature first plays
   // its fall for holdMs, its mixer stepped by `step`, then fades.
   private readonly dying: {
@@ -787,6 +791,11 @@ export class Renderer {
     // On the planet the ground darkens by the fog canvas itself
     // (planet_dusk.ts): no sheet over it.
     if (!this.planet) this.scene.add(this.fogMesh);
+    // And what rises past the sheet (a crown, a tower, a spike) takes the
+    // fog in its own material (fog_dim.ts), instead of standing lit in it.
+    this.fogDim = this.planet
+      ? null
+      : fogDimUniforms(this.fogTexture, this.world.map.size, this.terrain.heightAt);
 
     this.fct = new FloatingText(this.scene, this.terrain.heightAt);
     this.selfRing = new THREE.Mesh(
@@ -1821,6 +1830,7 @@ export class Renderer {
   // painted structures come parsed from the export.
   private buildMap(): void {
     this.scene.add(this.terrain.root);
+    if (this.fogDim) fogDimTree(this.terrain.root, this.fogDim);
     if (this.planet) this.scene.add(this.planet.sky.group);
   }
 
@@ -1841,7 +1851,10 @@ export class Renderer {
 
   private buildUnitMesh(u: Readonly<Unit>): { holder: THREE.Group; barY: number } {
     const authored = this.terrain.structure(u);
-    if (authored) return authored;
+    if (authored) {
+      if (this.fogDim) fogDimTree(authored.holder, this.fogDim);
+      return authored;
+    }
     const kind = u.kind;
     const color = TEAM_COLORS[this.look(u.team)] ?? 0xffffff;
     const holder = new THREE.Group();
@@ -4009,6 +4022,7 @@ export class Renderer {
     // (mirrored) frame.
     this.fogMesh.updateWorldMatrix(true, false);
     this.fogMesh.worldToLocal(this.fogUniforms.cameraLocal.value.copy(this.camera.position));
+    this.fogDim?.colFogFromWorld.value.copy(this.fogMesh.matrixWorld).invert();
     this.gl.render(this.scene, this.camera);
     this.programs.keep(this.gl.info.programs ?? []);
     this.shown();
@@ -4163,6 +4177,7 @@ export class Renderer {
     this.creatureVisuals.clear();
     this.championVisuals.clear();
     this.fogTexture.dispose();
+    this.fogDim?.colFogGround.value.dispose();
     this.fogMesh.geometry.dispose();
     (this.fogMesh.material as THREE.Material).dispose();
     this.vignette.remove();
