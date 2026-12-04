@@ -189,3 +189,19 @@ export function fogDimTree(root: THREE.Object3D, uniforms: FogDimUniforms): void
     }
   });
 }
+
+// A body drawn while it stands in the fog (the Warden, a ring's creature,
+// a tower built in the engine; sim/revealed.ts): the solid hide darkens
+// with the ground under it, so the sheet no longer cuts it in two, a dark
+// lower half under a fully lit top. What gives light keeps it: a beacon,
+// a flame, a glow (a see-through material) still marks where the body
+// stands from across the map.
+export function fogDimBody(root: THREE.Object3D, uniforms: FogDimUniforms): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (m && !m.transparent) fogDimMaterial(m, uniforms);
+    }
+  });
+}

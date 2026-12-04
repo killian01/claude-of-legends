@@ -10,6 +10,7 @@
 // their Lambert materials while every live body wore toon ones.
 
 import * as THREE from 'three';
+import { revealedInFog } from '../sim/revealed';
 import type { Unit, UnitKind } from '../sim/unit';
 import { toonifyMaterials } from './toon';
 
@@ -26,6 +27,10 @@ export interface BodyDress {
   toon: boolean;
   // The silhouette twins, seen through what hides the body.
   ghosts: boolean;
+  // Its solid hide darkened by the fog where it rises past the fog's
+  // sheet (fog_dim.ts fogDimBody): a body drawn while it stands in the
+  // fog, on a map with a sheet.
+  fog: boolean;
 }
 
 // Where a body is dressed: whether the terrain authored it (a structure
@@ -34,24 +39,32 @@ export interface BodyDress {
 export interface BodyPlace {
   authored: boolean;
   planet: boolean;
+  // Whether the map drapes the fog's sheet (the Star Orchard does, the
+  // planet does not).
+  sheet?: boolean;
 }
 
 export function bodyDress(kind: UnitKind, place: BodyPlace): BodyDress {
   return {
     toon: !place.authored,
     ghosts: place.planet && !place.authored && kind === 'champion',
+    fog: place.sheet === true && revealedInFog(kind),
   };
 }
 
 // Dresses `body` the way `dress` says. `ghost` attaches the silhouette
-// twins: the renderer's, which holds their one material per body.
+// twins: the renderer's, which holds their one material per body; `fog`
+// darkens it by the fog (the renderer's, which holds the fog's uniforms),
+// after the toon turn, on the materials the body draws with.
 export function dressBody(
   body: THREE.Object3D,
   dress: BodyDress,
   ghost: (body: THREE.Object3D) => void,
+  fog: (body: THREE.Object3D) => void = () => undefined,
 ): void {
   if (dress.toon) toonifyMaterials(body);
   if (dress.ghosts) ghost(body);
+  if (dress.fog) fog(body);
 }
 
 const SIDES: Readonly<Record<number, string>> = {

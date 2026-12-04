@@ -59,6 +59,7 @@ import { stepProjectiles } from './projectiles';
 import { startRecall, stepRecalls } from './recall';
 import { createRemoteSeat, type RemoteSeat, runRemoteDecisions } from './remote_policy';
 import { respawnDelay } from './respawn';
+import { revealedInFog } from './revealed';
 import {
   ASSIST_GOLD_FRAC,
   assistersOf,
@@ -740,18 +741,8 @@ export class Sim {
     if (!u.neutral && u.team === team) return true;
     if (u.dead) return false;
     // Structures are always revealed, like the genre; so are the Warden
-    // and a ring's creature (both teams watch them rise and fall, that IS
-    // the drama). The creatures sat in the fog like camps for a while (the
-    // forest round, ADR 0023); the Pyrefang's rise was then a show nobody
-    // could see, so they stand revealed again. Camps stay in the fog.
-    if (
-      u.kind === 'tower' ||
-      u.kind === 'sanctum' ||
-      u.kind === 'warden' ||
-      u.kind === 'creature'
-    ) {
-      return true;
-    }
+    // and a ring's creature (revealed.ts). Camps stay in the fog.
+    if (revealedInFog(u.kind)) return true;
     return this.visibility[team]?.has(unitId) ?? false;
   }
 
