@@ -691,7 +691,7 @@ export class RoyaleHudMoments {
     const burr = standing ? burrTarget(r, this.host.world.time) : null;
     const own = world.units.get(selfId);
     const cache = standing && own ? cacheTarget(r, own.pos, this.openedCache !== null) : null;
-    const goal = standing ? goalTarget(r, selfId) : null;
+    const goal = standing ? goalTarget(r, selfId, own?.pos ?? null) : null;
     const pointed = [
       ...hunted,
       ...(burr ? [burr] : []),

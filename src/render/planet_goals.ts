@@ -141,8 +141,9 @@ export class PlanetGoals {
   }
 
   // One frame: the bout's goals, the viewer's unit for the holder's color.
-  // A held goal stands where its holder is drawn, when `holderAt` knows it
-  // (the snapshot's point trails the walk between two snapshots).
+  // A carried goal stands where its holder is drawn, when `holderAt` knows it
+  // (the snapshot's point trails the walk between two snapshots); a circle
+  // stands where it is, whoever holds it.
   update(
     goals: readonly WireGoal[],
     selfId: number | null,
@@ -153,7 +154,8 @@ export class PlanetGoals {
     const pulse = 0.55 + 0.2 * Math.sin((nowMs / 1000) * 2.2 * Math.PI);
     for (const [i, raw] of shown.entries()) {
       const m = this.take(i);
-      const drawn = raw.holder !== null ? (holderAt?.(raw.holder) ?? null) : null;
+      const drawn =
+        raw.shape === 'carrier' && raw.holder !== null ? (holderAt?.(raw.holder) ?? null) : null;
       const g = drawn ? { ...raw, at: drawn } : raw;
       const look = goalLook(g, selfId);
       for (const mesh of [m.ring, m.outer, m.column]) {

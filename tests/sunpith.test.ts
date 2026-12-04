@@ -97,7 +97,33 @@ describe('the arrow to the carried goal', () => {
     expect(goalTarget(null, 7)).toBeNull();
   });
 
-  it('keeps away from the other goal shapes', () => {
-    expect(goalTarget(view([['circle', AT.x, AT.y, AT.z, 9, null]]), 7)).toBeNull();
+  it('keeps away from a target', () => {
+    expect(goalTarget(view([['target', AT.x, AT.y, AT.z, 9, null]]), 7)).toBeNull();
+  });
+});
+
+describe('the arrow to a circle goal', () => {
+  const near = { x: 1, y: 79, z: 1 };
+  const far = { x: 30, y: 70, z: 30 };
+  const circle = (p: { x: number; y: number; z: number }, holder: number | null) => [
+    'circle',
+    p.x,
+    p.y,
+    p.z,
+    4.5,
+    holder,
+  ];
+
+  it('points at the nearest circle the viewer does not hold', () => {
+    const goals = [circle(far, null), circle(near, 12)];
+    expect(goalTarget(view(goals), 7, { x: 0, y: 80, z: 0 })?.at).toEqual(near);
+    expect(
+      goalTarget(view([circle(near, 7), circle(far, 12)]), 7, { x: 0, y: 80, z: 0 })?.at,
+    ).toEqual(far);
+  });
+
+  it('stays away when the viewer holds every circle, and puts a carried goal first', () => {
+    expect(goalTarget(view([circle(near, 7), circle(far, 7)]), 7, near)).toBeNull();
+    expect(goalTarget(view([circle(near, null), carrier(12)]), 7, near)?.at).toEqual(AT);
   });
 });

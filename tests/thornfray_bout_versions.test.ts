@@ -230,6 +230,42 @@ const PINNED: readonly Pinned[] = [
     pendingPrize: [{ seat: 3, cards: ['stoneblood', 'last_rush', 'thornhide'] }],
     prizeGrafts: [{ seat: 0, graft: 'stoneblood' }],
   },
+  {
+    kind: 'cairnhold',
+    version: 1,
+    engine: 1,
+    index: 0,
+    region: 'ruins',
+    checksum: 978128228,
+    ticks: 2201,
+    counts: [
+      18.00000000000012, 14.800000000000075, 19.25000000000014, 55.74999999999897,
+      16.300000000000097, 30.050000000000292, 48.99999999999935, 77.24999999999775,
+    ],
+    ranking: [7, 3, 6, 5, 2, 0, 4, 1],
+    paid: [0, 0, 1, 4, 0, 2, 3, 5],
+    offered: [],
+    pendingPrize: [],
+    prizeGrafts: [],
+  },
+  {
+    kind: 'cairnhold',
+    version: 1,
+    engine: 1,
+    index: BOUTS - 1,
+    region: 'cliffs',
+    checksum: 3425324536,
+    ticks: 2201,
+    counts: [
+      18.400000000000126, 70.74999999999812, 8.599999999999987, 0, 75.19999999999787,
+      51.49999999999921, 26.950000000000248, 33.00000000000026,
+    ],
+    ranking: [4, 1, 5, 7, 6, 0, 2, 3],
+    paid: [0, 8, 0, 0, 10, 6, 2, 4],
+    offered: ['bloodsap', 'hunters_eye', 'stoneblood'],
+    pendingPrize: [{ seat: 3, cards: ['stoneblood', 'last_rush', 'thornhide'] }],
+    prizeGrafts: [{ seat: 0, graft: 'stoneblood' }],
+  },
 ];
 
 // The engine's shared data, as captured under BOUT_ENGINE_VERSION.

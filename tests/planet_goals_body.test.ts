@@ -63,4 +63,15 @@ describe('the carried body', () => {
     expect(bodies(goals)).toHaveLength(0);
     expect(columns(goals)[0]?.visible).toBe(true);
   });
+
+  it('stands a held circle where it is, never on its holder (a Cairnhold cairn kept from afar)', () => {
+    const goals = new PlanetGoals(standing);
+    goals.setKind('cairnhold');
+    const cairn: WireGoal = { shape: 'circle', at: { x: 1, y: 0, z: 2 }, radius: 4.5, holder: 9 };
+    goals.update([cairn], 3, 0, (id) => (id === 9 ? { x: 30, y: 0, z: 40 } : null));
+    const column = columns(goals)[0]!;
+    const at = new THREE.Vector3().setFromMatrixPosition(column.matrix);
+    expect(at.x).toBeCloseTo(1);
+    expect(at.z).toBeCloseTo(2);
+  });
 });

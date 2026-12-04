@@ -7,6 +7,7 @@
 // tests/thornfray_bout_versions.test.ts) and BOUT_ENGINE_VERSION.
 
 import { fingerprintOf } from '../fingerprint';
+import { CAIRNHOLD } from './cairnhold';
 import { EMBERSTRAY } from './emberstray';
 import { LASTWICK } from './lastwick';
 import { MAULDRUM } from './mauldrum';
@@ -20,6 +21,7 @@ export const BOUT_KINDS: readonly BoutKind[] = [
   EMBERSTRAY,
   MAULDRUM,
   SEEDWREST,
+  CAIRNHOLD,
 ];
 
 // The released pool, in registry order.

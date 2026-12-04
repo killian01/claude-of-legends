@@ -1472,3 +1472,16 @@ left alone ten seconds it goes back to the heart. Every champion sees where it i
 pith in husk fronds, floating over its carrier's head, and a gold arrow at the screen's edge
 while it is off the screen.
 _Avoid_: the flag, the ball, the seed (a Seedfall's), the Burr, the orb
+
+**Cairnhold**:
+The Thornfray bout where a fall costs five seconds and the most seconds held over three Cairns
+when its clock runs out wins. A Cairn stays its holder's until another champion claims it, so
+each one held counts for its holder at once, wherever the holder stands.
+_Avoid_: capture points, domination, territory, control points, the Glow (Emberstray's)
+
+**Cairn**:
+One of Cairnhold's three goals: a ring of stones nine meters across standing twenty-one meters from
+the heart of the Thornyard, the three a third of a turn apart. A champion standing in it alone
+for two seconds claims it, and every second it is held counts for its holder; a second champion
+in it stops the claim, and a champion still untargetable from its return cannot claim one.
+_Avoid_: the point, the flag, the base, the zone, the Glow

@@ -110,6 +110,24 @@ export const SEEDWREST_BOTS: BoutBots = {
   pace: null,
 };
 
+// Cairnhold: the claim errand (bout_calls.ts claimCall) from 30 percent
+// health, to a cairn anywhere in the Thornyard (80 m, its width). The rest
+// as every Respawn bout: half the Dusk margin, cornered under 8 m, no calm
+// and no pace.
+export const CAIRNHOLD_BOTS: BoutBots = {
+  errand: 'claim',
+  floor: 0.3,
+  reach: 80,
+  duskMargin: 0.5,
+  cornered: 8,
+  calm: 0,
+  pace: null,
+};
+
+// The claim errand: a bot this near a cairn's heart, as a share of its
+// radius, holds still there; farther, it walks to the heart.
+export const CLAIM_SETTLE_SHARE = 0.5;
+
 // The wrest errand's carrier holds still this deep inside the light, else
 // walks back toward the light's heart.
 export const WREST_KEEP_DEPTH_M = 6;
