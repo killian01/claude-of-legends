@@ -13,9 +13,11 @@ import { bodyDress, dressBody, programPicks, warmUnit } from '../src/render/body
 import { buildCampMesh } from '../src/render/camp_shapes';
 import { buildChampionMesh } from '../src/render/champion_shapes';
 import { buildCreatureMesh } from '../src/render/creature_shapes';
+import { fogDimBody, fogDimUniforms } from '../src/render/fog_dim';
 import { attachGhosts, ghostMaterial } from '../src/render/planet_ghost';
 import { WARM_BODIES } from '../src/render/warm_samples';
-import type { Unit } from '../src/sim/unit';
+import { REVEALED_KINDS } from '../src/sim/revealed';
+import type { Unit, UnitKind } from '../src/sim/unit';
 
 // A body built the way the renderer's unit builder builds one of these
 // kinds (its champion figure, a creature, a camp), then dressed.
@@ -118,7 +120,72 @@ describe('a warm-up sample and the live body it stands for', () => {
     // in the renderer turns a body toon on its own.
     const buildBody = between('  private buildBody(', '\n  }\n');
     expect(buildBody).toContain('bodyDress(u.kind');
-    expect(buildBody).toContain('dressBody(holder, dress');
+    expect(buildBody).toMatch(/dressBody\(\s*holder,\s*dress,/);
     expect(source).not.toContain('toonifyMaterials');
+    // The fog: buildBody says whether the map has its sheet and hands the
+    // dress its darkening, and a creature's rigged model, swapped in
+    // later, darkens like the figure it replaces.
+    expect(buildBody).toContain('sheet: this.fogDim !== null');
+    expect(buildBody).toContain('this.fogBody(body)');
+    expect(between('  private upgradeCreatureView(', '\n  }\n')).toContain(
+      'this.fogBody(visual.root)',
+    );
+  });
+});
+
+describe('a body standing in the fog', () => {
+  const ALL: readonly UnitKind[] = [
+    'champion',
+    'minion',
+    'tower',
+    'sanctum',
+    'warden',
+    'camp',
+    'creature',
+    'post',
+  ];
+
+  it('darkens every kind the sim shows inside the fog, on a map with a sheet only', () => {
+    // A body drawn in the fog rises past the sheet (the Warden, a ring's
+    // creature): every revealed kind takes the fog, the rest are only
+    // ever drawn where their viewer sees, under no fog at all.
+    expect(REVEALED_KINDS).toEqual(['tower', 'sanctum', 'warden', 'creature']);
+    for (const kind of ALL) {
+      const dress = bodyDress(kind, { authored: false, planet: false, sheet: true });
+      expect(dress.fog).toBe(REVEALED_KINDS.includes(kind));
+      expect(bodyDress(kind, { authored: false, planet: false }).fog).toBe(false);
+      expect(bodyDress(kind, { authored: false, planet: true, sheet: false }).fog).toBe(false);
+    }
+  });
+
+  it("darkens a creature's hide after its toon turn and keeps its beacon lit", () => {
+    const holder = new THREE.Group();
+    buildCreatureMesh(live({ kind: 'creature', creatureId: 'pyrefang' }), holder);
+    const uniforms = fogDimUniforms(new THREE.Texture(), 100, () => 0);
+    dressBody(
+      holder,
+      bodyDress('creature', { authored: false, planet: false, sheet: true }),
+      () => undefined,
+      (body) => fogDimBody(body, uniforms),
+    );
+    let hide = 0;
+    let lit = 0;
+    holder.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const dimmed = m.customProgramCacheKey().includes('col-fog-dim');
+        if (m.transparent) {
+          expect(dimmed).toBe(false);
+          lit++;
+        } else {
+          expect(dimmed).toBe(true);
+          expect((m as THREE.MeshToonMaterial).isMeshToonMaterial).toBe(true);
+          hide++;
+        }
+      }
+    });
+    expect(hide).toBeGreaterThan(0);
+    expect(lit).toBeGreaterThan(0);
   });
 });

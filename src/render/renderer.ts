@@ -71,7 +71,7 @@ import {
   VoidmaulVisual,
 } from './creatures/voidmaul_visual';
 import { FloatingText, makeTextSprite } from './floating_text';
-import { type FogDimUniforms, fogDimTree, fogDimUniforms } from './fog_dim';
+import { type FogDimUniforms, fogDimBody, fogDimTree, fogDimUniforms } from './fog_dim';
 import { type FogSheetUniforms, fogSheetGeometry, fogSheetMaterial } from './fog_sheet';
 import { FrameMemo } from './frame_memo';
 import { LOW_HEALTH_STYLE, lowHealthOpacity } from './low_health';
@@ -1849,9 +1849,21 @@ export class Renderer {
     const dress = bodyDress(u.kind, {
       authored: holder.userData.authoredTerrain === true,
       planet: this.planet !== null,
+      sheet: this.fogDim !== null,
     });
-    dressBody(holder, dress, (body) => this.ghostBody(holder, body));
+    dressBody(
+      holder,
+      dress,
+      (body) => this.ghostBody(holder, body),
+      (body) => this.fogBody(body),
+    );
     return built;
+  }
+
+  // A body drawn standing in the fog darkens with it (fog_dim.ts
+  // fogDimBody); only on a map with the fog's sheet.
+  private fogBody(body: THREE.Object3D): void {
+    if (this.fogDim) fogDimBody(body, this.fogDim);
   }
 
   private buildUnitMesh(u: Readonly<Unit>): { holder: THREE.Group; barY: number } {
@@ -2025,6 +2037,8 @@ export class Renderer {
       if (!visual) return;
       holder.remove(figure);
       disposeDeep(figure);
+      // Its rigged model stands in the fog like the figure it replaces.
+      this.fogBody(visual.root);
       holder.add(visual.root);
       this.creatureVisuals.set(unitId, visual);
       const u = this.world.units.get(unitId);

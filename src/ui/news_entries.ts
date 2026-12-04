@@ -36,6 +36,17 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-04',
+    title: 'The great creatures stand whole in the fog',
+    body: [
+      'On the Star Orchard, the Pyrefang, the Voidmaul and the Warden are always shown, even ' +
+        'in the fog of war. Their legs sat under the fog and darkened with the ground, while ' +
+        'everything above stood fully lit, so a creature in the fog looked cut in two.',
+      'Now the whole body darkens with the fog around it, like the towers and the trees. ' +
+        'Their beacons and flames still glow, so you can always tell where they stand.',
+    ],
+  },
+  {
+    day: '2026-12-04',
     title: 'The Sunpith takes shape',
     body: [
       'In a Seedwrest bout the Sunpith is no longer a column of light: it is a pith of its ' +
