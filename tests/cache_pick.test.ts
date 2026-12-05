@@ -4,7 +4,7 @@
 // one; an order elsewhere is left as it was.
 
 import { describe, expect, it } from 'vitest';
-import { CACHE_PICK_M, cacheGoal, haltGoal, walkGoal } from '../src/game/cache_pick';
+import { CACHE_PICK_M, cacheGoal, HALT_INSIDE_M, haltGoal, walkGoal } from '../src/game/cache_pick';
 import type { SnapCache } from '../src/net/royale_wire';
 import { CACHE_REACH_M } from '../src/sim/royale/types';
 
@@ -69,5 +69,15 @@ describe('walkGoal and haltGoal', () => {
     expect(haltGoal(at, [top])).toEqual({ x: 0, y: R, z: 0 });
     expect(haltGoal({ x: 0, y: R, z: 5 }, [top])).toBeNull();
     expect(haltGoal(at, undefined)).toBeNull();
+  });
+
+  it('keeps a halt already inside the reach where it is, so an opening under way holds', () => {
+    expect(haltGoal({ x: 1, y: R, z: 0 }, [top])).toBeNull();
+    // Just inside the reach's edge, the walk still goes: the mirror may
+    // draw the champion a little off where the sim has it.
+    const edge = { x: CACHE_REACH_M - HALT_INSIDE_M / 2, y: R, z: 0 };
+    expect(haltGoal(edge, [top])).toEqual({ x: 0, y: R, z: 0 });
+    // A Seedfall cache reaches farther.
+    expect(haltGoal({ x: 1.8, y: R, z: 0 }, [[9, 0, R, 0, 2]])).toBeNull();
   });
 });

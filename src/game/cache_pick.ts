@@ -12,7 +12,9 @@
 // pointer gave, or where the champion came to rest.
 
 import type { SnapCache } from '../net/royale_wire';
+import { SEEDFALL_REACH_M } from '../sim/content/royale_events';
 import { dist } from '../sim/geo';
+import { CACHE_REACH_M } from '../sim/royale/types';
 import type { Vec2 } from '../sim/types';
 
 // How near the ground point must be to a cache's middle, by the cache's
@@ -40,8 +42,19 @@ export function walkGoal(p: Vec2, caches: readonly SnapCache[] | null | undefine
   return cacheGoal(p, caches) ?? p;
 }
 
+// A halt this far inside a cache's reach stays where it is: the champion
+// already stands where it opens, and a step to the middle would break an
+// opening under way. The margin covers where the mirror draws the champion
+// against where the sim has it.
+export const HALT_INSIDE_M = 0.25;
+
 // What a halt beside a cache does (the stop key, the arrow keys let go): a
-// walk on into its reach, where standing opens it; null for a plain stop.
+// walk on into its reach, where standing opens it; null for a plain stop,
+// away from every cache or already inside one's reach.
 export function haltGoal(at: Vec2, caches: readonly SnapCache[] | null | undefined): Vec2 | null {
-  return cacheGoal(at, caches);
+  const to = cacheGoal(at, caches);
+  if (!to || !caches) return to;
+  const c = caches.find((k) => k[1] === to.x && k[2] === to.y && k[3] === to.z);
+  const reach = c?.[4] === 2 ? SEEDFALL_REACH_M : CACHE_REACH_M;
+  return dist(at, to) <= reach - HALT_INSIDE_M ? null : to;
 }
