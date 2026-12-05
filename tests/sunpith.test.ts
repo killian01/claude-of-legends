@@ -8,13 +8,17 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { SnapRoyale } from '../src/net/royale_wire';
 import {
+  CAIRN_MODEL_URL,
   CARRIED_HELD_LIFT_M,
   CARRIED_LOOSE_LIFT_M,
   CARRIED_MODELS,
   carriedModelFor,
   carriedPose,
   planetMaterial,
+  STANDING_CROWN,
+  STANDING_MODELS,
   SUNPITH_MODEL_URL,
+  standingModelFor,
 } from '../src/render/sunpith';
 import { BOUT_KINDS } from '../src/sim/content/bouts';
 import { goalTarget } from '../src/ui/bout_goal_arrow';
@@ -47,6 +51,22 @@ describe('the carried bodies', () => {
       const names = (gltfJson(url).materials ?? []).map((m) => m.name ?? '');
       // A glow the loader draws unlit, and a lit husk around it.
       expect(names.some((n) => n.startsWith('light'))).toBe(true);
+      expect(names.some((n) => !n.startsWith('light'))).toBe(true);
+    }
+  });
+
+  it('give Cairnhold the cairn standing at each circle, credited, light, its crown named', () => {
+    expect(standingModelFor('cairnhold')).toBe(CAIRN_MODEL_URL);
+    expect(standingModelFor('emberstray')).toBeNull();
+    expect(standingModelFor(null)).toBeNull();
+    const ids = new Set(BOUT_KINDS.map((k) => k.id));
+    const credits = readFileSync(fileURLToPath(new URL('../CREDITS.md', import.meta.url)), 'utf8');
+    for (const [kind, url] of Object.entries(STANDING_MODELS)) {
+      expect(ids.has(kind)).toBe(true);
+      expect(statSync(publicPath(url)).size).toBeLessThan(1024 * 1024);
+      expect(credits).toContain(`\`${url.split('/').at(-1)!}\``);
+      const names = (gltfJson(url).materials ?? []).map((m) => m.name ?? '');
+      expect(names).toContain(STANDING_CROWN);
       expect(names.some((n) => !n.startsWith('light'))).toBe(true);
     }
   });
@@ -97,7 +117,33 @@ describe('the arrow to the carried goal', () => {
     expect(goalTarget(null, 7)).toBeNull();
   });
 
-  it('keeps away from the other goal shapes', () => {
-    expect(goalTarget(view([['circle', AT.x, AT.y, AT.z, 9, null]]), 7)).toBeNull();
+  it('keeps away from a target', () => {
+    expect(goalTarget(view([['target', AT.x, AT.y, AT.z, 9, null]]), 7)).toBeNull();
+  });
+});
+
+describe('the arrow to a circle goal', () => {
+  const near = { x: 1, y: 79, z: 1 };
+  const far = { x: 30, y: 70, z: 30 };
+  const circle = (p: { x: number; y: number; z: number }, holder: number | null) => [
+    'circle',
+    p.x,
+    p.y,
+    p.z,
+    4.5,
+    holder,
+  ];
+
+  it('points at the nearest circle the viewer does not hold', () => {
+    const goals = [circle(far, null), circle(near, 12)];
+    expect(goalTarget(view(goals), 7, { x: 0, y: 80, z: 0 })?.at).toEqual(near);
+    expect(
+      goalTarget(view([circle(near, 7), circle(far, 12)]), 7, { x: 0, y: 80, z: 0 })?.at,
+    ).toEqual(far);
+  });
+
+  it('stays away when the viewer holds every circle, and puts a carried goal first', () => {
+    expect(goalTarget(view([circle(near, 7), circle(far, 7)]), 7, near)).toBeNull();
+    expect(goalTarget(view([circle(near, null), carrier(12)]), 7, near)?.at).toEqual(AT);
   });
 });

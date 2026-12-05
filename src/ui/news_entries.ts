@@ -35,6 +35,24 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-05',
+    title: 'Cairnhold, a new Thornfray bout',
+    body: [
+      'A sixth kind of bout joins the Thornfray. In Cairnhold three cairns, stacks of rough ' +
+        'stone crowned with light, stand around the ' +
+        'heart of the Thornyard. Stand alone in one for two seconds and it is yours, and it ' +
+        'stays yours until someone else does the same, even while you are away or down.',
+      'Every cairn you hold counts its seconds for you, so two cairns count twice as fast. ' +
+        'Guard what you have or go take another: you cannot stand on all three. A second ' +
+        'champion in a cairn stops a claim, so the way to defend one is to stand on it. The ' +
+        'most seconds held when the clock runs out at 1:40 wins the bout.',
+      "A cairn is gold while it is yours and red while it is someone else's, and an arrow at " +
+        "the edge of the screen points to the nearest one you do not hold. Emberstray's Glow " +
+        'now gets the same arrow. The house bots claim the cairns like everyone else.',
+    ],
+    link: { label: 'Play a Thornfray', to: 'play' },
+  },
+  {
     day: '2026-12-04',
     title: 'The great creatures stand whole in the fog',
     body: [

@@ -2,9 +2,10 @@
 
 Status: built, and opened with its first two bouts, Lastwick and Starglean (slice 7 of the
 plan); Emberstray joined them on 2026-11-23 (`docs/design/emberstray.md`), Mauldrum on 2026-11-28
-(`docs/design/mauldrum.md`) and Seedwrest on 2026-12-03 (`docs/design/seedwrest.md`). The decision
+(`docs/design/mauldrum.md`), Seedwrest on 2026-12-03 (`docs/design/seedwrest.md`) and Cairnhold on
+2026-12-05 (`docs/design/cairnhold.md`). The decision
 record is ADR 0035; the build is `docs/plan-thornfray.md`; the words are in
-`CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest). Every number
+`CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest, Cairnhold, Cairn). Every number
 below is a first pass, measured and tuned by the slices that land it.
 
 ## What it is
@@ -404,6 +405,14 @@ The most seconds carrying the Sunpith, one glowing pith at the Thornyard's heart
 the Cliffs. Respawn's death. Its design, numbers and measure are `docs/design/seedwrest.md`; its
 data `src/sim/content/bouts/seedwrest.ts`, its goal `src/sim/royale/bouts/goal_seedwrest.ts`, its
 count `src/sim/royale/bouts/score_seedwrest.ts`, its bots' errand `wrestCall`.
+
+## Cairnhold
+
+The most seconds held over three Cairns standing round the Thornyard's heart, in the Ruins or the
+Cliffs: stand alone in one two seconds to claim it, and it counts for you until someone takes it.
+Respawn's death. Its design, numbers and measure are `docs/design/cairnhold.md`; its data
+`src/sim/content/bouts/cairnhold.ts`, its goal `src/sim/royale/bouts/goal_cairnhold.ts`, its count
+`src/sim/royale/bouts/score_cairnhold.ts`, its bots' errand `claimCall`.
 
 ## How a person plays a bout
 

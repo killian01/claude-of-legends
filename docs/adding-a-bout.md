@@ -132,8 +132,10 @@ bout's stream, referenced from the kind's `goals`. The observation, the wire and
 already carry every primitive; the kind touches none of them. Lastwick stands none. A carrier
 kind may give the carried thing a body of its own: a GLB built by a script under `scripts/`
 (`scripts/build_sunpith.py`), named by kind id in `CARRIED_MODELS` (`src/render/sunpith.ts`),
-credited, and drawn in place of the carrier mark's column. Every carrier goal not the viewer's
-own gets the edge arrow (`src/ui/bout_goal_arrow.ts`) whether it has a body or not.
+credited, and drawn in place of the carrier mark's column. The edge arrow
+(`src/ui/bout_goal_arrow.ts`) points to a carrier goal not the viewer's own, with a body or not,
+else to the nearest circle goal the viewer does not hold; a circle is drawn where it stands,
+whoever holds it.
 
 ### 5. The bots
 
@@ -206,20 +208,20 @@ places, the fighting share against Lastwick's, its own counts; the numbers go in
 report (`scripts/thornfray_report.ts`, its figures in `scripts/thornfray_measure.ts`) plays six
 whole matches of that kind alone, built as the server builds them, and a battle royale in its
 death rule beside them for the planet's fighting share; `--standin` adds a seat that gives no
-order, `--prize all` keeps the prize all match. Lastwick's, Starglean's, Emberstray's, Mauldrum's and Seedwrest's on
+order, `--prize all` keeps the prize all match. Lastwick's, Starglean's, Emberstray's, Mauldrum's, Seedwrest's and Cairnhold's on
 seeds 1 to 6, to hold a new kind against:
 
-| | Lastwick | Starglean | Emberstray | Mauldrum | Seedwrest |
-|---|---|---|---|---|---|
-| Ended by | its rule, 36 of 36 | its clock, 36 of 36 | its clock, 36 of 36 | its clock, 36 of 36 | its clock, 36 of 36 |
-| Length | 35 to 71 s, median 51 s | 105 s | 100 s | 100 s | 100 s |
-| First fall (median) | 10 s | 9 s | 9 s | 9 s | 9 s |
-| A bout | 7 takedowns, 0.53 caches a seat | 19.8 takedowns, 2.26 caches a seat, 8.8 Seedfall caches | 20.1 takedowns, 0.10 caches a seat | 17.4 takedowns, 0.78 caches a seat | 18.9 takedowns, 0.06 caches a seat |
-| The winner's count (median) | 8 left | 11 gleaned | 25.1 s held | 1170 struck | 49.5 s carried |
-| Fighting, an enemy in reach | 86.7 percent | 84.7 percent | 85.0 percent | 85.2 percent | 85.5 percent |
-| The planet's (seed 1) | 29.7 percent, One life | 63.1 percent, Respawn | 65.0 percent, Respawn | 63.8 percent, Respawn | 63.8 percent, Respawn |
+| | Lastwick | Starglean | Emberstray | Mauldrum | Seedwrest | Cairnhold |
+|---|---|---|---|---|---|---|
+| Ended by | its rule, 36 of 36 | its clock, 36 of 36 | its clock, 36 of 36 | its clock, 36 of 36 | its clock, 36 of 36 | its clock, 36 of 36 |
+| Length | 35 to 71 s, median 51 s | 105 s | 100 s | 100 s | 100 s | 100 s |
+| First fall (median) | 10 s | 9 s | 9 s | 9 s | 9 s | 9 s |
+| A bout | 7 takedowns, 0.53 caches a seat | 19.8 takedowns, 2.26 caches a seat, 8.8 Seedfall caches | 20.1 takedowns, 0.10 caches a seat | 17.4 takedowns, 0.78 caches a seat | 18.9 takedowns, 0.06 caches a seat | 16.5 takedowns, 0.12 caches a seat |
+| The winner's count (median) | 8 left | 11 gleaned | 25.1 s held | 1170 struck | 49.5 s carried | 67.5 s held |
+| Fighting, an enemy in reach | 86.7 percent | 84.7 percent | 85.0 percent | 85.2 percent | 85.5 percent | 85.9 percent |
+| The planet's (seed 1) | 29.7 percent, One life | 63.1 percent, Respawn | 65.0 percent, Respawn | 63.8 percent, Respawn | 63.8 percent, Respawn | 63.8 percent, Respawn |
 
-Mauldrum's and Seedwrest's columns were measured with `--standin` (seven house bots and a seat that gives no order).
+Mauldrum's, Seedwrest's and Cairnhold's columns were measured with `--standin` (seven house bots and a seat that gives no order).
 
 ### 9. Release
 
