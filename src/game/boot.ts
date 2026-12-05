@@ -44,7 +44,7 @@ import { unlearnedLine } from '../ui/unlearned_line';
 import { WALK_HINT_HOLD_MS, WalkHint, walkHintLine } from '../ui/walk_hint';
 import type { IWorld } from '../world_api';
 import type { AttackNote } from './attack_notes';
-import { cacheGoal } from './cache_pick';
+import { haltGoal, walkGoal } from './cache_pick';
 import { castSoundOf } from './champion_sounds';
 import { CrewCamera } from './crew_watch';
 import { installCursorLock } from './cursor_lock';
@@ -502,7 +502,7 @@ export function startPresentation(
     attackHold = null;
     if (step.kind === 'stop') {
       // Let go beside a cache, the walk ends in its reach (cache_pick.ts).
-      const to = cacheGoal(me.pos, world.royaleView?.()?.caches);
+      const to = haltGoal(me.pos, world.royaleView?.()?.caches);
       if (to) world.orderMove(selfId, to.x, to.z, to.y);
       else world.orderStop(selfId);
       return;
@@ -536,7 +536,7 @@ export function startPresentation(
       // has no left-click, so there a ground tap clears the frame too,
       // or a tapped target would cover the top of the screen forever.
       // A walk onto or beside a cache ends in its reach (cache_pick.ts).
-      const to = cacheGoal(p, world.royaleView?.()?.caches) ?? p;
+      const to = walkGoal(p, world.royaleView?.()?.caches);
       world.orderMove(selfId, to.x, to.z, to.y);
       renderer.setAttackTarget(null);
       renderer.flashMarker(to.x, to.z, undefined, to.y);
@@ -568,7 +568,7 @@ export function startPresentation(
         stickOrder = null;
         if (toTarget !== null) return;
         // A rest beside a cache ends in its reach (cache_pick.ts).
-        const to = cacheGoal(at, world.royaleView?.()?.caches) ?? at;
+        const to = walkGoal(at, world.royaleView?.()?.caches);
         world.orderMove(selfId, to.x, to.z, to.y);
         return;
       }
@@ -716,9 +716,11 @@ export function startPresentation(
       }
       world.castSigil(selfId, slot, aim);
     },
-    onAttackMove: (aim) => {
+    onAttackMove: (p) => {
       pendingCast = null;
       attackHold = null;
+      // An attack-move beside a cache ends in its reach, as a walk does.
+      const aim = walkGoal(p, world.royaleView?.()?.caches);
       world.orderAttackMove(selfId, aim.x, aim.z, aim.y);
       renderer.flashMarker(aim.x, aim.z, 0xffa53e, aim.y);
     },
@@ -731,8 +733,12 @@ export function startPresentation(
     onStop: () => {
       pendingCast = null;
       attackHold = null;
-      world.orderStop(selfId);
       renderer.setAttackTarget(null);
+      // A halt beside a cache ends in its reach, where standing opens it.
+      const me = world.units.get(selfId);
+      const to = me && !me.dead ? haltGoal(me.pos, world.royaleView?.()?.caches) : null;
+      if (to) world.orderMove(selfId, to.x, to.z, to.y);
+      else world.orderStop(selfId);
     },
     onWalkKey: (key, down) => {
       if (key === null) keyWalk.releaseAll();

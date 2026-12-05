@@ -8,7 +8,9 @@
 // observation's block and the world checkpoint.
 
 import { describe, expect, it } from 'vitest';
+import { CACHE_PICK_M, haltGoal } from '../src/game/cache_pick';
 import { buildRoyaleSim, type ReplayPick } from '../src/net/replay';
+import type { SnapCache } from '../src/net/royale_wire';
 import { dealDamage } from '../src/sim/combat/damage';
 import { unrootedMoveSpeed } from '../src/sim/combat/status';
 import { DUSK_PHASES } from '../src/sim/content/dusk';
@@ -212,6 +214,30 @@ describe('the rules of play', () => {
     expect(royaleEvents(events, 'royale_loot')).toHaveLength(1);
     expect(u.items.length).toBe(items + 1);
     expect(cache.present).toBe(false);
+  });
+
+  it('opens nothing for a champion halted just past the reach, and opens for the walk a halt there gives', () => {
+    const { sim, unitIds } = build(1);
+    land(sim);
+    const u = sim.units.get(unitIds[0]!)!;
+    const cache = sim.royale!.caches.find((c) => c.kind === 'plain' && c.present)!;
+    const R = sim.royaleMode!.layout.radius;
+    const c = cache.pos as Vec3;
+    place(u, near(sim, along(c, randomHeading(new Rng(9), c), CACHE_REACH_M + 0.9, R)));
+    const off = dist(u.pos, c);
+    expect(off).toBeGreaterThan(CACHE_REACH_M);
+    expect(off).toBeLessThan(CACHE_PICK_M[0]);
+    // The stop key: the champion holds where it stands, out of reach.
+    sim.orderStop(u.id);
+    expect(royaleEvents(run(sim, CACHE_OPEN_S + 0.5), 'royale_cache')).toEqual([]);
+    // The same halt, read as the client now gives it: a walk to the middle.
+    const p = (u.pos as Vec3).y;
+    const snap: SnapCache = [cache.id, c.x, c.y, c.z, 0];
+    const to = haltGoal({ x: u.pos.x, y: p, z: u.pos.z }, [snap])!;
+    sim.orderMove(u.id, to.x, to.z, to.y);
+    expect(royaleEvents(run(sim, CACHE_OPEN_S + 1.5), 'royale_cache')).toEqual([
+      { type: 'royale_cache', unitId: u.id, cacheId: cache.id },
+    ]);
   });
 
   // A champion opening a cache beside an enemy who does not strike it, the
