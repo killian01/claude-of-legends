@@ -28,7 +28,7 @@ of those into a plan:
   sees the lander (the server's fog holds the event, `royale_pad_slam`).
 - For a bot: the same draw and the same pick (`royale/bot/graft_pick.ts`, the role card
   first); every effect is the sim's, so a bot that rides a pad with Quakestep strikes like a
-  person. Slice 2 teaches the house bot to play to its card.
+  person. A bot holding Giantfell answers a Rising from farther (`royale/bot/calls.ts`).
 - When a card is drawn: Quakestep only in a match that stands launch pads, Giantfell only in
   one where a big creature or the Warden rises (a Thornfray bout may stand without either);
   Dusksap always (every match has a Dusk).
@@ -43,6 +43,7 @@ of those into a plan:
 
 1. The three cards, their rules, the Quakestep landing's look and sound, tests, news
    (2026-12-06).
-2. The house bot plays to its Bough: a Quakestep holder takes a pad that lands near an enemy,
-   a Giantfell holder answers a Rising sooner, a Dusksap holder does not quit a fight for
-   the Dusk's edge alone.
+2. The house bot plays to its Bough. Landed 2026-12-06: a Giantfell holder answers a Rising
+   and goes for the steal from 1.5 times as far (`GIANTFELL_CALL_FACTOR`,
+   `content/bots/royale_skills.ts`). Still to come: a Quakestep holder takes a pad that lands
+   near an enemy, a Dusksap holder does not quit a fight for the Dusk's edge alone.

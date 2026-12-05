@@ -19,6 +19,7 @@ import {
   CREATURE_HP,
   ERRAND_HP,
   ERRAND_NEAR_M,
+  GIANTFELL_CALL_FACTOR,
   MARK_CALL_M,
   MARK_FRESH_S,
   ONE_LIFE_PACE,
@@ -1282,6 +1283,25 @@ describe('the Risings and the hunted', () => {
     ).toBeNull();
     // A gentle bot does not answer the call.
     expect(on(level(9), {}, gentle)).toBeNull();
+  });
+
+  it('answers a Rising from half again as far holding Giantfell', () => {
+    const near = along(here, east, RISING_CALL_M * GIANTFELL_CALL_FACTOR - 1, R);
+    const past = along(here, east, RISING_CALL_M * GIANTFELL_CALL_FACTOR + 1, R);
+    const on = (at: Vec3, grafts: string[]) =>
+      callOf(obs(here, { royale: { risings: [rising(at)], grafts } }, level(RISING_LEVEL)))?.kind ??
+      null;
+    expect(on(near, ['giantfell'])).toBe('rising');
+    expect(on(near, ['stoneblood'])).toBeNull();
+    expect(on(past, ['giantfell'])).toBeNull();
+    // The steal of a standing body, low on health, the same way.
+    const steal = along(here, east, STEAL_M * GIANTFELL_CALL_FACTOR - 1, R);
+    const low = { up: true, hpFrac: STEAL_BODY_HP - 0.01 };
+    const stealOn = (grafts: string[]) =>
+      callOf(obs(here, { royale: { risings: [rising(steal, low)], grafts } }, level(1)))?.kind ??
+      null;
+    expect(stealOn(['giantfell'])).toBe('rising');
+    expect(stealOn([])).toBeNull();
   });
 
   it('goes a little way into a mild dark for a Rising, and stays there for it', () => {

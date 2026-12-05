@@ -221,6 +221,9 @@ export const ROAM_GOAL_M = 80;
 export const RISING_LEVEL = 4;
 export const RISING_HP = 0.75;
 export const RISING_CALL_M = 80;
+// A bot holding Giantfell (content/grafts.ts) answers a Rising and goes
+// for the steal from this many times as far: the big bodies are its prize.
+export const GIANTFELL_CALL_FACTOR = 1.5;
 export const RISING_LEAD_S = 10;
 export const CREATURE_HP = 0.6;
 export const STEAL_BODY_HP = 0.3;
