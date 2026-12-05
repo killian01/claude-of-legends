@@ -20,7 +20,11 @@ export type RoyaleCue =
   | { kind: 'cache_crack'; cacheId: number }
   // A seed crashed down: a shockwave and dust at its point, a flash up its
   // column, and the camera shaken by `shake` (by the viewer's distance).
-  | { kind: 'seedfall_land'; at: Vec3; shake: number };
+  | { kind: 'seedfall_land'; at: Vec3; shake: number }
+  // A champion holding Quakestep landed from a launch pad: an amber
+  // shockwave the size of its reach and dust where it landed, the camera
+  // shaken by `shake`.
+  | { kind: 'pad_slam'; at: Vec3; shake: number };
 
 // A planet point as the screen has it, in the stage's pixels (game/
 // match_stage.ts), off the screen when it is; `behind` when it stands

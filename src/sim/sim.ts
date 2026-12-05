@@ -1175,7 +1175,7 @@ export class Sim {
       }
     }
 
-    royale?.stepPads(this);
+    royale?.stepPads(this, ctx);
     stepSeparation(ctx, this.options.separation ?? MINIONS_ONLY);
     stepProjectiles(ctx, DT);
     stepZones(ctx);

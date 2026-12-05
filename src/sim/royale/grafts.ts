@@ -128,8 +128,17 @@ export function drawCards(
   return cards;
 }
 
-function offerCtx(mode: RoyaleMode, sim: Sim): GraftOfferCtx {
-  return { variant: mode.variant, phase: mode.state.dusk.phase, alive: mode.alive(sim) };
+export function offerCtx(mode: RoyaleMode, sim: Sim): GraftOfferCtx {
+  const risings = (['pyrefang', 'voidmaul', 'warden'] as const).some((k) =>
+    Number.isFinite(mode.risingAt(k)),
+  );
+  return {
+    variant: mode.variant,
+    phase: mode.state.dusk.phase,
+    alive: mode.alive(sim),
+    pads: mode.state.pads.length > 0,
+    risings,
+  };
 }
 
 // The queue made room in: a fourth offer drops, among the waiting offers

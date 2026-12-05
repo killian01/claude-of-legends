@@ -2364,7 +2364,7 @@ export class Renderer {
   // camera in and floats its heal, a seed's landing shakes it by distance;
   // the world's side of the caches and of the landing is the marks' own.
   private onRoyaleCue(cue: RoyaleCue): void {
-    if (cue.kind === 'seedfall_land') {
+    if (cue.kind === 'seedfall_land' || cue.kind === 'pad_slam') {
       if (cue.shake > 0) this.addShake(cue.shake);
       return;
     }

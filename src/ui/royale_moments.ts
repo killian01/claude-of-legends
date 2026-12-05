@@ -347,6 +347,13 @@ export function impactShake(distance: number): number {
   return IMPACT_SHAKE * (1 - (distance - SEEDFALL_IMPACT_M) / (IMPACT_SHAKE_M - SEEDFALL_IMPACT_M));
 }
 
+// A Quakestep landing (content/grafts.ts) shakes the camera by this share
+// of a seed's impact at the same distance: a champion's blow, not the sky's.
+export const PAD_SLAM_SHAKE_SHARE = 0.5;
+export function padSlamShake(distance: number): number {
+  return impactShake(distance) * PAD_SLAM_SHAKE_SHARE;
+}
+
 // Who the feed keeps (ui/royale_hud_moments.ts), and for how long. A
 // death involving the viewer or the score leader is the feed's own line
 // and stays its full time; one involving another person, a shown mark or

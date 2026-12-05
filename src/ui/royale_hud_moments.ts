@@ -76,6 +76,8 @@ import {
   musicIntensity,
   newsNear,
   OpeningRitual,
+  PAD_SLAM_SHAKE_SHARE,
+  padSlamShake,
   panOf,
   RoyaleMoments,
   SeedfallRush,
@@ -615,22 +617,33 @@ export class RoyaleHudMoments {
 
   // The seeds that crashed down this batch: each one's shockwave, dust and
   // flash, the camera shaken by how near it fell, and one boom, the
-  // nearest's, by distance and bearing.
+  // nearest's, by distance and bearing. A Quakestep landing seen (a
+  // pad_slam, fogged by the server) is the same at a champion's size.
   private landings(notes: readonly RoyaleNote[]): void {
     const { world, selfId } = this.host;
     const me = world.units.get(selfId);
     const self = me && me.pos.y !== undefined && !me.dead ? me.pos : null;
     let nearest: { at: { x: number; y: number; z: number }; d: number } | null = null;
+    let slam: { at: { x: number; y: number; z: number }; d: number } | null = null;
     for (const n of notes) {
+      if (n.kind === 'pad_slam') {
+        const at = wirePoint(n.at);
+        const d = self ? arcDistance(self, at) : Number.POSITIVE_INFINITY;
+        sendRoyaleCue({ kind: 'pad_slam', at, shake: self ? padSlamShake(d) : 0 });
+        if (!slam || d < slam.d) slam = { at, d };
+        continue;
+      }
       if (n.kind !== 'seedfall_land') continue;
       const at = wirePoint(n.at);
       const d = self ? arcDistance(self, at) : Number.POSITIVE_INFINITY;
       sendRoyaleCue({ kind: 'seedfall_land', at, shake: self ? impactShake(d) : 0 });
       if (!nearest || d < nearest.d) nearest = { at, d };
     }
-    if (!nearest) return;
-    const bearing = royaleProjector()?.bearing(nearest.at) ?? 0;
-    playSfx('boom', impactGain(nearest.d), { pan: panOf(bearing) });
+    const loud = nearest ?? slam;
+    if (!loud) return;
+    const gain = impactGain(loud.d) * (nearest ? 1 : PAD_SLAM_SHAKE_SHARE);
+    const bearing = royaleProjector()?.bearing(loud.at) ?? 0;
+    playSfx('boom', gain, { pan: panOf(bearing) });
   }
 
   // The piece's icon flies from where it came from (the chest, or the
