@@ -6,7 +6,8 @@
 // the reach, where standing opens nothing. The same holds where a steered
 // walk comes to rest (the thumb stick resting, the arrow keys let go): it
 // stops wherever the champion is, rarely inside a reach this small, so a
-// rest beside a cache goes on to its middle too (game/boot.ts). Pure: the
+// rest beside a cache goes on to its middle too, and so does a halt (the
+// stop key) and an attack-move ordered beside one (game/boot.ts). Pure: the
 // mode's caches as the last snapshot told them and the ground point the
 // pointer gave, or where the champion came to rest.
 
@@ -31,4 +32,16 @@ export function cacheGoal(p: Vec2, caches: readonly SnapCache[] | null | undefin
     bestD = d;
   }
   return best;
+}
+
+// Where an order beside a cache ends: the cache's middle, else the point
+// itself. A walk, an attack-move.
+export function walkGoal(p: Vec2, caches: readonly SnapCache[] | null | undefined): Vec2 {
+  return cacheGoal(p, caches) ?? p;
+}
+
+// What a halt beside a cache does (the stop key, the arrow keys let go): a
+// walk on into its reach, where standing opens it; null for a plain stop.
+export function haltGoal(at: Vec2, caches: readonly SnapCache[] | null | undefined): Vec2 | null {
+  return cacheGoal(at, caches);
 }

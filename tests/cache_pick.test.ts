@@ -1,9 +1,10 @@
 // A walk ordered onto or beside a standing cache goes to its middle, where
 // standing opens it, and so does a steered walk (stick or arrow keys) that
-// comes to rest beside one; a walk ordered elsewhere is left as it was.
+// comes to rest beside one, a halt (the stop key) and an attack-move beside
+// one; an order elsewhere is left as it was.
 
 import { describe, expect, it } from 'vitest';
-import { CACHE_PICK_M, cacheGoal } from '../src/game/cache_pick';
+import { CACHE_PICK_M, cacheGoal, haltGoal, walkGoal } from '../src/game/cache_pick';
 import type { SnapCache } from '../src/net/royale_wire';
 import { CACHE_REACH_M } from '../src/sim/royale/types';
 
@@ -48,5 +49,25 @@ describe('cacheGoal', () => {
 
   it('ends inside the reach the bots walk to', () => {
     expect(CACHE_PICK_M[0]).toBeGreaterThan(CACHE_REACH_M);
+  });
+});
+
+describe('walkGoal and haltGoal', () => {
+  it('takes an attack-move beside a cache to its middle, and one elsewhere where it was aimed', () => {
+    const p = { x: 0, y: R, z: CACHE_REACH_M + 1 };
+    expect(walkGoal(p, [top])).toEqual({ x: 0, y: R, z: 0 });
+    const far = { x: 0, y: R, z: 8 };
+    expect(walkGoal(far, [top])).toBe(far);
+    expect(walkGoal(far, null)).toBe(far);
+  });
+
+  it('turns a halt beside a cache into a walk into its reach, and a halt elsewhere into a stop', () => {
+    // The stop key pressed 2.5 m off: outside the reach, where standing
+    // opens nothing.
+    const at = { x: 2.5, y: R, z: 0 };
+    expect(Math.hypot(at.x, at.z)).toBeGreaterThan(CACHE_REACH_M);
+    expect(haltGoal(at, [top])).toEqual({ x: 0, y: R, z: 0 });
+    expect(haltGoal({ x: 0, y: R, z: 5 }, [top])).toBeNull();
+    expect(haltGoal(at, undefined)).toBeNull();
   });
 });

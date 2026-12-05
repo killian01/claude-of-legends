@@ -36,6 +36,17 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-05',
+    title: 'Stop beside a cache and it opens',
+    body: [
+      'On the Wanderseed and in Thornfray, pressing the stop key a step or two from a cache ' +
+        'now takes your champion the last step into its reach, where standing opens it. ' +
+        'Before, the champion stopped just outside and nothing happened. An attack-move ' +
+        'ordered beside a cache ends at it too, like a walk, a resting stick or arrow keys ' +
+        'let go already did.',
+    ],
+  },
+  {
+    day: '2026-12-05',
     title: 'Cairnhold, a new Thornfray bout',
     body: [
       'A sixth kind of bout joins the Thornfray. In Cairnhold three cairns, stacks of rough ' +
