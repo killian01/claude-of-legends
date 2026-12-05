@@ -8,13 +8,17 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { SnapRoyale } from '../src/net/royale_wire';
 import {
+  CAIRN_MODEL_URL,
   CARRIED_HELD_LIFT_M,
   CARRIED_LOOSE_LIFT_M,
   CARRIED_MODELS,
   carriedModelFor,
   carriedPose,
   planetMaterial,
+  STANDING_CROWN,
+  STANDING_MODELS,
   SUNPITH_MODEL_URL,
+  standingModelFor,
 } from '../src/render/sunpith';
 import { BOUT_KINDS } from '../src/sim/content/bouts';
 import { goalTarget } from '../src/ui/bout_goal_arrow';
@@ -47,6 +51,22 @@ describe('the carried bodies', () => {
       const names = (gltfJson(url).materials ?? []).map((m) => m.name ?? '');
       // A glow the loader draws unlit, and a lit husk around it.
       expect(names.some((n) => n.startsWith('light'))).toBe(true);
+      expect(names.some((n) => !n.startsWith('light'))).toBe(true);
+    }
+  });
+
+  it('give Cairnhold the cairn standing at each circle, credited, light, its crown named', () => {
+    expect(standingModelFor('cairnhold')).toBe(CAIRN_MODEL_URL);
+    expect(standingModelFor('emberstray')).toBeNull();
+    expect(standingModelFor(null)).toBeNull();
+    const ids = new Set(BOUT_KINDS.map((k) => k.id));
+    const credits = readFileSync(fileURLToPath(new URL('../CREDITS.md', import.meta.url)), 'utf8');
+    for (const [kind, url] of Object.entries(STANDING_MODELS)) {
+      expect(ids.has(kind)).toBe(true);
+      expect(statSync(publicPath(url)).size).toBeLessThan(1024 * 1024);
+      expect(credits).toContain(`\`${url.split('/').at(-1)!}\``);
+      const names = (gltfJson(url).materials ?? []).map((m) => m.name ?? '');
+      expect(names).toContain(STANDING_CROWN);
       expect(names.some((n) => !n.startsWith('light'))).toBe(true);
     }
   });

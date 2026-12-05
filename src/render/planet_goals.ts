@@ -14,7 +14,16 @@
 import * as THREE from 'three';
 import type { WireGoal } from '../net/goal_wire';
 import type { Vec3 } from '../sim/geo';
-import { CARRIED_SCALE, carriedModelFor, carriedPose, loadCarried } from './sunpith';
+import {
+  CARRIED_SCALE,
+  carriedModelFor,
+  carriedPose,
+  loadCarried,
+  STANDING_COLUMN_LIFT_M,
+  STANDING_CROWN,
+  STANDING_SCALE,
+  standingModelFor,
+} from './sunpith';
 
 export const MAX_GOALS = 8;
 export const GOAL_SELF = 0xffd35a;
@@ -63,8 +72,11 @@ interface Mark {
   ring: THREE.Mesh;
   outer: THREE.Mesh;
   column: THREE.Mesh;
-  // The carried thing's own body (sunpith.ts), for a kind that has one.
+  // The carried thing's own body (sunpith.ts), for a kind that has one,
+  // or the body standing at a circle's heart (a cairn).
   body: THREE.Object3D | null;
+  // A standing body's crown materials, its own clones, in the holder color.
+  crowns: THREE.MeshBasicMaterial[];
 }
 
 export class PlanetGoals {
@@ -75,6 +87,9 @@ export class PlanetGoals {
   // The body a carrier goal of this bout's kind is drawn as, once loaded.
   private carriedUrl: string | null = null;
   private carried: THREE.Object3D | null = null;
+  // The body a circle goal of this bout's kind stands as, once loaded.
+  private standingUrl: string | null = null;
+  private standingBody: THREE.Object3D | null = null;
   private readonly spin = new THREE.Matrix4();
 
   constructor(
@@ -109,6 +124,7 @@ export class PlanetGoals {
       outer: new THREE.Mesh(this.ringGeo, mat()),
       column: new THREE.Mesh(this.columnGeo, mat()),
       body: null,
+      crowns: [],
     };
     for (const mesh of [m.ring, m.outer, m.column]) {
       mesh.matrixAutoUpdate = false;
@@ -121,23 +137,56 @@ export class PlanetGoals {
   }
 
   // The bout's kind, by id (null outside a bout): a carrier goal of a kind
-  // with a body of its own (sunpith.ts CARRIED_MODELS) is drawn as it.
+  // with a body of its own (sunpith.ts CARRIED_MODELS) is drawn as it, and
+  // a circle goal of a kind with a standing body (STANDING_MODELS) shows it
+  // at its heart.
   setKind(kindId: string | null): void {
     const url = carriedModelFor(kindId);
-    if (url === this.carriedUrl) return;
+    const standingUrl = standingModelFor(kindId);
+    if (url === this.carriedUrl && standingUrl === this.standingUrl) return;
     this.carriedUrl = url;
     this.carried = null;
+    this.standingUrl = standingUrl;
+    this.standingBody = null;
     for (const m of this.pool) this.dropBody(m);
-    if (!url) return;
-    void loadCarried(url).then((scene) => {
-      if (this.carriedUrl === url) this.carried = scene;
-    });
+    if (url) {
+      void loadCarried(url).then((scene) => {
+        if (this.carriedUrl === url) this.carried = scene;
+      });
+    }
+    if (standingUrl) {
+      void loadCarried(standingUrl).then((scene) => {
+        if (this.standingUrl === standingUrl) this.standingBody = scene;
+      });
+    }
   }
 
   private dropBody(m: Mark): void {
     if (!m.body) return;
     this.group.remove(m.body);
     m.body = null;
+    for (const c of m.crowns) c.dispose();
+    m.crowns = [];
+  }
+
+  // A standing body's own clone, its crown materials cloned so each goal
+  // takes its own holder's color.
+  private standingClone(m: Mark): THREE.Object3D {
+    const body = this.standingBody!.clone();
+    body.matrixAutoUpdate = false;
+    body.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const swap = (mat: THREE.Material): THREE.Material => {
+        if (mat.name !== STANDING_CROWN) return mat;
+        const own = (mat as THREE.MeshBasicMaterial).clone();
+        m.crowns.push(own);
+        return own;
+      };
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    });
+    this.group.add(body);
+    return body;
   }
 
   // One frame: the bout's goals, the viewer's unit for the holder's color.
@@ -170,12 +219,15 @@ export class PlanetGoals {
         m.outer.matrix.copy(this.standing(g.at, 0.12, r * 1.35));
         (m.outer.material as THREE.MeshBasicMaterial).opacity = pulse * 0.6;
       }
-      const column = this.standing(g.at, 0, 1);
+      const standing = g.shape === 'circle' && this.standingBody !== null;
+      const column = this.standing(g.at, standing ? STANDING_COLUMN_LIFT_M : 0, 1);
       column.multiply(new THREE.Matrix4().makeScale(1, look.column, 1));
       m.column.matrix.copy(column);
       (m.column.material as THREE.MeshBasicMaterial).opacity = 0.35;
       // A carrier with a body of its own shows it in place of the column:
-      // over its carrier's head, or lying loose and bobbing.
+      // over its carrier's head, or lying loose and bobbing. A circle with a
+      // standing body shows it at its heart under the column, its crown in
+      // the holder's color.
       const bodied = g.shape === 'carrier' && this.carried !== null;
       m.column.visible = !bodied;
       if (bodied) {
@@ -188,6 +240,11 @@ export class PlanetGoals {
         m.body.matrix
           .copy(this.standing(g.at, pose.lift, CARRIED_SCALE))
           .multiply(this.spin.makeRotationY(pose.spin));
+        m.body.visible = true;
+      } else if (standing) {
+        if (!m.body) m.body = this.standingClone(m);
+        m.body.matrix.copy(this.standing(g.at, 0, STANDING_SCALE));
+        for (const c of m.crowns) c.color.setHex(look.color);
         m.body.visible = true;
       } else if (m.body) {
         m.body.visible = false;
@@ -205,7 +262,7 @@ export class PlanetGoals {
   dispose(): void {
     for (const m of this.pool) {
       // A body shares the loaded model's geometry and materials (kept for
-      // the next bout): only taken off.
+      // the next bout): only taken off, its own crown clones freed.
       this.dropBody(m);
       this.group.remove(m.ring, m.outer, m.column);
       for (const mesh of [m.ring, m.outer, m.column]) {

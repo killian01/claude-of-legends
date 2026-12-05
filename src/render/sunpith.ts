@@ -16,6 +16,27 @@ export const CARRIED_MODELS: Readonly<Record<string, string>> = {
   seedwrest: SUNPITH_MODEL_URL,
 };
 
+export const CAIRN_MODEL_URL = '/models/effects/cairn.glb';
+
+// The bout kinds whose circle goals have a body of their own, standing at
+// each ring's heart: Cairnhold's cairn, modelled in Blender by
+// scripts/build_cairn.py. Its crown ('light_crown') takes the goal's
+// holder color.
+export const STANDING_MODELS: Readonly<Record<string, string>> = {
+  cairnhold: CAIRN_MODEL_URL,
+};
+export const STANDING_SCALE = 2.5;
+// The column over a standing body rises from inside its crown, so the
+// stones under it stay in sight.
+export const STANDING_COLUMN_LIFT_M = 2.8;
+export const STANDING_CROWN = 'light_crown';
+
+export function standingModelFor(kindId: string | null): string | null {
+  return kindId !== null && Object.hasOwn(STANDING_MODELS, kindId)
+    ? (STANDING_MODELS[kindId] ?? null)
+    : null;
+}
+
 export function carriedModelFor(kindId: string | null): string | null {
   return kindId !== null && Object.hasOwn(CARRIED_MODELS, kindId)
     ? (CARRIED_MODELS[kindId] ?? null)

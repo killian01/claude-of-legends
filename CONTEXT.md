@@ -1484,4 +1484,5 @@ One of Cairnhold's three goals: a ring of stones nine meters across standing twe
 the heart of the Thornyard, the three a third of a turn apart. A champion standing in it alone
 for two seconds claims it, and every second it is held counts for its holder; a second champion
 in it stops the claim, and a champion still untargetable from its return cannot claim one.
+Each is a stack of rough stones at its ring's heart, its crown stone lit in its holder's color.
 _Avoid_: the point, the flag, the base, the zone, the Glow

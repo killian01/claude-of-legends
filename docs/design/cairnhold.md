@@ -65,16 +65,19 @@ kind's test).
 
 ## Art
 
-Tonight the Cairns are the engine's circle mark: a ring and a column of light in the holder's
-color. Slice 2 gives them a body of their own, modelled in Blender: a stack of standing stones at
-each ring's heart, its crown lit in the holder's color, drawn by `planet_goals.ts` for a circle
-goal of this kind the way the Sunpith is drawn for a carrier.
+Each Cairn has a body of its own, modelled from nothing in Blender by `scripts/build_cairn.py`
+(`public/models/effects/cairn.glb`, about 60 KB): five rough flat stones stacked a little over a
+meter, four small stones about its foot (one mossed), and a crown stone of light. The game stands
+it at the heart of each ring at two and a half times its authored size, about three meters, and
+the crown takes the ring's color: pale blue unclaimed, gold yours, red another's
+(`src/render/sunpith.ts` `STANDING_MODELS`, drawn by `src/render/planet_goals.ts`). The column of
+light rises from inside the crown, so the stones stay in sight under it.
 
 ## Slices
 
 1. (2026-12-05) The kind, its goal, its count, its errand, its tests and pinned bouts, the arrow to
    the nearest Cairn not yours (and to Emberstray's Glow), released, with News.
-2. The Cairn's own body (`scripts/build_cairn.py`, under 1 MB, `public/models/effects/`), drawn at
-   each Cairn's heart, its crown taking the holder's color; and the claim's progress shown on the
-   ring (the wire carries the goal's holder only: a claimant and its share would be engine work,
-   so it is weighed first).
+2. (2026-12-05) The Cairn's own body (`scripts/build_cairn.py`), drawn at each Cairn's heart, its
+   crown taking the holder's color.
+3. Open: the claim's progress shown on the ring. The wire carries a goal's holder only; a claimant
+   and its share would be engine work (a primitive's field), for the maintainer to weigh.

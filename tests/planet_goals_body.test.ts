@@ -10,11 +10,21 @@ vi.mock('../src/render/sunpith', async (importOriginal) => {
   const real = await importOriginal<typeof import('../src/render/sunpith')>();
   const body = new THREE.Group();
   body.name = 'sunpith';
-  return { ...real, loadCarried: () => Promise.resolve(body) };
+  // A cairn: a stone and a crown, the crown's material named as the loader
+  // makes it (unlit).
+  const cairn = new THREE.Group();
+  cairn.name = 'cairn';
+  const crown = new THREE.MeshBasicMaterial({ name: real.STANDING_CROWN });
+  cairn.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial()));
+  cairn.add(new THREE.Mesh(new THREE.BoxGeometry(), crown));
+  return {
+    ...real,
+    loadCarried: (url: string) => Promise.resolve(url === real.CAIRN_MODEL_URL ? cairn : body),
+  };
 });
 
-const { PlanetGoals } = await import('../src/render/planet_goals');
-const { CARRIED_HELD_LIFT_M } = await import('../src/render/sunpith');
+const { GOAL_OTHER, GOAL_SELF, PlanetGoals } = await import('../src/render/planet_goals');
+const { CARRIED_HELD_LIFT_M, STANDING_COLUMN_LIFT_M } = await import('../src/render/sunpith');
 
 // A flat ground: the mark stands at p lifted along +y.
 const standing = (p: { x: number; y: number; z: number }, lift: number, scale: number) =>
@@ -73,5 +83,40 @@ describe('the carried body', () => {
     const at = new THREE.Vector3().setFromMatrixPosition(column.matrix);
     expect(at.x).toBeCloseTo(1);
     expect(at.z).toBeCloseTo(2);
+  });
+
+  it('stands a cairn at each Cairnhold circle, its crown in its own holder color', async () => {
+    const goals = new PlanetGoals(standing);
+    goals.setKind('cairnhold');
+    await Promise.resolve();
+    await Promise.resolve();
+    const circle = (x: number, holder: number | null): WireGoal => ({
+      shape: 'circle',
+      at: { x, y: 0, z: 2 },
+      radius: 4.5,
+      holder,
+    });
+    goals.update([circle(1, 3), circle(20, 9), circle(40, null)], 3, 0, () => ({
+      x: 0,
+      y: 0,
+      z: 0,
+    }));
+    const cairns = goals.group.children.filter((c) => c.name === 'cairn');
+    expect(cairns).toHaveLength(3);
+    const crownOf = (o: THREE.Object3D) =>
+      ((o.children[1] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.getHex();
+    expect(cairns.map((c) => new THREE.Vector3().setFromMatrixPosition(c.matrix).x)).toEqual([
+      1, 20, 40,
+    ]);
+    expect(crownOf(cairns[0]!)).toBe(GOAL_SELF);
+    expect(crownOf(cairns[1]!)).toBe(GOAL_OTHER);
+    // The column still stands over each, for the distance, from its crown.
+    const shown = columns(goals).filter((c) => c.visible);
+    expect(shown).toHaveLength(3);
+    expect(new THREE.Vector3().setFromMatrixPosition(shown[0]!.matrix).y).toBeCloseTo(
+      STANDING_COLUMN_LIFT_M,
+    );
+    goals.setKind('emberstray');
+    expect(goals.group.children.filter((c) => c.name === 'cairn')).toHaveLength(0);
   });
 });

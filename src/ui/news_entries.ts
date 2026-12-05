@@ -38,7 +38,8 @@ export const NEWS: readonly NewsEntry[] = [
     day: '2026-12-05',
     title: 'Cairnhold, a new Thornfray bout',
     body: [
-      'A sixth kind of bout joins the Thornfray. In Cairnhold three cairns stand around the ' +
+      'A sixth kind of bout joins the Thornfray. In Cairnhold three cairns, stacks of rough ' +
+        'stone crowned with light, stand around the ' +
         'heart of the Thornyard. Stand alone in one for two seconds and it is yours, and it ' +
         'stays yours until someone else does the same, even while you are away or down.',
       'Every cairn you hold counts its seconds for you, so two cairns count twice as fast. ' +
