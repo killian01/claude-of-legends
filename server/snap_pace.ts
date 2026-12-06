@@ -17,7 +17,8 @@
 // QUICKEST_OF echoes (a far link whose every trip takes over a second has
 // drained its queue once it is back near its own quickest), never past
 // BEHIND_MS less CLEAR_MARGIN_MS, so a link near BEHIND_MS does not flip
-// every probe. The last snapshot of a match always goes.
+// every probe. The first snapshot of a match (a join, a rejoin, the next
+// bout) and its last always go, and a new match starts its five afresh.
 //
 // Only the server's sending changes: the snapshot itself, and what the
 // sim decides, are the same for every connection. The clock, the buffer
@@ -77,9 +78,11 @@ export class SnapPace {
   // to skip it, its events held. `last`: the match's last snapshot, which
   // always goes.
   take<E>(match: object, events: readonly E[], last = false): readonly E[] | null {
+    let first = false;
     if (this.heldFor !== match) {
       this.held = [];
       this.heldFor = match;
+      first = true;
     }
     const oldest = this.sources.oldestProbe();
     if (
@@ -88,7 +91,7 @@ export class SnapPace {
     ) {
       this.behind = true;
     }
-    if (this.behind && !last && this.skipped < BEHIND_EVERY - 1) {
+    if (this.behind && !last && !first && this.skipped < BEHIND_EVERY - 1) {
       this.skipped += 1;
       for (const e of events) this.held.push(e);
       if (this.held.length > HELD_EVENTS_MAX) {
