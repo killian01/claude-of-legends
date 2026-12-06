@@ -572,8 +572,14 @@ export class RoyaleService {
     const toAll = m.sim.tickCount % ROYALE_SCORE_EVERY_TICKS === 0 || entry.seatChanged;
     entry.seatChanged = false;
     let score = toAll ? m.buildScore() : null;
+    // Out for good this tick (One life): its result follows below, so its
+    // snapshot always goes first, even to a paced link, carrying the fall.
+    const out = new Set(m.outThisTick().filter((p) => !p.resultSent));
     for (const p of m.players.values()) {
-      const events = pacedEvents(this.deps.pace?.(p.clientId), m, m.lastEvents, m.over);
+      const pace = this.deps.pace?.(p.clientId);
+      const events = pacedEvents(pace, m, m.lastEvents, m.over || out.has(p));
+      if (out.has(p) && pace?.isBehind === true)
+        this.deps.log(`royale ${m.id} result flushed past the pace for a champion out`);
       if (events) {
         const snap = m.snapshotFor(p.clientId, events);
         if (snap) send(p.clientId, snap);

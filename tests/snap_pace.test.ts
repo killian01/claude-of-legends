@@ -24,6 +24,8 @@ import type { ServerMsg } from '../src/net/protocol';
 
 type Snap = Extract<ServerMsg, { t: 'snap' }>;
 
+const match = {};
+
 function link() {
   const state = { now: 0, buffered: 0 };
   const probes = new ProbeClock();
@@ -32,10 +34,10 @@ function link() {
     buffered: () => state.buffered,
     oldestProbe: () => probes.oldestSentAt(),
   });
+  // The match's first snapshot, which always goes: its pace starts after it.
+  pace.take(match, []);
   return { state, probes, pace };
 }
-
-const match = {};
 
 // Which of `ticks` ticks send a snapshot, each tick's events [tick].
 function sends(pace: SnapPace, ticks: number, from = 0, m: object = match) {
@@ -153,12 +155,20 @@ describe('the snapshot pace', () => {
     expect(pace.take(match, ['end'], true)).toEqual(['a', 'end']);
   });
 
-  it("never carries one match's events into another", () => {
+  it("never carries one match's events into another, and sends a new match's first at once", () => {
     const { pace } = link();
     pace.echoed(BEHIND_MS + 1);
     sends(pace, 3, 0, match);
+    // A join, a rejoin, the next bout: still behind, its first goes, then its five.
     const next = {};
-    expect(sends(pace, 2, 10, next)).toEqual([null, [10, 11]]);
+    expect(sends(pace, BEHIND_EVERY + 1, 10, next)).toEqual([
+      [10],
+      null,
+      null,
+      null,
+      null,
+      [11, 12, 13, 14, 15],
+    ]);
   });
 
   it('holds a bounded number of events', () => {

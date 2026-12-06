@@ -56,6 +56,8 @@ function harness(
     sendThrows?: { to: number; t: ServerMsg['t'] };
     // Each person's snapshot pace (server/snap_pace.ts).
     pace?: (clientId: number) => SnapPace | undefined;
+    // Where the service's log lines go.
+    log?: (line: string) => void;
   } = {},
 ) {
   const sent: { to: number; msg: ServerMsg }[] = [];
@@ -103,7 +105,7 @@ function harness(
     appendSeat: (rec) => seats.push(rec),
     saveReplay: (id, record) => replays.set(id, record),
     now: () => now,
-    log: () => undefined,
+    log: opts.log ?? (() => undefined),
     standing: opts.standing === true,
   });
   const connect = (id: number, name: string, guest = false): RoyaleClient => {
@@ -411,6 +413,40 @@ describe('a connection that falls behind', () => {
     const t1 = sim.time;
     h.step(10);
     expect(since(1, t1)).toHaveLength(10);
+  });
+
+  it('One life: the fall comes in a snapshot just before the result, never after it', () => {
+    const pace = new SnapPace({
+      now: () => 0,
+      buffered: () => BUFFERED_LIMIT + 1,
+      oldestProbe: () => null,
+    });
+    const logs: string[] = [];
+    const h = harness({ pace: (id) => (id === 1 ? pace : undefined), log: (l) => logs.push(l) });
+    const a = h.connect(1, 'alice');
+    h.enter(a, 'one_life');
+    h.runTo(DROP_S + 1);
+    const sim = h.fake.sims[0]!;
+    const self = h.last(1, 'match_start')!.selfUnitId;
+    const killer = [...sim.units.values()].find((u) => u.kind === 'champion' && u.id !== self)!;
+    // Just after a snapshot went: the paced link's next four are skipped.
+    const lastSnapTime = () => h.last(1, 'snap')?.time ?? -1;
+    for (let before = lastSnapTime(); lastSnapTime() === before; ) h.step(1);
+    sim.takedown(self, killer.id);
+    h.step(1);
+    const mine = h.sent.filter((s) => s.to === 1).map((s) => s.msg);
+    const at = mine.findIndex((m) => m.t === 'royale_result');
+    expect(at).toBeGreaterThan(0);
+    const before = mine
+      .slice(0, at)
+      .filter((m) => m.t === 'snap')
+      .at(-1)!;
+    expect(before.royale?.place).toBe(h.last(1, 'royale_result')!.place);
+    expect(before.royale?.place).toBeGreaterThan(1);
+    expect(before.events.filter((e) => e.e === 'death')).toEqual([
+      expect.objectContaining({ e: 'death', unitId: self }),
+    ]);
+    expect(logs.filter((l) => l.includes('result flushed past the pace'))).toHaveLength(1);
   });
 });
 
