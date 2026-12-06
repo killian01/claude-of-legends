@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { gracesOf } from '../net/royale_client';
 import type { SnapCache, SnapRoyale, WirePoint } from '../net/royale_wire';
+import { QUAKESTEP_REACH_M } from '../sim/content/grafts';
 import { SEEDFALL_IMPACT_M } from '../sim/content/royale_events';
 import type { Vec3 } from '../sim/geo';
 import { BURR_COLOR } from '../ui/royale_burr';
@@ -494,6 +495,7 @@ export class PlanetMarks {
     if (cue.kind === 'cache_open') this.openNow(cue.cacheId);
     else if (cue.kind === 'cache_crack') this.crackAt(cue.cacheId);
     else if (cue.kind === 'seedfall_land') this.impactAt(cue.at);
+    else if (cue.kind === 'pad_slam') this.slamAt(cue.at);
   }
 
   private cacheById(cacheId: number): SnapCache | undefined {
@@ -620,8 +622,17 @@ export class PlanetMarks {
     );
   }
 
+  // A Quakestep landing: an amber shockwave out to the Graft's reach and
+  // a ring of dust, no column (a champion's blow, not a seed's).
+  slamAt(p: Vec3): void {
+    const reach = QUAKESTEP_REACH_M;
+    this.wave(p, this.crackGeo, 0xffb45a, true, SHOCK_MS, 0.5, reach * 1.4, 1);
+    this.wave(p, this.dustGeo, 0xb89a70, false, DUST_MS, reach * 0.4, reach * 1.6, 0.6);
+  }
+
   // A seed crashed down: a gold-white shockwave runs out past its reach,
   // dust rolls after it, and a flash goes up its column.
+
   impactAt(p: Vec3): void {
     const reach = SEEDFALL_IMPACT_M;
     this.wave(p, this.crackGeo, 0xfff0c0, true, SHOCK_MS, 1, reach * 3, 1);

@@ -35,6 +35,21 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-06',
+    title: 'Three new Boughs bend the Wanderseed',
+    body: [
+      'Three new Bough Grafts join the cards you pick during the drop and later on, and each one turns a ' +
+        'piece of the planet into your plan.',
+      'Quakestep: land from a launch pad and every enemy champion close by is struck and ' +
+        'thrown up for a moment, under an amber shockwave. Ride a pad straight into a fight.',
+      'Dusksap: the Dusk burns you at half strength, so the edge of the light is yours to ' +
+        'fight on. Giantfell: deal a quarter more damage to the Pyrefang, the Voidmaul and ' +
+        'the Warden, and take the last hit from whoever started them.',
+      'The house bots draw and pick them by the same rules as everyone else.',
+    ],
+    link: { label: 'Play on the Wanderseed', to: 'play' },
+  },
+  {
     day: '2026-12-05',
     title: 'Stop beside a cache and it opens',
     body: [

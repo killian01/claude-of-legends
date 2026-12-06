@@ -133,7 +133,10 @@ export const CLAMOR_S = 3;
 // (content/item_passives.ts), on the planet as in a match.
 // 27: Ysmer joins the pool the house seats are dealt from, with her planet
 // tuning and build.
-export const ROYALE_RULES_VERSION = 27;
+// 28: three Boughs join the draw (content/grafts.ts): Quakestep, Dusksap
+// and Giantfell, read by the pads' landing, the Dusk's burn and the damage.
+// The house bot holding Giantfell answers a Rising from farther.
+export const ROYALE_RULES_VERSION = 28;
 
 // One of the Dusk's caps: a circle on the sphere, its radius a chord.
 export interface DuskCap {

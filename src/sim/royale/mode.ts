@@ -24,7 +24,7 @@ import { dealDamage } from '../combat/damage';
 import { addStatus, cancelRecall } from '../combat/status';
 import { ROYALE_SKILL_RANK, type RoyaleSkillId } from '../content/bots/royale_skills';
 import type { BoutKind, BoutSeedfalls, BoutSystem } from '../content/bouts/types';
-import { recoveryOf, takedownHealOf } from '../content/grafts';
+import { duskBurnOf, quakestepLanding, recoveryOf, takedownHealOf } from '../content/grafts';
 import { RING_RISE_AT_S, WARDEN_RISE_AT_S } from '../content/royale_events';
 import { planetTuning } from '../content/royale_tuning';
 import { outOfCombat } from '../favors';
@@ -693,8 +693,9 @@ export class RoyaleMode {
   // The launch pads, after the walk: fliers carried along their circle and
   // landed exactly at the pad's point; a champion whose walk ends on a pad
   // thrown.
-  stepPads(sim: Sim): void {
+  stepPads(sim: Sim, ctx: CombatCtx): void {
     const time = sim.time;
+    const landing: Unit[] = [];
     for (const [id, f] of [...this.flights]) {
       const u = sim.units.get(id);
       if (!u || u.dead) {
@@ -706,6 +707,19 @@ export class RoyaleMode {
       if (flightOver(f, time)) {
         this.flights.delete(id);
         this.padHold.add(id);
+        landing.push(u);
+      }
+    }
+    // Quakestep (content/grafts.ts), once every flier stands where it is
+    // this tick: the landing strikes, shown where it lands to whoever sees
+    // the lander (server/royale_snapshot.ts). A lander struck down this
+    // tick strikes nobody.
+    for (const u of landing) {
+      if (ctx.dead.has(u.id)) continue;
+      const hit = quakestepLanding(ctx, u);
+      if (hit && u.pos.y !== undefined) {
+        const at = { x: u.pos.x, y: u.pos.y, z: u.pos.z };
+        this.emit(sim, { type: 'royale_pad_slam', unitId: u.id, at, hit });
       }
     }
     const pads = this.state.pads;
@@ -780,7 +794,8 @@ export class RoyaleMode {
       if (u.kind !== 'champion' || u.dead || ctx.dead.has(u.id)) continue;
       if (u.pos.y === undefined || insideCap(d.now, u.pos as Vec3)) continue;
       const hitAt = u.lastDamagedAt;
-      dealDamage(ctx, 0, u, u.maxHp * d.burn * DT, 'true', 'other', this.bout !== null);
+      const burn = u.maxHp * d.burn * duskBurnOf(u) * DT;
+      dealDamage(ctx, 0, u, burn, 'true', 'other', this.bout !== null);
       u.lastDamagedAt = hitAt;
       if (ctx.dead.has(u.id)) this.duskHit.add(u.id);
     }

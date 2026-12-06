@@ -22,6 +22,7 @@ import {
   CLAMOR_HP,
   CLAMOR_PHASE,
   ERRAND_HP,
+  GIANTFELL_CALL_FACTOR,
   MARK_CALL_M,
   MARK_FRESH_S,
   RISING_CALL_M,
@@ -205,17 +206,19 @@ export function risingReachable(sense: Sense, at: Vec3): boolean {
 // The Rising call: the nearest Rising in reach the bot answers, a
 // creature-taking skill at RISING_LEVEL and RISING_HP within RISING_CALL_M
 // from RISING_LEAD_S before it rises; any skill to a standing body under
-// STEAL_BODY_HP within STEAL_M (the steal).
+// STEAL_BODY_HP within STEAL_M (the steal). A bot holding Giantfell
+// answers and steals from GIANTFELL_CALL_FACTOR times as far.
 export function risingCall(sense: Sense): RoyaleCall | null {
   let best: ObsRising | null = null;
   let bestD = Number.POSITIVE_INFINITY;
+  const far = sense.r.grafts?.includes('giantfell') ? GIANTFELL_CALL_FACTOR : 1;
   for (const r of sense.r.risings ?? []) {
     const at = p3(r);
     if (!risingReachable(sense, at)) continue;
     const d = dist(sense.me, at);
-    const steal = r.up && r.hpFrac < STEAL_BODY_HP && d <= STEAL_M;
+    const steal = r.up && r.hpFrac < STEAL_BODY_HP && d <= STEAL_M * far;
     const answer =
-      d <= RISING_CALL_M &&
+      d <= RISING_CALL_M * far &&
       sense.obs.time + 1e-9 >= r.risesAt - RISING_LEAD_S &&
       takesBody(sense, 1, RISING_HP);
     if (!steal && !answer) continue;

@@ -8,10 +8,12 @@ champion a different one each run (CONTEXT.md: Graft).
 
 ## Decision
 
-- **Three grades, fourteen Grafts, as data** (`src/sim/content/grafts.ts`). A Sprout raises a raw
+- **Three grades, seventeen Grafts, as data** (`src/sim/content/grafts.ts`). A Sprout raises a raw
   stat by a share and stacks twice (attack damage and ability power, attack speed, maximum
   health). A Bough changes a rule (the heal out of a fight, a shield in one, damage on a fresh
-  champion, a burst of speed when low, a takedown's heal, thorns). A Heartwood changes the kit
+  champion, a burst of speed when low, a takedown's heal, thorns; and since 2026-12-06 three that
+  bend the planet's rules: a launch pad's landing, the Dusk's burn, the big creatures,
+  `docs/design/planet-boughs.md`). A Heartwood changes the kit
   (spells back on a takedown, an arcing third attack, a quicker ultimate, a root on the low, a
   burst when hit low) and shows on the champion for everyone: an aura on the planet, a mark on
   the nameplate, a field of the unit record in the observation (`ObsUnit.heartwood`) and on the

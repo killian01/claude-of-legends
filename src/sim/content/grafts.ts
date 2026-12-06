@@ -1,5 +1,5 @@
 // The Grafts (CONTEXT.md: Graft; ADR 0032): the battle royale's in-match
-// choices, as data. Fourteen entries in three grades: a Sprout raises a raw
+// choices, as data. Seventeen entries in three grades: a Sprout raises a raw
 // stat and stacks twice, a Bough changes a rule, a Heartwood changes the
 // kit and shows on the champion for everyone. Code-bearing content on the
 // item passives' hook shapes (content/item_passives.ts) plus onDamaged,
@@ -12,7 +12,7 @@
 // card by. The rules that read them live in src/sim/royale/grafts.ts.
 
 import { dealDamage } from '../combat/damage';
-import { addStatus } from '../combat/status';
+import { addStatus, isUntargetable } from '../combat/status';
 import { outOfCombat } from '../favors';
 import { dist2 } from '../geo';
 import type { DamageVia } from '../passive_types';
@@ -47,6 +47,11 @@ export interface GraftOfferCtx {
   variant: RoyaleVariant;
   phase: number;
   alive: number;
+  // Whether the match stands launch pads, and whether a big creature or
+  // the Warden ever rises in it (a bout may stand without either); absent
+  // reads as yes.
+  pads?: boolean;
+  risings?: boolean;
 }
 
 export interface GraftDef {
@@ -119,6 +124,12 @@ export const THORNBURST_UNDER = 0.5;
 export const THORNBURST_REACH_M = 4;
 export const THORNBURST_SHARE = 0.1;
 export const THORNBURST_EVERY_S = 15;
+// The Boughs that bend the planet's rules (docs/design/planet-boughs.md).
+export const QUAKESTEP_REACH_M = 3.5;
+export const QUAKESTEP_SHARE = 0.08;
+export const QUAKESTEP_AIRBORNE_S = 0.6;
+export const DUSKSAP_BURN = 0.5;
+export const GIANTFELL_BONUS = 0.25;
 
 const frac = (u: Unit): number => (u.maxHp > 0 ? u.hp / u.maxHp : 0);
 
@@ -226,6 +237,35 @@ const BOUGHS: GraftDef[] = [
       if (via !== 'attack' || !source || source.dead || ctx.dead.has(source.id)) return;
       if (!hostile(self, source)) return;
       dealDamage(ctx, self.id, source, amount * THORNHIDE_SHARE, 'magic', 'other');
+    },
+  },
+  {
+    // Read by the mode's launch pads (royale/mode.ts stepPads, quakestepLanding).
+    id: 'quakestep',
+    name: 'Quakestep',
+    grade: 'bough',
+    roles: ['shell'],
+    text: 'Landing from a pad throws up enemies near you',
+    offerIf: (c) => c.pads !== false,
+  },
+  {
+    // Read by the Dusk's burn (royale/mode.ts stepDusk, duskBurnOf).
+    id: 'dusksap',
+    name: 'Dusksap',
+    grade: 'bough',
+    roles: ['magic'],
+    text: 'The Dusk burns you at half strength',
+  },
+  {
+    id: 'giantfell',
+    name: 'Giantfell',
+    grade: 'bough',
+    roles: ['damage'],
+    text: '+25% damage to big creatures and the Warden',
+    offerIf: (c) => c.risings !== false,
+    modifyDamage(_ctx, _self, target, amount) {
+      if (target.kind !== 'creature' && target.kind !== 'warden') return amount;
+      return amount * (1 + GIANTFELL_BONUS);
     },
   },
 ];
@@ -422,6 +462,35 @@ export function recoveryOf(
 ): { afterS: number; share: number } {
   if (!holdsGraft(u, 'second_breath')) return { afterS, share };
   return { afterS: SECOND_BREATH_AFTER_S, share: SECOND_BREATH_HEAL };
+}
+
+// The share of the Dusk's burn a champion takes (royale/mode.ts stepDusk).
+export function duskBurnOf(u: { grafts: readonly string[] }): number {
+  return holdsGraft(u, 'dusksap') ? DUSKSAP_BURN : 1;
+}
+
+// A champion holding Quakestep lands from a launch pad (royale/mode.ts
+// stepPads): every enemy champion standing within QUAKESTEP_REACH_M of it
+// takes QUAKESTEP_SHARE of the lander's maximum health as magic damage and,
+// if it still stands, is thrown up QUAKESTEP_AIRBORNE_S. Returns the ids
+// it struck, or null without the Graft. An untargetable champion (one
+// still in its own flight) is out of reach.
+export function quakestepLanding(ctx: CombatCtx, self: Unit): number[] | null {
+  if (!holdsGraft(self, 'quakestep')) return null;
+  const reach2 = QUAKESTEP_REACH_M * QUAKESTEP_REACH_M;
+  const hit: Unit[] = [];
+  for (const o of ctx.units.values()) {
+    if (o.kind !== 'champion' || o.dead || ctx.dead.has(o.id) || !hostile(self, o)) continue;
+    if (isUntargetable(o, ctx.time) || dist2(o.pos, self.pos) > reach2) continue;
+    hit.push(o);
+  }
+  for (const o of hit) {
+    dealDamage(ctx, self.id, o, self.maxHp * QUAKESTEP_SHARE, 'magic', 'other');
+    if (o.dead || ctx.dead.has(o.id)) continue;
+    addStatus(o, { kind: 'airborne', until: ctx.time + QUAKESTEP_AIRBORNE_S });
+    o.path = [];
+  }
+  return hit.map((o) => o.id);
 }
 
 // A takedown's heal, before the streak's falloff (royale/mode.ts onDeath).

@@ -578,7 +578,7 @@ describe('the bot', () => {
 
   it('answers every offer of a fifty-bot match within a respawn, dead seats included', () => {
     const ids = GRAFT_LIST.length;
-    expect(ids).toBe(14);
+    expect(ids).toBe(17);
     const seats = Array.from({ length: 50 }, (_, i) => ({
       ...picks(5)[i % 5]!,
       name: `bot${i}`,
