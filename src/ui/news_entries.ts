@@ -50,6 +50,17 @@ export const NEWS: readonly NewsEntry[] = [
     link: { label: 'Play on the Wanderseed', to: 'play' },
   },
   {
+    day: '2026-12-06',
+    title: 'First steps stay off your champion on a phone',
+    body: [
+      'On a phone, the first steps card on the Wanderseed used to stand right over your ' +
+        'champion, on its name and health bar, just where your first fight happens.',
+      'It now sits higher, under the line at the top, between the Menu button and the map, ' +
+        'in one or two short lines, so the fight below it stays in view.',
+    ],
+    link: { label: 'Play on the Wanderseed', to: 'play' },
+  },
+  {
     day: '2026-12-05',
     title: 'Stop beside a cache and it opens',
     body: [

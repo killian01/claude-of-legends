@@ -16,8 +16,13 @@ import {
   announceWidth,
   BAR_HALF_PX,
   COMPACT_DONE_MAX_W_PX,
+  COMPACT_MAP_TOP_PX,
+  COMPACT_MAP_W_PX,
+  COMPACT_MENU_RIGHT_PX,
+  COMPACT_STEPS_TOP_PX,
   championBox,
   compactNoteWidth,
+  compactStepsBox,
   FEED_MAX_W_PX,
   FEED_NAME_MAX_W_PX,
   feedBox,
@@ -33,6 +38,7 @@ import {
   spotCoverMs,
   stepsBox,
   stepsWidth,
+  topLineBox,
   WASH_Z,
 } from '../src/ui/royale_layout';
 import { BUILD_COMPLETE, completedText } from '../src/ui/royale_text';
@@ -95,6 +101,48 @@ describe("the first steps' card", () => {
       expect(stepsWidth(w)).toBeGreaterThanOrEqual(260);
     });
   }
+});
+
+describe("a phone's first steps' card", () => {
+  // The phones played, held sideways, at interface size 1.
+  const PHONES: readonly [number, number][] = [
+    [844, 390],
+    [812, 375],
+  ];
+  for (const [w, h] of PHONES) {
+    it(`stands under the top line, above the champion, off the map at ${w}x${h}`, () => {
+      const card = compactStepsBox(w);
+      // The map at the top right, 12 px in; the Menu column at the left,
+      // from under the card's band down.
+      const map = {
+        left: w - 12 - COMPACT_MAP_W_PX,
+        top: COMPACT_MAP_TOP_PX,
+        right: w,
+        bottom: 175,
+      };
+      const menu = { left: 0, top: card.bottom, right: COMPACT_MENU_RIGHT_PX, bottom: h };
+      // One line clears the champion's nameplate on every phone, the
+      // longest lines' two on the one most played.
+      expect(overlaps(compactStepsBox(w, 1), championBox(w, h))).toBe(false);
+      if (h >= 390) expect(overlaps(card, championBox(w, h))).toBe(false);
+      expect(overlaps(card, topLineBox(w, true))).toBe(false);
+      expect(overlaps(card, map)).toBe(false);
+      expect(overlaps(card, menu)).toBe(false);
+      // Wide enough that most lines take one row.
+      expect(card.right - card.left).toBeGreaterThanOrEqual(580);
+    });
+  }
+
+  it('is drawn where the box says, its label left out', () => {
+    const css = readFileSync(path.join(ROOT, 'src/ui/hud.ts'), 'utf8');
+    expect(css).toContain(
+      '.hud.compact.royale .hud-steps, .hud.compact.royale .hud-steps.below {\n' +
+        // The stylesheet's own placeholder, as written in ui/hud.ts.
+        `  top: calc(\${COMPACT_STEPS_TOP_PX}px`,
+    );
+    expect(css).toMatch(/\.hud\.compact\.royale \.hud-steps-words b \{ display: none; \}/);
+    expect(COMPACT_STEPS_TOP_PX).toBeGreaterThanOrEqual(topLineBox(844, true).bottom);
+  });
 });
 
 describe('the announcement', () => {
