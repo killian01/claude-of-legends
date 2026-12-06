@@ -72,6 +72,30 @@ export function stepsBox(width: number): ScreenBox {
   };
 }
 
+// A phone's first steps' card: under the top line, its label left out
+// (the gold edge says what it is), so it ends above the champion's
+// nameplate instead of across it (in the band under the label it reached
+// from 96 to 172 px at 844x390, over the head and the health bar). It
+// stands between the Menu column at the left and the map at the top right
+// (COMPACT_MAP_W_PX wide, as Chrome drew them), at most two lines and the
+// Hide guide button beside them (one line drew 33 px, two 41).
+export const COMPACT_STEPS_TOP_PX = 60;
+export const COMPACT_STEPS_LEFT_PX = 84;
+export const COMPACT_STEPS_RIGHT_PX = 140;
+export const COMPACT_STEPS_H_PX: readonly [number, number] = [33, 42];
+export const COMPACT_MENU_RIGHT_PX = 76;
+export const COMPACT_MAP_W_PX = 114;
+export const COMPACT_MAP_TOP_PX = 58;
+
+export function compactStepsBox(width: number, lines: 1 | 2 = 2): ScreenBox {
+  return {
+    left: COMPACT_STEPS_LEFT_PX,
+    top: COMPACT_STEPS_TOP_PX,
+    right: width - COMPACT_STEPS_RIGHT_PX,
+    bottom: COMPACT_STEPS_TOP_PX + (lines === 1 ? COMPACT_STEPS_H_PX[0] : COMPACT_STEPS_H_PX[1]),
+  };
+}
+
 export function overlaps(a: ScreenBox, b: ScreenBox): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }

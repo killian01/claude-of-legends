@@ -162,6 +162,9 @@ import {
   ANNOUNCE_TOP_PX,
   ANNOUNCE_Z,
   announceMaxWidthCss,
+  COMPACT_STEPS_LEFT_PX,
+  COMPACT_STEPS_RIGHT_PX,
+  COMPACT_STEPS_TOP_PX,
   STEPS_CLEAR_MIDDLE_PX,
   STEPS_LEFT_PX,
   STEPS_MAX_W_PX,
@@ -1019,6 +1022,20 @@ const CSS = `
   max-width: min(${STEPS_MAX_W_PX}px, calc(50% - ${STEPS_CLEAR_MIDDLE_PX}px));
   flex-direction: column; align-items: flex-start; gap: 6px; padding: 7px 10px 8px 12px; }
 .hud.royale:not(.compact) .hud-steps-words span { font-size: 13px; }
+/* On a phone, under the top line between the Menu column and the map, its
+   label left out, so it ends above the champion's nameplate
+   (ui/royale_layout.ts compactStepsBox). */
+.hud.compact.royale .hud-steps, .hud.compact.royale .hud-steps.below {
+  top: calc(${COMPACT_STEPS_TOP_PX}px + env(safe-area-inset-top, 0px));
+  left: calc(${COMPACT_STEPS_LEFT_PX}px + var(--safe-left, env(safe-area-inset-left, 0px)));
+  transform: none; width: max-content;
+  max-width: calc(100% - ${COMPACT_STEPS_LEFT_PX + COMPACT_STEPS_RIGHT_PX}px
+    - var(--safe-left, env(safe-area-inset-left, 0px))
+    - env(safe-area-inset-right, 0px));
+  padding: 4px 6px 4px 10px; gap: 8px; }
+.hud.compact.royale .hud-steps-words b { display: none; }
+.hud.compact.royale .hud-steps-words span { margin-top: 0; font-size: 12px; line-height: 1.3; }
+.hud.compact.royale .hud-steps-hide { padding: 4px 9px; }
 /* The points' pop comes out to the left of the box, as on a phone: under
    it stands the battle royale's feed, and "+5 assist" fell under its
    first line, "+1 cache" on its fold. Both its lines keep to the box's
