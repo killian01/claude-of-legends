@@ -35,6 +35,19 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-07',
+    title: 'Graft cards wait for your tap on a phone',
+    body: [
+      'On a phone, the three Graft cards used to open across the top of the Wanderseed by ' +
+        'themselves after landing and after every fight, right over your champion, its name ' +
+        'and its health bar.',
+      'Now they wait in the glowing Choose a Graft button in the top left corner until you ' +
+        'tap it. They still open over the globe while you drop, and your pick waits as long ' +
+        'as you like.',
+    ],
+    link: { label: 'Play on the Wanderseed', to: 'play' },
+  },
+  {
     day: '2026-12-06',
     title: 'Three new Boughs bend the Wanderseed',
     body: [

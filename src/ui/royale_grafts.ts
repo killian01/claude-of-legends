@@ -111,8 +111,13 @@ export const GRAFT_SETTLE_S = 12;
 // to come back in Respawn (`waiting`: the death wash's lines and the globe
 // of where to come back are the wait's, and the cards open over the top
 // third of a desktop and half a phone covered them), on a phone as on a
-// desktop, unless they opened them again from the chip. The offer never
-// runs out, so folding costs nothing but the look.
+// desktop, unless they opened them again from the chip. On a phone
+// (`compact`) in play they stay in the chip until it is tapped: the row
+// there stands over the champion's nameplate and health bar (at 844x390
+// it ends at 188 px, the champion's box starts at 105 px), and it would
+// open by itself over every quiet moment. Over the globe in the drop they
+// open on a phone too. The offer never runs out, so folding costs nothing
+// but the look.
 export function graftFolded(
   sinceHit: number | null,
   dropping: boolean,
@@ -120,10 +125,11 @@ export function graftFolded(
   reopened: boolean,
   sinceLanding: number | null,
   waiting = false,
+  compact = false,
 ): boolean {
   if (dropping || reopened) return false;
   const settling = sinceLanding !== null && sinceLanding < GRAFT_SETTLE_S;
-  return putOff || waiting || foldForFight(sinceHit, true) || settling;
+  return compact || putOff || waiting || foldForFight(sinceHit, true) || settling;
 }
 
 // The card a key picks: 1, 2 and 3 on the top row or the number pad.
