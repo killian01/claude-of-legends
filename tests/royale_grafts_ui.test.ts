@@ -122,6 +122,23 @@ describe('the cards', () => {
     expect(graftFolded(null, true, false, false, 0)).toBe(false);
   });
 
+  it('stay folded in the chip on a phone in play, open over the globe and from the chip', () => {
+    // At 844x390 the open row stands over the champion's nameplate and
+    // health bar (the champion's box starts above the row's end).
+    expect(overlaps(cardsBox(844, true), championBox(844, 390))).toBe(true);
+    const settled = GRAFT_SETTLE_S + 1;
+    // sinceHit, dropping, put off, reopened, since landing, waiting, phone
+    expect(graftFolded(null, false, false, false, settled, false, true)).toBe(true);
+    expect(graftFolded(null, false, false, false, 600, false, true)).toBe(true);
+    // Over the globe in the drop they open, as on a desktop.
+    expect(graftFolded(null, true, false, false, null, false, true)).toBe(false);
+    // A tap on the chip opens them, in a fight too, until Later.
+    expect(graftFolded(null, false, false, true, settled, false, true)).toBe(false);
+    expect(graftFolded(1, false, false, true, settled, false, true)).toBe(false);
+    // A desktop keeps the row open once settled.
+    expect(graftFolded(null, false, false, false, settled, false, false)).toBe(false);
+  });
+
   it('pick by the keys 1, 2 and 3 only', () => {
     expect(['1', '2', '3', '4', 'q'].map(cardOfKey)).toEqual([0, 1, 2, null, null]);
   });

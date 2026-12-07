@@ -4,8 +4,8 @@
 // over the globe during the drop and over the play view after an event,
 // picked by a click, a tap, or the keys 1, 2 and 3 (game/input.ts). They
 // never run out (the maintainer, 2026-10-04: time to read): Later folds them
-// into a chip, and so do a fight and the first seconds after landing; a
-// click on the chip opens them again.
+// into a chip, and so do a fight and the first seconds after landing, and
+// on a phone the whole of the play; a click on the chip opens them again.
 // A Graft taken shows as a notice. What the cards say and where they stand
 // is ui/royale_grafts.ts.
 
@@ -199,6 +199,7 @@ export class RoyaleHudGrafts {
       this.reopened === key,
       sinceLanding,
       waiting,
+      this.host.root.classList.contains('compact'),
     );
     if (this.shown !== key) this.build(this.offer, me);
     setHidden(this.box, folded);
