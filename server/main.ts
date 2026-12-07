@@ -229,6 +229,7 @@ import {
 import { walkOutPenalty } from './walk_out';
 import { type WayStats, wayStatsOf } from './way_stats';
 import { playedByHand, seatWay, type Way } from './ways';
+import { STREAM_DEFLATE, streamLine } from './ws_deflate';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const DIST = path.resolve(process.cwd(), 'dist');
@@ -312,6 +313,9 @@ interface Client {
   // How often the socket takes its match's snapshots (server/snap_pace.ts):
   // a fifth of them while it falls behind.
   pace: SnapPace;
+  // The JSON text handed to the socket so far, for its line at the close
+  // (server/ws_deflate.ts).
+  textBytes: number;
   // The session this socket came in on, so closing it can be traced back
   // to a logout elsewhere.
   sessionId: string;
@@ -894,6 +898,7 @@ function send(clientId: number, msg: ServerMsg): void {
   if (!c || c.ws.readyState !== c.ws.OPEN) return;
   const text = JSON.stringify(msg);
   meter.sent(text.length);
+  c.textBytes += text.length;
   c.ws.send(text);
 }
 
@@ -2940,6 +2945,8 @@ const wss = new WebSocketServer({
   server,
   path: '/ws',
   maxPayload: 16 * 1024,
+  // The snapshots go deflated to a browser that offers it.
+  perMessageDeflate: STREAM_DEFLATE,
   // A seat is handed out on the upgrade, so both gates live here: a page
   // we never served does not get one (a client with no Origin header, a
   // headless bot, does), and neither does a visitor with no live session.
@@ -3037,6 +3044,7 @@ wss.on('connection', (ws, req) => {
       buffered: () => ws.bufferedAmount,
       oldestProbe: () => probes.oldestSentAt(),
     }),
+    textBytes: 0,
     matchId: null,
   };
   clients.set(id, client);
@@ -3322,6 +3330,8 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     clearInterval(pinger);
+    const stream = streamLine(id, client.textBytes, req.socket.bytesWritten, ws.extensions);
+    if (stream) console.log(stream);
     if (budget.dropped > 0) {
       console.log(
         `[ws] client ${id} sent past its budget: ${budget.dropped} of ${budget.taken + budget.dropped} messages refused`,

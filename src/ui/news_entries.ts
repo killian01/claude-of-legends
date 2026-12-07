@@ -36,6 +36,19 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-07',
+    title: 'A match travels light',
+    body: [
+      'The server now sends the match to your browser compressed. Each moment of a fight ' +
+        'repeats most of the one before it, so the stream shrinks to about a tenth of its ' +
+        'old size.',
+      'On a slow or far connection, the world you see stays closer to now, and your orders ' +
+        'are answered sooner. Nothing to install or switch on: every modern browser does it ' +
+        'by itself.',
+    ],
+    link: { label: 'Play now', to: 'play' },
+  },
+  {
+    day: '2026-12-07',
     title: 'Graft cards wait for your tap on a phone',
     body: [
       'On a phone, the three Graft cards used to open across the top of the Wanderseed by ' +
