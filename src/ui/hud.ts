@@ -171,6 +171,7 @@ import {
   STEPS_LEFT_PX,
   STEPS_MAX_W_PX,
   STEPS_TOP_PX,
+  spotCoverMs,
 } from './royale_layout';
 import { RoyaleLife, SeenChampions } from './royale_life';
 import { cardBest, respawnTally, royaleSting } from './royale_result';
@@ -688,6 +689,11 @@ const CSS = `
 }
 .hud-spot.on { opacity: 1; transform: translateX(-50%) scale(1); }
 .hud-spot.top { font-size: 74px; letter-spacing: 7px; }
+/* The call stands where the first steps' card does (148 and 150 px down a
+   desktop, 96 on a phone): the card steps aside from its first frame to
+   the end of its fade (ui/royale_layout.ts spotCoverMs). The battle
+   royale's own call does the same (ui/royale_hud_moments.ts br-spotting). */
+.hud.spotting:not(.royale) .hud-steps { visibility: hidden; opacity: 0; transition: none; }
 .hud-toast {
   position: absolute; bottom: 196px; left: 50%; transform: translateX(-50%);
   background: rgba(61, 23, 16, 0.95); border: 1px solid #a05040; border-radius: 6px;
@@ -1367,6 +1373,8 @@ export class Hud {
   // what waits for it (ui/announce_line.ts).
   private readonly announceLine = new AnnounceLine();
   private spotUntil = 0;
+  // Until when the first steps' card stays aside for the call (spotting).
+  private spotCoverUntil = 0;
   private sawBattleBegin = false;
   private sawFirstBlood = false;
   // The opening buy is the easiest thing in the genre to forget, so the
@@ -3072,6 +3080,8 @@ export class Hud {
     void this.spotEl.offsetWidth;
     this.spotEl.classList.add('on');
     this.spotUntil = performance.now() + look.holdMs;
+    this.spotCoverUntil = performance.now() + spotCoverMs(look.holdMs);
+    this.rootEl.classList.add('spotting');
   }
 
   toast(text: string, holdMs = 1800): void {
@@ -3527,6 +3537,10 @@ export class Hud {
     if (this.spotUntil !== 0 && performance.now() > this.spotUntil) {
       this.spotUntil = 0;
       this.spotEl.classList.remove('on');
+    }
+    if (this.spotCoverUntil !== 0 && performance.now() > this.spotCoverUntil) {
+      this.spotCoverUntil = 0;
+      this.rootEl.classList.remove('spotting');
     }
     const announced = this.announceLine.step(performance.now());
     if (announced === 'hide') this.hideAnnounce();
