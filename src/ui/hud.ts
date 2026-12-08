@@ -154,6 +154,7 @@ import {
   stepRangeSteps,
 } from './range_steps';
 import { BURR_COLOR, burrWashLine } from './royale_burr';
+import { ANNOUNCE_FADE_S } from './royale_cards_room';
 import { GoalTrack } from './royale_goal';
 import { type GoalLineView, goalLineView } from './royale_goal_line';
 import { goalLine, goalPopNoteOn } from './royale_goal_lines';
@@ -162,6 +163,7 @@ import {
   ANNOUNCE_TOP_PX,
   ANNOUNCE_Z,
   announceMaxWidthCss,
+  COMPACT_ANNOUNCE_TOP_PX,
   COMPACT_STEPS_LEFT_PX,
   COMPACT_STEPS_RIGHT_PX,
   COMPACT_STEPS_TOP_PX,
@@ -169,6 +171,7 @@ import {
   STEPS_LEFT_PX,
   STEPS_MAX_W_PX,
   STEPS_TOP_PX,
+  spotCoverMs,
 } from './royale_layout';
 import { RoyaleLife, SeenChampions } from './royale_life';
 import { cardBest, respawnTally, royaleSting } from './royale_result';
@@ -686,6 +689,11 @@ const CSS = `
 }
 .hud-spot.on { opacity: 1; transform: translateX(-50%) scale(1); }
 .hud-spot.top { font-size: 74px; letter-spacing: 7px; }
+/* The call stands where the first steps' card does (148 and 150 px down a
+   desktop, 96 on a phone): the card steps aside from its first frame to
+   the end of its fade (ui/royale_layout.ts spotCoverMs). The battle
+   royale's own call does the same (ui/royale_hud_moments.ts br-spotting). */
+.hud.spotting:not(.royale) .hud-steps { visibility: hidden; opacity: 0; transition: none; }
 .hud-toast {
   position: absolute; bottom: 196px; left: 50%; transform: translateX(-50%);
   background: rgba(61, 23, 16, 0.95); border: 1px solid #a05040; border-radius: 6px;
@@ -1050,7 +1058,11 @@ const CSS = `
 .hud.royale .hud-announce { top: ${ANNOUNCE_TOP_PX}px; z-index: ${ANNOUNCE_Z}; }
 .hud.royale:not(.compact) .hud-announce { width: max-content; max-width: ${announceMaxWidthCss()};
   text-align: center; text-wrap: balance; line-height: 1.2; }
-.hud.compact.royale .hud-announce { top: 70px; }
+.hud.compact.royale .hud-announce { top: ${COMPACT_ANNOUNCE_TOP_PX}px; }
+/* On a phone that is the first steps' band: the card steps aside while a
+   line shows, with no fade, and comes back once the line has faded
+   (ui/royale_layout.ts compactAnnounceBox). */
+.hud.compact.royale.announce-cover .hud-steps { visibility: hidden; opacity: 0; transition: none; }
 /* While the Respawn wait's globe shows on a phone, over the globe and
    clear of the column of lines at its left, wrapping within that
    (ui/royale_return.ts returnAnnounceMaxPx). */
@@ -1361,6 +1373,8 @@ export class Hud {
   // what waits for it (ui/announce_line.ts).
   private readonly announceLine = new AnnounceLine();
   private spotUntil = 0;
+  // Until when the first steps' card stays aside for the call (spotting).
+  private spotCoverUntil = 0;
   private sawBattleBegin = false;
   private sawFirstBlood = false;
   // The opening buy is the easiest thing in the genre to forget, so the
@@ -2279,7 +2293,7 @@ export class Hud {
     this.royale?.dispose();
     // The last bout's line and what waited for it go with it: a page behind
     // its snapshots says a whole bout's end in bulk.
-    this.announceLine.clear();
+    this.announceLine.clear(performance.now());
     this.hideAnnounce();
     this.royaleVariant = variant;
     this.royaleLife = new RoyaleLife();
@@ -3044,6 +3058,7 @@ export class Hud {
     this.announceEl.style.color = color;
     this.announceEl.style.opacity = '1';
     this.rootEl.classList.add('announcing');
+    this.rootEl.classList.add('announce-cover');
   }
 
   private hideAnnounce(): void {
@@ -3065,6 +3080,8 @@ export class Hud {
     void this.spotEl.offsetWidth;
     this.spotEl.classList.add('on');
     this.spotUntil = performance.now() + look.holdMs;
+    this.spotCoverUntil = performance.now() + spotCoverMs(look.holdMs);
+    this.rootEl.classList.add('spotting');
   }
 
   toast(text: string, holdMs = 1800): void {
@@ -3521,9 +3538,19 @@ export class Hud {
       this.spotUntil = 0;
       this.spotEl.classList.remove('on');
     }
+    if (this.spotCoverUntil !== 0 && performance.now() > this.spotCoverUntil) {
+      this.spotCoverUntil = 0;
+      this.rootEl.classList.remove('spotting');
+    }
     const announced = this.announceLine.step(performance.now());
     if (announced === 'hide') this.hideAnnounce();
     else if (announced) this.drawAnnounce(announced.text, announced.color);
+    // What stands under the line steps aside until it has faded
+    // (ui/royale_layout.ts compactAnnounceBox).
+    this.rootEl.classList.toggle(
+      'announce-cover',
+      this.announceLine.covers(performance.now(), ANNOUNCE_FADE_S * 1000),
+    );
 
     // Opening countdown and match milestones.
     if (!this.sawBattleBegin) {

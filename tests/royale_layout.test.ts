@@ -15,12 +15,14 @@ import {
   announceMaxWidthCss,
   announceWidth,
   BAR_HALF_PX,
+  COMPACT_ANNOUNCE_TOP_PX,
   COMPACT_DONE_MAX_W_PX,
   COMPACT_MAP_TOP_PX,
   COMPACT_MAP_W_PX,
   COMPACT_MENU_RIGHT_PX,
   COMPACT_STEPS_TOP_PX,
   championBox,
+  compactAnnounceBox,
   compactNoteWidth,
   compactStepsBox,
   FEED_MAX_W_PX,
@@ -143,6 +145,26 @@ describe("a phone's first steps' card", () => {
     expect(css).toMatch(/\.hud\.compact\.royale \.hud-steps-words b \{ display: none; \}/);
     expect(COMPACT_STEPS_TOP_PX).toBeGreaterThanOrEqual(topLineBox(844, true).bottom);
   });
+
+  // "+5 points. You are on the ladder" and "The Dusk closes" were drawn
+  // across the card's words: the announcement stands in its band, so the
+  // card steps aside while a line shows, as for the spotlight.
+  for (const [w] of PHONES) {
+    it(`steps aside while an announcement shows in its band at ${w} wide`, () => {
+      expect(overlaps(compactAnnounceBox(w), compactStepsBox(w, 1))).toBe(true);
+      expect(overlaps(compactAnnounceBox(w), topLineBox(w, true))).toBe(false);
+      const css = readFileSync(path.join(ROOT, 'src/ui/hud.ts'), 'utf8');
+      expect(css).toContain(
+        // The stylesheet's own placeholder, as written in ui/hud.ts.
+        `.hud.compact.royale .hud-announce { top: \${COMPACT_ANNOUNCE_TOP_PX}px; }`,
+      );
+      expect(css).toContain(
+        '.hud.compact.royale.announce-cover .hud-steps { visibility: hidden; opacity: 0; ' +
+          'transition: none; }',
+      );
+      expect(COMPACT_ANNOUNCE_TOP_PX).toBeGreaterThanOrEqual(topLineBox(w, true).bottom);
+    });
+  }
 });
 
 describe('the announcement', () => {

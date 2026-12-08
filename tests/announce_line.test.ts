@@ -58,3 +58,23 @@ describe('the announcement line', () => {
     expect(a.step(4001)).toBe('hide');
   });
 });
+
+describe('what the line covers', () => {
+  it('covers while a line shows and through its fade, then lets go', () => {
+    const a = new AnnounceLine();
+    expect(a.covers(0, 300)).toBe(false);
+    a.say(line('The Dusk closes'), false, 0);
+    expect(a.covers(500, 300)).toBe(true);
+    expect(a.step(1001)).toBe('hide');
+    expect(a.covers(1200, 300)).toBe(true);
+    expect(a.covers(1302, 300)).toBe(false);
+  });
+
+  it('covers through the fade of a line let go at once', () => {
+    const a = new AnnounceLine();
+    a.say(line('Bout over'), false, 0);
+    a.clear(400);
+    expect(a.covers(600, 300)).toBe(true);
+    expect(a.covers(701, 300)).toBe(false);
+  });
+});

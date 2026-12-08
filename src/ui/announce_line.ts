@@ -18,6 +18,8 @@ export const ANNOUNCE_WAITING = 3;
 export class AnnounceLine {
   private until = 0;
   private kept = false;
+  // When the last line was let go, its fade out from there.
+  private hidAt = Number.NEGATIVE_INFINITY;
   private readonly waiting: AnnounceItem[] = [];
 
   // A line said at `now`: the line to draw now, or null when it waits behind
@@ -40,14 +42,24 @@ export class AnnounceLine {
     const next = this.waiting.shift();
     if (next) return this.say(next, false, now);
     this.until = 0;
+    this.hidAt = now;
     return 'hide';
   }
 
-  // The line and everything waiting let go.
-  clear(): void {
+  // The line and everything waiting let go (at `now`, when its fade counts).
+  clear(now = Number.NEGATIVE_INFINITY): void {
+    if (this.until !== 0) this.hidAt = now;
     this.until = 0;
     this.kept = false;
     this.waiting.length = 0;
+  }
+
+  // Whether a line is on screen at `now`: showing, or fading out for
+  // `fadeMs` after it was let go. What stands in its place steps aside
+  // that long (on a phone the first steps' card, ui/royale_layout.ts
+  // compactAnnounceBox), so it never draws under a fading line.
+  covers(now: number, fadeMs: number): boolean {
+    return this.until !== 0 || now - this.hidAt <= fadeMs;
   }
 
   get showing(): boolean {
