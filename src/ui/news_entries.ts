@@ -35,6 +35,18 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-08',
+    title: 'Clear words at the top of a phone',
+    body: [
+      'On a phone, news from the Wanderseed such as "Two Seedfalls have landed" or "The Dusk ' +
+        'closes" used to be written straight across the guide card under the top line, and ' +
+        'neither could be read.',
+      'Now the guide card steps aside while the news shows and comes back as soon as it ' +
+        'fades, so you read one, then the other.',
+    ],
+    link: { label: 'Play on the Wanderseed', to: 'play' },
+  },
+  {
     day: '2026-12-07',
     title: 'A match travels light',
     body: [

@@ -96,6 +96,23 @@ export function compactStepsBox(width: number, lines: 1 | 2 = 2): ScreenBox {
   };
 }
 
+// A phone's announcement ("+5 points. You are on the ladder", "The Dusk
+// closes") under the top line, centered, one line at its 20 px: in the
+// first steps' band, so the card steps aside while a line shows and comes
+// back once it has faded (ui/hud.ts announce-cover), as for the spotlight.
+// Drawn over the card, the two read as one smear of words.
+export const COMPACT_ANNOUNCE_TOP_PX = 70;
+export const COMPACT_ANNOUNCE_LINE_PX = 26;
+
+export function compactAnnounceBox(width: number): ScreenBox {
+  return {
+    left: width / 4,
+    top: COMPACT_ANNOUNCE_TOP_PX,
+    right: (width * 3) / 4,
+    bottom: COMPACT_ANNOUNCE_TOP_PX + COMPACT_ANNOUNCE_LINE_PX,
+  };
+}
+
 export function overlaps(a: ScreenBox, b: ScreenBox): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }

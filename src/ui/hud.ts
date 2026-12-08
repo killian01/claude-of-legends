@@ -154,6 +154,7 @@ import {
   stepRangeSteps,
 } from './range_steps';
 import { BURR_COLOR, burrWashLine } from './royale_burr';
+import { ANNOUNCE_FADE_S } from './royale_cards_room';
 import { GoalTrack } from './royale_goal';
 import { type GoalLineView, goalLineView } from './royale_goal_line';
 import { goalLine, goalPopNoteOn } from './royale_goal_lines';
@@ -162,6 +163,7 @@ import {
   ANNOUNCE_TOP_PX,
   ANNOUNCE_Z,
   announceMaxWidthCss,
+  COMPACT_ANNOUNCE_TOP_PX,
   COMPACT_STEPS_LEFT_PX,
   COMPACT_STEPS_RIGHT_PX,
   COMPACT_STEPS_TOP_PX,
@@ -1050,7 +1052,11 @@ const CSS = `
 .hud.royale .hud-announce { top: ${ANNOUNCE_TOP_PX}px; z-index: ${ANNOUNCE_Z}; }
 .hud.royale:not(.compact) .hud-announce { width: max-content; max-width: ${announceMaxWidthCss()};
   text-align: center; text-wrap: balance; line-height: 1.2; }
-.hud.compact.royale .hud-announce { top: 70px; }
+.hud.compact.royale .hud-announce { top: ${COMPACT_ANNOUNCE_TOP_PX}px; }
+/* On a phone that is the first steps' band: the card steps aside while a
+   line shows, with no fade, and comes back once the line has faded
+   (ui/royale_layout.ts compactAnnounceBox). */
+.hud.compact.royale.announce-cover .hud-steps { visibility: hidden; opacity: 0; transition: none; }
 /* While the Respawn wait's globe shows on a phone, over the globe and
    clear of the column of lines at its left, wrapping within that
    (ui/royale_return.ts returnAnnounceMaxPx). */
@@ -2279,7 +2285,7 @@ export class Hud {
     this.royale?.dispose();
     // The last bout's line and what waited for it go with it: a page behind
     // its snapshots says a whole bout's end in bulk.
-    this.announceLine.clear();
+    this.announceLine.clear(performance.now());
     this.hideAnnounce();
     this.royaleVariant = variant;
     this.royaleLife = new RoyaleLife();
@@ -3044,6 +3050,7 @@ export class Hud {
     this.announceEl.style.color = color;
     this.announceEl.style.opacity = '1';
     this.rootEl.classList.add('announcing');
+    this.rootEl.classList.add('announce-cover');
   }
 
   private hideAnnounce(): void {
@@ -3524,6 +3531,12 @@ export class Hud {
     const announced = this.announceLine.step(performance.now());
     if (announced === 'hide') this.hideAnnounce();
     else if (announced) this.drawAnnounce(announced.text, announced.color);
+    // What stands under the line steps aside until it has faded
+    // (ui/royale_layout.ts compactAnnounceBox).
+    this.rootEl.classList.toggle(
+      'announce-cover',
+      this.announceLine.covers(performance.now(), ANNOUNCE_FADE_S * 1000),
+    );
 
     // Opening countdown and match milestones.
     if (!this.sawBattleBegin) {
