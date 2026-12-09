@@ -73,6 +73,7 @@ import {
   restorePolicies,
 } from './net/replay';
 import { isRoyaleResult, royaleKill, royaleNotes, startRoyale } from './net/royale_client';
+import { REDIAL_ANSWER_MS, REDIAL_DELAYS_MS, redialDelay } from './net/royale_redial';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from './net/royale_wire';
 import {
   installStats,
@@ -1661,7 +1662,8 @@ async function runRoyale(
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${window.location.host}/ws`);
+    const url = `${proto}://${window.location.host}/ws`;
+    let ws = new WebSocket(url);
     const send = (msg: unknown): void => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
     };
@@ -1679,6 +1681,11 @@ async function runRoyale(
     let matchEnded = false;
     let finished = false;
     let droppedIn = false;
+    // A link lost mid-match (net/royale_redial.ts): when, the dials since,
+    // and the next one's timer.
+    let lostAt: number | null = null;
+    let dials = 0;
+    let redialTimer: number | null = null;
     // What arrived before the presentation opened: the points, the result.
     let pendingPoints: Extract<ServerMsg, { t: 'points' }> | null = null;
     let pendingResult: RoyaleResult | null = null;
@@ -1697,6 +1704,8 @@ async function runRoyale(
       if (finished) return;
       finished = true;
       paced.stop();
+      if (redialTimer !== null) window.clearTimeout(redialTimer);
+      redialTimer = null;
       ends?.report();
       ends?.dispose();
       ends = null;
@@ -1709,7 +1718,7 @@ async function runRoyale(
       if (ws.readyState === ws.OPEN) {
         ws.send(JSON.stringify({ t: 'leave' }));
         ws.close();
-      }
+      } else if (ws.readyState === ws.CONNECTING) ws.close();
       layer.closed();
       resolve(action);
     };
@@ -1778,12 +1787,21 @@ async function runRoyale(
         );
       }
     };
-    ws.addEventListener('open', () => {
+    const onOpen = (sock: WebSocket): void => {
+      if (finished) return;
       opened = true;
       ws.send(JSON.stringify({ t: 'hello' }));
+      // Dialed back in: hello alone claims the held place, never a new
+      // one in another match under this screen. Nothing back in time, and
+      // the link is told lost.
+      if (lostAt !== null) {
+        dials = REDIAL_DELAYS_MS.length;
+        redialTimer = window.setTimeout(() => sock.close(4000), REDIAL_ANSWER_MS);
+        return;
+      }
       startRoyale((msg) => send(msg), variant, pick);
-    });
-    ws.addEventListener('message', (event) => {
+    };
+    const onMessage = (event: MessageEvent): void => {
       if (finished) return;
       let raw: unknown;
       try {
@@ -1806,6 +1824,14 @@ async function runRoyale(
       const msg = raw as ServerMsg;
       switch (msg.t) {
         case 'match_start':
+          // Back in after a lost link: the same match, told afresh.
+          if (lostAt !== null) {
+            if (redialTimer !== null) window.clearTimeout(redialTimer);
+            redialTimer = null;
+            lostAt = null;
+            dials = 0;
+            pres?.pushChat('System', world.selfTeam, 'Reconnected.');
+          }
           registerForgedFromMatch(msg.forgedAssets);
           droppedIn = msg.dropIn === true;
           world.applyServer(msg);
@@ -1858,10 +1884,22 @@ async function runRoyale(
         default:
           break;
       }
-    });
-    ws.addEventListener('close', () => {
+    };
+    const onClose = (event: CloseEvent): void => {
       buildWatch.poke();
       if (finished || matchEnded || shownResult !== null || pendingResult !== null) return;
+      // Lost while playing: dial again, the server holding the champion a while.
+      const now = performance.now();
+      lostAt ??= now;
+      const wait = redialDelay({ playing: pres !== null, code: event.code, lostAt, dials }, now);
+      if (wait !== null) {
+        if (dials === 0) {
+          pres?.pushChat('System', world.selfTeam, 'Connection lost. Reconnecting...');
+        }
+        dials += 1;
+        redialTimer = window.setTimeout(dial, wait);
+        return;
+      }
       joining.remove();
       void showNotice(
         container,
@@ -1870,7 +1908,27 @@ async function runRoyale(
           ? 'Lost the connection to the battle royale.'
           : 'Could not reach the game server. Try again in a moment.',
       ).then(() => finish('menu'));
-    });
+    };
+    // Each socket's handlers, the first and every one dialed after a lost
+    // link: an event of a socket already replaced is ignored.
+    const wire = (sock: WebSocket): void => {
+      sock.addEventListener('open', () => {
+        if (sock === ws) onOpen(sock);
+      });
+      sock.addEventListener('message', (event) => {
+        if (sock === ws) onMessage(event);
+      });
+      sock.addEventListener('close', (event) => {
+        if (sock === ws) onClose(event);
+      });
+    };
+    const dial = (): void => {
+      redialTimer = null;
+      if (finished) return;
+      ws = new WebSocket(url);
+      wire(ws);
+    };
+    wire(ws);
   });
 }
 

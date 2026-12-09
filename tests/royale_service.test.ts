@@ -707,6 +707,30 @@ describe('leaving and coming back', () => {
     expect(sim.policies.has(self)).toBe(false);
   });
 
+  it('a page dialing back in mid-match (hello, then its enter) keeps the champion it took back', () => {
+    const h = harness();
+    const a = h.connect(1, 'alice');
+    h.enter(a, 'one_life');
+    const self = h.last(1, 'match_start')!.selfUnitId;
+    const matchId = a.matchId;
+    h.service.disconnect(a);
+    const again = h.connect(3, 'alice');
+    (again as { accountId: number }).accountId = 1;
+    expect(h.service.rejoin(again)).toBe(true);
+    // The same pick entered again on the new socket: no walk-out, no new place.
+    h.enter(again, 'one_life');
+    expect(again.matchId).toBe(matchId);
+    expect(h.to(3, 'match_start')).toHaveLength(1);
+    expect(h.last(3, 'match_start')?.selfUnitId).toBe(self);
+    // The enter alone claims it too, when hello found nothing yet.
+    h.service.disconnect(again);
+    const third = h.connect(4, 'alice');
+    (third as { accountId: number }).accountId = 1;
+    h.enter(third, 'one_life');
+    expect(third.matchId).toBe(matchId);
+    expect(h.last(4, 'match_start')?.selfUnitId).toBe(self);
+  });
+
   it('a seat held for nobody after the grace, and a match nobody returns to, go', () => {
     const h = harness();
     const a = h.connect(1, 'alice');
