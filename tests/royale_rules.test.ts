@@ -50,6 +50,7 @@ import {
 import type { Sim, SimEvent } from '../src/sim/sim';
 import { DT } from '../src/sim/types';
 import type { Unit } from '../src/sim/unit';
+import { cacheArrowWalk, cacheTarget } from '../src/ui/royale_cache_arrow';
 import { loadPlanet } from './royale_planet';
 
 function picks(n: number, bots = false): ReplayPick[] {
@@ -236,6 +237,28 @@ describe('the rules of play', () => {
     const to = haltGoal({ x: u.pos.x, y: p, z: u.pos.z }, [snap])!;
     sim.orderMove(u.id, to.x, to.z, to.y);
     expect(royaleEvents(run(sim, CACHE_OPEN_S + 1.5), 'royale_cache')).toEqual([
+      { type: 'royale_cache', unitId: u.id, cacheId: cache.id },
+    ]);
+  });
+
+  it("opens the cache for a champion its arrow's tap walks there from afar", () => {
+    const { sim, unitIds } = build(1);
+    land(sim);
+    const u = sim.units.get(unitIds[0]!)!;
+    const cache = sim.royale!.caches.find((c) => c.kind === 'plain' && c.present)!;
+    const R = sim.royaleMode!.layout.radius;
+    const c = cache.pos as Vec3;
+    place(u, near(sim, along(c, randomHeading(new Rng(4), c), 12, R)));
+    expect(dist(u.pos, c)).toBeGreaterThan(CACHE_PICK_M[0]);
+    const snap: SnapCache = [cache.id, c.x, c.y, c.z, 0];
+    const arrow = cacheTarget(
+      { st: 'play', dusk: { p: 0, c: [0, 0, 0], r: 1 } as never, caches: [snap] },
+      u.pos as Vec3,
+      false,
+    );
+    const to = cacheArrowWalk(arrow, [snap])!;
+    sim.orderMove(u.id, to.x, to.z, to.y);
+    expect(royaleEvents(run(sim, CACHE_OPEN_S + 8), 'royale_cache')).toEqual([
       { type: 'royale_cache', unitId: u.id, cacheId: cache.id },
     ]);
   });

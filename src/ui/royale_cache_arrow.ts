@@ -2,8 +2,11 @@
 // until the own champion opens a cache this match, an edge arrow points at
 // the nearest one standing in the light while none is on the screen
 // (ui/royale_edges.ts places it, after every other arrow). A Seedfall's
-// cache has its own arrow and is left out. Pure: the mode's block as the
-// last snapshot told it, the champion's point and whether it opened one.
+// cache has its own arrow and is left out. The arrow is a button too: a
+// tap or a click on it walks the champion to the cache's middle, inside
+// its reach, where standing opens it (cacheArrowWalk). Pure: the mode's
+// block as the last snapshot told it, the champion's point and whether it
+// opened one.
 
 import type { SnapCache, SnapRoyale } from '../net/royale_wire';
 import type { Vec3 } from '../sim/geo';
@@ -42,4 +45,17 @@ export function cacheTarget(
     }
   }
   return best;
+}
+
+// Where a tap or a click on the cache's arrow walks the champion: the
+// middle of the cache it points at, the point a bot walks to (sim/royale/
+// bot/travel.ts lootCache), so the walk ends inside the reach. Null when
+// that cache is no longer listed (opened since the arrow was drawn) or no
+// arrow stands.
+export function cacheArrowWalk(
+  target: CacheTarget | null,
+  caches: readonly SnapCache[] | null | undefined,
+): Vec3 | null {
+  if (!target || !caches) return null;
+  return caches.some((c) => c[0] === target.cacheId) ? target.at : null;
 }

@@ -20,13 +20,19 @@ import type { RoyaleNote } from '../net/royale_client';
 import type { SnapCache, SnapClamor, SnapDusk, SnapRoyale } from '../net/royale_wire';
 import { royaleProjector, sendRoyaleCue } from '../render/royale_cues';
 import { ITEMS } from '../sim/content/items';
+import type { Vec3 } from '../sim/geo';
 import type { RoyaleVariant } from '../sim/royale/types';
 import type { TeamId } from '../sim/types';
 import type { IWorld } from '../world_api';
 import { GOAL_ARROW_COLOR, goalTarget } from './bout_goal_arrow';
 import { itemIconUrl } from './icons';
 import { BURR_COLOR, burrTarget } from './royale_burr';
-import { CACHE_ARROW_COLOR, cacheTarget } from './royale_cache_arrow';
+import {
+  CACHE_ARROW_COLOR,
+  type CacheTarget,
+  cacheArrowWalk,
+  cacheTarget,
+} from './royale_cache_arrow';
 import { openCall } from './royale_cards_room';
 import {
   compactRing,
@@ -94,6 +100,9 @@ const SPOT_MS = 2800;
 const OBSTACLES_MS = 500;
 // How high above its ground an arrow aims at a column.
 const ARROW_LIFT_M = 2;
+// How far past the cache arrow's dial a tap still catches, pixels: the
+// dial is 26 px, the catch 26 + 2 * 11 = 48 px, a thumb's width.
+export const CACHE_TAP_PAD_PX = 11;
 // The piece's flight into its bag slot, milliseconds.
 const FLIGHT_MS = 650;
 
@@ -168,6 +177,11 @@ const CSS = `
 .br-edge[data-kind='cache'] i { background: radial-gradient(circle at 40% 40%, #f0f6ff, ${CACHE_ARROW_COLOR} 60%, #2a4a80);
   box-shadow: 0 0 14px rgba(140, 190, 255, 0.85); }
 .br-edge[data-kind='cache'] b { color: ${CACHE_ARROW_COLOR}; }
+/* A tap or a click on it walks there: the dial and its line take the
+   pointer, the dial's catch widened past its glow for a thumb. */
+.br-edge.walks i, .br-edge.walks b { pointer-events: auto; cursor: pointer; }
+.br-edge.walks i::before { content: ''; position: absolute; inset: -${CACHE_TAP_PAD_PX}px;
+  border-radius: 50%; }
 .br-flight { position: absolute; width: 34px; height: 34px; border-radius: 7px; pointer-events: none;
   border: 1px solid #f0c860; box-shadow: 0 0 16px rgba(240, 200, 96, 0.9); z-index: 7; }
 /* A phone: a loot line that says what the piece adds runs long, so it
@@ -221,6 +235,9 @@ export interface MomentsHost {
   botOf(unitId: number): boolean;
   // The opening's ring turns red for a moment (a broken opening).
   crackRing(): void;
+  // A walk ordered for the own champion to a point, given only while a
+  // person plays the match: the cache's arrow is a button then.
+  walkTo?: (at: Vec3) => void;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -265,6 +282,8 @@ export class RoyaleHudMoments {
   private lastHit = Number.NEGATIVE_INFINITY;
   // The cache the viewer last opened, where its piece flies from.
   private openedCache: number | null = null;
+  // The cache the way-to-a-first-cache arrow points at, this frame.
+  private cacheAim: CacheTarget | null = null;
   private wasWhole = false;
   // Caches by id as last listed, for where an opened one stood.
   private readonly cachesAt = new Map<number, [number, number, number]>();
@@ -704,6 +723,7 @@ export class RoyaleHudMoments {
     const burr = standing ? burrTarget(r, this.host.world.time) : null;
     const own = world.units.get(selfId);
     const cache = standing && own ? cacheTarget(r, own.pos, this.openedCache !== null) : null;
+    this.cacheAim = cache;
     const goal = standing ? goalTarget(r, selfId, own?.pos ?? null) : null;
     const pointed = [
       ...hunted,
@@ -780,6 +800,7 @@ export class RoyaleHudMoments {
           node = el('div', 'br-edge');
           node.dataset.kind = a.kind;
           node.append(el('i', ''), el('b', ''));
+          if (a.kind === 'cache') this.makeWalk(node);
           this.edges.appendChild(node);
           this.arrows.set(a.key, node);
         }
@@ -823,6 +844,24 @@ export class RoyaleHudMoments {
       node.remove();
       this.arrows.delete(key);
     }
+  }
+
+  // The cache's arrow as a button, while a person plays the match: a tap or
+  // a click walks the champion into the cache's reach, where standing
+  // opens it. The pointer stops here, so the stage under it neither walks
+  // nor starts a gesture.
+  private makeWalk(node: HTMLElement): void {
+    const walkTo = this.host.walkTo;
+    if (!walkTo) return;
+    node.classList.add('walks');
+    node.title = 'Walk to the cache';
+    node.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const at = cacheArrowWalk(this.cacheAim, this.view()?.caches);
+      if (at) walkTo(at);
+    });
+    node.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   // The safe-area insets as the stage has them (a notch, a rounded

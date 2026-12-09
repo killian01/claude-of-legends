@@ -35,6 +35,18 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-09',
+    title: 'The cache arrow takes you there',
+    body: [
+      'In the battle royale, the blue arrow that points toward your first cache is now a ' +
+        'button. Tap it on a phone, or click it, and your champion walks straight into the ' +
+        'cache, where standing still opens it.',
+      'On a phone the arrows at the screen now keep clear of your spell, sigil and attack ' +
+        'buttons, instead of sitting on top of one.',
+    ],
+    link: { label: 'Play on the Wanderseed', to: 'play' },
+  },
+  {
     day: '2026-12-08',
     title: 'Clear words at the top of a phone',
     body: [
