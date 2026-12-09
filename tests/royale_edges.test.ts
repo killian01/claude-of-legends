@@ -13,6 +13,7 @@ import {
   clearOnRing,
   compactRing,
   distanceLabel,
+  EDGE_OBSTACLES,
   EDGE_PRIORITY,
   EdgeChimes,
   type EdgeRect,
@@ -32,6 +33,7 @@ import {
   seedfallPointed,
 } from '../src/ui/royale_edges';
 import { cardsCoverBox } from '../src/ui/royale_grafts';
+import { type ThumbCircle, thumbCluster } from '../src/ui/thumb_cluster';
 
 // A phone held sideways: the top bar, the ability bar and the minimap's
 // corner kept clear.
@@ -449,6 +451,44 @@ describe('the arrows placed together', () => {
     const [p] = layoutArrows([a!], [40], [], view);
     expect(p!.x).toBeCloseTo(a!.x);
     expect(p!.y).toBeCloseTo(a!.y);
+  });
+});
+
+describe('the thumb buttons on a phone', () => {
+  it('are each in the way, outside their row', () => {
+    const picks = EDGE_OBSTACLES.split(',').map((s) => s.trim());
+    expect(picks).toContain('.hud-slot');
+    expect(picks).toContain('.hud-attack');
+  });
+
+  it("keep the cache's arrow, which is tapped, off every spell, sigil and attack button", () => {
+    const view: EdgeView = { width: 844, height: 390, top: 14, right: 26, bottom: 38, left: 26 };
+    const ring = compactRing(view);
+    const c = thumbCluster();
+    const box = (k: ThumbCircle): EdgeRect => ({
+      left: view.width - k.right - k.r - 4,
+      right: view.width - k.right + k.r + 4,
+      top: view.height - k.bottom - k.r - 4,
+      bottom: view.height - k.bottom + k.r + 4,
+    });
+    const buttons = [c.attack, ...c.slots, ...c.sigils].map(box);
+    // A cache off the screen at every heading round the champion.
+    for (let deg = 0; deg < 360; deg += 15) {
+      const a = (deg * Math.PI) / 180;
+      const far = { x: 422 + 3000 * Math.cos(a), y: 195 + 3000 * Math.sin(a) };
+      const arrows = edgeArrows(
+        [target({ key: 'cache', kind: 'cache', ...far, distance: 40 })],
+        view,
+        ring,
+      );
+      const [at] = layoutArrows(arrows, [50], buttons, view, ring);
+      const dial = arrowRect(at!, arrowBox(0));
+      for (const b of buttons) {
+        const hit =
+          dial.left < b.right && dial.right > b.left && dial.top < b.bottom && dial.bottom > b.top;
+        expect(hit).toBe(false);
+      }
+    }
   });
 });
 

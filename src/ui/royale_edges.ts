@@ -425,9 +425,12 @@ export function clearOnRing(
 // measureObstacles): the minimap, the thumbs and the bar, the top line and
 // the feed, the Graft chip, and the announcement line while it shows (the
 // top of a phone's ring stands on its line: "The calm is over" was said
-// over the Rising's arrows).
+// over the Rising's arrows). Each spell, sigil and attack button counts on
+// its own: on a phone they stand round the corner outside their row's box,
+// and the cache's arrow, which is tapped, stood on the F sigil.
 export const EDGE_OBSTACLES =
-  '.hud-slots, .hud-bottom, .hud-kda, .stick-base, .stick-ghost, .touchbar, .br-top, ' +
+  '.hud-slots, .hud-slot, .hud-attack, .hud-bottom, .hud-kda, .stick-base, .stick-ghost, ' +
+  '.touchbar, .br-top, ' +
   '.br-feed, .br-open, .br-note, .hud-steps, .hud-points, .hud-hints, .br-graft-chip, ' +
   '.hud-announce, canvas[style*="right"]';
 

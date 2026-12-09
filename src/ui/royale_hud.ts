@@ -474,6 +474,9 @@ export class RoyaleHud {
       crackRing: () => {
         this.crackUntil = performance.now() + 700;
       },
+      ...(host.playing
+        ? { walkTo: (at) => host.world.orderMove(host.selfId, at.x, at.z, at.y) }
+        : {}),
     });
     this.grafts = new RoyaleHudGrafts({
       layer: this.layer,

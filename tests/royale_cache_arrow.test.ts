@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { SnapCache, SnapDusk } from '../src/net/royale_wire';
-import { cacheTarget } from '../src/ui/royale_cache_arrow';
+import { cacheArrowWalk, cacheTarget } from '../src/ui/royale_cache_arrow';
 import { EDGE_PRIORITY, type EdgeTarget, type EdgeView, edgeArrows } from '../src/ui/royale_edges';
 
 const R = 80;
@@ -84,5 +84,22 @@ describe("the cache's arrow", () => {
   it('stands down while the cache is on the screen', () => {
     const seen: EdgeTarget = { ...off('cache', 'cache', 8), x: 700, y: 400 };
     expect(edgeArrows([seen], VIEW)).toEqual([]);
+  });
+});
+
+describe("a tap or a click on the cache's arrow", () => {
+  it("walks to the middle of the cache it points at, inside the cache's reach", () => {
+    const caches = [cache(1, 40), cache(2, 14)];
+    const t = cacheTarget(view(caches), me, false);
+    const at = cacheArrowWalk(t, caches);
+    expect(at).toEqual(onPlanet(14));
+  });
+
+  it('walks nowhere once that cache is gone, or with no arrow standing', () => {
+    const t = cacheTarget(view([cache(2, 14)]), me, false);
+    expect(cacheArrowWalk(t, [cache(1, 40)])).toBeNull();
+    expect(cacheArrowWalk(t, [])).toBeNull();
+    expect(cacheArrowWalk(t, null)).toBeNull();
+    expect(cacheArrowWalk(null, [cache(2, 14)])).toBeNull();
   });
 });
