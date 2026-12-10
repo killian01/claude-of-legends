@@ -96,6 +96,24 @@ export function compactStepsBox(width: number, lines: 1 | 2 = 2): ScreenBox {
   };
 }
 
+// The 5v5 on a phone keeps the same card in the same band, and its lane
+// card and the nudge (one title and one line, 42 px as Chrome drew
+// them) stand under it while a step shows, at the card's own height (one
+// line or two) and a small gap: the card stacked under them stood from 146
+// to 190 px at 844x390, over the champion itself.
+export const COMPACT_UNDER_STEPS_GAP_PX = 4;
+export const COMPACT_LANE_CARD_H_PX = 42;
+
+export function compactUnderStepsBox(width: number, lines: 1 | 2 = 2): ScreenBox {
+  const top = compactStepsBox(width, lines).bottom + COMPACT_UNDER_STEPS_GAP_PX;
+  return {
+    left: width / 2 - 160,
+    top,
+    right: width / 2 + 160,
+    bottom: top + COMPACT_LANE_CARD_H_PX,
+  };
+}
+
 // A phone's announcement ("+5 points. You are on the ladder", "The Dusk
 // closes") under the top line, centered, one line at its 20 px: in the
 // first steps' band, so the card steps aside while a line shows and comes
