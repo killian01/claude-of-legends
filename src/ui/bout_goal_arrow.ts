@@ -2,7 +2,8 @@
 // it while it is off the screen (ui/royale_edges.ts places it, after a
 // Seedfall and the own Burr's carrier, before the rest), so what the bout
 // fights over is never lost behind the screen's edge. A carried goal (the
-// Sunpith in a Seedwrest) not the own champion's comes first; else the
+// Sunpith in a Seedwrest, the Gildwreath's wearer in a Wreathfall) not the
+// own champion's comes first; else the
 // nearest circle not the own champion's (Emberstray's Glow, a Cairnhold
 // cairn someone else holds or nobody does). Pure: the mode's block as the
 // last snapshot told it, the viewer's unit and where it stands in.

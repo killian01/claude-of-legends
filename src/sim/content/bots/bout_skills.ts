@@ -124,6 +124,22 @@ export const CAIRNHOLD_BOTS: BoutBots = {
   pace: null,
 };
 
+// Wreathfall: the crown errand (bout_calls.ts crownCall) from 35 percent
+// health, anywhere in the Thornyard (80 m, its width): after the enemy
+// wearing the Gildwreath, struck in sight and walked to out of it; with
+// nobody to chase (none wears it, or the bot does), Lastwick's hunt. The
+// rest as every Respawn bout: half the Dusk margin, cornered under 8 m, no
+// calm and no pace.
+export const WREATHFALL_BOTS: BoutBots = {
+  errand: 'crown',
+  floor: 0.35,
+  reach: 80,
+  duskMargin: 0.5,
+  cornered: 8,
+  calm: 0,
+  pace: null,
+};
+
 // The claim errand: a bot this near a cairn's heart, as a share of its
 // radius, holds still there; farther, it walks to the heart.
 export const CLAIM_SETTLE_SHARE = 0.5;

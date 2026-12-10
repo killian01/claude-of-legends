@@ -35,6 +35,21 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-11',
+    title: 'Wreathfall, a new Thornfray bout',
+    body: [
+      'A seventh kind of bout joins the Thornfray. In Wreathfall only the fights count: the ' +
+        'most takedowns when the clock runs out wins.',
+      'The champion in the lead wears the Gildwreath, and everyone can see who it is: when ' +
+        'the wearer is off your screen, a gold arrow at its edge points to them. Take the wearer down and it counts ' +
+        'three takedowns, not one, so the leader is always hunted and one good fight can turn ' +
+        'the bout. The light closes twice, drawing everyone closer as the clock runs.',
+      'The Graft cards are getting their paintings too: Quakestep, Dusksap, Giantfell, ' +
+        'Thornhide and Bloodsap show theirs from today.',
+    ],
+    link: { label: 'Play the Thornfray', to: 'play' },
+  },
+  {
     day: '2026-12-10',
     title: 'The first steps stay off your champion on a phone',
     body: [

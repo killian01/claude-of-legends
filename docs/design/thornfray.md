@@ -2,10 +2,10 @@
 
 Status: built, and opened with its first two bouts, Lastwick and Starglean (slice 7 of the
 plan); Emberstray joined them on 2026-11-23 (`docs/design/emberstray.md`), Mauldrum on 2026-11-28
-(`docs/design/mauldrum.md`), Seedwrest on 2026-12-03 (`docs/design/seedwrest.md`) and Cairnhold on
-2026-12-05 (`docs/design/cairnhold.md`). The decision
+(`docs/design/mauldrum.md`), Seedwrest on 2026-12-03 (`docs/design/seedwrest.md`), Cairnhold on
+2026-12-05 (`docs/design/cairnhold.md`) and Wreathfall on 2026-12-11 (`docs/design/wreathfall.md`). The decision
 record is ADR 0035; the build is `docs/plan-thornfray.md`; the words are in
-`CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest, Cairnhold, Cairn). Every number
+`CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest, Cairnhold, Cairn, Wreathfall, Gildwreath). Every number
 below is a first pass, measured and tuned by the slices that land it.
 
 ## What it is
@@ -413,6 +413,14 @@ Cliffs: stand alone in one two seconds to claim it, and it counts for you until 
 Respawn's death. Its design, numbers and measure are `docs/design/cairnhold.md`; its data
 `src/sim/content/bouts/cairnhold.ts`, its goal `src/sim/royale/bouts/goal_cairnhold.ts`, its count
 `src/sim/royale/bouts/score_cairnhold.ts`, its bots' errand `claimCall`.
+
+## Wreathfall
+
+The most takedowns, in any region. The standing champion with the most wears the Gildwreath, seen
+by everyone, and taking its wearer down counts three. Respawn's death. Its design, numbers and
+measure are `docs/design/wreathfall.md`; its data `src/sim/content/bouts/wreathfall.ts`, its goal
+`src/sim/royale/bouts/goal_wreathfall.ts`, its count `src/sim/royale/bouts/score_wreathfall.ts`, its
+bots' errand `crownCall`.
 
 ## How a person plays a bout
 
