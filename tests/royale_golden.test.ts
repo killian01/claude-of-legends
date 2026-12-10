@@ -16,7 +16,8 @@
 // beside a cache; all three again under 25, Elowen's Mist Lance; Respawn's and
 // Trios' again under 26, Tempest Core's Firstbolt; all three again under
 // 27, Ysmer joining the pool; and under 28, three Boughs joining the draw
-// and the house bot answering a Rising from farther with Giantfell.
+// and the house bot answering a Rising from farther with Giantfell;
+// Respawn's again under 29, the house bot playing Quakestep and Dusksap.
 //
 // A red run means a seam moved the battle royale: a changed order of random
 // draws in the Dusk, the Seedfalls, the caches, the Grafts, the drop or the
@@ -45,7 +46,7 @@ interface Golden {
 }
 
 const GOLDEN = {
-  respawnSolo7: { landed60: 4083336122, end: 635258002 },
+  respawnSolo7: { landed60: 4083336122, end: 1966264981 },
   oneLifeSolo7: { landed60: 3783420376, end: 2482177918 },
   oneLifeTrios5: { landed60: 4274397807, end: 3218114653 },
 } satisfies Record<string, Golden>;

@@ -35,6 +35,20 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-10',
+    title: 'The house champions play their Boughs',
+    body: [
+      'The house champions on the Wanderseed now play to the planet Boughs they pick. One ' +
+        'holding Quakestep rides a launch pad that lands on a fight: a Seedfall, a rising ' +
+        'creature, the champion it hunts, or an enemy it sees across the pad. Watch for the ' +
+        'amber shockwave.',
+      'One holding Dusksap no longer lets you go at the edge of the light: it follows a few ' +
+        'steps into the Dusk, where its burn is halved. Giantfell holders already ran from ' +
+        'farther for the big creatures.',
+    ],
+    link: { label: 'Play on the Wanderseed', to: 'play' },
+  },
+  {
     day: '2026-12-09',
     title: 'The cache arrow takes you there',
     body: [

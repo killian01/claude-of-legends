@@ -43,7 +43,17 @@ of those into a plan:
 
 1. The three cards, their rules, the Quakestep landing's look and sound, tests, news
    (2026-12-06).
-2. The house bot plays to its Bough. Landed 2026-12-06: a Giantfell holder answers a Rising
-   and goes for the steal from 1.5 times as far (`GIANTFELL_CALL_FACTOR`,
-   `content/bots/royale_skills.ts`). Still to come: a Quakestep holder takes a pad that lands
-   near an enemy, a Dusksap holder does not quit a fight for the Dusk's edge alone.
+2. The house bot plays to its Bough (2026-12-06 and 2026-12-10). A Giantfell holder answers
+   a Rising and goes for the steal from 1.5 times as far (`GIANTFELL_CALL_FACTOR`). A
+   Quakestep holder with no fight of its own rides a launch pad within 16 m, both ends in the
+   light, whose landing falls within the slam's reach of a lone enemy it sees and would fight
+   (`QUAKE_PAD_M`, `QUAKE_LAND_M`, `QUAKE_LONE_M`); a champion sees about 12 m and a pad
+   throws 50, so mostly it rides toward its call's point instead (a Seedfall, a Clamor, a
+   Rising, the Burr, the hunted), the landing within 12 m of it and the ride at most 2 s
+   slower than the walk (`QUAKE_CALL_LAND_M`, `QUAKE_DETOUR_S`; `royale/bot/boughs.ts`). A
+   Dusksap holder takes a fight on an enemy up to 6 m past the light's edge and stays that
+   far out while one is in its chase (`DUSKSAP_DARK_M`, `fight.ts pickTarget`,
+   `boughs.ts holdsEdge`), where any other bot lets it go. Every constant lives in `content/bots/royale_skills.ts`.
+
+The project is closed with slice 2. No Graft card shows a painting yet, the nine Boughs
+included: their paintings are a family thread of their own.

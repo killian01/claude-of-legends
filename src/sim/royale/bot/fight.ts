@@ -7,7 +7,7 @@
 
 import type { AbilityDef } from '../../combat/casting';
 import { RESCUE_THREAT_RANGE } from '../../content/bots/hints';
-import { BURR_MARGIN, BURR_TARGET_PULL } from '../../content/bots/royale_skills';
+import { BURR_MARGIN, BURR_TARGET_PULL, DUSKSAP_DARK_M } from '../../content/bots/royale_skills';
 import { ITEMS } from '../../content/items';
 import { addScaled, dirTo, dist, dot, norm, scale, unit, type Vec3 } from '../../geo';
 import { abilityRange, CHAMPION_ATTACK_RANGE, hardCCd, readySigil } from '../../playbook/micro';
@@ -110,20 +110,23 @@ export function burrMargin(sense: Sense, target: ObsUnit): number {
 // and distance within `reach` (the skill's chase unless told, or a reach
 // per enemy), the Burr's carrier pulled BURR_TARGET_PULL ahead; null when
 // none is worth it. Never one standing in the dark, never one in its
-// Grace.
+// Grace. A bot holding Dusksap takes one up to DUSKSAP_DARK_M past the
+// light's edge.
 export function pickTarget(
   sense: Sense,
   reach: number | ((e: ObsUnit) => number) = sense.skill.chase,
 ): ObsUnit | null {
   let best: ObsUnit | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
+  const dark = sense.r.grafts?.includes('dusksap') ? DUSKSAP_DARK_M : 0;
   for (const e of sense.enemies) {
     if (isGraced(sense, e.id)) continue;
     const at = p3(e);
     const d = dist(sense.me, at);
     if (d > (typeof reach === 'number' ? reach : reach(e))) continue;
     // Never into the dark, while there is light to stay in.
-    if (sense.now.radius > 0 && !insideCap(sense.now, at)) continue;
+    const outside = sense.now.radius > 0 && !insideCap(sense.now, at);
+    if (outside && (dark <= 0 || depthInside(sense.now, at) < -dark)) continue;
     const ccd = hardCCd(e, sense.obs.time) && d <= CHAMPION_ATTACK_RANGE;
     const pull = carriesBurr(sense, e.id) ? BURR_TARGET_PULL : 0;
     const score = (ccd ? -10 : 0) + e.hpFrac * TARGET_HP_WEIGHT + d * TARGET_M_WEIGHT - pull;
