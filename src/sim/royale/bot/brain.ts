@@ -50,6 +50,7 @@ import type { Action, Observation, ObsRoyale, ObsUnit } from '../../policy';
 import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
 import { along, type RoyaleLayout } from '../layout';
+import { holdsEdge, quakePad, quakeToward } from './boughs';
 import { beginHeldOpening, boutCall } from './bout_calls';
 import {
   ambushBush,
@@ -515,6 +516,10 @@ export function followLastSeen(sense: Sense): Action | null {
 // crowd the returns into the fights. With none, 18.3 s and 41 percent.
 // `bout` is the bout's kind's numbers (BoutBots), read only while the
 // observation shows a bout (BOUT_BOTS when none is given).
+// The calls a Quakestep holder lands on: where a fight is, never a bush it
+// waits in nor a place it keeps clear of.
+const QUAKE_CALLS: ReadonlySet<string> = new Set(['seedfall', 'clamor', 'rising', 'burr', 'mark']);
+
 export function decide(
   obs: Observation,
   rng: Rng,
@@ -548,7 +553,8 @@ export function decide(
   const lightsOut = sense.now.radius <= 0;
   // A Rising's errand may stand a little way into the dark while it burns
   // mildly (risingInDark); otherwise out of it at once.
-  const errandInDark = !lightsOut && risingInDark(sense);
+  // A Dusksap holder on its fight at the edge alike (boughs.ts holdsEdge).
+  const errandInDark = !lightsOut && (risingInDark(sense) || holdsEdge(sense));
   const dark = lightsOut || errandInDark ? null : leaveDark(sense);
   if (dark) return why('dark', darkEscape(sense) ?? dark);
 
@@ -618,6 +624,11 @@ export function decide(
         return losing(sense, close, nerve, rng, why);
       }
     }
+    // A Quakestep holder with no fight of its own rides a pad onto one
+    // (boughs.ts quakePad).
+    const busy = target !== null || near || sense.struck || sense.s.hpFrac < CALL_HP;
+    const quake = busy ? null : quakePad(sense, nerve);
+    if (quake) return why('quake-pad', moveTo(sense, quake));
     if (target) {
       const odds = royaleOdds(sense, target);
       const finish = target.hpFrac < FINISH_HP && sense.s.hpFrac > target.hpFrac;
@@ -665,6 +676,11 @@ export function decide(
 
   const call = royaleCall(sense, nerveOf(sense, false)) ?? errand;
   if (call) {
+    // A Quakestep holder lands on its call (boughs.ts quakeToward).
+    const quakeTo = QUAKE_CALLS.has(call.kind)
+      ? quakeToward(sense, { x: call.x, y: call.y, z: call.z })
+      : null;
+    if (quakeTo) return why('quake-pad', moveTo(sense, quakeTo));
     const id = call.seedfallId;
     const sf = id !== undefined ? r.seedfalls?.find((x) => x.id === id) : undefined;
     if (call.kind === 'seedfall' && sf) {

@@ -224,6 +224,23 @@ export const RISING_CALL_M = 80;
 // A bot holding Giantfell (content/grafts.ts) answers a Rising and goes
 // for the steal from this many times as far: the big bodies are its prize.
 export const GIANTFELL_CALL_FACTOR = 1.5;
+// A bot holding Dusksap (half the Dusk's burn) still takes a fight on an
+// enemy standing up to this far past the light's edge, and stays that far
+// out while one is in its chase: the edge is its ground (fight.ts
+// pickTarget, boughs.ts holdsEdge).
+export const DUSKSAP_DARK_M = 6;
+// A bot holding Quakestep, out of a fight, rides a launch pad within
+// QUAKE_PAD_M, both ends in the light, whose landing falls within the
+// slam's reach of a lone enemy it sees and would fight (none other within
+// QUAKE_LONE_M of the landing; boughs.ts quakePad). A champion sees about
+// 12 m and a pad throws 50, so it mostly rides toward its call's point
+// instead: a landing within QUAKE_CALL_LAND_M of it, the ride at most
+// QUAKE_DETOUR_S slower than the walk (boughs.ts quakeToward).
+export const QUAKE_PAD_M = 16;
+export const QUAKE_LAND_M = 3.5; // the slam's reach, QUAKESTEP_REACH_M
+export const QUAKE_LONE_M = 10;
+export const QUAKE_CALL_LAND_M = 12;
+export const QUAKE_DETOUR_S = 2;
 export const RISING_LEAD_S = 10;
 export const CREATURE_HP = 0.6;
 export const STEAL_BODY_HP = 0.3;

@@ -136,7 +136,9 @@ export const CLAMOR_S = 3;
 // 28: three Boughs join the draw (content/grafts.ts): Quakestep, Dusksap
 // and Giantfell, read by the pads' landing, the Dusk's burn and the damage.
 // The house bot holding Giantfell answers a Rising from farther.
-export const ROYALE_RULES_VERSION = 28;
+// 29: the house bot plays Quakestep and Dusksap (royale/bot/boughs.ts): a
+// pad ride onto a fight or its call, a fight kept past the light's edge.
+export const ROYALE_RULES_VERSION = 29;
 
 // One of the Dusk's caps: a circle on the sphere, its radius a chord.
 export interface DuskCap {
