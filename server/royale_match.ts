@@ -508,14 +508,21 @@ export class RoyaleMatch {
   private readonly isChampion = (id: number): boolean =>
     this.sim.units.get(id)?.kind === 'champion';
 
-  // The people whose champion fell for good this tick (One life).
-  outThisTick(): RoyalePlayer[] {
-    const out: RoyalePlayer[] = [];
-    for (const ev of this.events) {
-      if (ev.type !== 'royale_out') continue;
-      for (const p of this.players.values()) if (p.unitId === ev.unitId) out.push(p);
-    }
-    return out;
+  // Whether the match is over for this person (One life): their champion out
+  // for good in Solo, its whole crew out in Crews (a fallen champion whose
+  // crew stands watches on). The winner's ends with the match.
+  finishedFor(p: RoyalePlayer): boolean {
+    if (this.variant !== 'one_life') return false;
+    const r = this.sim.royale;
+    if (this.crew === 1) return r.eliminated.includes(p.unitId);
+    return r.crewsOut.includes(this.sim.units.get(p.unitId)?.team ?? p.team);
+  }
+
+  // The people whose One life is over and who have not been told their
+  // result: out this tick, or out while they were away and back again
+  // (rejoin), when the tick that put them out told nobody.
+  resultsDue(): RoyalePlayer[] {
+    return [...this.players.values()].filter((p) => !p.resultSent && this.finishedFor(p));
   }
 
   // `events`: what the snapshot tells, this tick's unless the connection

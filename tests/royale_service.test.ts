@@ -707,6 +707,57 @@ describe('leaving and coming back', () => {
     expect(sim.policies.has(self)).toBe(false);
   });
 
+  it('One life: a champion that fell while its person was away hands back its result on return', () => {
+    const logs: string[] = [];
+    const h = harness({ log: (l) => logs.push(l) });
+    const a = h.connect(1, 'alice');
+    h.enter(a, 'one_life');
+    h.runTo(DROP_S + 1);
+    const sim = h.fake.sims[0]!;
+    const self = h.last(1, 'match_start')!.selfUnitId;
+    const killer = [...sim.units.values()].find((u) => u.kind === 'champion' && u.id !== self)!;
+    h.service.disconnect(a);
+    // The fall comes while the link is down: nobody is there to hear it.
+    sim.takedown(self, killer.id);
+    h.step(1);
+    expect(h.to(1, 'royale_result')).toHaveLength(0);
+    // Back on a new socket (hello): the champion, then its result on the next step.
+    const again = h.connect(3, 'alice');
+    (again as { accountId: number }).accountId = 1;
+    expect(h.service.rejoin(again)).toBe(true);
+    expect(logs.filter((l) => l.endsWith('alice reconnected after their fall'))).toHaveLength(1);
+    h.step(1);
+    expect(h.to(3, 'royale_result')).toHaveLength(1);
+    expect(h.last(3, 'royale_result')).toMatchObject({ v: 'one_life' });
+    // Its fall comes first in a snapshot, and the result is told once.
+    const mine = h.sent.filter((s) => s.to === 3).map((s) => s.msg.t);
+    expect(mine.indexOf('snap')).toBeLessThan(mine.indexOf('royale_result'));
+    h.step(5);
+    expect(h.to(3, 'royale_result')).toHaveLength(1);
+    // Play again from the end card enters a new match, as for any fall.
+    h.enter(again, 'one_life');
+    expect(h.fake.sims).toHaveLength(2);
+  });
+
+  it('One life: a result already told holds nothing when the socket closes', () => {
+    const h = harness();
+    const a = h.connect(1, 'alice');
+    h.enter(a, 'one_life');
+    h.runTo(DROP_S + 1);
+    const sim = h.fake.sims[0]!;
+    const self = h.last(1, 'match_start')!.selfUnitId;
+    const killer = [...sim.units.values()].find((u) => u.kind === 'champion' && u.id !== self)!;
+    sim.takedown(self, killer.id);
+    h.step(1);
+    expect(h.to(1, 'royale_result')).toHaveLength(1);
+    h.service.disconnect(a);
+    const again = h.connect(3, 'alice');
+    (again as { accountId: number }).accountId = 1;
+    expect(h.service.rejoin(again)).toBe(false);
+    h.step(5);
+    expect(h.to(3, 'royale_result')).toHaveLength(0);
+  });
+
   it('a page dialing back in mid-match (hello, then its enter) keeps the champion it took back', () => {
     const h = harness();
     const a = h.connect(1, 'alice');
@@ -977,11 +1028,12 @@ describe('a seat changing hands, told to the match', () => {
     expect(entry.match.over).toBe(false);
     // Bob, out, plays again: his old match hears nothing of it.
     h.enter(b, 'one_life');
-    // Carol, out, closes the tab and comes back within the grace.
+    // Carol, out and told, closes the tab and comes back within the grace:
+    // nothing was held for her.
     h.service.disconnect(c);
     const again = h.connect(4, 'carol');
     (again as { accountId: number }).accountId = 3;
-    expect(h.service.rejoin(again)).toBe(true);
+    expect(h.service.rejoin(again)).toBe(false);
     expect(h.to(1, 'player_left')).toEqual([]);
     expect(h.to(1, 'player_back')).toEqual([]);
   });

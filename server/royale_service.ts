@@ -477,7 +477,9 @@ export class RoyaleService {
     const entry = this.entryOf(client.id);
     if (!entry) return;
     this.report(client, entry, 'closed');
-    const hold = !entry.match.over;
+    // A One life result already told: nothing to come back to.
+    const told = entry.match.players.get(client.id)?.resultSent === true;
+    const hold = !entry.match.over && !told;
     const left = entry.match.leave(client.id, hold);
     this.unseat(client.id);
     if (left && hold) {
@@ -515,7 +517,9 @@ export class RoyaleService {
     if (!p) return false;
     this.seat(client, entry, p, false);
     this.tellSeat(entry, 'back', p, client.id);
-    this.deps.log(`royale ${entry.match.id}: ${client.name} reconnected`);
+    // Out for good while away (One life): the next tick tells the result.
+    const fell = entry.match.finishedFor(p) ? ' after their fall' : '';
+    this.deps.log(`royale ${entry.match.id}: ${client.name} reconnected${fell}`);
     return true;
   }
 
@@ -572,9 +576,10 @@ export class RoyaleService {
     const toAll = m.sim.tickCount % ROYALE_SCORE_EVERY_TICKS === 0 || entry.seatChanged;
     entry.seatChanged = false;
     let score = toAll ? m.buildScore() : null;
-    // Out for good this tick (One life): its result follows below, so its
-    // snapshot always goes first, even to a paced link, carrying the fall.
-    const out = new Set(m.outThisTick().filter((p) => !p.resultSent));
+    // Out for good (One life), this tick or while away and back now: its
+    // result follows below, so its snapshot always goes first, even to a
+    // paced link, carrying the fall.
+    const out = new Set(m.resultsDue());
     for (const p of m.players.values()) {
       const pace = this.deps.pace?.(p.clientId);
       const events = pacedEvents(pace, m, m.lastEvents, m.over || out.has(p));
@@ -589,12 +594,12 @@ export class RoyaleService {
       p.scoreSent = true;
     }
     // Out for good (One life): the result now, the end screen's Play again.
-    for (const p of m.outThisTick()) {
-      if (p.resultSent) continue;
-      const result = m.resultFor(p.clientId);
-      if (!result) continue;
+    // Told once: marked before it is built, so one that throws is not
+    // tried again every tick.
+    for (const p of out) {
       p.resultSent = true;
-      send(p.clientId, result);
+      const result = m.resultFor(p.clientId);
+      if (result) send(p.clientId, result);
     }
     if (m.over && entry.endedAt === null) {
       entry.endedAt = now;
