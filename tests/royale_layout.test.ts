@@ -21,10 +21,12 @@ import {
   COMPACT_MAP_W_PX,
   COMPACT_MENU_RIGHT_PX,
   COMPACT_STEPS_TOP_PX,
+  COMPACT_UNDER_STEPS_GAP_PX,
   championBox,
   compactAnnounceBox,
   compactNoteWidth,
   compactStepsBox,
+  compactUnderStepsBox,
   FEED_MAX_W_PX,
   FEED_NAME_MAX_W_PX,
   feedBox,
@@ -138,11 +140,11 @@ describe("a phone's first steps' card", () => {
   it('is drawn where the box says, its label left out', () => {
     const css = readFileSync(path.join(ROOT, 'src/ui/hud.ts'), 'utf8');
     expect(css).toContain(
-      '.hud.compact.royale .hud-steps, .hud.compact.royale .hud-steps.below {\n' +
+      '.hud.compact .hud-steps, .hud.compact .hud-steps.below {\n' +
         // The stylesheet's own placeholder, as written in ui/hud.ts.
         `  top: calc(\${COMPACT_STEPS_TOP_PX}px`,
     );
-    expect(css).toMatch(/\.hud\.compact\.royale \.hud-steps-words b \{ display: none; \}/);
+    expect(css).toMatch(/\.hud\.compact \.hud-steps-words b \{ display: none; \}/);
     expect(COMPACT_STEPS_TOP_PX).toBeGreaterThanOrEqual(topLineBox(844, true).bottom);
   });
 
@@ -159,12 +161,46 @@ describe("a phone's first steps' card", () => {
         `.hud.compact.royale .hud-announce { top: \${COMPACT_ANNOUNCE_TOP_PX}px; }`,
       );
       expect(css).toContain(
-        '.hud.compact.royale.announce-cover .hud-steps { visibility: hidden; opacity: 0; ' +
+        '.hud.compact.announce-cover .hud-steps { visibility: hidden; opacity: 0; ' +
           'transition: none; }',
       );
       expect(COMPACT_ANNOUNCE_TOP_PX).toBeGreaterThanOrEqual(topLineBox(w, true).bottom);
     });
   }
+});
+
+describe("a phone's lane card under the first steps in the 5v5", () => {
+  // The card stacked under the lane card stood from 146 to 190 px at
+  // 844x390, over the champion; now the card keeps its band at the top
+  // and the lane card (or the nudge) stands under it.
+  for (const [w, h] of [
+    [844, 390],
+    [812, 375],
+  ] as const) {
+    for (const lines of [1, 2] as const) {
+      it(`stands under a ${lines}-line card, clear of it, at ${w}x${h}`, () => {
+        const steps = compactStepsBox(w, lines);
+        const lane = compactUnderStepsBox(w, lines);
+        expect(overlaps(steps, lane)).toBe(false);
+        expect(lane.top - steps.bottom).toBe(COMPACT_UNDER_STEPS_GAP_PX);
+        // Still above the champion's middle, where the card used to stand.
+        expect(lane.bottom).toBeLessThan(h / 2 - 30);
+        if (lines === 1) expect(overlaps(steps, championBox(w, h))).toBe(false);
+      });
+    }
+  }
+
+  it('is drawn where the box says, the card at its own height', () => {
+    const css = readFileSync(path.join(ROOT, 'src/ui/hud.ts'), 'utf8');
+    expect(css).toContain('.hud.compact:has(> .hud-steps.on) > .hud-lane-card,');
+    expect(css).toContain('.hud.compact:has(> .hud-steps.on) > .hud-nudge {');
+    // The stylesheet's own placeholder, as written in ui/hud.ts.
+    expect(css).toContain(`var(--steps-h, \${COMPACT_STEPS_H_PX[1]}px)`);
+    expect(css).toContain("this.rootEl.style.setProperty('--steps-h'");
+    // The old 5v5 phone places, at 96 and stacked at 146, are gone.
+    expect(css).not.toContain('.hud.compact .hud-steps.below { top: calc(146px');
+    expect(css).not.toContain('.hud.compact .hud-steps { top: calc(96px');
+  });
 });
 
 describe('the announcement', () => {

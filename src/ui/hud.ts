@@ -164,9 +164,11 @@ import {
   ANNOUNCE_Z,
   announceMaxWidthCss,
   COMPACT_ANNOUNCE_TOP_PX,
+  COMPACT_STEPS_H_PX,
   COMPACT_STEPS_LEFT_PX,
   COMPACT_STEPS_RIGHT_PX,
   COMPACT_STEPS_TOP_PX,
+  COMPACT_UNDER_STEPS_GAP_PX,
   STEPS_CLEAR_MIDDLE_PX,
   STEPS_LEFT_PX,
   STEPS_MAX_W_PX,
@@ -673,10 +675,6 @@ const CSS = `
   font-size: 11px; font-weight: 700;
 }
 .hud-steps-hide:hover { color: #fff3cf; border-color: #c9a84a; }
-.hud.compact .hud-steps { top: calc(96px + env(safe-area-inset-top, 0px));
-  padding: 6px 8px 6px 11px; gap: 8px; }
-.hud.compact .hud-steps.below { top: calc(146px + env(safe-area-inset-top, 0px)); }
-.hud.compact .hud-steps-words span { font-size: 12px; }
 .hud.overlay-open .hud-steps { visibility: hidden; }
 /* The multikill spotlight: bigger than an announcement because it is the
    rarest thing the game says. Scales in from just under full size, and the
@@ -690,8 +688,8 @@ const CSS = `
 .hud-spot.on { opacity: 1; transform: translateX(-50%) scale(1); }
 .hud-spot.top { font-size: 74px; letter-spacing: 7px; }
 /* The call stands where the first steps' card does (148 and 150 px down a
-   desktop, 96 on a phone): the card steps aside from its first frame to
-   the end of its fade (ui/royale_layout.ts spotCoverMs). The battle
+   desktop, 96 on a phone over its 60 to 102): the card steps aside from its
+   first frame to the end of its fade (ui/royale_layout.ts spotCoverMs). The battle
    royale's own call does the same (ui/royale_hud_moments.ts br-spotting). */
 .hud.spotting:not(.royale) .hud-steps { visibility: hidden; opacity: 0; transition: none; }
 .hud-toast {
@@ -1030,10 +1028,12 @@ const CSS = `
   max-width: min(${STEPS_MAX_W_PX}px, calc(50% - ${STEPS_CLEAR_MIDDLE_PX}px));
   flex-direction: column; align-items: flex-start; gap: 6px; padding: 7px 10px 8px 12px; }
 .hud.royale:not(.compact) .hud-steps-words span { font-size: 13px; }
-/* On a phone, under the top line between the Menu column and the map, its
-   label left out, so it ends above the champion's nameplate
-   (ui/royale_layout.ts compactStepsBox). */
-.hud.compact.royale .hud-steps, .hud.compact.royale .hud-steps.below {
+/* On a phone, in the battle royale and the 5v5 alike, under the top line
+   between the Menu column and the map, its label left out, so it ends above
+   the champion's nameplate (ui/royale_layout.ts compactStepsBox). The lane
+   card and the nudge stand under it while it shows, at its height
+   (--steps-h, kept by the HUD; compactUnderStepsBox). */
+.hud.compact .hud-steps, .hud.compact .hud-steps.below {
   top: calc(${COMPACT_STEPS_TOP_PX}px + env(safe-area-inset-top, 0px));
   left: calc(${COMPACT_STEPS_LEFT_PX}px + var(--safe-left, env(safe-area-inset-left, 0px)));
   transform: none; width: max-content;
@@ -1041,9 +1041,13 @@ const CSS = `
     - var(--safe-left, env(safe-area-inset-left, 0px))
     - env(safe-area-inset-right, 0px));
   padding: 4px 6px 4px 10px; gap: 8px; }
-.hud.compact.royale .hud-steps-words b { display: none; }
-.hud.compact.royale .hud-steps-words span { margin-top: 0; font-size: 12px; line-height: 1.3; }
-.hud.compact.royale .hud-steps-hide { padding: 4px 9px; }
+.hud.compact .hud-steps-words b { display: none; }
+.hud.compact .hud-steps-words span { margin-top: 0; font-size: 12px; line-height: 1.3; }
+.hud.compact .hud-steps-hide { padding: 4px 9px; }
+.hud.compact:has(> .hud-steps.on) > .hud-lane-card,
+.hud.compact:has(> .hud-steps.on) > .hud-nudge {
+  top: calc(${COMPACT_STEPS_TOP_PX + COMPACT_UNDER_STEPS_GAP_PX}px
+    + var(--steps-h, ${COMPACT_STEPS_H_PX[1]}px) + env(safe-area-inset-top, 0px)); }
 /* The points' pop comes out to the left of the box, as on a phone: under
    it stands the battle royale's feed, and "+5 assist" fell under its
    first line, "+1 cache" on its fold. Both its lines keep to the box's
@@ -1059,10 +1063,11 @@ const CSS = `
 .hud.royale:not(.compact) .hud-announce { width: max-content; max-width: ${announceMaxWidthCss()};
   text-align: center; text-wrap: balance; line-height: 1.2; }
 .hud.compact.royale .hud-announce { top: ${COMPACT_ANNOUNCE_TOP_PX}px; }
-/* On a phone that is the first steps' band: the card steps aside while a
-   line shows, with no fade, and comes back once the line has faded
-   (ui/royale_layout.ts compactAnnounceBox). */
-.hud.compact.royale.announce-cover .hud-steps { visibility: hidden; opacity: 0; transition: none; }
+/* On a phone that is the first steps' band, in the 5v5 too (its line
+   stands at 62 px): the card steps aside while a line shows, with no fade,
+   and comes back once the line has faded (ui/royale_layout.ts
+   compactAnnounceBox). */
+.hud.compact.announce-cover .hud-steps { visibility: hidden; opacity: 0; transition: none; }
 /* While the Respawn wait's globe shows on a phone, over the globe and
    clear of the column of lines at its left, wrapping within that
    (ui/royale_return.ts returnAnnounceMaxPx). */
@@ -2105,6 +2110,13 @@ export class Hud {
       }, HIDE_ARM_S * 1000);
     });
     this.stepsEl.append(stepsWords, stepsHide);
+    // On a phone the lane card and the nudge stand under the card
+    // at its height, one line or two (the stylesheet's --steps-h).
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => {
+        this.rootEl.style.setProperty('--steps-h', `${this.stepsEl.offsetHeight}px`);
+      }).observe(this.stepsEl);
+    }
 
     // The lane card: the seat's lane, and a tap that walks the champion
     // there while it has not arrived; the close button only closes.

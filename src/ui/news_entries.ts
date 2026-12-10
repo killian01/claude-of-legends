@@ -36,6 +36,18 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-10',
+    title: 'The first steps stay off your champion on a phone',
+    body: [
+      'In a 5v5 on a phone, the first steps card now stands at the top of the screen, under ' +
+        'the kills, as it already does in the battle royale. The lane card that shows you ' +
+        'where to go sits just under it.',
+      'Before, while the lane card was up at the start of a match, the first steps card ' +
+        'stacked below it, right over your champion and its health bar.',
+    ],
+    link: { label: 'Play a 5v5', to: 'play' },
+  },
+  {
+    day: '2026-12-10',
     title: 'The house champions play their Boughs',
     body: [
       'The house champions on the Wanderseed now play to the planet Boughs they pick. One ' +
