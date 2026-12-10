@@ -256,6 +256,33 @@ describe('points in Crews', () => {
   });
 });
 
+describe('the result in One life Crews', () => {
+  it('is due when the crew is out, not when its own champion fell, and once', () => {
+    const fake = fakeFactory();
+    const person = {
+      clientId: 1,
+      owner: 1,
+      name: 'p1',
+      guest: false,
+      pick: { championId: 'dain', sigils: ['riftstep', 'mend'] as [string, string], skin: 0 },
+    };
+    const match = new RoyaleMatch(1, 3, 'one_life', [person], fake.factory, 9, 3);
+    const sim = fake.sims[0]!;
+    const p = match.players.get(1)!;
+    sim.royale.stage = 'play';
+    // Fallen, its crew standing: it watches on.
+    sim.royale.eliminated.push(p.unitId);
+    expect(match.finishedFor(p)).toBe(false);
+    expect(match.resultsDue()).toEqual([]);
+    // The crew out (while its person was away, no event this tick): due now.
+    sim.royale.crewsOut.push(p.team);
+    expect(match.finishedFor(p)).toBe(true);
+    expect(match.resultsDue()).toEqual([p]);
+    p.resultSent = true;
+    expect(match.resultsDue()).toEqual([]);
+  });
+});
+
 describe('the snapshot in Crews', () => {
   it("tells the crews' count and score, the crew's rank, and the crewmates' picks apart", () => {
     const fake = fakeFactory();

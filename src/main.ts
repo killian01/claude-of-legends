@@ -1832,6 +1832,9 @@ async function runRoyale(
             dials = 0;
             pres?.pushChat('System', world.selfTeam, 'Reconnected.');
           }
+          // A result not shown yet belongs to the match before this one
+          // (a held champion claimed, then left for a new match): not this one's.
+          pendingResult = null;
           registerForgedFromMatch(msg.forgedAssets);
           droppedIn = msg.dropIn === true;
           world.applyServer(msg);
