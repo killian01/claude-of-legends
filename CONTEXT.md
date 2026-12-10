@@ -1494,7 +1494,7 @@ hunted and one won fight can turn the bout.
 _Avoid_: deathmatch, kill race, bounty, king of the hill, headhunt
 
 **Gildwreath**:
-Wreathfall's goal: a wreath of gilded light worn by the standing champion with the most
+Wreathfall's goal: a wreath of gilded fronds floating over the standing champion with the most
 takedowns, once anyone has one. Nobody picks it up: it goes to the leader by itself, stays where
 it is on a tie, and is worn by nobody while its wearer is down. Taking its wearer down counts
 three takedowns. Every champion sees who wears it, and a gold arrow at the screen's edge points

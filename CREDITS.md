@@ -41,6 +41,7 @@ geometry; no third-party asset.
 | `sylra_attack_seed.glb`, `sylra_bramble.glb`, `sylra_thorn_bolt.glb`, `sylra_verdant_shell.glb`, `sylra_overgrowth.glb` | Modelled and animated in Blender for this project | killian01 | The repository's `LICENSE` |
 | `elowen_attack_wisp.glb`, `elowen_mist_lance.glb`, `elowen_veil.glb`, `elowen_step.glb`, `elowen_whiteout.glb` | Modelled in Blender for this project by `scripts/build_elowen_effects.py` (layered mist geometry with generated alpha textures), exported by `scripts/export_elowen_effects.py` (docs/elowen-model.md) | killian01 | The repository's `LICENSE` |
 | `sunpith.glb` | Seedwrest's Sunpith, the carried goal: modelled from nothing in Blender by `scripts/build_sunpith.py` (a core of light in five husk fronds), drawn by `src/render/planet_goals.ts` | killian01 | The repository's `LICENSE` |
+| `gildwreath.glb` | Wreathfall's Gildwreath, the carried goal: modelled from nothing in Blender by `scripts/build_gildwreath.py` (gilded fronds round a band of light, five beads like a crown's points), drawn by `src/render/planet_goals.ts` | killian01 | The repository's `LICENSE` |
 | `cairn.glb` | Cairnhold's Cairn, standing at each ring's heart: modelled from nothing in Blender by `scripts/build_cairn.py` (five rough flat stones, a crown stone of light), drawn by `src/render/planet_goals.ts` | killian01 | The repository's `LICENSE` |
 
 ## Champion splash art (`public/portraits/`)

@@ -131,7 +131,7 @@ Only when the bout stands something on the planet: `src/sim/royale/bouts/goal_<i
 bout's stream, referenced from the kind's `goals`. The observation, the wire and the renderers
 already carry every primitive; the kind touches none of them. Lastwick stands none. A carrier
 kind may give the carried thing a body of its own: a GLB built by a script under `scripts/`
-(`scripts/build_sunpith.py`), named by kind id in `CARRIED_MODELS` (`src/render/sunpith.ts`),
+(`scripts/build_sunpith.py`, `scripts/build_gildwreath.py`), named by kind id in `CARRIED_MODELS` (`src/render/sunpith.ts`),
 credited, and drawn in place of the carrier mark's column. The edge arrow
 (`src/ui/bout_goal_arrow.ts`) points to a carrier goal not the viewer's own, with a body or not,
 else to the nearest circle goal the viewer does not hold; a circle is drawn where it stands,

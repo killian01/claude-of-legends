@@ -61,6 +61,20 @@ describe('the carried body', () => {
     expect(at.y).toBeCloseTo(CARRIED_HELD_LIFT_M, 0);
   });
 
+  it("replaces the column for Wreathfall's Gildwreath over its wearer's head", async () => {
+    const goals = new PlanetGoals(standing);
+    goals.setKind('wreathfall');
+    await Promise.resolve();
+    await Promise.resolve();
+    goals.update([goal(4)], 3, 0, (id) => (id === 4 ? { x: -3, y: 0, z: 1 } : null));
+    const [body] = bodies(goals);
+    expect(body?.visible).toBe(true);
+    expect(columns(goals)[0]?.visible).toBe(false);
+    const at = new THREE.Vector3().setFromMatrixPosition(body!.matrix);
+    expect(at.x).toBeCloseTo(-3);
+    expect(at.y).toBeCloseTo(CARRIED_HELD_LIFT_M, 0);
+  });
+
   it('keeps the column for a kind without a body, and drops the body when the kind changes', async () => {
     const goals = new PlanetGoals(standing);
     goals.setKind('seedwrest');

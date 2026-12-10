@@ -59,12 +59,15 @@ gentle 4.0.
 
 ## Art
 
-The engine's carrier mark (a ring and a column of light) is the first look. The Gildwreath's own
-body, a wreath of gilded leaves and light floating over its wearer's head, is modelled in Blender
-by a script under `scripts/` and named in `CARRIED_MODELS` (`src/render/sunpith.ts`), the way the
-Sunpith is.
+The Gildwreath has a body of its own: twenty gilded fronds round a band of light, five beads of
+light standing on the band like a crown's points, floating flat over its wearer's head and
+turning slowly, so from the game's camera the leader wears a gold ring. Modelled from nothing in
+Blender by `scripts/build_gildwreath.py` (one command rebuilds
+`public/models/effects/gildwreath.glb`, 56 KB), named in `CARRIED_MODELS`
+(`src/render/sunpith.ts`), drawn by `src/render/planet_goals.ts` in place of the carrier mark's
+column, the way the Sunpith is. Until it loads, the column stands in.
 
 ## Slices
 
 1. The bout: data, goal, count, the crown errand, tests, pinned bouts, News. Released.
-2. The Gildwreath's body in Blender, over its wearer's head.
+2. The Gildwreath's body in Blender, over its wearer's head. Landed.

@@ -43,7 +43,9 @@ export const NEWS: readonly NewsEntry[] = [
       'The champion in the lead wears the Gildwreath, and everyone can see who it is: when ' +
         'the wearer is off your screen, a gold arrow at its edge points to them. Take the wearer down and it counts ' +
         'three takedowns, not one, so the leader is always hunted and one good fight can turn ' +
-        'the bout. The light closes twice, drawing everyone closer as the clock runs.',
+        "the bout. The Gildwreath floats over its wearer's head, a ring of gilded fronds and " +
+        'light you can spot across the Thornyard. The light closes twice, drawing everyone ' +
+        'closer as the clock runs.',
       'The Graft cards are getting their paintings too: Quakestep, Dusksap, Giantfell, ' +
         'Thornhide and Bloodsap show theirs from today.',
     ],

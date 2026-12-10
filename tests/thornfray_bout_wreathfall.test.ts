@@ -221,7 +221,7 @@ describe('the crown errand', () => {
     expect(chase.action).toMatchObject({ kind: 'move', x: heart.x, z: heart.z });
   });
 
-  it('never chases its own, nor out of reach, and leaves a seen enemy to the fight block', () => {
+  it('never chases its own, nor out of reach, and hands a seen enemy to the fight block', () => {
     // With an enemy in sight that is not a wearer to chase, the hunt asks
     // nothing (huntCall): the fight block has decided.
     const other = { id: 7, x: far.x, y: far.y, z: far.z } as ObsUnit;

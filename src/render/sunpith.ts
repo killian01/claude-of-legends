@@ -1,6 +1,7 @@
 // The things a bout's carrier goal is drawn as (ADR 0035 gives a carrier's
 // look to the engine; a kind may name a body of its own here): Seedwrest's
-// Sunpith, modelled in Blender by scripts/build_sunpith.py. Loaded once,
+// Sunpith, modelled in Blender by scripts/build_sunpith.py, and
+// Wreathfall's Gildwreath, by scripts/build_gildwreath.py. Loaded once,
 // its materials made the planet's: 'light*' unlit in its authored color,
 // the rest lit. Until it lands (or if it fails) the carrier mark keeps the
 // engine's column alone. Not on the match warm-up list (warm_files.ts):
@@ -10,10 +11,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 export const SUNPITH_MODEL_URL = '/models/effects/sunpith.glb';
+export const GILDWREATH_MODEL_URL = '/models/effects/gildwreath.glb';
 
 // The bout kinds whose carrier goal has a body of its own, by kind id.
 export const CARRIED_MODELS: Readonly<Record<string, string>> = {
   seedwrest: SUNPITH_MODEL_URL,
+  wreathfall: GILDWREATH_MODEL_URL,
 };
 
 export const CAIRN_MODEL_URL = '/models/effects/cairn.glb';

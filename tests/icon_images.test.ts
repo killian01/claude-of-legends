@@ -54,7 +54,7 @@ describe('painted icon manifest', () => {
   it('paints every Bough the drop offers, but those whose painting is asked for', () => {
     // The Boughs come first (the drop offers one to every seat); the
     // Sprouts and Heartwoods join this line as their paintings land. A
-    // painting asked for and not yet made waits here, and leaves the list
+    // painting asked for and not yet made waits here, and drops off the list
     // the day it ships.
     const asked = new Set(['second_breath', 'stoneblood', 'hunters_eye', 'last_rush']);
     for (const g of Object.values(GRAFTS)) {
