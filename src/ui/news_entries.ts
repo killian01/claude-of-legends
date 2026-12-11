@@ -52,6 +52,19 @@ export const NEWS: readonly NewsEntry[] = [
     link: { label: 'Play the Thornfray', to: 'play' },
   },
   {
+    day: '2026-12-11',
+    title: 'The first steps fit a small window',
+    body: [
+      'In a 5v5 in a small or half-screen browser window, the first steps card now stands ' +
+        'at the top, under the kills, with the lane card just under it, the way they sit on ' +
+        "a phone. Announcements take the card's place for a moment and hand it back.",
+      'Before, the two cards stacked across the middle of a short window: over your ' +
+        'champion, and on the shortest windows over the very spell buttons the first step ' +
+        'asks you to press.',
+    ],
+    link: { label: 'Play a 5v5', to: 'play' },
+  },
+  {
     day: '2026-12-10',
     title: 'The first steps stay off your champion on a phone',
     body: [

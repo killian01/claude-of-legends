@@ -203,6 +203,7 @@ import { SEAT_LINE_MS, type SeatLine, seatLinesPast } from './seat_lines';
 import { buildSettingsPanel } from './settings_panel';
 import { shopSections } from './shop_sections';
 import { suggestedItem } from './shop_suggestion';
+import { followShortWindow, shortWindowCss } from './short_window';
 import { rankable } from './slot_tap';
 import { SpellCall } from './spell_call';
 import { teamLook } from './team_look';
@@ -1068,6 +1069,9 @@ const CSS = `
    and comes back once the line has faded (ui/royale_layout.ts
    compactAnnounceBox). */
 .hud.compact.announce-cover .hud-steps { visibility: hidden; opacity: 0; transition: none; }
+/* On a short desktop window the 5v5's cards take the top band, as on a
+   phone (ui/short_window.ts). */
+${shortWindowCss('{ visibility: hidden; opacity: 0; transition: none; }')}
 /* While the Respawn wait's globe shows on a phone, over the globe and
    clear of the column of lines at its left, wrapping within that
    (ui/royale_return.ts returnAnnounceMaxPx). */
@@ -1465,6 +1469,7 @@ export class Hud {
   // phone turned (game/orientation.ts).
   private readonly coarsePointer: boolean;
   private readonly stopScale: () => void;
+  private readonly stopShort: () => void;
   private readonly stopThumbScale: () => void;
   private readonly styleEl: HTMLStyleElement;
   // The battle royale's layer (ui/royale_hud.ts) and its first steps
@@ -1595,6 +1600,10 @@ export class Hud {
     // held upright and turned is the phone's width.
     const stageHeight = (): number => stageSizeOf(container).height;
     this.stopScale = followUiScale(root, () => getSettings().uiScale, stageHeight);
+    // A short desktop window stacks the 5v5's cards in the top band.
+    this.stopShort = coarsePointer
+      ? (): void => undefined
+      : followShortWindow(root, () => getSettings().uiScale, stageHeight);
     // The thumb controls' size, from the height of the phone (ui_scale.ts).
     this.stopThumbScale = thumbs ? followThumbScale(root, stageHeight) : (): void => undefined;
     // The setting for the rotated view changes from the pause menu: the
@@ -2462,6 +2471,7 @@ export class Hud {
     hideTooltip();
     this.royale?.dispose();
     this.stopScale();
+    this.stopShort();
     this.stopThumbScale();
     window.removeEventListener(SETTINGS_EVENT, this.onSettings);
     window.removeEventListener('pointerdown', this.onGroundTap, true);
@@ -3557,11 +3567,13 @@ export class Hud {
     const announced = this.announceLine.step(performance.now());
     if (announced === 'hide') this.hideAnnounce();
     else if (announced) this.drawAnnounce(announced.text, announced.color);
-    // What stands under the line steps aside until it has faded
-    // (ui/royale_layout.ts compactAnnounceBox).
+    // What stands under the line steps aside until it has faded, and
+    // under the opening countdown, which writes the line by hand
+    // (ui/royale_layout.ts compactAnnounceBox, ui/short_window.ts).
     this.rootEl.classList.toggle(
       'announce-cover',
-      this.announceLine.covers(performance.now(), ANNOUNCE_FADE_S * 1000),
+      this.announceLine.covers(performance.now(), ANNOUNCE_FADE_S * 1000) ||
+        (!this.sawBattleBegin && this.world.time < 10),
     );
 
     // Opening countdown and match milestones.
