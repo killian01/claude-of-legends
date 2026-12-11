@@ -304,6 +304,9 @@ def build_nisk_blowgun():
     return join('nisk_blowgun', parts)
 
 
+LANTERN_SCALE = 1.5
+
+
 def build_ysmer_lantern():
     """A lamplighter's pole: a wooden staff shod in iron, a curled iron crook
     at the top and an iron cage lantern hung from it on a short chain, its
@@ -363,7 +366,11 @@ def build_ysmer_lantern():
     flame = bpy.data.objects.new('flame', me)
     bpy.context.collection.objects.link(flame)
     parts.append(finish(flame, 'light'))
-    return join('ysmer_lantern', parts)
+    ob = join('ysmer_lantern', parts)
+    # Drawn for the small pack body she first wore; at the scale of her own
+    # body (docs/ysmer-model.md) the pole stands over her shoulder.
+    ob.data.transform(Matrix.Scale(LANTERN_SCALE, 4))
+    return ob
 
 
 WEAPONS = {

@@ -35,6 +35,25 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-12',
+    title: 'Ysmer has a body of her own',
+    body: [
+      'Ysmer, the Turnlamp, steps out of her borrowed robe. She is now a hooded lamplighter ' +
+        'in a long tattered violet coat, belts and a satchel across it, her lamp pole in ' +
+        'hand, drawn at the scale of Sylra and Elowen.',
+      'She brings the lantern down overhead on whatever she strikes, thrusts out her free ' +
+        'hand to cast, runs with her coat flying, and when she falls she topples back and ' +
+        'lies still.',
+      'Nothing in the numbers moved: her ranges, damage and durations are the ones you ' +
+        'played last week. Eight champions still wear the shared bodies; they will get ' +
+        'theirs one at a time.',
+      'Five more Graft cards show their paintings from today: Second Breath, Stoneblood, ' +
+        "Hunter's Eye, Last Rush and Reaping Graft.",
+    ],
+    image: 'ysmer-body.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
     day: '2026-12-11',
     title: 'Wreathfall, a new Thornfray bout',
     body: [

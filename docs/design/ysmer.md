@@ -85,8 +85,9 @@ Slice 2 (`src/sim/content/bots/hints.ts`, a playbook under `content/playbooks/`)
 
 ## Art
 
-- Model: `public/models/champions/mage.glb` (CC0, already in `CREDITS.md`, no champion uses it
-  yet), slate-blue robe, an iron lantern on a pole as the weapon prop with an amber point light.
+- Model: her own body since 2026-12-12, `public/models/champions/ysmer.glb` (docs/ysmer-model.md):
+  a hooded lamplighter in a tattered violet coat, the Armory's iron lantern on a pole in her right
+  hand. She wore the KayKit `mage.glb` until then.
   Elowen already reads as a ghost, so Ysmer is a living lamplighter.
 - The trade: a thin thread of amber light between the two spots for a beat, and a flash at both.
 - Portrait and the four ability paintings: requested from the harness with the shared style

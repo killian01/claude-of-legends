@@ -51,15 +51,12 @@ describe('painted icon manifest', () => {
     expect(listed(GRAFT_ICON_IMAGES)).toEqual(paintingsIn('grafts'));
   });
 
-  it('paints every Bough the drop offers, but those whose painting is asked for', () => {
+  it('paints every Bough the drop offers', () => {
     // The Boughs come first (the drop offers one to every seat); the
-    // Sprouts and Heartwoods join this line as their paintings land. A
-    // painting asked for and not yet made waits here, and drops off the list
-    // the day it ships.
-    const asked = new Set(['second_breath', 'stoneblood', 'hunters_eye', 'last_rush']);
+    // Sprouts and Heartwoods join this line as their paintings land.
     for (const g of Object.values(GRAFTS)) {
       if (g.grade !== 'bough') continue;
-      expect(GRAFT_ICON_IMAGES.has(g.id) !== asked.has(g.id), g.id).toBe(true);
+      expect(GRAFT_ICON_IMAGES.has(g.id), g.id).toBe(true);
     }
   });
 
