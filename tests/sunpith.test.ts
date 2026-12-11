@@ -14,6 +14,7 @@ import {
   CARRIED_MODELS,
   carriedModelFor,
   carriedPose,
+  GILDWREATH_MODEL_URL,
   planetMaterial,
   STANDING_CROWN,
   STANDING_MODELS,
@@ -33,8 +34,10 @@ function gltfJson(url: string): { materials?: { name?: string }[] } {
 }
 
 describe('the carried bodies', () => {
-  it('give Seedwrest the Sunpith and no other kind a body', () => {
+  it('give Seedwrest the Sunpith, Wreathfall the Gildwreath and no other kind a body', () => {
     expect(carriedModelFor('seedwrest')).toBe(SUNPITH_MODEL_URL);
+    expect(carriedModelFor('wreathfall')).toBe(GILDWREATH_MODEL_URL);
+    expect(Object.keys(CARRIED_MODELS).sort()).toEqual(['seedwrest', 'wreathfall']);
     expect(carriedModelFor('starglean')).toBeNull();
     expect(carriedModelFor(null)).toBeNull();
     expect(carriedModelFor('toString')).toBeNull();

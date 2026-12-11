@@ -1486,3 +1486,17 @@ for two seconds claims it, and every second it is held counts for its holder; a 
 in it stops the claim, and a champion still untargetable from its return cannot claim one.
 Each is a stack of rough stones at its ring's heart, its crown stone lit in its holder's color.
 _Avoid_: the point, the flag, the base, the zone, the Glow
+
+**Wreathfall**:
+The Thornfray bout where a fall costs five seconds and the most takedowns when its clock runs out
+wins. The leader wears the Gildwreath, and taking its wearer down counts three, so the leader is
+hunted and one won fight can turn the bout.
+_Avoid_: deathmatch, kill race, bounty, king of the hill, headhunt
+
+**Gildwreath**:
+Wreathfall's goal: a wreath of gilded fronds floating over the standing champion with the most
+takedowns, once anyone has one. Nobody picks it up: it goes to the leader by itself, stays where
+it is on a tie, and is worn by nobody while its wearer is down. Taking its wearer down counts
+three takedowns. Every champion sees who wears it, and a gold arrow at the screen's edge points
+to its wearer while they are off the screen.
+_Avoid_: the crown, the bounty, a bot mark, the Burr

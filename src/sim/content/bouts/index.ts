@@ -14,6 +14,7 @@ import { MAULDRUM } from './mauldrum';
 import { SEEDWREST } from './seedwrest';
 import { STARGLEAN } from './starglean';
 import type { BoutKind, BoutKindId } from './types';
+import { WREATHFALL } from './wreathfall';
 
 export const BOUT_KINDS: readonly BoutKind[] = [
   LASTWICK,
@@ -22,6 +23,7 @@ export const BOUT_KINDS: readonly BoutKind[] = [
   MAULDRUM,
   SEEDWREST,
   CAIRNHOLD,
+  WREATHFALL,
 ];
 
 // The released pool, in registry order.

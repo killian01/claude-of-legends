@@ -32,6 +32,7 @@ import { dist, type Vec3 } from '../../geo';
 import type { Action, ObsCache, ObsSeedfall } from '../../policy';
 import { cacheOpenS, cacheReachM, openingHeld } from '../caches';
 import { depthInside, insideCap } from '../dusk';
+import { isGraced } from './fight';
 import { p3, type Sense } from './sense';
 import {
   approachSeedfall,
@@ -365,6 +366,33 @@ export function claimCall(sense: Sense, bots: BoutBots): BoutErrand | null {
   return { why: best.own ? 'claim-back' : 'claim', action: moveTo(sense, best.at) };
 }
 
+// Wreathfall's errand, the crown: from the kind's health floor, after the
+// enemy wearing the Gildwreath (its 'carrier' goal, goal_wreathfall.ts)
+// within the kind's reach: struck in sight, walked to out of it (every
+// champion sees who wears it, as a person does). A wearer out in the dark
+// is not followed into the burning while there is light, and one in its
+// return's grace is not struck (the strike would be wasted). With nobody
+// to chase (none wears it yet, the bot does, or it is out of reach in the
+// dark), the hunt (huntCall), so a bot
+// always goes looking for the next takedown. Asked after the fight block,
+// so a bot with another enemy in reach has fought it when its odds say so.
+export function crownCall(sense: Sense, bots: BoutBots): BoutErrand | null {
+  if (sense.s.hpFrac < bots.floor) return null;
+  const wreath = (sense.r.bout?.goals ?? []).find((g) => g.shape === 'carrier');
+  if (wreath && wreath.holder !== null && wreath.holder !== sense.s.id) {
+    const at = p3(wreath);
+    const lit = sense.now.radius <= 0 || insideCap(sense.now, at);
+    if (lit && dist(sense.me, at) <= bots.reach) {
+      const wearer = sense.enemies.find((e) => e.id === wreath.holder);
+      if (wearer && !isGraced(sense, wearer.id)) {
+        return { why: 'crown-strike', action: { kind: 'attack', targetId: wearer.id } };
+      }
+      if (!wearer) return { why: 'crown-chase', action: moveTo(sense, at) };
+    }
+  }
+  return huntCall(sense, bots);
+}
+
 // Every errand a kind may name, by its id.
 export const BOUT_CALLS: Readonly<Record<string, BoutCall>> = {
   glean: gleanCall,
@@ -373,6 +401,7 @@ export const BOUT_CALLS: Readonly<Record<string, BoutCall>> = {
   maul: maulCall,
   wrest: wrestCall,
   claim: claimCall,
+  crown: crownCall,
 };
 
 // The errand the bout's kind names, asked for this slot; null on the

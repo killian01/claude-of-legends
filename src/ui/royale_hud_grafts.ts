@@ -12,6 +12,7 @@
 import type { SnapGraftOffer, SnapRoyale } from '../net/royale_wire';
 import { GRAFTS } from '../sim/content/grafts';
 import { setHidden } from './dom_write';
+import { graftImageUrl } from './icon_images';
 import { cardsRoomCss } from './royale_cards_room';
 import {
   CARD_GAP_PX,
@@ -63,6 +64,9 @@ const CSS = `
 .br-graft .k { position: absolute; left: 10px; top: 10px; width: 24px; height: 24px; border-radius: 6px;
   background: var(--c); color: #12100a; font-size: 14px; font-weight: 900; line-height: 24px;
   text-align: center; }
+.br-graft .p { float: right; width: 50px; height: 50px; margin: 6px 0 0 6px; border-radius: 8px;
+  border: 1px solid var(--c); object-fit: cover; background: #0b0d16;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
 .br-graft .n { display: block; font-size: 18px; font-weight: 900; color: #fff3d6; line-height: 1.15; }
 .br-graft .g { display: block; margin-top: 2px; font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
   text-transform: uppercase; color: var(--c); }
@@ -97,6 +101,7 @@ ${cardsRoomCss()}
   padding: 7px 8px 7px 34px; border-radius: 10px; }
 .hud.compact .br-graft:hover { transform: none; }
 .hud.compact .br-graft .k { left: 7px; top: 7px; width: 20px; height: 20px; line-height: 20px; font-size: 12px; }
+.hud.compact .br-graft .p { width: 40px; height: 40px; margin: 3px 0 0 6px; border-radius: 6px; }
 .hud.compact .br-graft .n { font-size: 15px; }
 .hud.compact .br-graft .g { font-size: 9.5px; }
 .hud.compact .br-graft .t { margin-top: 3px; font-size: 12px; line-height: 1.25; }
@@ -243,8 +248,17 @@ export class RoyaleHudGrafts {
         el('span', 'k', card.key),
         el('span', 'n', card.name),
         el('span', 'g', `${GRADE_NAMES[card.grade]} · ${GRADE_HINTS[card.grade]}`),
-        el('span', 't', card.text),
       );
+      // The painting stands beside the card's line, under its name.
+      const painting = graftImageUrl(card.id);
+      if (painting) {
+        const img = el('img', 'p');
+        img.src = painting;
+        img.alt = '';
+        img.draggable = false;
+        b.appendChild(img);
+      }
+      b.appendChild(el('span', 't', card.text));
       if (card.delta) b.appendChild(el('span', 'd', card.delta));
       b.title = `${card.name} (${card.key})`;
       b.addEventListener('click', () => this.pick(i));

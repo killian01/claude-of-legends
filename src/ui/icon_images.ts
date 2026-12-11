@@ -106,6 +106,16 @@ export const ITEM_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'sapdraught',
 ]);
 
+// Graft paintings shipped at public/icons/grafts/<graftId>.webp, shown on
+// the card (ui/royale_hud_grafts.ts); a card without one shows its words.
+export const GRAFT_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
+  'quakestep',
+  'dusksap',
+  'giantfell',
+  'thornhide',
+  'bloodsap',
+]);
+
 export function abilityImageUrl(championId: string | null | undefined, key: string): string | null {
   if (!championId) return null;
   const forged = forgedIconUrl(championId, key);
@@ -120,4 +130,8 @@ export function itemImageUrl(itemId: string): string | null {
 
 export function sigilImageUrl(sigilId: string): string | null {
   return SIGIL_ICON_IMAGES.has(sigilId) ? versioned(`/icons/sigils/${sigilId}.webp`) : null;
+}
+
+export function graftImageUrl(graftId: string): string | null {
+  return GRAFT_ICON_IMAGES.has(graftId) ? versioned(`/icons/grafts/${graftId}.webp`) : null;
 }

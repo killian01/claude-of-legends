@@ -41,6 +41,7 @@ geometry; no third-party asset.
 | `sylra_attack_seed.glb`, `sylra_bramble.glb`, `sylra_thorn_bolt.glb`, `sylra_verdant_shell.glb`, `sylra_overgrowth.glb` | Modelled and animated in Blender for this project | killian01 | The repository's `LICENSE` |
 | `elowen_attack_wisp.glb`, `elowen_mist_lance.glb`, `elowen_veil.glb`, `elowen_step.glb`, `elowen_whiteout.glb` | Modelled in Blender for this project by `scripts/build_elowen_effects.py` (layered mist geometry with generated alpha textures), exported by `scripts/export_elowen_effects.py` (docs/elowen-model.md) | killian01 | The repository's `LICENSE` |
 | `sunpith.glb` | Seedwrest's Sunpith, the carried goal: modelled from nothing in Blender by `scripts/build_sunpith.py` (a core of light in five husk fronds), drawn by `src/render/planet_goals.ts` | killian01 | The repository's `LICENSE` |
+| `gildwreath.glb` | Wreathfall's Gildwreath, the carried goal: modelled from nothing in Blender by `scripts/build_gildwreath.py` (gilded fronds round a band of light, five beads like a crown's points), drawn by `src/render/planet_goals.ts` | killian01 | The repository's `LICENSE` |
 | `cairn.glb` | Cairnhold's Cairn, standing at each ring's heart: modelled from nothing in Blender by `scripts/build_cairn.py` (five rough flat stones, a crown stone of light), drawn by `src/render/planet_goals.ts` | killian01 | The repository's `LICENSE` |
 
 ## Champion splash art (`public/portraits/`)
@@ -119,10 +120,11 @@ The sources stay in `art_src/logo/` (ignored, like the other raw art).
 |---|---|---|
 | `favicon.ico`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `logo.webp`, `logo-readme.webp` | Generated with ChatGPT (OpenAI image generation), cut by `scripts/site_icon.mjs` | OpenAI output terms |
 
-## Painted ability, item and sigil icons (`public/icons/`)
+## Painted ability, item, sigil and Graft icons (`public/icons/`)
 
-The 85 paintings that beat the procedural icon painter: every ability,
-all 29 items (the Sapdraught among them), all four sigils.
+The 90 paintings that beat the procedural icon painter: every ability,
+all 29 items (the Sapdraught among them), all four sigils, and five
+Bough Graft cards (Quakestep, Dusksap, Giantfell, Thornhide, Bloodsap).
 They follow the art contract in docs/design/icon-art-style.md, whose
 subject lines come from our own kit and item records (ADR 0004). The
 generators hand back 512px PNG; what ships is the WebP conversion from
@@ -130,7 +132,7 @@ generators hand back 512px PNG; what ships is the WebP conversion from
 
 | Files | Source | License |
 |---|---|---|
-| `abilities/*.webp`, `items/*.webp`, `sigils/*.webp` | Generated with Google Gemini or OpenAI's image model from the prompts built per docs/design/icon-art-style.md | Google Gemini or OpenAI output terms |
+| `abilities/*.webp`, `items/*.webp`, `sigils/*.webp`, `grafts/*.webp` | Generated with Google Gemini or OpenAI's image model from the prompts built per docs/design/icon-art-style.md | Google Gemini or OpenAI output terms |
 
 ## Home backdrop (`public/art/home_end.jpg`)
 
