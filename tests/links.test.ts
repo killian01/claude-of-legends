@@ -1,12 +1,13 @@
-// The two links that leave the game, and the one rule about when the
+// The links that leave the game, and the one rule about when the
 // Discord welcome shows. Small, but the failure mode is expensive: a
 // truncated or placeholder invite ships to three screens at once and
 // nothing in the client can tell that it is dead.
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { welcomesToDiscord, welcomeWords } from '../src/ui/discord_welcome';
-import { DISCORD, PRIVACY, REPO } from '../src/ui/links';
+import { DISCORD, DONATE, PRIVACY, REPO } from '../src/ui/links';
 
 describe('the outward links', () => {
   it('point at a real invite and a real repository', () => {
@@ -15,6 +16,19 @@ describe('the outward links', () => {
     // The page has to be reachable from the game, or the promise in it is
     // only made to people who read the source.
     expect(PRIVACY).toBe(`${REPO}/blob/main/PRIVACY.md`);
+  });
+
+  // The repository's own button reads .github/FUNDING.yml, which the client
+  // never does: the page it names has to be the one the game sends people to.
+  it('send a donation to the page the repository names', () => {
+    expect(DONATE).toMatch(/^https:\/\/ko-fi\.com\/[a-z0-9_]+$/);
+    const funding = readFileSync(new URL('../.github/FUNDING.yml', import.meta.url), 'utf8');
+    expect(funding).toContain(`ko_fi: ${DONATE.split('/').pop()}`);
+  });
+
+  it('say on the privacy page where a donation goes', () => {
+    const privacy = readFileSync(new URL('../PRIVACY.md', import.meta.url), 'utf8');
+    expect(privacy).toContain('Ko-fi');
   });
 
   // The invite is written in four places the client cannot see: the README

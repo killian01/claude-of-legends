@@ -8,7 +8,7 @@
 
 import { signOut } from './auth';
 import { buildLadderCard } from './ladder_card';
-import { DISCORD, REPO } from './links';
+import { DISCORD, DONATE, REPO } from './links';
 import { el } from './menu';
 import { navLink } from './page';
 import { buildProfilePanel } from './profile_panel';
@@ -42,6 +42,11 @@ export function openAccountDrawer(host: HTMLElement, opts: AccountDrawerOptions)
     // point already shows the landing page when no session answers.
     void signOut().then(() => location.reload());
   });
-  d.foot.append(navLink('Discord', DISCORD), navLink('Source', REPO), out);
+  d.foot.append(
+    navLink('Discord', DISCORD),
+    navLink('Source', REPO),
+    navLink('Donate', DONATE),
+    out,
+  );
   return d;
 }

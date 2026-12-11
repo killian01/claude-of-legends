@@ -230,7 +230,7 @@ describe("the landing's ways to play", () => {
     expect(count('doorButton(PLAY_NOW,')).toBe(1);
     expect(landing).not.toMatch(/star on github/i);
     expect(count('buildRepoLink(')).toBe(1);
-    expect(landing).toContain("navLink('GitHub', REPO)");
+    expect(landing).toContain("outward('GitHub', REPO,");
     expect(landing).not.toMatch(/finish\(\{ kind: 'guest' \}\)/);
   });
 

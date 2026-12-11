@@ -15,6 +15,11 @@ about your visit is sent anywhere but to that machine, and nothing it
 records is sent on to anyone; the counter's own usage report is switched
 off. There is nobody else in the room.
 
+The Donate link leaves the site for Ko-fi, the way the Discord and GitHub
+links leave it for theirs (`src/ui/links.ts`). A donation is paid there,
+under Ko-fi's own terms, and the game is told nothing about it: not who
+gave, not how much.
+
 ## Three cookies
 
 `loc_session`, set when you sign in and cleared when you sign out. It holds

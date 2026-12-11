@@ -23,7 +23,13 @@ import type { DiscordResult } from './discord_entry';
 import { startBackdrop } from './home_backdrop';
 import { type InviteCard, mountInviteCard } from './invite_card';
 import { CHAMPIONS_TITLE, championsLine, landingChampions } from './landing_champions';
-import { CONTRIBUTE_LEAD, CONTRIBUTE_TITLE, CONTRIBUTE_WAYS } from './landing_contribute';
+import {
+  CONTRIBUTE_LEAD,
+  CONTRIBUTE_TITLE,
+  CONTRIBUTE_WAYS,
+  DONATE_CTA,
+  DONATE_LINE,
+} from './landing_contribute';
 import { mountEmbers } from './landing_embers';
 import { CODE_JOIN, CODE_PROMPT, CODE_WRONG, codePlay } from './landing_invite';
 import { markOwnRow, mountLandingLadder } from './landing_ladder';
@@ -43,7 +49,7 @@ import {
 } from './landing_modes';
 import { mountPresence } from './landing_presence';
 import { revealOnScroll } from './landing_reveal';
-import { DISCORD, PRIVACY, REPO } from './links';
+import { DISCORD, DONATE, PRIVACY, REPO } from './links';
 import { el, ensureMenuCss } from './menu';
 import { allNews, countdownText, dayText, isPinned, newsTeaser, orderNews } from './news';
 import { newsImageUrl } from './news_images';
@@ -85,6 +91,11 @@ const CSS = `
 .pg.land .pg-bar-links button::after { content: ''; position: absolute; left: 50%; right: 50%;
   bottom: -2px; height: 1px; background: #e6d7a8; transition: left 0.25s ease, right 0.25s ease; }
 .pg.land .pg-bar-links button:hover::after { left: 0; right: 0; }
+/* The bar never crowds its own sections: as the window narrows, the links
+   that also stand in the foot leave it, the farthest from a match first. */
+@media (max-width: 1380px) { .pg.land .pg-bar-right > a.pg-bar-far { display: none; } }
+@media (max-width: 1220px) { .pg.land .pg-bar-right > a.pg-bar-mid { display: none; } }
+@media (max-width: 1000px) { .pg.land .pg-bar-right > a.pg-bar-near { display: none; } }
 /* A narrow screen keeps the name and the way to play: the sections are a
    scroll away and the three links stand in the foot. */
 @media (max-width: 900px) {
@@ -425,6 +436,10 @@ const CSS = `
   font-size: clamp(26px, 3vw, 42px); line-height: 1.08; letter-spacing: 0.5px; color: #f6ecd0; }
 .pg-give-lead > p { margin: 0; max-width: 56ch; font-size: 15.5px; line-height: 1.6;
   color: #b6c0d4; }
+.pg-give-lead > p.pg-give-donate { font-size: 14.5px; }
+.pg-give-donate a { margin-left: 6px; color: #d9b45a; font-weight: 700; text-decoration: underline;
+  text-underline-offset: 4px; white-space: nowrap; }
+.pg-give-donate a:hover { color: #f6ecd0; }
 .pg-give-row { flex: 2 1 560px; min-width: 0; display: flex; flex-wrap: wrap; gap: 28px 0; }
 .pg-give-way { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column;
   padding: 4px clamp(16px, 2vw, 28px); border-left: 1px solid var(--hair); }
@@ -967,6 +982,9 @@ export function showLanding(
       el('p', '', CONTRIBUTE_LEAD),
       buildRepoLink('Open the repository'),
     );
+    const donate = el('p', 'pg-give-donate', DONATE_LINE);
+    donate.appendChild(navLink(DONATE_CTA, DONATE));
+    giveLead.appendChild(donate);
     const giveRow = el('div', 'pg-give-row');
     for (const way of CONTRIBUTE_WAYS) {
       const column = el('article', 'pg-give-way');
@@ -988,6 +1006,7 @@ export function showLanding(
     footLinks.append(
       navLink('Discord', DISCORD),
       navLink('GitHub', REPO),
+      navLink(DONATE_CTA, DONATE),
       navLink('Privacy', PRIVACY),
     );
     foot.append(el('span', '', 'Claude of Legends, open source under the MIT licence'), footLinks);
@@ -1005,11 +1024,17 @@ export function showLanding(
     barLink('Ladder', ladder);
     // Being open is the thing this game has that the genre does not.
     barLink('Contribute', give);
-    bar.right.appendChild(navLink('Discord', DISCORD));
+    const outward = (text: string, href: string, leaves: string): void => {
+      const a = navLink(text, href);
+      a.className = leaves;
+      bar.right.appendChild(a);
+    };
+    outward('Discord', DISCORD, 'pg-bar-mid');
     // The repository, a word like the others: the gold starred pill it was
     // asked for a star nobody gave (the maintainer, 2026-10-02).
-    bar.right.appendChild(navLink('GitHub', REPO));
-    bar.right.appendChild(navLink('Privacy', PRIVACY));
+    outward('GitHub', REPO, 'pg-bar-mid');
+    outward(DONATE_CTA, DONATE, 'pg-bar-near');
+    outward('Privacy', PRIVACY, 'pg-bar-far');
     // The form is five bands down: the bar takes a returning account to it.
     toSign.addEventListener('click', () => {
       scrollTo(online);

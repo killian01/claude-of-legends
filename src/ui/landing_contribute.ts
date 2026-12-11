@@ -58,6 +58,12 @@ export const CONTRIBUTE_WAYS: readonly ContributeWay[] = [
   },
 ];
 
+// For the visitor who would rather give than build: one line under the
+// repository's button, and the word its link wears.
+export const DONATE_LINE =
+  'Rather not write code? A donation keeps the server on and the game free for everyone.';
+export const DONATE_CTA = 'Donate';
+
 // The heading and the line above the three. Here rather than in the view
 // so the whole of what this section claims can be read in one file.
 export const CONTRIBUTE_TITLE = 'Anyone can build this game';

@@ -8,7 +8,13 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CONTRIBUTE_LEAD, CONTRIBUTE_TITLE, CONTRIBUTE_WAYS } from '../src/ui/landing_contribute';
+import {
+  CONTRIBUTE_LEAD,
+  CONTRIBUTE_TITLE,
+  CONTRIBUTE_WAYS,
+  DONATE_CTA,
+  DONATE_LINE,
+} from '../src/ui/landing_contribute';
 import { REPO } from '../src/ui/links';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,5 +54,12 @@ describe('the ways to contribute', () => {
     expect(CONTRIBUTE_TITLE.length).toBeGreaterThan(0);
     // The licence is the load-bearing word: "open" without it is a mood.
     expect(CONTRIBUTE_LEAD).toContain('MIT');
+  });
+
+  it('leave a way in for the visitor who would rather give than build', () => {
+    expect(DONATE_CTA).toBe('Donate');
+    expect(DONATE_LINE).toContain('free for everyone');
+    // One line under the button, not a fourth column.
+    expect(DONATE_LINE.length).toBeLessThan(100);
   });
 });
