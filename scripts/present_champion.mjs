@@ -1,0 +1,124 @@
+// The pictures that present a champion, with one command: standing,
+// mid-stride, the auto and each spell at its fullest frame, on the Star
+// Orchard at the game's highest quality, the camera closer than a match
+// allows, and the kit cast in order as an animated WebP.
+//
+//   node scripts/present_champion.mjs <championId> <outDir> [--size 1600x1000]
+//
+// Needs the Vite client running (the dev-server skill; CLIENT_PORT, default
+// 5173). Drives present.html (src/dev/present.ts) on a clock of its own, so a
+// software-rendered browser at a few frames a second draws every beat; ffmpeg
+// makes the WebP. The fullest frame of a key is the busiest one: the frame of
+// its burst whose PNG is the largest.
+
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import puppeteer from 'puppeteer-core';
+
+const [championId, outDir] = process.argv.slice(2);
+if (!championId || !outDir) {
+  console.error('usage: node scripts/present_champion.mjs <championId> <outDir> [--size WxH]');
+  process.exit(2);
+}
+const sizeArg = process.argv.indexOf('--size');
+const [width, height] = (sizeArg > 0 ? process.argv[sizeArg + 1] : '1600x1000')
+  .split('x')
+  .map(Number);
+const port = process.env.CLIENT_PORT ?? '5173';
+const chrome =
+  process.env.CHROME ?? '/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome';
+
+// Ticks (20 a second) drawn after each order, one frame every `every` ticks.
+const BEATS = [
+  { name: 'attack', ticks: 30, every: 2 },
+  { name: 'Q', ticks: 36, every: 2 },
+  { name: 'W', ticks: 36, every: 2 },
+  { name: 'E', ticks: 36, every: 2 },
+  { name: 'R', ticks: 60, every: 2 },
+];
+
+mkdirSync(outDir, { recursive: true });
+const burstDir = join(outDir, 'burst');
+rmSync(burstDir, { recursive: true, force: true });
+mkdirSync(burstDir, { recursive: true });
+
+const browser = await puppeteer.launch({
+  executablePath: chrome,
+  headless: 'new',
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+try {
+  const page = await browser.newPage();
+  await page.setViewport({ width, height });
+  page.on('pageerror', (e) => console.error('page error:', e.message));
+  await page.goto(`http://localhost:${port}/present.html?champion=${championId}&quality=full`, {
+    waitUntil: 'load',
+  });
+  await page.waitForFunction('window.__presentReady === true', { timeout: 120_000 });
+  // Models and pictures arrive over real time: draw slowly until they have.
+  for (let i = 0; i < 12; i++) {
+    await page.evaluate(() => window.__present.step(2));
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+
+  const shoot = (file) => page.screenshot({ path: file, type: 'png' });
+
+  await page.evaluate(() => window.__present.stand());
+  await page.evaluate(() => window.__present.step(20));
+  await shoot(join(outDir, 'stand.png'));
+
+  await page.evaluate(() => window.__present.stride());
+  // About halfway across: the champion near the frame's middle.
+  await page.evaluate(() => window.__present.step(36));
+  await shoot(join(outDir, 'stride.png'));
+
+  let frame = 0;
+  for (const beat of BEATS) {
+    await page.evaluate(() => window.__present.stand());
+    await page.evaluate(() => window.__present.step(6));
+    const ok = await page.evaluate(
+      (name) => (name === 'attack' ? window.__present.attack() : window.__present.cast(name)),
+      beat.name,
+    );
+    if (!ok) console.error(`${beat.name}: refused`);
+    let best = { size: -1, file: '' };
+    for (let t = 0; t < beat.ticks; t += beat.every) {
+      await page.evaluate((n) => window.__present.step(n), beat.every);
+      const file = join(burstDir, `frame-${String(frame++).padStart(4, '0')}.png`);
+      await shoot(file);
+      const size = statSync(file).size;
+      if (size > best.size) best = { size, file };
+    }
+    execFileSync('cp', [best.file, join(outDir, `${beat.name.toLowerCase()}.png`)]);
+  }
+} finally {
+  await browser.close();
+}
+
+// The kit in order, ten frames a second.
+const frames = readdirSync(burstDir).filter((f) => f.endsWith('.png'));
+if (frames.length > 0) {
+  execFileSync('ffmpeg', [
+    '-y',
+    '-loglevel',
+    'error',
+    '-framerate',
+    '10',
+    '-i',
+    join(burstDir, 'frame-%04d.png'),
+    '-vf',
+    'scale=960:-2',
+    '-vcodec',
+    'libwebp_anim',
+    '-q:v',
+    '70',
+    '-loop',
+    '0',
+    join(outDir, 'kit.webp'),
+  ]);
+}
+rmSync(burstDir, { recursive: true, force: true });
+console.log(
+  `wrote ${outDir}: stand, stride, ${BEATS.map((b) => b.name.toLowerCase()).join(', ')}, kit.webp`,
+);

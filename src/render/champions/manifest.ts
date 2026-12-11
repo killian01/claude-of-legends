@@ -235,15 +235,36 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       },
     ],
   },
-  // Dain, Emberfist: a bare-chested brawler whose fists smolder.
+  // Dain, Emberfist: a bare-chested brawler, ember cracks in his skin.
+  // His own model (docs/dain-model.md): a rigged generation from his concept
+  // art, ember cracks across his skin and wrapped fists, finished by
+  // scripts/build_dain_body.py (one body mesh at a body's weight, turned to
+  // face +Z, five clips trimmed to their beat, the run made a heavy stride).
   dain: {
-    url: '/models/champions/barbarian.glb',
-    height: 2.45,
-    barY: 3.15,
-    clips: { ...KAYKIT_CLIPS, attack: 'Dualwield_Melee_Attack_Chop' },
-    hide: ['Barbarian_BearHat'],
-    accentGlowMeshes: ['Barbarian_ArmLeft', 'Barbarian_ArmRight'],
-    portrait: { clip: 'attack', time: 0.5, yaw: 0.5 },
+    url: '/models/champions/dain.glb',
+    // The file stands 0.975 source metre to the crown of his head; at the
+    // made bodies' scale (about 4.2 world units a metre) he stands near 4.1,
+    // broader than Sylra and Elowen beside him.
+    height: 4.1,
+    barY: 5.0,
+    clips: {
+      idle: 'Idle',
+      run: 'Walk',
+      attack: 'Attack',
+      cast: 'Cast',
+      // His kit has no windup; the idle stands in.
+      windup: 'Idle',
+      death: 'Death',
+    },
+    // A jab from the guard: the fist is at full reach 0.42 s into the clip
+    // (the build's summary), so the blow lands as the arm straightens.
+    authoredTiming: { attackRelease: 0.42 },
+    // The stride's planted foot travels 0.895 source metre a second under
+    // his hips: 3.76 world units at this height, his move speed, so the
+    // clip plays at its own pace when he walks and his feet stay on their
+    // marks.
+    runSpeed: 3.76,
+    portrait: { clip: 'attack', time: 0.3, yaw: 0.5 },
   },
   // Sylra, Thornweaver: a forest witch leaning on her thorn staff. Her own
   // model (docs/sylra-model.md): a Tripo generation regrouped, rigged and
@@ -500,7 +521,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // Her own model (docs/ysmer-model.md): a rigged generation from her
   // concept art, finished by scripts/build_ysmer_body.py (one body mesh at
   // a body's weight, turned to face +Z, five clips trimmed to their beat,
-  // the run in place, a fall added to the death). The lamp pole is the
+  // the run made a stride in place, a fall added to the death). The lamp pole is the
   // Armory's, riding the right hand bone.
   ysmer: {
     url: '/models/champions/ysmer.glb',
@@ -510,7 +531,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     barY: 4.8,
     clips: {
       idle: 'Idle',
-      run: 'Run',
+      run: 'Walk',
       attack: 'Attack',
       cast: 'Cast',
       // Her kit has no windup; the idle stands in.
@@ -524,10 +545,10 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // holds it; the plain muzzle is the estimate before the rig is up.
     embeddedMuzzle: { node: 'R_Hand', position: [0, 0.06, 0] },
     muzzle: { forward: 1.6, y: 2.0 },
-    // The run is a long running stride: 2.45 source metres a second, 9.5
-    // world units at this height, so the renderer plays it at its slowest
-    // pace and the feet still glide a little at her move speed.
-    runSpeed: 9.5,
+    // The stride's planted foot travels 0.9 source metre a second under her
+    // hips: 3.5 world units at this height, near her move speed, so her
+    // feet stay on their marks.
+    runSpeed: 3.5,
     portrait: { clip: 'cast', time: 0.4, yaw: 0.45 },
     props: [{ ...armory('ysmer_lantern', 3.186), bone: 'R_Hand' }],
   },

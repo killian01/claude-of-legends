@@ -35,6 +35,23 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-13',
+    title: 'Dain has a body of his own',
+    body: [
+      'Dain, Emberfist, trades the shared barbarian for a body made for him: bald and ' +
+        'bare-chested, a long braided beard, ember cracks running through the skin of his ' +
+        'chest and arms, wrapped forearms and burning fists, plated boots under a worked ' +
+        'belt. He stands at the scale of Sylra and Elowen, and broader than both.',
+      'He jabs and crosses from his guard, drives both fists forward to cast, and when he ' +
+        'falls his knees go first. He walks with a heavy stride whose feet stay planted ' +
+        'at his speed, and Ysmer now walks the same way instead of sprinting on the spot.',
+      'Nothing in the numbers moved. Seven champions still wear the shared bodies; they ' +
+        'will get theirs one at a time.',
+    ],
+    image: 'dain-body.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
     day: '2026-12-12',
     title: 'Ysmer has a body of her own',
     body: [

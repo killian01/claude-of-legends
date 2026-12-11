@@ -1,16 +1,16 @@
 # Every champion on a body of its own
 
-Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day.
+Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13.
 
 ## What it is
 
-Five champions stand on bodies made for the game: Korrath and Vesk (generated and
-rigged elsewhere), Sylra, Elowen (finished in Blender by hand) and, from slice 1, Ysmer.
-The other eight still wear bodies from free packs, small, chunky and in another style:
+Six champions stand on bodies made for the game: Korrath and Vesk (generated and
+rigged elsewhere), Sylra, Elowen (finished in Blender by hand) and, from slices 1 and 2,
+Ysmer and Dain. The other seven still wear bodies from free packs, small, chunky and in
+another style:
 
 | Champion | Body today |
 |---|---|
-| Dain | `barbarian.glb` (KayKit) |
 | Fenn | `rogue_hooded.glb` (KayKit) |
 | Ashvyn | `skeleton_rogue.glb` (KayKit) |
 | Maera | `glubevolved.glb` (Quaternius) |
@@ -29,10 +29,14 @@ committed Blender script, one champion a slice.
    a biped, such as Rhoka, is asked without a rig and rigged in Blender). The clips fit the
    kit: a punch combo for a brawler, a shot for a marksman, the fall for the death.
 2. Look at the reference first. A wrong reference is asked again, not finished.
-3. Finish it with `scripts/build_<id>_body.py`, the shape of `scripts/build_ysmer_body.py`:
-   one body mesh of about 26,000 triangles, a 1024 base colour, facing -Y, the clips
-   trimmed to their beat and named as the manifest plays them, the run in place, and a
-   real fall for the death.
+3. Finish it with `scripts/build_<id>_body.py` over the shared steps of
+   `scripts/own_body.py` (the shape of `scripts/build_dain_body.py`): one body mesh of
+   about 26,000 triangles, a 1024 base colour, facing -Y, the clips trimmed to their beat
+   and named as the manifest plays them, a real fall for the death, and a travel clip
+   whose feet plant at the champion's move speed. A generated run is a sprint: it is put
+   in place and made a stride (`own_body.stride`), and its planted speed, measured by
+   `own_body.plant_speed`, is the manifest's `runSpeed`. The champion visuals test holds
+   every made body's `runSpeed` within the renderer's pace range of its move speed.
 4. Stills beside the best body in Blender, then the dev gallery (`/dev_champions.html`) in
    the lineup and at the match camera (`?focus=<id>&cam=game`) on a desktop and a phone
    size. What does not hold beside Sylra and Elowen does not ship.
@@ -51,5 +55,7 @@ week's generation credits.
 ## Slices
 
 1. Ysmer (2026-12-12): the generator's rig and clips, trimmed; a fall added to the death.
-2. Dain, asked 2026-12-12.
+2. Dain (2026-12-13): the run made a stride that plants at his speed (3.76 against
+   3.75), the shared steps for the bodies after Ysmer's in `scripts/own_body.py`; a presentation stage
+   (`present.html`, `scripts/present_champion.mjs`) writes his pictures.
 3. to 9. Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera, Rhoka, as the credits allow.
