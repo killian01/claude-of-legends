@@ -272,7 +272,9 @@ is also served from somewhere else; `*` turns the check off.
   Decisions: `docs/adr/`. Design: `docs/design/`. Deferred work:
   `docs/roadmap.md` and `docs/review/`.
 - Dev-only pages: `/dev_champions.html` (champion visual gallery, with
-  `?portraits` and `?focus=<id>` modes) and `/vfx.html` (spell VFX).
+  `?portraits` and `?focus=<id>` modes), `/vfx.html` (spell VFX) and
+  `/present.html?champion=<id>` (one champion on the map, close; driven by
+  `scripts/present_champion.mjs`, which writes its pictures).
 
 Come say hello on [Discord](https://discord.gg/uURYY5qYJE): that is where
 players find each other for a game, and where a kit or a bot gets talked

@@ -13,7 +13,8 @@ clips named `<preset>_Armature`. This script, from nothing but that file:
 - turns her to face -Y like every body made for the game (+Z once in glTF);
 - keeps the base colour only, at 1024, as JPEG (the peers' one-texture look);
 - renames the clips to the manifest's names, trims each to the beat it plays,
-  starts each at frame 0, takes the run's travel out (in place), and adds a
+  starts each at frame 0, takes the run's travel out (in place) and makes it
+  a stride that plants near her move speed (scripts/own_body.py), and adds a
   fall to the death (the raw defeat staggers and stays standing);
 - writes the GLB and a summary (`ysmer.export.json`, not committed)
   under art_src/ysmer/ with the clips' lengths and the right hand on the attack's
@@ -28,6 +29,9 @@ import sys
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import own_body as ob  # noqa: E402
+
 TARGET_TRIS = 26000
 TEXTURE = 1024
 
@@ -36,7 +40,7 @@ TEXTURE = 1024
 # gesture itself (read from the contact sheets of the raw clips).
 CLIPS = {
     'idle_Armature': ('Idle', None, None),
-    'run_Armature': ('Run', None, None),
+    'run_Armature': ('Walk', None, None),
     # The lantern raised overhead and swung down at the target; cut while she
     # is still bowed over the swing, the crossfade brings her back.
     'slash_Armature': ('Attack', 26, 76),
@@ -53,7 +57,12 @@ TOPPLE_END = 34
 TOPPLE_DEGREES = 84
 TOPPLE_LIFT = 0.07
 DEATH_END = 60
-IN_PLACE = ('Run',)
+IN_PLACE = ('Walk',)
+# The raw run is a sprint, far faster than she crosses the ground: it is made
+# a stride as Dain's is (scripts/own_body.py), 60% of its way from her
+# standing pose and half as long again, so her feet plant near her speed.
+STRIDE_SWING = 0.6
+STRIDE_TEMPO = 1.5
 
 
 def args():
@@ -303,6 +312,9 @@ def clips(rig):
         if name in IN_PLACE:
             in_place(rig, action, idle_hip)
             close_cycle(action)
+            frames = ob.stride(
+                rig, action, bpy.data.actions['Idle'], STRIDE_SWING, 0.0, STRIDE_TEMPO
+            )
         if name == 'Death':
             topple(rig, action)
             frames = DEATH_END
@@ -380,6 +392,9 @@ def main():
     material(body)
     summary = {'clips': clips(rig)}
     summary.update(measure(rig, body))
+    plant = ob.plant_speed(rig, bpy.data.actions['Walk'], summary['clips']['Walk']['frames'])
+    plant['per_height'] = round(plant['speed'] / summary['height'], 4)
+    summary['walk_plant'] = plant
     summary['triangles'] = len(body.data.polygons)
     if blend:
         os.makedirs(os.path.dirname(blend), exist_ok=True)

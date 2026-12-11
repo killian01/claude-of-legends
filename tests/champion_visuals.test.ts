@@ -7,7 +7,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { desiredBaseState } from '../src/render/champions/anim';
+import { DEFAULT_RUN_SPEED, desiredBaseState, runTimeScale } from '../src/render/champions/anim';
 import { ALL_CHAMPION_VISUALS, CHAMPION_VISUALS } from '../src/render/champions/manifest';
 import { pinTrackToFirstKey } from '../src/render/champions/tracks';
 import { CHAMPIONS, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
@@ -114,10 +114,10 @@ describe('champion visual manifest', () => {
 
 // The bodies made for the game, each a file named for its champion
 // (CREDITS.md; docs/sylra-model.md, docs/elowen-model.md, docs/ysmer-model.md,
-// docs/design/own-bodies.md). A champion joins this list when it gets one and
+// docs/dain-model.md, docs/design/own-bodies.md). A champion joins this list when it gets one and
 // gives it up only for a better body of its own; the free packs it replaced
 // never come back.
-const OWN_BODIES = ['korrath', 'vesk', 'sylra', 'elowen', 'ysmer'] as const;
+const OWN_BODIES = ['korrath', 'vesk', 'sylra', 'elowen', 'ysmer', 'dain'] as const;
 const PACK_BODIES = ['knight', 'barbarian', 'mage', 'rogue_hooded', 'skeleton_rogue'];
 
 describe('the bodies made for the game', () => {
@@ -132,6 +132,22 @@ describe('the bodies made for the game', () => {
       expect(bytes, id).toBeLessThan(6_000_000);
       const meta = readGlbMeta(def.url);
       for (const clip of Object.values(def.clips)) expect(meta.animations, id).toContain(clip);
+    }
+  });
+
+  it('play their travel clip inside the renderer pace range at their move speed', () => {
+    // runSpeed is the ground speed at which the clip's planted foot stays on
+    // its mark (measured by the build, docs/dain-model.md). At the
+    // champion's plain move speed the renderer must play the clip at that
+    // ratio, inside its stretch, or the feet slide (a sprint under a walk).
+    for (const id of OWN_BODIES) {
+      const moveSpeed = CHAMPIONS[id]?.base.moveSpeed;
+      // A def without one plays at the renderer's default (Elowen floats).
+      const runSpeed = ALL_CHAMPION_VISUALS[id]?.runSpeed ?? DEFAULT_RUN_SPEED;
+      expect(moveSpeed, id).toBeDefined();
+      if (moveSpeed === undefined) continue;
+      const pace = moveSpeed / runSpeed;
+      expect(runTimeScale(moveSpeed, runSpeed), id).toBeCloseTo(pace, 6);
     }
   });
 

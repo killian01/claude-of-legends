@@ -1,0 +1,118 @@
+"""Dain's body: finishes the raw rigged generation into the shipped GLB.
+
+    blender -b --factory-startup --python scripts/build_dain_body.py -- \
+        <raw dain.glb> public/models/champions/dain.glb [--blend art_src/dain/dain.blend]
+
+The raw file is the generator's rigged biped (docs/dain-model.md): one mesh of
+about 1.5 million faces, three 2048 textures, a 41-bone rig facing +X and five
+clips named `<preset>_Armature` (idle, run, box_01, cast_a_spell, fall). The
+steps are shared with the bodies after his (scripts/own_body.py). From nothing
+but that file, this script:
+
+- keeps the rig and the body, renamed `DainRig` and `Dain_Body`;
+- collapses the body to about TARGET_TRIS triangles, its bone weights kept;
+- turns him to face -Y like every body made for the game (+Z once in glTF);
+- keeps the base colour only, at 1024, as JPEG;
+- trims each clip to the beat it plays, starts the attack and the cast where
+  the idle stands (the raw cast begins a stride forward) and names each clip
+  as the manifest does;
+- makes his travel clip a heavy stride: the raw run is a sprint, far faster
+  than he crosses the ground, so it is closed into one cycle, put in place,
+  drawn toward his standing pose and slowed, and the speed
+  at which his feet then plant is measured for the manifest's `runSpeed`;
+- writes the GLB and a summary (`dain.export.json`, not committed) under
+  art_src/dain/.
+"""
+
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import own_body as ob  # noqa: E402
+
+NAME = 'Dain'
+TARGET_TRIS = 26000
+TEXTURE = 1024
+
+# Clip name in the raw file -> (shipped name, first frame, last frame) at 24 fps,
+# read from contact sheets of the raw clips.
+CLIPS = {
+    'idle_Armature': ('Idle', None, None),
+    'run_Armature': ('Walk', None, None),
+    # A jab then a cross from the guard, back to the guard.
+    'box_01_Armature': ('Attack', 4, 38),
+    # The fists drawn back to the hips, then both thrust out and held.
+    'cast_a_spell_Armature': ('Cast', 40, 80),
+    # Struck, he reels, buckles and falls on his side.
+    'fall_Armature': ('Death', 2, 62),
+}
+# Frame (after the trim) where the jab is at full reach.
+ATTACK_RELEASE_FRAME = 10
+# The stride made from the run: 60% of its way from the standing pose (the
+# planted foot still meets the ground, no lift needed) and the cycle half as
+# long again, so his feet plant at 0.895 source metre a second, his move
+# speed at the manifest's height (docs/dain-model.md).
+STRIDE_SWING = 0.6
+STRIDE_HIP_LIFT = 0.0
+STRIDE_TEMPO = 1.5
+
+
+def clips(rig):
+    out = {}
+    idle_hip = None
+    order = ['idle_Armature'] + [k for k in CLIPS if k != 'idle_Armature']
+    for raw_name in order:
+        name, first, last = CLIPS[raw_name]
+        action = bpy.data.actions.get(raw_name)
+        if action is None:
+            ob.fail(f'clip {raw_name} missing from the raw file')
+        if name == 'Walk':
+            first, last = ob.cycle_end(action)
+        frames = ob.trim(action, first, last)
+        if name == 'Idle':
+            idle_hip = Vector([c.evaluate(0) for c in ob.hip_curves(action)])
+        if name == 'Walk':
+            ob.in_place(rig, action, idle_hip)
+            ob.close_cycle(action)
+            frames = ob.stride(
+                rig,
+                action,
+                bpy.data.actions['Idle'],
+                STRIDE_SWING,
+                STRIDE_HIP_LIFT,
+                STRIDE_TEMPO,
+            )
+        if name in ('Attack', 'Cast'):
+            ob.start_over_idle(rig, action, idle_hip)
+        ob.name_clip(rig, action, name)
+        out[name] = {'frames': frames, 'seconds': round(frames / ob.FPS, 3)}
+    ob.drop_actions_but(out)
+    rig.animation_data.action = None
+    return out
+
+
+def main():
+    raw, out, blend = ob.args()
+    rig, body = ob.import_raw(raw, NAME)
+    ob.decimate(body, TARGET_TRIS)
+    ob.face_minus_y(rig, body)
+    ob.material(body, NAME, TEXTURE)
+    summary = {'clips': clips(rig)}
+    summary.update(ob.standing(rig, body))
+    summary['release'] = ob.hand_at(rig, 'Attack', ATTACK_RELEASE_FRAME, 'R_Hand')
+    summary['release_left'] = ob.hand_at(rig, 'Attack', ATTACK_RELEASE_FRAME, 'L_Hand')
+    plant = ob.plant_speed(rig, bpy.data.actions['Walk'], summary['clips']['Walk']['frames'])
+    plant['per_height'] = round(plant['speed'] / summary['height'], 4)
+    summary['walk_plant'] = plant
+    summary['triangles'] = len(body.data.polygons)
+    if blend:
+        os.makedirs(os.path.dirname(blend), exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=blend)
+    ob.export(rig, body, out)
+    ob.save_summary('dain', summary, out)
+
+
+main()

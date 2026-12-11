@@ -1,0 +1,88 @@
+# Dain's model
+
+Dain, Emberfist, has a body of his own: `public/models/champions/dain.glb`
+replaces the KayKit `barbarian.glb` he borrowed since his release. He is a bald,
+bare-chested brawler with a long braided beard, ember cracks running through the
+skin of his chest and arms, his forearms wrapped and his fists burning, a worked
+belt and loincloth over dark trousers and plated boots. He holds nothing: his
+fists are his weapons.
+
+## What ships
+
+| In the file | What it is |
+|---|---|
+| `DainRig` | The 41 bones of the generator's biped rig (`Root`, `Hip`, spine, neck, head, limbs with twist bones, `R_Hand` and `L_Hand`), the same names as Ysmer's and Elowen's. |
+| `Dain_Body` | The body, one skinned mesh of 26,000 triangles, one material (`Dain_Body`, a 1024 base colour as JPEG). |
+
+He faces -Y in Blender (+Z once in glTF), stands 0.975 source metre to the
+crown of his head with his feet on 0, and the file weighs about 1.7 MB.
+
+| Clip | Length | Plays when |
+|---|---|---|
+| `Idle` | 15.3 s, repeats | Standing: he breathes, rolls his shoulders, looks about. |
+| `Walk` | 0.96 s, repeats, in place | Moving: one cycle of a heavy, purposeful stride, fists low. |
+| `Attack` | 1.42 s | An auto: a jab from the guard, then a cross; the jab is at full reach 0.42 s in (`authoredTiming`), and the renderer scales the clip so that beat meets the windup. |
+| `Cast` | 1.67 s | Every spell: the fists drawn back, then both driven forward and held. |
+| `Death` | 2.5 s | Struck, he reels, his knees go, and he falls on his side. |
+
+## Where it comes from
+
+The harness generated the raw file from his portrait (`public/portraits/dain.webp`),
+redrawn as the whole character standing in a T pose: one mesh of about 1.5 million
+faces, three 2048 textures (colour, normal, ORM), the rig facing +X, and five clips
+named `<preset>_Armature` (idle, run, box_01, cast_a_spell, fall). The raw files
+stay outside the repository, like every raw generation.
+
+## Building it
+
+```bash
+blender -b --factory-startup --python scripts/build_dain_body.py -- \
+  <raw dain.glb> public/models/champions/dain.glb [--blend art_src/dain/dain.blend]
+```
+
+The steps live in `scripts/own_body.py`, shared with the bodies after his. The
+script builds the shipped file from the raw one and nothing else:
+
+- keeps the rig and the body under their shipped names and drops the importer's
+  helper shapes;
+- collapses the body to 26,000 triangles ahead of the armature, so the weights carry over;
+- turns rig and mesh a quarter turn to face -Y, applied to the rest pose;
+- keeps the base colour only, at 1024, as JPEG at quality 82;
+- trims each clip to its gesture, starts it at frame 0 on a whole number of frames,
+  and names it as the manifest does;
+- starts the attack and the cast where the idle stands: the raw cast begins a stride
+  forward and aside, so its hips are shifted horizontally to the idle's (their height kept);
+- makes the stride. The raw run is a sprint whose planted foot travels 2.46 source
+  metres a second, about ten world units at his height, close to three times his
+  move speed: played at the renderer's slowest pace it would still slide. So the run
+  is closed into one cycle and put in place (as Ysmer's), then every bone is drawn
+  back toward his standing pose, keeping 60% of its way (the thighs swing less, the
+  knees fold less, the arms pump less, the lean straightens, together), and the
+  cycle is played half as long again (23 frames). The script then measures it:
+  over one cycle, a foot counts as planted while it lies within 1.2 cm of its
+  lowest, and its speed backward under the hips while planted is the speed the
+  body must cross the ground at. It is 0.895 source metre a second.
+- writes a summary under `art_src/dain/` (`dain.export.json`, gitignored): the clips
+  and their lengths, the height, both hands on the attack's release frame, and the
+  stride's planted speed.
+
+## In the game
+
+`src/render/champions/manifest.ts` gives him a height of 4.1 world units (about 4.2
+units a source metre, the made bodies' scale), broader than Sylra and Elowen beside
+him. The stride's planted speed at that height is 3.76 world units a second
+(`runSpeed`), and he moves at 3.75: at his plain speed the clip plays at its own
+pace, and the renderer's stretch (0.55 to 1.9 of it) covers him slowed and hasted.
+
+The skins' body colours do not tint him and their accent no longer lights his fists
+(the pack body's arms carried it; the made bodies keep their painted look);
+the team ring at his feet still tells the sides apart.
+
+`tests/champion_visuals.test.ts` holds him and the other made bodies on files of
+their own at a body's weight, with every clip the manifest plays.
+
+## What is still to come
+
+His spells share the one cast and the shapes the pack body cast; a gesture for each
+key (`Cast_Q` to `Cast_R`, as Sylra's) and the spells built in Blender are the next
+steps for him (docs/design/own-bodies.md).

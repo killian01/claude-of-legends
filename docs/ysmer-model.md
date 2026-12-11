@@ -19,7 +19,7 @@ of her hood with her feet on 0, and the file weighs about 1.8 MB.
 | Clip | Length | Plays when |
 |---|---|---|
 | `Idle` | 15.3 s, repeats | Standing: she breathes and shifts her weight, looks aside. |
-| `Run` | 0.67 s, repeats, in place | Moving: one stride of a long run, the coat swinging; the hips keep their bob and sway, the travel is taken out. |
+| `Walk` | 1.0 s, repeats, in place | Moving: one cycle of a quick stride, the coat swinging; made from the generated run (below). |
 | `Attack` | 2.08 s | An auto: both arms rise overhead and bring the lantern down on the target; the bolt flies at the bottom of the swing, 1.25 s (`authoredTiming`), and the renderer scales the clip so that beat meets the windup. |
 | `Cast` | 1.75 s | Every spell: the free hand gathers, then thrusts out and holds. |
 | `Death` | 2.5 s | Struck, she staggers, then topples backward about her heels and lies still. |
@@ -57,6 +57,9 @@ The script builds the shipped file from the raw one and nothing else:
   frames) and spreads what is left over the cycle;
 - puts the run in place: in the rig's space the hips lose the straight-line travel
   and their mean offset from the idle's hips, and keep their height, bob and sway;
+- makes the run a stride, as Dain's (docs/dain-model.md, `scripts/own_body.py`): every
+  bone drawn back toward her standing pose keeping 60% of its way, the cycle half as
+  long again (24 frames), and its planted speed measured: 0.9 source metre a second;
 - adds the fall to the death: the raw defeat is a stagger that stays standing, so from
   its 14th frame the root bone, which rests at the feet, tips her 84 degrees backward
   with an easing in like a fall over 20 frames, lifted 7 cm so the coat stays above
@@ -69,9 +72,10 @@ The script builds the shipped file from the raw one and nothing else:
 
 `src/render/champions/manifest.ts` gives her a height of 3.9 world units, beside Sylra
 (her hat near 3.9) and Elowen (the halo at 4.2). The bolt flies from the `R_Hand` bone
-wherever the swing holds it. The run's stride covers 2.45 source metres a second, 9.5
-world units at her height, so the renderer plays it at its slowest pace and the feet
-glide a little at her move speed. The lamp pole was drawn for the pack body; it is
+wherever the swing holds it. The stride's planted speed is 3.5 world units a second at
+her height (`runSpeed`), and she moves at 3.65, so the clip plays near its own pace and
+her feet stay on their marks. (Until 2026-12-13 she travelled on the generated sprint,
+2.45 source metres a second, and her feet glided at the renderer's slowest pace.) The lamp pole was drawn for the pack body; it is
 built half as large again since (`LANTERN_SCALE` in `scripts/build_armory.py`), 3.19
 world units, so it stands over her shoulder.
 
