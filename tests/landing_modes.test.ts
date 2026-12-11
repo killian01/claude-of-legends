@@ -218,12 +218,13 @@ describe("the landing's ways to play", () => {
     expect(CLASSIC_LINE).toMatch(/Star Orchard/);
   });
 
-  it('shows the way to play once, in the Play now card, and asks for no star', () => {
-    // Read off the page module rather than a browser. A copy of the card's
-    // gold button in the hero, right above the card, read as the same
-    // button twice (2026-09-30): the door is built once. The star the hero
-    // asked for beside it nobody gave (2026-10-02): the hero asks for
-    // nothing but the match, and the bar names GitHub like any link.
+  it('stands the gold button once, in the hero, and asks for no star', () => {
+    // Read off the page module rather than a browser. Two gold buttons one
+    // above the other read as the same button twice (2026-09-30): the door
+    // is built once, in the hero, and the bar's small way in is never next
+    // to it. The star the hero asked for beside it nobody gave
+    // (2026-10-02): the hero asks for nothing but the match, and the bar
+    // names GitHub like any link.
     const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
     const count = (needle: string): number => landing.split(needle).length - 1;
     expect(count('doorButton(PLAY_NOW,')).toBe(1);

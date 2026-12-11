@@ -36,6 +36,19 @@ export function newestOf(entries: readonly NewsEntry[], now: number): NewsEntry 
   return orderNews(entries, now)[0] ?? null;
 }
 
+// A news told in a few words, for a card with no picture (ui/landing.ts):
+// the start of its first paragraph, cut at the last whole word that fits
+// and closed with three dots. A paragraph that fits is said whole.
+export const TEASER_MAX = 170;
+export function newsTeaser(text: string, max = TEASER_MAX): string {
+  const all = text.trim();
+  if (all.length <= max) return all;
+  const cut = all.slice(0, max + 1);
+  const at = cut.lastIndexOf(' ');
+  const kept = (at > 0 ? cut.slice(0, at) : all.slice(0, max)).replace(/[\s,;:.]+$/, '');
+  return `${kept}...`;
+}
+
 export function isFresh(entries: readonly NewsEntry[], now: number): boolean {
   const first = newestOf(entries, now);
   if (first === null) return false;

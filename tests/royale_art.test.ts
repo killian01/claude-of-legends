@@ -1,5 +1,5 @@
 // The battle royale on the page (ADR 0031): the Wanderseed's own pictures
-// (src/ui/royale_modes.ts), the landing's New banner over the gold button
+// (src/ui/royale_modes.ts), the landing's New banner on Respawn's panel
 // (src/ui/landing_modes.ts, src/ui/landing.ts), and the news that
 // announces it (src/ui/news_entries.ts).
 
@@ -76,10 +76,11 @@ describe("the landing's New banner", () => {
     expect(NEW_LINE).not.toMatch(/where you like/);
   });
 
-  it('stands at the top of the Play now card, right over the gold button that plays it', () => {
+  it("stands on Respawn's panel of the stage, over the button that plays it", () => {
     const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
-    expect(landing).toContain('playCard.append(banner, presence, playBtn, wayList);');
-    // No fine print under the button: the banner and the three ways say it
+    expect(landing).toContain("kicker.append(el('span', 'pg-new-tag', NEW_TAG), NEW_TITLE);");
+    expect(landing).toContain("el('p', '', arrival ? NEW_LINE : way.line)");
+    // No fine print under the button: the panel and the five ways say it
     // (the maintainer, 2026-10-03).
     expect(landing).not.toContain('bots in every empty seat');
     // The gold button still plays Respawn, and still says where it plays.

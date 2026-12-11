@@ -15,6 +15,7 @@ import {
   isFresh,
   isPinned,
   newestOf,
+  newsTeaser,
   orderNews,
 } from '../src/ui/news';
 import { NEWS, NEWS_DESTINATIONS, type NewsEntry } from '../src/ui/news_entries';
@@ -165,5 +166,25 @@ describe('the words', () => {
     expect(countdownText('2026-09-13T15:00:00Z', NOW)).toBe('in 3 h');
     expect(countdownText('2026-09-15T12:00:00Z', NOW)).toBe('in 2 days');
     expect(countdownText('2026-09-13T11:00:00Z', NOW)).toBe('now');
+  });
+});
+
+describe('a news in a few words', () => {
+  it('says a short paragraph whole', () => {
+    expect(newsTeaser('  A short one.  ')).toBe('A short one.');
+  });
+
+  it('cuts a long one at the last whole word that fits, and closes it with three dots', () => {
+    const got = newsTeaser('one two three four five', 12);
+    expect(got).toBe('one two...');
+    expect(newsTeaser('one two, three four', 9)).toBe('one two...');
+  });
+
+  it('cuts a single long word at the limit', () => {
+    expect(newsTeaser('abcdefghijkl', 5)).toBe('abcde...');
+  });
+
+  it('fits every entry of the table in its room', () => {
+    for (const e of NEWS) expect(newsTeaser(e.body[0] ?? '').length).toBeLessThanOrEqual(173);
   });
 });
