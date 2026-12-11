@@ -114,6 +114,11 @@ export const GRAFT_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'giantfell',
   'thornhide',
   'bloodsap',
+  'second_breath',
+  'stoneblood',
+  'hunters_eye',
+  'last_rush',
+  'reaping_graft',
 ]);
 
 export function abilityImageUrl(championId: string | null | undefined, key: string): string | null {

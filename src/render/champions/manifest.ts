@@ -496,17 +496,40 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     portrait: { clip: 'attack', time: 0.4, yaw: 0.5 },
     props: [{ ...armory('ostrand_blade', 1.53), bone: 'handslot.r' }],
   },
-  // Ysmer, the Turnlamp: a hooded lamplighter, KayKit's mage (CREDITS.md),
-  // the cape in the skin's body color, an iron lantern hung from a pole in
-  // her hand (the Armory, scripts/build_armory.py).
+  // Ysmer, the Turnlamp: a hooded lamplighter in a tattered violet coat.
+  // Her own model (docs/ysmer-model.md): a rigged generation from her
+  // concept art, finished by scripts/build_ysmer_body.py (one body mesh at
+  // a body's weight, turned to face +Z, five clips trimmed to their beat,
+  // the run in place, a fall added to the death). The lamp pole is the
+  // Armory's, riding the right hand bone.
   ysmer: {
-    url: '/models/champions/mage.glb',
-    height: 2.3,
-    barY: 3.0,
-    clips: { ...KAYKIT_CLIPS, attack: '2H_Ranged_Shoot', cast: 'Spellcast_Raise' },
-    teamMeshes: ['Mage_Cape'],
+    url: '/models/champions/ysmer.glb',
+    // The file stands 1.0 source metre to the hood; at the made bodies'
+    // scale (Sylra, Elowen) she stands near 3.9, under Elowen's halo.
+    height: 3.9,
+    barY: 4.8,
+    clips: {
+      idle: 'Idle',
+      run: 'Run',
+      attack: 'Attack',
+      cast: 'Cast',
+      // Her kit has no windup; the idle stands in.
+      windup: 'Idle',
+      death: 'Death',
+    },
+    // The lantern comes down overhead on the target: the bolt flies at the
+    // bottom of the swing, 1.25 s into the clip (the build's summary).
+    authoredTiming: { attackRelease: 1.25 },
+    // Wick Shot and the spark fly from her lantern hand wherever the swing
+    // holds it; the plain muzzle is the estimate before the rig is up.
+    embeddedMuzzle: { node: 'R_Hand', position: [0, 0.06, 0] },
+    muzzle: { forward: 1.6, y: 2.0 },
+    // The run is a long running stride: 2.45 source metres a second, 9.5
+    // world units at this height, so the renderer plays it at its slowest
+    // pace and the feet still glide a little at her move speed.
+    runSpeed: 9.5,
     portrait: { clip: 'cast', time: 0.4, yaw: 0.45 },
-    props: [{ ...armory('ysmer_lantern', 2.124), bone: 'handslot.r' }],
+    props: [{ ...armory('ysmer_lantern', 3.186), bone: 'R_Hand' }],
   },
 };
 

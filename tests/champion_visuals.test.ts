@@ -4,7 +4,7 @@
 // SILENTLY at runtime (the fail-soft path just keeps the procedural figure or
 // drops a prop), so this test is where such a drift becomes loud.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { desiredBaseState } from '../src/render/champions/anim';
@@ -110,6 +110,37 @@ describe('champion visual manifest', () => {
       });
     });
   }
+});
+
+// The bodies made for the game, each a file named for its champion
+// (CREDITS.md; docs/sylra-model.md, docs/elowen-model.md, docs/ysmer-model.md,
+// docs/design/own-bodies.md). A champion joins this list when it gets one and
+// gives it up only for a better body of its own; the free packs it replaced
+// never come back.
+const OWN_BODIES = ['korrath', 'vesk', 'sylra', 'elowen', 'ysmer'] as const;
+const PACK_BODIES = ['knight', 'barbarian', 'mage', 'rogue_hooded', 'skeleton_rogue'];
+
+describe('the bodies made for the game', () => {
+  it('stay on their own file, at a body weight, with the clips the manifest plays', () => {
+    for (const id of OWN_BODIES) {
+      const def = ALL_CHAMPION_VISUALS[id];
+      expect(def?.url, id).toBe(`/models/champions/${id}.glb`);
+      if (!def) continue;
+      const path = fileURLToPath(new URL(`../public${def.url}`, import.meta.url));
+      const bytes = statSync(path).size;
+      expect(bytes, id).toBeGreaterThan(1_000_000);
+      expect(bytes, id).toBeLessThan(6_000_000);
+      const meta = readGlbMeta(def.url);
+      for (const clip of Object.values(def.clips)) expect(meta.animations, id).toContain(clip);
+    }
+  });
+
+  it('never fall back to a pack body', () => {
+    for (const id of OWN_BODIES) {
+      const url = ALL_CHAMPION_VISUALS[id]?.url ?? '';
+      for (const pack of PACK_BODIES) expect(url, id).not.toContain(`/${pack}.glb`);
+    }
+  });
 });
 
 describe('the rifle report', () => {
