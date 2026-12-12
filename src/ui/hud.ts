@@ -203,7 +203,7 @@ import { SEAT_LINE_MS, type SeatLine, seatLinesPast } from './seat_lines';
 import { buildSettingsPanel } from './settings_panel';
 import { shopSections } from './shop_sections';
 import { suggestedItem } from './shop_suggestion';
-import { followShortWindow, shortWindowCss } from './short_window';
+import { followShortBar, followShortWindow, shortBarCss, shortWindowCss } from './short_window';
 import { rankable } from './slot_tap';
 import { SpellCall } from './spell_call';
 import { teamLook } from './team_look';
@@ -1072,7 +1072,9 @@ const CSS = `
 /* On a short desktop window the 5v5's cards take the top band, as on a
    phone (ui/short_window.ts). */
 ${shortWindowCss('{ visibility: hidden; opacity: 0; transition: none; }')}
-/* While the Respawn wait's globe shows on a phone, over the globe and
+/* And the bottom block is drawn smaller there, its top under the
+   champion's feet (ui/short_window.ts barScale). */
+${shortBarCss()}/* While the Respawn wait's globe shows on a phone, over the globe and
    clear of the column of lines at its left, wrapping within that
    (ui/royale_return.ts returnAnnounceMaxPx). */
 .hud.compact.royale.wait-globe .hud-announce { width: max-content;
@@ -1469,7 +1471,7 @@ export class Hud {
   // phone turned (game/orientation.ts).
   private readonly coarsePointer: boolean;
   private readonly stopScale: () => void;
-  private readonly stopShort: () => void;
+  private stopShort: () => void;
   private readonly stopThumbScale: () => void;
   private readonly styleEl: HTMLStyleElement;
   // The battle royale's layer (ui/royale_hud.ts) and its first steps
@@ -1623,6 +1625,15 @@ export class Hud {
     };
 
     const bottom = el('div', 'hud-bottom');
+    // On a short desktop window it is drawn smaller (ui/short_window.ts).
+    if (!coarsePointer) {
+      const stopBar = followShortBar(root, bottom, () => getSettings().uiScale, stageHeight);
+      const stopCards = this.stopShort;
+      this.stopShort = (): void => {
+        stopCards();
+        stopBar();
+      };
+    }
     this.statusRow = el('div', 'hud-statuses');
     this.metaText = el('div', 'hud-meta');
     this.teamScore = new TeamScore(TEAM_TEXT_COLORS, selfTeam);
