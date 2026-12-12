@@ -17,7 +17,8 @@
 // Trios' again under 26, Tempest Core's Firstbolt; all three again under
 // 27, Ysmer joining the pool; and under 28, three Boughs joining the draw
 // and the house bot answering a Rising from farther with Giantfell;
-// Respawn's again under 29, the house bot playing Quakestep and Dusksap.
+// Respawn's again under 29, the house bot playing Quakestep and Dusksap;
+// all three again under 30, Ostrand's planet damage share.
 //
 // A red run means a seam moved the battle royale: a changed order of random
 // draws in the Dusk, the Seedfalls, the caches, the Grafts, the drop or the
@@ -46,9 +47,9 @@ interface Golden {
 }
 
 const GOLDEN = {
-  respawnSolo7: { landed60: 4083336122, end: 1966264981 },
-  oneLifeSolo7: { landed60: 3783420376, end: 2482177918 },
-  oneLifeTrios5: { landed60: 4274397807, end: 3218114653 },
+  respawnSolo7: { landed60: 1484677698, end: 475591404 },
+  oneLifeSolo7: { landed60: 2863256014, end: 3037233103 },
+  oneLifeTrios5: { landed60: 1970350917, end: 482841206 },
 } satisfies Record<string, Golden>;
 
 const AFTER_LANDING_TICKS = Math.round(60 / DT);

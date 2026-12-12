@@ -138,7 +138,9 @@ export const CLAMOR_S = 3;
 // The house bot holding Giantfell answers a Rising from farther.
 // 29: the house bot plays Quakestep and Dusksap (royale/bot/boughs.ts): a
 // pad ride onto a fight or its call, a fight kept past the light's edge.
-export const ROYALE_RULES_VERSION = 29;
+// 30: Ostrand's damage share on the planet goes from 1.12 to 1.25
+// (content/royale_tuning.ts).
+export const ROYALE_RULES_VERSION = 30;
 
 // One of the Dusk's caps: a circle on the sphere, its radius a chord.
 export interface DuskCap {
