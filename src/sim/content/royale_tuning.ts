@@ -83,8 +83,11 @@ export const PLANET_TUNING: Readonly<Record<string, PlanetTuning>> = {
   // Behind his release switch: at 1 and 1 he won 29% of his landing duels
   // and 19% after the calm, at 1.3 damage 67% and 65%; 1.2 gives 56% and
   // 45% (seeds 1 to 10, 2026-10-25), and with his bruiser build 55% and
-  // 70%; 1.15 gives 48% and 56%. Read again in Respawn on release.
-  ostrand: { hp: 1, dmg: 1.12 },
+  // 70%; 1.15 gives 48% and 56%. Read again in Respawn on release. Played
+  // at 1.12, he took the fewest champions of the field in Respawn while
+  // winning more than half his duels: his hits did not finish what they
+  // started. 1.25 lets the shell close its own fights (2026-12-12).
+  ostrand: { hp: 1, dmg: 1.25 },
   // Behind her release switch: at 1 and 1.3 she won 10% of her landing
   // duels and 12% after the calm, at 1.2 and 1.7 59% and 72%, at 1.1 and
   // 1.55 30% and 28%; 1.15 and 1.65 give 53% and 52% (royale_duel

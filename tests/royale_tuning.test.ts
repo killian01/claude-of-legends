@@ -87,6 +87,13 @@ describe('the planet tuning table', () => {
     }
   });
 
+  it('gives Ostrand the damage to close his own fights, and his health as in a match', () => {
+    expect(PLANET_TUNING.ostrand).toEqual({ hp: 1, dmg: 1.25 });
+    const { sim, unitIds } = landedRoster();
+    const ostrand = unitIds.map((id) => sim.units.get(id)!).find((u) => u.championId === 'ostrand');
+    expect(ostrand?.dmgScale).toBe(1.25);
+  });
+
   it('keeps the shares through a death and a respawn', () => {
     const { sim, unitIds } = landedRoster();
     const u = sim.units.get(unitIds[0]!)!;
