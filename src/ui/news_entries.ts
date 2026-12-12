@@ -53,6 +53,18 @@ export const NEWS: readonly NewsEntry[] = [
   },
   {
     day: '2026-12-12',
+    title: 'Your champion stays in view on a very short window',
+    body: [
+      'In a browser window only a few hundred pixels tall, the bar at the bottom of the ' +
+        'screen (the timers, health and mana, your spells and your items) is now drawn ' +
+        'smaller, just enough that it ends under the feet of your champion.',
+      'Before, it rose past the middle of the screen and your champion walked and fought ' +
+        'underneath it. Taller windows and phones keep the bar exactly as it was.',
+    ],
+    link: { label: 'Play a 5v5', to: 'play' },
+  },
+  {
+    day: '2026-12-12',
     title: 'Ysmer has a body of her own',
     body: [
       'Ysmer, the Turnlamp, steps out of her borrowed robe. She is now a hooded lamplighter ' +

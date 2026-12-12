@@ -7,10 +7,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  BAR_BOTTOM_PX,
+  barScale,
+  FEET_BELOW_PX,
+  MIN_BAR_SCALE,
   nameplateTop,
   SHORT_MAX_H_PX,
   SHORT_STEPS_H_PX,
   SHORT_TOP_PX,
+  shortBarCss,
   shortWindow,
   shortWindowCss,
   stackBottom,
@@ -68,5 +73,51 @@ describe('a short desktop window', () => {
     expect(css).toContain(`.announce-cover:not(:has(> .hud-steps.on)) > .hud-nudge ${ASIDE}`);
     // The opening countdown, written by hand, counts as a showing line.
     expect(hud).toContain('(!this.sawBattleBegin && this.world.time < 10)');
+  });
+});
+
+// The bottom block as drawn at 812x321 in a 5v5: the timers, the bars, the
+// level-up marks, the casting row and the items.
+const BAR_H_812 = 184;
+
+describe('the bottom block on a short desktop window', () => {
+  const barTop = (h: number, barH: number): number => h - BAR_BOTTOM_PX - barH * barScale(h, barH);
+
+  it("is drawn small enough that its top clears the champion's feet", () => {
+    expect(barScale(321, BAR_H_812)).toBeLessThan(0.7);
+    for (let h = 300; h <= 720; h += 3) {
+      const s = barScale(h, BAR_H_812);
+      if (s > MIN_BAR_SCALE) {
+        expect(barTop(h, BAR_H_812), `height ${h}`).toBeGreaterThanOrEqual(
+          h / 2 + FEET_BELOW_PX - 0.5,
+        );
+      }
+    }
+  });
+
+  it('keeps its full size wherever it already clears the champion', () => {
+    expect(barScale(540, BAR_H_812)).toBe(1);
+    expect(barScale(720, BAR_H_812)).toBe(1);
+    expect(barScale(1080, 200)).toBe(1);
+    // A block that has not drawn yet, or no window, keeps its size.
+    expect(barScale(321, 0)).toBe(1);
+    expect(barScale(0, BAR_H_812)).toBe(1);
+  });
+
+  it('never shrinks past where its words still read', () => {
+    expect(barScale(200, BAR_H_812)).toBe(MIN_BAR_SCALE);
+    expect(MIN_BAR_SCALE).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('is drawn from its bottom edge, on a desktop only, in both modes', () => {
+    const css = shortBarCss();
+    expect(css).toContain('.hud.short:not(.compact) .hud-bottom');
+    expect(css).not.toContain(':not(.royale)');
+    expect(css).toContain('scale(var(--bar-scale, 1))');
+    expect(css).toContain('transform-origin: bottom center');
+    expect(hud).toContain(['$', '{shortBarCss()}'].join(''));
+    expect(hud).toContain('followShortBar(root, bottom,');
+    // The block's distance from the bottom edge is the stylesheet's.
+    expect(hud).toContain(`left: 50%; bottom: ${BAR_BOTTOM_PX}px;`);
   });
 });
