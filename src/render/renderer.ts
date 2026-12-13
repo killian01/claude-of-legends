@@ -3544,8 +3544,9 @@ export class Renderer {
 
   // alpha in [0, 1): progress through the current tick, for interpolation.
   // `frameAt`: the time requestAnimationFrame handed the frame, which the
-  // quality dial reads the screen's refresh from.
-  render(alpha: number, frameAt?: number): void {
+  // quality dial reads the screen's refresh from. `draw` false: everything
+  // is placed but the frame is not drawn (game/draw_yield.ts).
+  render(alpha: number, frameAt?: number, draw = true): void {
     // A new frame: the canvas's place is read again, once.
     this.canvasAt.forget();
     // No context, or a restored one still waiting on the terrain's
@@ -4019,6 +4020,8 @@ export class Renderer {
       this.camera.getWorldDirection(this.camDir);
       this.camDirScene.set(this.camDir.x, this.camDir.y, -this.camDir.z);
       this.planet.bendScene(this.scene);
+      // Left out: the next frame drawn is counted over the whole wait.
+      if (!draw) return;
       const restore = this.planet.beginDraw(this.vfx.pooledLights());
       this.gl.render(this.scene, this.camera);
       restore();
@@ -4043,6 +4046,7 @@ export class Renderer {
     this.fogMesh.updateWorldMatrix(true, false);
     this.fogMesh.worldToLocal(this.fogUniforms.cameraLocal.value.copy(this.camera.position));
     this.fogDim?.colFogFromWorld.value.copy(this.fogMesh.matrixWorld).invert();
+    if (!draw) return;
     this.gl.render(this.scene, this.camera);
     this.programs.keep(this.gl.info.programs ?? []);
     this.shown();

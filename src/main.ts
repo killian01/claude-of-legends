@@ -14,6 +14,7 @@ import { attacksFrom } from './game/attack_notes';
 import { type KillNote, type Presentation, startPresentation, type WorldNotes } from './game/boot';
 import { creatureNowFrom, riseCreatureNow } from './game/creature_now';
 import { measureMovement } from './game/cursor_lock';
+import { pageYield } from './game/draw_yield';
 import { drawnQuality } from './game/drawn_quality';
 import { FIRST_FRAME_WAIT_MS, untilDrawn } from './game/first_frame';
 import { nextStep, type OnlineEnd, type PostMatchAction } from './game/flow';
@@ -846,32 +847,36 @@ async function runSpectate(matchId: number, team: TeamId): Promise<PostMatchActi
     let view: SpectatorView | null = null;
     let finished = false;
     // The snapshots, played out at the server's tick (net/paced_snaps.ts).
-    const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>((msg) => {
-      const changed = world.applyServer(msg);
-      if (!view && world.units.size > 0) {
-        view = startSpectator(container, world, team, () => finish('menu'), loaded.terrain);
-      }
-      if (changed && view) {
-        const kills: { unitId: number; killerId: number }[] = [];
-        const casts: { unitId: number; key?: AbilityKey }[] = [];
-        const misses: { unitId: number; targetId: number }[] = [];
-        for (const e of msg.events) {
-          if (e.e === 'death') kills.push({ unitId: e.unitId, killerId: e.killerId });
-          else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k });
-          else if (e.e === 'miss') misses.push({ unitId: e.unitId, targetId: e.targetId });
+    const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>(
+      (msg) => {
+        const changed = world.applyServer(msg);
+        if (!view && world.units.size > 0) {
+          view = startSpectator(container, world, team, () => finish('menu'), loaded.terrain);
         }
-        view.onWorldTick({
-          kills,
-          golds: [],
-          casts,
-          hits: [],
-          attacks: attacksFrom(msg.events),
-          voidmaulSlams: voidmaulSlamsFrom(msg.events),
-          swaps: swapsFrom(msg.events),
-          misses,
-        });
-      }
-    }, pageClock);
+        if (changed && view) {
+          const kills: { unitId: number; killerId: number }[] = [];
+          const casts: { unitId: number; key?: AbilityKey }[] = [];
+          const misses: { unitId: number; targetId: number }[] = [];
+          for (const e of msg.events) {
+            if (e.e === 'death') kills.push({ unitId: e.unitId, killerId: e.killerId });
+            else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k });
+            else if (e.e === 'miss') misses.push({ unitId: e.unitId, targetId: e.targetId });
+          }
+          view.onWorldTick({
+            kills,
+            golds: [],
+            casts,
+            hits: [],
+            attacks: attacksFrom(msg.events),
+            voidmaulSlams: voidmaulSlamsFrom(msg.events),
+            swaps: swapsFrom(msg.events),
+            misses,
+          });
+        }
+      },
+      pageClock,
+      pageYield,
+    );
     const finish = (action: PostMatchAction): void => {
       if (finished) return;
       finished = true;
@@ -1264,7 +1269,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
     };
     // The snapshots, played out at the server's tick rather than as the
     // connection delivers them, so moving things glide instead of jumping.
-    const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>(applySnap, pageClock);
+    const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>(applySnap, pageClock, pageYield);
 
     ws.addEventListener('message', (event) => {
       if (finished) return;
@@ -1695,11 +1700,15 @@ async function runRoyale(
     let shownResult: RoyaleResult | null = null;
     // The snapshots, played out at the server's tick rather than as the
     // connection delivers them (net/paced_snaps.ts).
-    const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>((msg) => {
-      const changed = world.applyServer(msg);
-      if (!pres && world.selfUnitId !== 0 && world.units.has(world.selfUnitId)) open();
-      if (changed && pres) pres.onWorldTick(planetNotes(msg.events));
-    }, pageClock);
+    const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>(
+      (msg) => {
+        const changed = world.applyServer(msg);
+        if (!pres && world.selfUnitId !== 0 && world.units.has(world.selfUnitId)) open();
+        if (changed && pres) pres.onWorldTick(planetNotes(msg.events));
+      },
+      pageClock,
+      pageYield,
+    );
     const finish = (action: PostMatchAction): void => {
       if (finished) return;
       finished = true;
@@ -1972,11 +1981,15 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
     let shownResult: ThornfrayResult | null = null;
     // The snapshots, played out at the server's tick (net/paced_snaps.ts);
     // a bout's start lets the last bout's through first.
-    const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>((msg) => {
-      const changed = world.applyServer(msg);
-      if (!pres && world.selfUnitId !== 0 && world.units.has(world.selfUnitId)) open();
-      if (changed && pres) pres.onWorldTick(planetNotes(msg.events));
-    }, pageClock);
+    const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>(
+      (msg) => {
+        const changed = world.applyServer(msg);
+        if (!pres && world.selfUnitId !== 0 && world.units.has(world.selfUnitId)) open();
+        if (changed && pres) pres.onWorldTick(planetNotes(msg.events));
+      },
+      pageClock,
+      pageYield,
+    );
     const finish = (action: PostMatchAction): void => {
       if (finished) return;
       finished = true;

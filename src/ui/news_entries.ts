@@ -36,6 +36,20 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-13',
+    title: 'The match keeps up on a computer that draws it slowly',
+    body: [
+      'On a computer or phone that draws the match only a few frames a second, the ' +
+        'world on screen could fall many seconds behind the match itself: enemies stood ' +
+        'where they had been long ago, and your hits landed on what was already gone.',
+      'Such a page now leaves out a frame now and then while the match is ahead of what ' +
+        'it shows, and uses that moment to catch up. It still draws at least once a ' +
+        'second, and what it draws is where things are now. On a page that draws ' +
+        'smoothly nothing changes.',
+    ],
+    link: { label: 'Play', to: 'play' },
+  },
+  {
+    day: '2026-12-13',
     title: 'The Graft cards wait in the corner on a short window',
     body: [
       'On the Wanderseed, in a desktop browser window under about 680 pixels tall, the ' +

@@ -23,6 +23,10 @@ export const MAX_HOLD_MS = 100;
 export const MAX_QUEUED = 6;
 // How much sooner, per snapshot, the play-out may come once trips ease.
 export const EASE_MS = 1;
+// How much slower, per snapshot, the quickest trip on record may become:
+// a page behind on its messages for longer than the spread's window still
+// reads as behind, while a route that truly got slower is caught up with.
+export const FLOOR_EASE_MS = 1;
 
 interface Held<T> {
   item: T;
@@ -36,6 +40,10 @@ export class SnapPacer<T> {
   private lastTime = Number.NEGATIVE_INFINITY;
   // Play-out time less match time, ms: the quickest trip plus the hold.
   private playout: number | null = null;
+  // The quickest trip on record, eased up by FLOOR_EASE_MS an arrival, and
+  // how far behind it the newest arrival came, ms.
+  private floor: number | null = null;
+  private behind = 0;
 
   constructor(private readonly release: (item: T) => void) {}
 
@@ -53,6 +61,8 @@ export class SnapPacer<T> {
       if (l < quickest) quickest = l;
       if (l > slowest) slowest = l;
     }
+    this.floor = this.floor === null ? late : Math.min(this.floor + FLOOR_EASE_MS, late);
+    this.behind = late - this.floor;
     const wanted = quickest + Math.min(MAX_HOLD_MS, slowest - quickest);
     this.playout =
       this.playout === null || wanted >= this.playout
@@ -85,6 +95,8 @@ export class SnapPacer<T> {
     this.lateness = [];
     this.playout = null;
     this.lastTime = Number.NEGATIVE_INFINITY;
+    this.floor = null;
+    this.behind = 0;
   }
 
   // Drops what is held without letting it through: the session is over.
@@ -94,6 +106,13 @@ export class SnapPacer<T> {
 
   get held(): number {
     return this.queue.length;
+  }
+
+  // How far behind the quickest trip on record the newest snapshot
+  // arrived, ms: a page reading its messages late reads here as seconds
+  // (src/game/draw_yield.ts).
+  get behindMs(): number {
+    return this.behind;
   }
 
   private out(): void {

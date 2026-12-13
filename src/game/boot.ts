@@ -49,6 +49,7 @@ import { castSoundOf } from './champion_sounds';
 import { CrewCamera } from './crew_watch';
 import { installCursorLock } from './cursor_lock';
 import { BeatCamera } from './death_beat';
+import { pageYield } from './draw_yield';
 import type { PostMatchAction } from './flow';
 import { pauseOnFullscreenExit, requestGameFullscreen, watchFullscreen } from './fullscreen';
 import { type InputHandlers, setupInput } from './input';
@@ -973,7 +974,7 @@ export function startPresentation(
   function frame(now: number): void {
     if (disposed) return;
     const alpha = ease.alpha(now);
-    renderer.render(alpha, now);
+    renderer.render(alpha, now, pageYield.draws(now));
     placeArrow(alpha);
     stepKeyWalk(now / 1000);
     cursorLock?.setFree(hud.covers().pauseMenu || hud.endScreenUp());

@@ -10,6 +10,7 @@ import { Minimap } from '../ui/minimap';
 import { SEAT_LINE_MS, type SeatLine, seatLinesPast } from '../ui/seat_lines';
 import type { IWorld } from '../world_api';
 import type { WorldNotes } from './boot';
+import { pageYield } from './draw_yield';
 import { startMusic, stopMusic } from './music';
 import { TickEase } from './tick_ease';
 
@@ -125,7 +126,7 @@ export function startSpectator(
   let rafId = 0;
   function frame(now: number): void {
     if (disposed) return;
-    renderer.render(ease.alpha(now), now);
+    renderer.render(ease.alpha(now), now, pageYield.draws(now));
     rafId = requestAnimationFrame(frame);
   }
   rafId = requestAnimationFrame(frame);
