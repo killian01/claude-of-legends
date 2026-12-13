@@ -115,9 +115,12 @@ export const GRAFT_SETTLE_S = 12;
 // (`compact`) in play they stay in the chip until it is tapped: the row
 // there stands over the champion's nameplate and health bar (at 844x390
 // it ends at 188 px, the champion's box starts at 105 px), and it would
-// open by itself over every quiet moment. Over the globe in the drop they
-// open on a phone too. The offer never runs out, so folding costs nothing
-// but the look.
+// open by itself over every quiet moment. A short desktop window
+// (`compact` too: ui/short_window.ts, under SHORT_MAX_H_PX rows) does the
+// same: there the row ends below the top of the champion (at 960x540 the
+// row and Later reach 298 px, the champion stands from 180 px), so the
+// cards open over it. Over the globe in the drop they open on a phone too.
+// The offer never runs out, so folding costs nothing but the look.
 export function graftFolded(
   sinceHit: number | null,
   dropping: boolean,

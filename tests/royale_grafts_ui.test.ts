@@ -1,12 +1,15 @@
 // The Grafts on the screen (ui/royale_grafts.ts, render/planet_graft_aura.ts,
 // the mirror in src/net/client_world.ts): what the cards say, the title and
 // the grade hints, the fold (put off, a fight, the first seconds after
-// landing) and the chip, the keys, the
+// landing, a phone or a short desktop window) and the chip, the keys, the
 // end card's list, where the cards and the chip stand (a row across the top
 // with the champion in sight, the chip clear of the thumbs' corners), the
 // aura's breath and color, and the mirror keeping the Grafts and the
 // Heartwoods and sending a pick.
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ClientWorld } from '../src/net/client_world';
 import type { ClientMsg } from '../src/net/protocol';
@@ -45,7 +48,10 @@ import {
   topLineBox,
 } from '../src/ui/royale_layout';
 import { royaleEnd } from '../src/ui/royale_result';
+import { nameplateTop, SHORT_MAX_H_PX, shortWindow } from '../src/ui/short_window';
 import type { Snap } from './royale_contract_fixture';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const OFFER: SnapGraftOffer = { g: 'sprout', c: ['keen_edge', 'quick_sap', 'deep_roots'], u: 30 };
 
@@ -120,6 +126,32 @@ describe('the cards', () => {
     // Never over the globe: the drop has no landing yet.
     expect(graftFolded(null, true, false, false, null)).toBe(false);
     expect(graftFolded(null, true, false, false, 0)).toBe(false);
+  });
+
+  it('stay folded in the chip on a short desktop window, where the row would cover the champion', () => {
+    // At 960x540, 1152x557 and 1161x652 the row and Later reach 298 px and
+    // the champion stands from the middle less 90 px: open by themselves,
+    // the cards hid it in every quiet moment.
+    for (const [w, h] of [
+      [960, 540],
+      [1152, 557],
+      [1161, 652],
+    ] as const) {
+      expect(shortWindow(h, 1)).toBe(true);
+      expect(overlaps(cardsCoverBox(w, false), championBox(w, h))).toBe(true);
+    }
+    // From the short line up, the row ends above the champion's nameplate.
+    for (const h of [SHORT_MAX_H_PX, 720, 768, 1080]) {
+      expect(shortWindow(h, 1)).toBe(false);
+      expect(cardsBox(1280, false).bottom).toBeLessThan(nameplateTop(h));
+    }
+    const settled = GRAFT_SETTLE_S + 1;
+    // The HUD hands a short window to the fold as it hands a phone.
+    expect(graftFolded(null, false, false, false, settled, false, true)).toBe(true);
+    expect(graftFolded(null, false, false, true, settled, false, true)).toBe(false);
+    expect(graftFolded(null, true, false, false, null, false, true)).toBe(false);
+    const hud = readFileSync(path.join(ROOT, 'src/ui/royale_hud_grafts.ts'), 'utf8');
+    expect(hud).toContain("this.host.root.classList.contains('short')");
   });
 
   it('stay folded in the chip on a phone in play, open over the globe and from the chip', () => {

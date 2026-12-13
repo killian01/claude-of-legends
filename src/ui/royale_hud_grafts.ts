@@ -204,7 +204,9 @@ export class RoyaleHudGrafts {
       this.reopened === key,
       sinceLanding,
       waiting,
-      this.host.root.classList.contains('compact'),
+      // A phone, or a desktop window too short for the row above the
+      // champion (ui/short_window.ts): the cards wait in the chip.
+      this.host.root.classList.contains('compact') || this.host.root.classList.contains('short'),
     );
     if (this.shown !== key) this.build(this.offer, me);
     setHidden(this.box, folded);

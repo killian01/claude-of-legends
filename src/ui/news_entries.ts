@@ -36,6 +36,19 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-13',
+    title: 'The Graft cards wait in the corner on a short window',
+    body: [
+      'On the Wanderseed, in a desktop browser window under about 680 pixels tall, the ' +
+        'three Graft cards no longer open by themselves across the top of the screen. ' +
+        'There the row and its Later button came down over your champion and hid it.',
+      'They now wait in the Choose a Graft button in the top left corner, the way they do ' +
+        'on a phone. Click it to open them, then take one with a click or the 1, 2 or 3 ' +
+        'key. Taller windows keep the cards as they were.',
+    ],
+    link: { label: 'Play on the Wanderseed', to: 'play' },
+  },
+  {
+    day: '2026-12-13',
     title: 'Dain has a body of his own',
     body: [
       'Dain, Emberfist, trades the shared barbarian for a body made for him: bald and ' +
