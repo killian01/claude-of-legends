@@ -43,7 +43,10 @@ export const NEWS: readonly NewsEntry[] = [
         'There the row and its Later button came down over your champion and hid it.',
       'They now wait in the Choose a Graft button in the top left corner, the way they do ' +
         'on a phone. Click it to open them, then take one with a click or the 1, 2 or 3 ' +
-        'key. Taller windows keep the cards as they were.',
+        'key.',
+      'On every desktop window, the Later button that folds the cards now stands at the ' +
+        'right end of their title line instead of under them, so the open cards end above ' +
+        'your champion and its name.',
     ],
     link: { label: 'Play on the Wanderseed', to: 'play' },
   },

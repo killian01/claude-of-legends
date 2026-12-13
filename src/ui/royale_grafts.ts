@@ -118,8 +118,8 @@ export const GRAFT_SETTLE_S = 12;
 // open by itself over every quiet moment. A short desktop window
 // (`compact` too: ui/short_window.ts, under SHORT_MAX_H_PX rows) does the
 // same: there the row ends below the top of the champion (at 960x540 the
-// row and Later reach 298 px, the champion stands from 180 px), so the
-// cards open over it. Over the globe in the drop they open on a phone too.
+// row reaches 258 px, the champion stands from 180 px), so the cards open
+// over it. Over the globe in the drop they open on a phone too.
 // The offer never runs out, so folding costs nothing but the look.
 export function graftFolded(
   sinceHit: number | null,
@@ -190,10 +190,11 @@ export function cardsBox(width: number, compact: boolean): ScreenBox {
   return { left: width / 2 - row / 2, top, right: width / 2 + row / 2, bottom: top + h };
 }
 
-// The whole of the open cards: the title over the row, and the Later
-// button under it (its margin and its height), what the edge arrows'
-// lines keep off (ui/royale_edges.ts layoutArrows covers).
-export const LATER_H_PX = 40;
+// The whole of the open cards: the title over the row, and on a phone the
+// Later button under it (its margin and its height), what the edge
+// arrows' lines keep off (ui/royale_edges.ts layoutArrows covers). On a
+// desktop Later stands on the title's line instead: under the row it came
+// down on the champion's nameplate at 720 rows.
 export const PHONE_LATER_H_PX = 34;
 
 export function cardsCoverBox(width: number, compact: boolean): ScreenBox {
@@ -202,22 +203,27 @@ export function cardsCoverBox(width: number, compact: boolean): ScreenBox {
     left: row.left,
     top: compact ? PHONE_TOP_PX : DESK_TOP_PX,
     right: row.right,
-    bottom: row.bottom + (compact ? PHONE_LATER_H_PX : LATER_H_PX),
+    bottom: compact ? row.bottom + PHONE_LATER_H_PX : row.bottom,
   };
 }
 
-// The Later button alone, centered under the row, at most LATER_W_PX
-// wide: the room either side of it under the row is free (the feed
-// stands there while the cards are open, ui/royale_cards_room.ts).
+// The Later button alone, at most LATER_W_PX wide: on a desktop at the
+// right end of the title's line, clear of the title's words (at 960 wide
+// they end at 753 px, the button starts at 768); on a phone centered
+// under the row. The room either side of it under the row is free (the
+// feed stands there while the cards are open, ui/royale_cards_room.ts).
 export const LATER_W_PX = 96;
 
 export function laterBox(width: number, compact: boolean): ScreenBox {
   const row = cardsBox(width, compact);
+  if (!compact) {
+    return { left: row.right - LATER_W_PX, top: DESK_TOP_PX, right: row.right, bottom: row.top };
+  }
   return {
     left: width / 2 - LATER_W_PX / 2,
     top: row.bottom,
     right: width / 2 + LATER_W_PX / 2,
-    bottom: row.bottom + (compact ? PHONE_LATER_H_PX : LATER_H_PX),
+    bottom: row.bottom + PHONE_LATER_H_PX,
   };
 }
 

@@ -33,6 +33,7 @@ import {
   graftCards,
   graftChip,
   graftFolded,
+  LATER_W_PX,
   PHONE_CARD_GAP_PX,
   PHONE_CARD_H_PX,
   PHONE_CARD_W_PX,
@@ -77,6 +78,10 @@ const CSS = `
   border: 1px solid rgba(255, 243, 214, 0.45); background: rgba(8, 10, 20, 0.78); color: #e6dcbc;
   font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 .br-grafts .later:hover { border-color: #fff3cf; color: #fff3d6; }
+/* A desktop: Later at the right end of the title's line, off the champion
+   under the row (ui/royale_grafts.ts laterBox). */
+.hud:not(.compact) .br-grafts .later { position: absolute; right: 0; top: 1px; margin-top: 0;
+  max-width: ${LATER_W_PX}px; }
 .br-graft-chip { position: absolute;
   left: calc(${CHIP_LEFT_PX}px + var(--safe-left, env(safe-area-inset-left, 0px)));
   top: calc(${CHIP_TOP_PX}px + var(--safe-top, env(safe-area-inset-top, 0px)));

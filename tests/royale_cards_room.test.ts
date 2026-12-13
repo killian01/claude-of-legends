@@ -232,11 +232,13 @@ describe('an announcement while the cards are open', () => {
       expect(line.bottom).toBe(title.bottom);
       const near: [string, ScreenBox][] = [
         ['row', cardsBox(w, compact)],
-        ['Later', laterBox(w, compact)],
         ['top line', openTopLineBox(w, compact)],
         ['feed', openFeedBox(w, h, compact, true)],
       ];
-      if (compact) near.push(['map', phoneMap(true)]);
+      // A phone's Later under the row; a desktop's on the title's line,
+      // aside with the title while the line shows (the next test).
+      if (compact) near.push(['map', phoneMap(true)], ['Later', laterBox(w, compact)]);
+      else expect(overlaps(line, laterBox(w, compact)), 'Later').toBe(true);
       for (const [name, box] of near) expect(overlaps(line, box), name).toBe(false);
       for (const text of LINES) {
         expect(openAnnounceWidth(text, compact), text).toBeLessThanOrEqual(
@@ -250,6 +252,13 @@ describe('an announcement while the cards are open', () => {
     const css = cardsRoomCss();
     expect(css).toContain(
       '.hud.br-cards-open.announcing .br-grafts .ttl { visibility: hidden; transition: none; }',
+    );
+    // And a desktop's Later, which stands on the title's line.
+    expect(css).toContain(
+      '.hud.br-cards-open:not(.compact).announcing .br-grafts .later { visibility: hidden; transition: none; }',
+    );
+    expect(css).toContain(
+      '.hud.br-cards-open:not(.compact) .br-grafts .later { transition: visibility 0s linear 0.3s; }',
     );
     expect(css).toContain('.br-grafts .ttl { transition: visibility 0s linear 0.3s; }');
     // The announcement's own fade, and the root's class while it shows.

@@ -210,6 +210,10 @@ export function cardsRoomCss(): string {
       `max-width: ${openAnnounceMaxWidth(0, true)}px; }`,
     `.br-grafts .ttl { transition: visibility 0s linear ${ANNOUNCE_FADE_S}s; }`,
     `${open}.announcing .br-grafts .ttl { visibility: hidden; transition: none; }`,
+    // A desktop's Later stands on that line too (royale_grafts.ts laterBox):
+    // it steps aside with the title, back with it.
+    `${desk} .br-grafts .later { transition: visibility 0s linear ${ANNOUNCE_FADE_S}s; }`,
+    `${desk}.announcing .br-grafts .later { visibility: hidden; transition: none; }`,
     // A spotlight on screen when the cards open.
     `${open} .br-spot { visibility: hidden; }`,
     // The drop's banner: its seconds alone, under the head.
