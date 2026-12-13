@@ -35,6 +35,23 @@ function fakeClock(): PaceClock & { advance(ms: number): void; pending(): number
 }
 
 describe('pacedSnaps', () => {
+  it('tells its lag how late each snapshot came, and clears it when stopped', () => {
+    const clock = fakeClock();
+    const heard: number[] = [];
+    let cleared = 0;
+    const paced = pacedSnaps<number>(() => {}, clock, {
+      heard: (ms) => heard.push(ms),
+      clear: () => cleared++,
+    });
+    paced.snap(0, 0);
+    clock.advance(2050);
+    paced.snap(1, 0.05);
+    // 2000 ms behind the first trip, less one ease of the quickest on record.
+    expect(heard).toEqual([0, 1999]);
+    paced.stop();
+    expect(cleared).toBe(1);
+  });
+
   // Ticks 0..19 arrive steadily, then 20 and 21 land together a tick late:
   // the pair is played out one tick apart on the timer, not at once.
   function paired() {
@@ -109,6 +126,8 @@ describe('the match screens pace their snapshots', () => {
     it(name, () => {
       const body = bodyOf(name);
       expect(body).toMatch(/pacedSnaps</);
+      // The page's draw yield hears how late each snapshot came.
+      expect(body).toMatch(/pageClock,\s*pageYield,?\s*\)/);
       expect(body).toMatch(/case 'snap':\s*paced\.snap\(msg, msg\.time\)/);
       expect(body).toMatch(/paced\.before\(/);
       expect(body).toMatch(/paced\.stop\(\)/);

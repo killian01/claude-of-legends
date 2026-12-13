@@ -26,7 +26,18 @@ export interface PacedSnaps<T> {
   readonly held: number;
 }
 
-export function pacedSnaps<T>(apply: (item: T) => void, clock: PaceClock): PacedSnaps<T> {
+// Told how far behind each snapshot arrived (src/game/draw_yield.ts), and
+// that the screen is done.
+export interface SnapLag {
+  heard(behindMs: number, now: number): void;
+  clear(): void;
+}
+
+export function pacedSnaps<T>(
+  apply: (item: T) => void,
+  clock: PaceClock,
+  lag?: SnapLag,
+): PacedSnaps<T> {
   let stopped = false;
   const pacer = new SnapPacer<T>((item) => {
     if (!stopped) apply(item);
@@ -49,7 +60,9 @@ export function pacedSnaps<T>(apply: (item: T) => void, clock: PaceClock): Paced
   return {
     snap(item, time) {
       if (stopped) return;
-      pacer.push(item, time, clock.now());
+      const now = clock.now();
+      pacer.push(item, time, now);
+      lag?.heard(pacer.behindMs, now);
       pace();
     },
     before(t) {
@@ -60,6 +73,7 @@ export function pacedSnaps<T>(apply: (item: T) => void, clock: PaceClock): Paced
     stop() {
       stopped = true;
       pacer.clear();
+      lag?.clear();
       pace();
     },
     get held() {

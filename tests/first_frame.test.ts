@@ -78,7 +78,7 @@ describe('the wait for the first frame', () => {
 describe("the renderer's first frame", () => {
   it('is told only once a frame is drawn, never while the hold keeps it', () => {
     const source = readFileSync('src/render/renderer.ts', 'utf8');
-    const start = source.indexOf('  render(alpha: number, frameAt?: number): void {');
+    const start = source.indexOf('  render(alpha: number, frameAt?: number, draw = true): void {');
     const render = source.slice(start, source.indexOf('\n  }\n', start));
     const held = render.indexOf('if (this.warmup?.holds(now)) {');
     expect(held).toBeGreaterThan(-1);

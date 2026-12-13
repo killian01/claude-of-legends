@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_HOLD_MS, MAX_QUEUED, SnapPacer, waitsForSnaps } from '../src/net/snap_pacer';
+import {
+  FLOOR_EASE_MS,
+  MAX_HOLD_MS,
+  MAX_QUEUED,
+  PACE_WINDOW,
+  SnapPacer,
+  waitsForSnaps,
+} from '../src/net/snap_pacer';
 
 // Drives a pacer frame by frame (1 ms steps) over arrivals at given client
 // times, and records when each snapshot was let through.
@@ -26,6 +33,31 @@ function gaps(out: Map<number, number>, from: number, to: number): number[] {
 }
 
 describe('SnapPacer', () => {
+  // A page reading its messages late: ticks arrive on time for a second,
+  // then each comes 3 s late, steadily, for longer than the spread's
+  // window. It still reads 3 s behind, and a new match starts afresh.
+  it('reads a page steadily behind its snapshots as behind', () => {
+    const pacer = new SnapPacer<number>(() => {});
+    for (let tick = 0; tick < 20; tick++) pacer.push(tick, tick * 0.05, tick * 50 + 40);
+    expect(pacer.behindMs).toBe(0);
+    for (let tick = 20; tick < 20 + 3 * PACE_WINDOW; tick++) {
+      pacer.push(tick, tick * 0.05, tick * 50 + 3040);
+    }
+    expect(pacer.behindMs).toBeGreaterThan(3000 - 3 * PACE_WINDOW * FLOOR_EASE_MS - 1);
+    expect(pacer.behindMs).toBeLessThanOrEqual(3000);
+    pacer.push(0, 0, 100_000);
+    expect(pacer.behindMs).toBe(0);
+  });
+
+  // A route that truly got slower by 200 ms is caught up with.
+  it('eases its quickest trip up to a slower route', () => {
+    const pacer = new SnapPacer<number>(() => {});
+    for (let tick = 0; tick < 20; tick++) pacer.push(tick, tick * 0.05, tick * 50 + 40);
+    const n = 200 / FLOOR_EASE_MS + 5;
+    for (let tick = 20; tick < 20 + n; tick++) pacer.push(tick, tick * 0.05, tick * 50 + 240);
+    expect(pacer.behindMs).toBe(0);
+  });
+
   it('lets a steady connection through at once', () => {
     const arrivals = Array.from({ length: 100 }, (_, t) => ({ tick: t, at: 1000 + t * 50 }));
     const out = run(arrivals, 7000);
