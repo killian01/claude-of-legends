@@ -8,10 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROYALE_REJOIN_GRACE_MS } from '../server/royale_service';
 import {
+  type FarewellSocket,
+  REDIAL_ANSWER_MS,
   REDIAL_DELAYS_MS,
   REDIAL_WITHIN_MS,
   type RedialState,
   redialDelay,
+  sayLeave,
 } from '../src/net/royale_redial';
 
 const lost = (over: Partial<RedialState> = {}): RedialState => ({
@@ -56,6 +59,60 @@ describe('dialing back into the battle royale', () => {
   });
 });
 
+describe('leaving while the link is down', () => {
+  // A socket that records what it was told, opened when the test says.
+  const fake = () => {
+    const said: string[] = [];
+    const on = new Map<string, () => void>();
+    let closed = 0;
+    const sock: FarewellSocket = {
+      send: (d) => said.push(d),
+      close: () => {
+        closed += 1;
+      },
+      addEventListener: (t, fn) => on.set(t, fn),
+    };
+    return { sock, said, fire: (t: string) => on.get(t)?.(), closes: () => closed };
+  };
+
+  it('says leave alone on one more socket, never hello, and closes it', () => {
+    const f = fake();
+    const timers: [() => void, number][] = [];
+    sayLeave(
+      () => f.sock,
+      (fn, ms) => timers.push([fn, ms]),
+    );
+    expect(f.said).toEqual([]);
+    f.fire('open');
+    expect(f.said.map((d) => JSON.parse(d))).toEqual([{ t: 'leave', away: true }]);
+    expect(f.closes()).toBe(1);
+    expect(timers.map(([, ms]) => ms)).toEqual([REDIAL_ANSWER_MS]);
+  });
+
+  it('gives up on a link still down after the answer time', () => {
+    const f = fake();
+    const timers: (() => void)[] = [];
+    sayLeave(
+      () => f.sock,
+      (fn) => timers.push(fn),
+    );
+    for (const t of timers) t();
+    expect(f.closes()).toBe(1);
+    expect(f.said).toEqual([]);
+  });
+
+  it('is quiet when no socket can be made', () => {
+    expect(() =>
+      sayLeave(
+        () => {
+          throw new Error('offline');
+        },
+        () => {},
+      ),
+    ).not.toThrow();
+  });
+});
+
 describe('the battle royale screen', () => {
   const main = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
   const royale = main.slice(
@@ -75,5 +132,13 @@ describe('the battle royale screen', () => {
     expect(back).toBeGreaterThan(-1);
     expect(back).toBeLessThan(opening.indexOf('startRoyale('));
     expect(opening.slice(back, opening.indexOf('startRoyale('))).toMatch(/REDIAL_ANSWER_MS/);
+  });
+
+  it('lets the held champion go when it leaves while dialing, not after giving up', () => {
+    const finish = royale.slice(royale.indexOf('const finish ='), royale.indexOf('const layer ='));
+    expect(finish).toMatch(/if \(lostAt !== null && !gaveUp\)\s+sayLeave\(/);
+    const close = royale.slice(royale.indexOf('const onClose ='), royale.indexOf('const wire ='));
+    expect(close.indexOf('gaveUp = true')).toBeLessThan(close.indexOf('showNotice('));
+    expect(close.indexOf('gaveUp = true')).toBeGreaterThan(close.indexOf('redialDelay('));
   });
 });

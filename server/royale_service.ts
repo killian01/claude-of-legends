@@ -128,6 +128,9 @@ export class RoyaleService {
   readonly matches = new Map<number, RoyaleEntry>();
   // Seats held for a dropped connection, by the owner who may claim them.
   private readonly reservations = new Map<number, Reservation>();
+  // Owners whose page said Leave, away, before the server saw their old
+  // socket close: until when (ms) that close holds nothing.
+  private readonly awayLeft = new Map<number, number>();
   // The last pick each client entered with: a held seat claimed again
   // seats it.
   private readonly picks = new Map<number, RoyalePick>();
@@ -172,6 +175,14 @@ export class RoyaleService {
       return true;
     }
     const entry = this.entryOf(client.id);
+    // Leave said, away, with no champion on this socket: the page walked out
+    // while its link was down, so the champion held for the account is held no
+    // longer and the next Play is a new one. Not answered here: the 5v5's
+    // queues hear it too.
+    if (msg.t === 'leave' && msg.away === true && !entry) {
+      this.leftWhileAway(client);
+      return false;
+    }
     if (msg.t === 'drop') {
       entry?.match.pickDrop(client.id, msg.x, msg.y, msg.z);
       return true;
@@ -479,7 +490,11 @@ export class RoyaleService {
     this.report(client, entry, 'closed');
     // A One life result already told: nothing to come back to.
     const told = entry.match.players.get(client.id)?.resultSent === true;
-    const hold = !entry.match.over && !told;
+    // Its page already said Leave from another socket: nothing to hold.
+    const away = (this.awayLeft.get(client.accountId) ?? 0) >= this.deps.now();
+    this.awayLeft.delete(client.accountId);
+    const hold = !entry.match.over && !told && !away;
+    if (away) this.deps.log(`royale ${entry.match.id}: ${client.name} left while away`);
     const left = entry.match.leave(client.id, hold);
     this.unseat(client.id);
     if (left && hold) {
@@ -502,6 +517,20 @@ export class RoyaleService {
     if (!r) return;
     this.reservations.delete(owner);
     this.matches.get(r.matchId)?.match.release(r.unitId);
+  }
+
+  // The held champion let go by its owner's Leave from another socket. When the
+  // old socket's close has not been seen yet (a link that went quiet), the
+  // account is marked instead, and that close holds nothing.
+  private leftWhileAway(client: RoyaleClient): void {
+    if (this.owns(client.id) || client.matchId !== null) return;
+    const r = this.reservations.get(client.accountId);
+    if (r) {
+      this.forget(client.accountId);
+      this.deps.log(`royale ${r.matchId}: ${client.name} left while away`);
+    } else if (this.playing(client.accountId)) {
+      this.awayLeft.set(client.accountId, this.deps.now() + ROYALE_REJOIN_GRACE_MS);
+    }
   }
 
   // A reconnected socket claims the seat held for its owner (the 'hello'

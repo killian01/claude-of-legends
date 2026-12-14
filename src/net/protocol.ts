@@ -79,7 +79,10 @@ export type ClientMsg =
   // select also offers the account's finalized forged champions.
   | { t: 'queue'; forge?: boolean }
   | { t: 'start_now' }
-  | { t: 'leave' }
+  // away: said on a socket of its own by a page that left while its link
+  // was down (src/net/royale_redial.ts): the battle royale champion held for
+  // the account is let go.
+  | { t: 'leave'; away?: true }
   | { t: 'create_lobby' }
   | { t: 'join_lobby'; code: string }
   // Pick your side in a private lobby (duo vs bots needs a team choice;
