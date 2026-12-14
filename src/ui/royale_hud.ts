@@ -475,8 +475,12 @@ export class RoyaleHud {
         this.crackUntil = performance.now() + 700;
       },
       ...(host.playing
-        ? { walkTo: (at) => host.world.orderMove(host.selfId, at.x, at.z, at.y) }
+        ? {
+            walkTo: (at) => host.world.orderMove(host.selfId, at.x, at.z, at.y),
+            attack: (id) => host.world.orderAttack(host.selfId, id),
+          }
         : {}),
+      fought: () => this.fought,
     });
     this.grafts = new RoyaleHudGrafts({
       layer: this.layer,

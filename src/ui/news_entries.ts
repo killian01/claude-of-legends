@@ -36,6 +36,18 @@ export interface NewsEntry {
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-14',
+    title: 'Your first foe on the Wanderseed is marked',
+    body: [
+      'On the Wanderseed you come down a few steps from an enemy champion, but in the ' +
+        'trees and bushes it was easy to miss who that was. Until your first fight of the ' +
+        'match, the nearest enemy champion in sight now wears a red tag at its feet.',
+      'Click the tag, or tap it on a phone, and your champion goes for it. If that ' +
+        'champion is in sight but off the screen, a red arrow at the edge points the way, ' +
+        'and it attacks too. Both go as soon as you cast a spell or take part in a takedown.',
+    ],
+  },
+  {
+    day: '2026-12-14',
     title: 'Emberfall comes down as a burning comet',
     body: [
       'Dain now calls his ultimate with both fists thrown to the sky, and drives one down ' +
