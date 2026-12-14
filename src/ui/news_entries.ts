@@ -42,6 +42,20 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-15',
+    title: 'Ysmer stands with her lamplighter staff',
+    body: [
+      'Ysmer no longer holds her arms out from her coat. She stands at ease, her free hand ' +
+        'at her side and her right fist closed on a tall staff planted by her boot, and she ' +
+        'carries it upright when she walks.',
+      'The staff is new as well: knotted dark wood shod in an iron spike, a corded grip, ' +
+        'and a curled iron crook over her hood with a caged lantern hung from a chain, its ' +
+        'flame lit amber. Only how she looks has changed.',
+    ],
+    image: 'ysmer-staff.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
+    day: '2026-12-15',
     title: "Dain's Blazing Jab is thrown in a fist of fire",
     body: [
       'Dain now cocks his right fist by his head and throws it straight out as he goes, ' +

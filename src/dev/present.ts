@@ -43,8 +43,11 @@ const AWAY: Vec2 = { x: 75, z: 50 };
 // Where the champion stands alone: on the pale stone past the dark dais, so
 // a dark costume reads against the floor.
 const STAND_AT: Vec2 = { x: 75, z: 83.5 };
-const STRIDE_FROM: Vec2 = { x: 69, z: 76.5 };
-const STRIDE_TO: Vec2 = { x: 83, z: 73.5 };
+// The standing and the stride show the champion's off-hand side to the lens:
+// a staff or a blade held in the weapon hand then stands beside or beyond the
+// body, never across the face.
+const STRIDE_FROM: Vec2 = { x: 83, z: 76.5 };
+const STRIDE_TO: Vec2 = { x: 69, z: 73.5 };
 
 const { orchard, terrain } = await loadStarOrchardMatch(() => {});
 const sim = orchardSim(orchard, 7);
@@ -153,6 +156,11 @@ function step(ticks: number): void {
     } catch {
       // Audio may be unavailable headless; the picture goes on.
     }
+    // Every tick is a frame, so the bodies' clips move with the sim's clock:
+    // the renderer takes at most 100 ms a frame, and one frame for many ticks
+    // caught a body still fading into its idle, half in its bind pose (arms
+    // held out). Only the last frame is drawn.
+    if (i < ticks - 1) renderer.render(1, undefined, false);
   }
   hideOverheads();
   renderer.render(1);
@@ -165,12 +173,12 @@ const present = {
   // the foes so the champion faces them, and the camera.
   stand(): boolean {
     place(true);
-    hero.pos = { x: STAND_AT.x - 0.6, z: STAND_AT.z + 0.6 };
+    hero.pos = { x: STAND_AT.x + 0.4, z: STAND_AT.z + 0.9 };
     sim.orderMove(hero.id, STAND_AT.x, STAND_AT.z);
     lens(true);
     aimCamera(STAND_AT);
     // Three quarters toward the lens (the sim's -z is toward it).
-    face(1, -1.6);
+    face(-0.4, -0.9);
     return true;
   },
   // Across the frame at the champion's plain speed.

@@ -3,8 +3,8 @@
 Ysmer, the Turnlamp, has a body of her own: `public/models/champions/ysmer.glb`
 replaces the KayKit `mage.glb` she borrowed since her release. She is a hooded
 lamplighter in a tattered violet coat, belts and a satchel across it, her face
-under the hood. The Armory's lamp pole (`ysmer_lantern.glb`,
-`scripts/build_armory.py`) rides her right hand as before.
+under the hood. The Armory's lamplighter staff (`ysmer_lantern.glb`,
+`scripts/build_armory.py`) stands in her right fist.
 
 ## What ships
 
@@ -18,8 +18,8 @@ of her hood with her feet on 0, and the file weighs about 1.8 MB.
 
 | Clip | Length | Plays when |
 |---|---|---|
-| `Idle` | 15.3 s, repeats | Standing: she breathes and shifts her weight, looks aside. |
-| `Walk` | 1.0 s, repeats, in place | Moving: one cycle of a quick stride, the coat swinging; made from the generated run (below). |
+| `Idle` | 15.3 s, repeats | Standing at ease: the free arm hangs against the coat, the right fist closed on the staff planted by her boot; she breathes and shifts her weight, looks aside. |
+| `Walk` | 1.0 s, repeats, in place | Moving: one cycle of a quick stride, the coat swinging, the staff carried upright; made from the generated run (below). |
 | `Attack` | 2.08 s | An auto: both arms rise overhead and bring the lantern down on the target; the bolt flies at the bottom of the swing, 1.25 s (`authoredTiming`), and the renderer scales the clip so that beat meets the windup. |
 | `Cast` | 1.75 s | Every spell: the free hand gathers, then thrusts out and holds. |
 | `Death` | 2.5 s | Struck, she staggers, then topples backward about her heels and lies still. |
@@ -57,6 +57,15 @@ The script builds the shipped file from the raw one and nothing else:
   frames) and spreads what is left over the cycle;
 - puts the run in place: in the rig's space the hips lose the straight-line travel
   and their mean offset from the idle's hips, and keep their height, bob and sway;
+- sets her stance on the idle: the raw idle holds both arms out from the coat, near the
+  T pose the body was made in. At the idle's first frame each arm bone is aimed, parents
+  first (`STANCE`): the left arm hangs close against the coat, the right upper arm
+  down and a little out, the forearm and the fist forward at the elbow's height. Each
+  bone's turn is then put before every key of the idle, so her breathing and weight
+  shifts stay;
+- carries the staff on the stride: the right shoulder and upper arm keep a fifth of the
+  run's swing around the stance, and at every frame the forearm and fist are aimed as on
+  the stance, so the staff stays upright while she leans and bobs over it;
 - makes the run a stride, as Dain's (docs/dain-model.md, `scripts/own_body.py`): every
   bone drawn back toward her standing pose keeping 60% of its way, the cycle half as
   long again (24 frames), and its planted speed measured: 0.9 source metre a second;
@@ -75,9 +84,15 @@ The script builds the shipped file from the raw one and nothing else:
 wherever the swing holds it. The stride's planted speed is 3.5 world units a second at
 her height (`runSpeed`), and she moves at 3.65, so the clip plays near its own pace and
 her feet stay on their marks. (Until 2026-12-13 she travelled on the generated sprint,
-2.45 source metres a second, and her feet glided at the renderer's slowest pace.) The lamp pole was drawn for the pack body; it is
-built half as large again since (`LANTERN_SCALE` in `scripts/build_armory.py`), 3.19
-world units, so it stands over her shoulder.
+2.45 source metres a second, and her feet glided at the renderer's slowest pace.) The staff is built at
+her scale in world units (`STAFF_FOOT` and `STAFF_TOP` in `scripts/build_armory.py`, 4.53
+world units long): its grip sits in her fist at the elbow's height on her stance, the
+iron spike just above the ground, the crook and the caged lantern over her hood. The
+manifest sets the grip in the middle of the fist (`pos`, from the build's summary at her
+height: the hand bone marks the wrist) and turns the staff on its long axis (`rot`) so the
+lantern hangs out at her side, clear of her face. The rest the game measures the staff's
+turns from is the idle's first frame, her stance, so the staff stands upright there and
+swings with her fist in the attack and the cast.
 
 `tests/champion_visuals.test.ts` holds her and the other made bodies (Korrath, Vesk,
 Sylra, Elowen) on files of their own at a body's weight, with every clip the manifest

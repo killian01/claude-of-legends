@@ -63,6 +63,27 @@ IN_PLACE = ('Walk',)
 # standing pose and half as long again, so her feet plant near her speed.
 STRIDE_SWING = 0.6
 STRIDE_TEMPO = 1.5
+# Her stance. The raw idle holds both arms out from the coat, near the T pose
+# the body was made in, and the lamp pole stood beside a hanging wrist. The
+# arms are set at the idle's first frame (world directions, she faces -Y and
+# her right hand is on +X), parents first, and the same turn is carried over
+# every frame of the idle, so her breathing and weight shifts stay. The right
+# fist comes forward at the elbow's height, closed on the pole, which stands
+# planted beside her foot; the left arm hangs close against the coat.
+STANCE = (
+    ('R_Upperarm', (0.55, -0.05, -1.0)),
+    ('R_Forearm', (0.5, -1.0, -0.2)),
+    ('R_Hand', (0.3, -1.0, -0.12)),
+    ('L_Upperarm', (0.1, -0.06, -1.0)),
+    ('L_Forearm', (0.06, -0.42, -1.0)),
+    ('L_Hand', (0.04, -0.5, -1.0)),
+)
+# On the stride the pole hand keeps this share of the run's swing around the
+# stance, so the pole is carried, not pumped like a free arm.
+POLE_ARM = ('R_Clavicle', 'R_Upperarm', 'R_Forearm', 'R_Hand')
+POLE_ARM_SWING = 0.2
+# Where the fist closes, as a share of the hand bone from the wrist.
+GRIP_ALONG = 0.6
 
 
 def args():
@@ -298,6 +319,78 @@ def topple(rig, action):
         c.update()
 
 
+def settle(rig, action):
+    # The stance's turn of each bone, read at the idle's first frame, then
+    # put before every key of that bone: q' = q_stance * q_first^-1 * q.
+    rig.animation_data.action = action
+    bpy.context.scene.frame_set(0)
+    first = {b: rig.pose.bones[b].rotation_quaternion.copy() for b, _ in STANCE}
+    for bone, direction in STANCE:
+        ob._aim(rig, bone, direction)
+    turns = {
+        b: rig.pose.bones[b].rotation_quaternion.copy() @ first[b].inverted() for b, _ in STANCE
+    }
+    curves = ob._quat_curves(action)
+    for bone, turn in turns.items():
+        cs = curves.get(bone)
+        if cs is None:
+            fail(f'the idle has no rotation keys on {bone}')
+        frames = sorted({kp.co.x for c in cs for kp in c.keyframe_points})
+        out = [turn @ Quaternion([c.evaluate(f) for c in cs]) for f in frames]
+        for i, c in enumerate(cs):
+            c.keyframe_points.clear()
+            for f, q in zip(frames, out):
+                c.keyframe_points.insert(f, q[i], options={'FAST'}).interpolation = 'LINEAR'
+            c.update()
+    rig.animation_data.action = None
+    for pb in rig.pose.bones:
+        pb.rotation_quaternion = (1, 0, 0, 0)
+
+
+def carry(rig, action, idle):
+    # The pole arm on the stride: the shoulder and upper arm keep
+    # POLE_ARM_SWING of the run's way from the stance, and at every frame the
+    # forearm and the fist are aimed as on the stance, so the staff stays
+    # upright in her hand while the body leans and bobs over it.
+    stance = ob._quat_curves(idle)
+    curves = ob._quat_curves(action)
+    for bone, cs in curves.items():
+        if bone not in POLE_ARM:
+            continue
+        rest = Quaternion([c.evaluate(0) for c in stance[bone]])
+        frames = sorted({kp.co.x for c in cs for kp in c.keyframe_points})
+        out = []
+        for f in frames:
+            q = Quaternion([c.evaluate(f) for c in cs])
+            if Vector(q).dot(Vector(rest)) < 0:
+                q = Quaternion(-Vector(q))
+            out.append(rest.slerp(q, POLE_ARM_SWING))
+        _rekey(cs, frames, out)
+    held = [(b, d) for b, d in STANCE if b in ('R_Forearm', 'R_Hand')]
+    frames = sorted({kp.co.x for c in curves['R_Hand'] for kp in c.keyframe_points})
+    rig.animation_data.action = action
+    poses = {b: [] for b, _ in held}
+    for f in frames:
+        bpy.context.scene.frame_set(int(f), subframe=f - int(f))
+        for bone, direction in held:
+            ob._aim(rig, bone, direction)
+        for bone, _ in held:
+            poses[bone].append(rig.pose.bones[bone].rotation_quaternion.copy())
+    rig.animation_data.action = None
+    for bone, qs in poses.items():
+        _rekey(curves[bone], frames, qs)
+    for pb in rig.pose.bones:
+        pb.rotation_quaternion = (1, 0, 0, 0)
+
+
+def _rekey(cs, frames, quats):
+    for i, c in enumerate(cs):
+        c.keyframe_points.clear()
+        for f, q in zip(frames, quats):
+            c.keyframe_points.insert(f, q[i], options={'FAST'}).interpolation = 'LINEAR'
+        c.update()
+
+
 def clips(rig):
     clips_out = {}
     for raw_name, (name, first, last) in CLIPS.items():
@@ -309,12 +402,14 @@ def clips(rig):
         frames = trim(action, first, last)
         if name == 'Idle':
             idle_hip = Vector([c.evaluate(0) for c in hip_curves(action)])
+            settle(rig, action)
         if name in IN_PLACE:
             in_place(rig, action, idle_hip)
             close_cycle(action)
             frames = ob.stride(
                 rig, action, bpy.data.actions['Idle'], STRIDE_SWING, 0.0, STRIDE_TEMPO
             )
+            carry(rig, action, bpy.data.actions['Idle'])
         if name == 'Death':
             topple(rig, action)
             frames = DEATH_END
@@ -340,6 +435,17 @@ def measure(rig, body):
     ev = body.evaluated_get(depsgraph)
     zs = [(ev.matrix_world @ v.co).z for v in ev.data.vertices]
     out = {'height': round(max(zs), 4), 'floor': round(min(zs), 4)}
+    # The pole's grip on the stance: the middle of the right hand, from the
+    # wrist (where the game anchors the prop) toward the knuckles, and the
+    # wrist's height, in source metres in the rig's space (-Y ahead, Z up).
+    pb = rig.pose.bones['R_Hand']
+    wrist = rig.matrix_world @ pb.head
+    knuckles = rig.matrix_world @ pb.tail
+    grip = (knuckles - wrist) * GRIP_ALONG
+    out['grip'] = {
+        'wrist': [round(v, 4) for v in wrist],
+        'offset': [round(v, 4) for v in grip],
+    }
     if ATTACK_RELEASE_FRAME is not None:
         rig.animation_data.action = bpy.data.actions['Attack']
         scene.frame_set(ATTACK_RELEASE_FRAME)

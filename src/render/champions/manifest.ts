@@ -556,7 +556,18 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // feet stay on their marks.
     runSpeed: 3.5,
     portrait: { clip: 'cast', time: 0.4, yaw: 0.45 },
-    props: [{ ...armory('ysmer_lantern', 3.186), bone: 'R_Hand' }],
+    // The lamplighter's staff stands in her right fist on her stance: the
+    // grip sits in the middle of the hand, not at the wrist the bone marks
+    // (the build's summary, at her height), and the staff is turned on its
+    // long axis so the lantern hangs out at her side, clear of her face.
+    props: [
+      {
+        ...armory('ysmer_lantern', 4.531),
+        bone: 'R_Hand',
+        pos: [0.0897, -0.0359, 0.2987],
+        rot: [0, 1.0, 0],
+      },
+    ],
   },
 };
 
