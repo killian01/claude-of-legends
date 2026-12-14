@@ -122,7 +122,10 @@ CHROME=/usr/bin/chromium node scripts/e2e_nav.mjs
 - Fill in the PR template. If the change is visible in game (HUD, renderer,
   menus), add before/after screenshots, and add a news entry
   (`src/ui/news_entries.ts`) saying what a player will see: the News section
-  is how the server tells the players what changed.
+  is how the server tells the players what changed. Every entry carries a
+  picture of the change taken in the game (WebP, 1280 by 720, under
+  `src/ui/news_art/`, named in the entry's `image`); `tests/news.test.ts`
+  refuses an entry without one.
 - CI must be green: tests, typecheck, lint.
 - Reviewers may ask for changes; that is a normal, friendly part of the
   process.

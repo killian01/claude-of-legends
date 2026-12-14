@@ -26,12 +26,18 @@ export interface NewsEntry {
   // Plain text paragraphs. No markdown: the client has no engine for it.
   body: readonly string[];
   // A file under src/ui/news_art/, 1280 wide (news_images.ts ships it).
+  // Every entry from NEWS_PICTURES_FROM on has one.
   image?: string;
   link?: { label: string; to: NewsDestination };
   // An event's time, an ISO instant. While it is ahead, the entry is
   // pinned at the top (src/ui/news.ts).
   at?: string;
 }
+
+// The news is read with the eyes first: an entry published from this day
+// on carries a picture of what it announces (tests/news.test.ts). The
+// entries before it were written when a picture was optional.
+export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {

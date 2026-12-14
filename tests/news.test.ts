@@ -18,7 +18,12 @@ import {
   newsTeaser,
   orderNews,
 } from '../src/ui/news';
-import { NEWS, NEWS_DESTINATIONS, type NewsEntry } from '../src/ui/news_entries';
+import {
+  NEWS,
+  NEWS_DESTINATIONS,
+  NEWS_PICTURES_FROM,
+  type NewsEntry,
+} from '../src/ui/news_entries';
 import { newsImageUrl } from '../src/ui/news_images';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -70,6 +75,13 @@ describe('the table', () => {
       expect(`${e.image}: ${existsSync(file)}`).toBe(`${e.image}: true`);
       expect(`${e.image}: ${newsImageUrl(e.image) !== null}`).toBe(`${e.image}: true`);
     }
+  });
+
+  it('shows a picture with every entry since pictures became the rule', () => {
+    // A picture of what the entry announces, taken in the game: an entry
+    // of text alone is skipped by the eye. Named so a red run says which.
+    const bare = NEWS.filter((e) => e.day >= NEWS_PICTURES_FROM && e.image === undefined);
+    expect(bare.map((e) => `${e.day} ${e.title}`)).toEqual([]);
   });
 
   it('links only where the page can go', () => {
