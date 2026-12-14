@@ -383,6 +383,31 @@ def carry(rig, action, idle):
         pb.rotation_quaternion = (1, 0, 0, 0)
 
 
+def hold_fist(rig, idle, clips_held):
+    # The fist keeps the stance's whole turn (direction and roll) in the rig's
+    # space at every key of these clips, so the staff in it stays upright
+    # whatever the arm, the spine and the hips do around it.
+    scene = bpy.context.scene
+    rig.animation_data.action = idle
+    scene.frame_set(0)
+    fist = rig.pose.bones['R_Hand'].matrix.to_quaternion()
+    for action in clips_held:
+        cs = ob._quat_curves(action)['R_Hand']
+        frames = sorted({kp.co.x for c in cs for kp in c.keyframe_points})
+        rig.animation_data.action = action
+        qs = []
+        for f in frames:
+            scene.frame_set(int(f), subframe=f - int(f))
+            pb = rig.pose.bones['R_Hand']
+            pb.matrix = Matrix.Translation(pb.matrix.to_translation()) @ fist.to_matrix().to_4x4()
+            bpy.context.view_layer.update()
+            qs.append(pb.rotation_quaternion.copy())
+        _rekey(cs, frames, qs)
+    rig.animation_data.action = None
+    for pb in rig.pose.bones:
+        pb.rotation_quaternion = (1, 0, 0, 0)
+
+
 def _rekey(cs, frames, quats):
     for i, c in enumerate(cs):
         c.keyframe_points.clear()
@@ -410,6 +435,7 @@ def clips(rig):
                 rig, action, bpy.data.actions['Idle'], STRIDE_SWING, 0.0, STRIDE_TEMPO
             )
             carry(rig, action, bpy.data.actions['Idle'])
+            hold_fist(rig, bpy.data.actions['Idle'], (bpy.data.actions['Idle'], action))
         if name == 'Death':
             topple(rig, action)
             frames = DEATH_END
