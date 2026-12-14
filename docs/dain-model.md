@@ -95,7 +95,31 @@ poses inner first, a fire column through eleven, forty shards thrown through twe
 `src/render/vfx/dain_fx.ts` plays them over the catalog's flash, waves, scorch and
 shake; `tests/dain_effects.test.ts` holds the file to the runtime.
 
+## Blazing Jab
+
+`Cast_Q`, authored the same way: the right fist cocked by the head (frame 2) and thrown
+straight out by frame 5 (0.21 s), the body leaning in, held at full reach to frame 10
+while the dash runs (at most 0.39 s: 7 at 18 a second), back to the guard by frame 18.
+The rig has no finger bones, so the hand stays open; the fire round it hides that.
+`scripts/build_dain_jab.py` builds `public/models/effects/dain_blazing_jab.glb` (about
+23,000 triangles, 0.76 MB) from nothing. No part is a primitive: every one is a
+subdivided tube or strip licked by noise into flame tongues and painted with a colour
+attribute (white-hot at the heart, through yellow and orange to a deep red that fades
+to black at its rims), so the game draws it additive with soft edges:
+
+- the ram, three layers round the fist (a white-hot core, the fire itself, a wider
+  dimmer sheath), riding his body for the dash (`TimedEffects.attachTo`);
+- the trail, a tube of flame from where he left to where he is, and the furrow, a
+  ground strip with a jagged molten crack and its branches, both stretched each frame
+  to the run (one unit long in the file);
+- the hit where he stops: a bell of fire thrown on along the line, opening through nine
+  poses, and the ring of heat at its mouth, over a flash, sparks, rock chips, a scorch
+  and a short shake.
+
+The furrow glows on for 2.6 s, then is gone. `tests/dain_effects.test.ts` holds the
+file and its beats to the sim's dash.
+
 ## What is still to come
 
-Q, W and E still share the one cast and the shapes the pack body cast; a gesture and
-a shape built in Blender for each is next (docs/design/own-bodies.md).
+W and E still share the one cast and the shapes the pack body cast; a gesture and a
+shape built in Blender for each is next (docs/design/own-bodies.md).

@@ -1,6 +1,7 @@
-// Dain's Emberfall built in Blender (scripts/build_dain_effects.py): the
-// file carries the parts dain_fx.ts looks up, at the sim's own radius, and
-// the eruption's beats run in order and end inside its life.
+// Dain's spells built in Blender. Emberfall (scripts/build_dain_effects.py)
+// and Blazing Jab (scripts/build_dain_jab.py): each file carries the parts
+// dain_fx.ts looks up, at the sim's own numbers, and the beats run in order
+// and end inside their life.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -8,11 +9,19 @@ import { describe, expect, it } from 'vitest';
 import { EFFECT_FILES } from '../src/render/champions/warm_files';
 import { SPELL_VFX } from '../src/render/vfx/catalog';
 import {
+  BLAZING_JAB_FILE,
+  burstAt,
   EMBERFALL_AUTHORED_RADIUS,
   EMBERFALL_FILE,
   EMBERFALL_POSES,
   ERUPTION_MS,
   eruptionAt,
+  furrowGlow,
+  JAB_BURST_POSES,
+  JAB_REACH,
+  JAB_SPEED,
+  jabAfterStop,
+  rideOver,
 } from '../src/render/vfx/dain_fx';
 import { DAIN } from '../src/sim/content/champions/dain';
 
@@ -112,5 +121,104 @@ describe('the Emberfall eruption', () => {
   it('is fired by the catalog where the zone detonates', () => {
     expect(SPELL_VFX.dain_R?.detonate).toBeTypeOf('function');
     expect(SPELL_VFX.dain_R?.zone).toBeTypeOf('function');
+  });
+});
+
+function readJab(): Glb {
+  const path = fileURLToPath(
+    new URL(`../public/models/effects/${BLAZING_JAB_FILE}`, import.meta.url),
+  );
+  const buf = readFileSync(path);
+  const jsonLen = buf.readUInt32LE(12);
+  return JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as Glb & {
+    meshes: { primitives: { attributes: Record<string, number> }[] }[];
+  };
+}
+
+describe('the Blazing Jab file', () => {
+  const glb = readJab();
+  const node = (name: string) => glb.nodes.find((n) => n.name === name);
+
+  it('ships the ram in three layers, the trail, the furrow and the hit, tagged', () => {
+    const kinds = glb.nodes.map((n) => `${n.name}:${String(n.extras?.effectKind)}`).sort();
+    expect(kinds).toEqual([
+      'Dain_JabBurst:burst',
+      'Dain_JabCore:core',
+      'Dain_JabFurrow:furrow',
+      'Dain_JabRam:ram',
+      'Dain_JabSheath:ram',
+      'Dain_JabShock:shock',
+      'Dain_JabTrail:trail',
+    ]);
+  });
+
+  it('is painted: every part carries its fire as a colour attribute', () => {
+    for (const n of glb.nodes) {
+      const mesh = glb.meshes[n.mesh ?? -1] as
+        | { primitives: { attributes: Record<string, number> }[] }
+        | undefined;
+      expect(mesh?.primitives[0]?.attributes.COLOR_0, n.name).toBeTypeOf('number');
+    }
+  });
+
+  it('opens the hit through the poses the runtime plays', () => {
+    for (const name of ['Dain_JabBurst', 'Dain_JabShock']) {
+      const mesh = node(name)?.mesh;
+      const targets = glb.meshes[mesh ?? -1]?.primitives[0]?.targets?.length;
+      expect(targets, name).toBe(JAB_BURST_POSES + 1);
+    }
+  });
+
+  it('rides the dash the sim throws', () => {
+    const spec = DAIN.abilities.Q.spec;
+    expect(spec.kind).toBe('dash');
+    if (spec.kind !== 'dash') return;
+    expect(spec.range).toBe(JAB_REACH);
+    expect(spec.speed).toBe(JAB_SPEED);
+  });
+
+  it('is loaded by dain_fx.ts and warmed with the other spells', () => {
+    const src = readFileSync(
+      fileURLToPath(new URL('../src/render/vfx/dain_fx.ts', import.meta.url)),
+      'utf8',
+    );
+    expect(src).toContain(`load('${BLAZING_JAB_FILE}')`);
+    expect(EFFECT_FILES).toContain(BLAZING_JAB_FILE);
+  });
+});
+
+describe('the Blazing Jab beats', () => {
+  it('rides on between two ticks and stops once he stands still past a tick', () => {
+    // The sim moves him every 50 ms; a frame drawn between ticks sees no move.
+    expect(rideOver(120, 30)).toBe(false);
+    expect(rideOver(300, 60)).toBe(false);
+    expect(rideOver(300, 150)).toBe(true);
+    // Never before the dash could have left, never past its whole reach.
+    expect(rideOver(60, 60)).toBe(false);
+    expect(rideOver((JAB_REACH / JAB_SPEED) * 1000 + 100, 0)).toBe(true);
+  });
+
+  it('keeps the ram and the trail whole while he runs, then lets them go', () => {
+    expect(jabAfterStop(null)).toEqual({ ram: 1, trail: 1 });
+    expect(jabAfterStop(200).ram).toBe(0);
+    expect(jabAfterStop(200).trail).toBeGreaterThan(0);
+    expect(jabAfterStop(600).trail).toBe(0);
+  });
+
+  it('opens the bell at once and spends it inside its life', () => {
+    expect(burstAt(0).pose).toBe(0);
+    expect(burstAt(350).pose).toBe(JAB_BURST_POSES);
+    expect(burstAt(0).opacity).toBeGreaterThan(0.5);
+    expect(burstAt(500).opacity).toBeLessThan(0.01);
+  });
+
+  it('keeps the furrow glowing a while, then gone', () => {
+    expect(furrowGlow(0)).toBe(0);
+    expect(furrowGlow(800)).toBe(1);
+    expect(furrowGlow(2600)).toBe(0);
+  });
+
+  it('is fired by the catalog on the cast', () => {
+    expect(SPELL_VFX.dain_Q?.castFx).toBeTypeOf('function');
   });
 });

@@ -52,6 +52,20 @@ export class TimedEffects {
     tick?.(0);
   }
 
+  // Adds the object to a moving parent (a champion's body) in the parent's
+  // own space, for `durationMs`: an effect that rides its caster.
+  attachTo(
+    parent: THREE.Object3D,
+    object: THREE.Object3D,
+    durationMs: number,
+    tick?: (ageMs: number) => void,
+    now = performance.now(),
+  ): void {
+    parent.add(object);
+    this.live.push({ object, bornAt: now, durationMs, tick });
+    tick?.(0);
+  }
+
   get count(): number {
     return this.live.length;
   }
@@ -62,7 +76,7 @@ export class TimedEffects {
       const age = now - effect.bornAt;
       if (age >= effect.durationMs) {
         this.live.splice(i, 1);
-        this.scene.remove(effect.object);
+        effect.object.removeFromParent();
         disposeEffect(effect.object);
         continue;
       }
@@ -72,7 +86,7 @@ export class TimedEffects {
 
   dispose(): void {
     for (const effect of this.live) {
-      this.scene.remove(effect.object);
+      effect.object.removeFromParent();
       disposeEffect(effect.object);
     }
     this.live.length = 0;

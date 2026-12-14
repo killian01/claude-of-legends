@@ -1662,6 +1662,15 @@ export class Renderer {
               schoolColorOf(def.spec),
               t?.prev.x,
               t?.prev.z,
+              t
+                ? {
+                    holder: t.mesh,
+                    at: () => {
+                      const u = this.world.units.get(cast.unitId);
+                      return u && !u.dead ? { x: u.pos.x, z: u.pos.z } : null;
+                    },
+                  }
+                : undefined,
             );
           } else if (
             others &&

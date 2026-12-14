@@ -4,6 +4,7 @@
 // allows, and the kit cast in order as an animated WebP.
 //
 //   node scripts/present_champion.mjs <championId> <outDir> [--size 1600x1000] [--keep]
+//     [--keys Q,R] (only those beats, `none` for the standing and the stride alone)
 //
 // Needs the Vite client running (the dev-server skill; CLIENT_PORT, default
 // 5173). Drives present.html (src/dev/present.ts) on a clock of its own, so a
@@ -30,13 +31,17 @@ const chrome =
   process.env.CHROME ?? '/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome';
 
 // Ticks (20 a second) drawn after each order, one frame every `every` ticks.
-const BEATS = [
+const ALL_BEATS = [
   { name: 'attack', ticks: 30, every: 2 },
   { name: 'Q', ticks: 36, every: 2 },
   { name: 'W', ticks: 36, every: 2 },
   { name: 'E', ticks: 36, every: 2 },
   { name: 'R', ticks: 60, every: 2 },
 ];
+
+const keysArg = process.argv.indexOf('--keys');
+const only = keysArg > 0 ? process.argv[keysArg + 1].split(',') : null;
+const BEATS = only ? ALL_BEATS.filter((b) => only.includes(b.name)) : ALL_BEATS;
 
 mkdirSync(outDir, { recursive: true });
 const burstDir = join(outDir, 'burst');

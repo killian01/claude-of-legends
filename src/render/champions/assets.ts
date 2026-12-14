@@ -476,6 +476,8 @@ export function instantiateChampion(
     );
     ring.position.y = 0.12;
     ring.rotation.x = Math.PI / 2;
+    // Named so a picture of the champion alone can hide it (src/dev/present.ts).
+    ring.name = 'teamRing';
     root.add(ring);
   }
   return { root, rig, anchors };
