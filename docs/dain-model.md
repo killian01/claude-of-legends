@@ -81,8 +81,21 @@ the team ring at his feet still tells the sides apart.
 `tests/champion_visuals.test.ts` holds him and the other made bodies on files of
 their own at a body's weight, with every clip the manifest plays.
 
+## Emberfall
+
+His ultimate has a gesture and a shape of its own. `Cast_R` is authored on his rig by
+`scripts/build_dain_body.py` (`own_body.gesture`, which aims bones at world directions
+from the idle's first pose): both fists swept up to the sky as the comet is called,
+held over the fuse, the right one driven down at 1.25 s as it lands at 1.3 s.
+`scripts/build_dain_effects.py` builds `public/models/effects/dain_emberfall.glb` from
+nothing, in world units at the sim's radius (6, the stunning heart 2.2): the comet
+(a basalt boulder split by molten seams, with an additive fire teardrop along its
+tail), and the eruption (a broken crater lip, two crowns of spikes rising through nine
+poses inner first, a fire column through eleven, forty shards thrown through twenty).
+`src/render/vfx/dain_fx.ts` plays them over the catalog's flash, waves, scorch and
+shake; `tests/dain_effects.test.ts` holds the file to the runtime.
+
 ## What is still to come
 
-His spells share the one cast and the shapes the pack body cast; a gesture for each
-key (`Cast_Q` to `Cast_R`, as Sylra's) and the spells built in Blender are the next
-steps for him (docs/design/own-bodies.md).
+Q, W and E still share the one cast and the shapes the pack body cast; a gesture and
+a shape built in Blender for each is next (docs/design/own-bodies.md).

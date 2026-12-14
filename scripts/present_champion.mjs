@@ -3,7 +3,7 @@
 // Orchard at the game's highest quality, the camera closer than a match
 // allows, and the kit cast in order as an animated WebP.
 //
-//   node scripts/present_champion.mjs <championId> <outDir> [--size 1600x1000]
+//   node scripts/present_champion.mjs <championId> <outDir> [--size 1600x1000] [--keep]
 //
 // Needs the Vite client running (the dev-server skill; CLIENT_PORT, default
 // 5173). Drives present.html (src/dev/present.ts) on a clock of its own, so a
@@ -83,6 +83,7 @@ try {
     );
     if (!ok) console.error(`${beat.name}: refused`);
     let best = { size: -1, file: '' };
+    const first = frame;
     for (let t = 0; t < beat.ticks; t += beat.every) {
       await page.evaluate((n) => window.__present.step(n), beat.every);
       const file = join(burstDir, `frame-${String(frame++).padStart(4, '0')}.png`);
@@ -91,6 +92,22 @@ try {
       if (size > best.size) best = { size, file };
     }
     execFileSync('cp', [best.file, join(outDir, `${beat.name.toLowerCase()}.png`)]);
+    // The whole burst on one sheet, a tenth of a second a cell, so the frame
+    // worth keeping is chosen by eye (the --keep flag keeps every frame).
+    execFileSync('ffmpeg', [
+      '-y',
+      '-loglevel',
+      'error',
+      '-start_number',
+      String(first),
+      '-i',
+      join(burstDir, 'frame-%04d.png'),
+      '-frames:v',
+      '1',
+      '-vf',
+      `scale=320:-2,tile=6x${Math.ceil((frame - first) / 6)}`,
+      join(outDir, `${beat.name.toLowerCase()}_sheet.jpg`),
+    ]);
   }
 } finally {
   await browser.close();
@@ -118,7 +135,7 @@ if (frames.length > 0) {
     join(outDir, 'kit.webp'),
   ]);
 }
-rmSync(burstDir, { recursive: true, force: true });
+if (!process.argv.includes('--keep')) rmSync(burstDir, { recursive: true, force: true });
 console.log(
   `wrote ${outDir}: stand, stride, ${BEATS.map((b) => b.name.toLowerCase()).join(', ')}, kit.webp`,
 );

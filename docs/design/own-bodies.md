@@ -1,6 +1,6 @@
 # Every champion on a body of its own
 
-Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13.
+Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13, slice 3 (Dain's Emberfall) on 2026-12-14.
 
 ## What it is
 
@@ -54,8 +54,18 @@ week's generation credits.
 
 ## Slices
 
-1. Ysmer (2026-12-12): the generator's rig and clips, trimmed; a fall added to the death.
-2. Dain (2026-12-13): the run made a stride that plants at his speed (3.76 against
-   3.75), the shared steps for the bodies after Ysmer's in `scripts/own_body.py`; a presentation stage
-   (`present.html`, `scripts/present_champion.mjs`) writes his pictures.
-3. to 9. Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera, Rhoka, as the credits allow.
+A champion is finished as one thing, in this order: its body, the way it moves, what
+it holds, a gesture for each spell, its spells built in Blender, and the pictures that
+present it. A slice is a part of a champion, never a body alone, and the next body is
+finished only once the champion before it has all six.
+
+1. Ysmer (2026-12-12): body and gait. Still owed: a gesture and a shape per key.
+2. Dain (2026-12-13): body and gait, the run made a stride that plants at his speed
+   (3.76 against 3.75); a presentation stage (`present.html`,
+   `scripts/present_champion.mjs`).
+3. Dain's Emberfall (2026-12-14): its gesture (`Cast_R`) and its shapes built in Blender
+   (`scripts/build_dain_effects.py`).
+4. Dain's Blazing Jab and Cinder Guard, then Ember Flurry: a gesture and a shape each.
+5. Ysmer's four keys, the ultimate first.
+6. onward: Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera, Rhoka, each body as the credits
+   allow, each followed by its gestures and spells before the next.

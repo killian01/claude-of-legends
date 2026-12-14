@@ -426,3 +426,53 @@ def save_summary(champion, summary, out):
     with open(os.path.join(out_dir, f'{champion}.export.json'), 'w') as f:
         json.dump(summary, f, indent=2)
     print('SUMMARY', json.dumps(summary))
+
+
+def _aim(rig, bone, direction):
+    """Turns a posed bone so it points along a world direction."""
+    bpy.context.view_layer.update()
+    pb = rig.pose.bones[bone]
+    to_world = rig.matrix_world.to_3x3()
+    now = (to_world @ (pb.tail - pb.head)).normalized()
+    turn = now.rotation_difference(Vector(direction).normalized()).to_matrix()
+    turn = (to_world.inverted() @ turn @ to_world).to_4x4()
+    head = pb.matrix.to_translation()
+    pb.matrix = Matrix.Translation(head) @ turn @ Matrix.Translation(-head) @ pb.matrix
+    bpy.context.view_layer.update()
+
+
+def gesture(rig, name, base, keys, end):
+    """Authors a spell's gesture on the rig, from the base clip's first pose.
+
+    `keys` is a list of (frame, [(bone, world direction), ...]): at each
+    frame the named bones start from the base pose and are aimed, parents
+    first, the rest of the body holding the base pose. The clip opens and
+    closes (`end`) on the base pose, so it blends in and out of the idle.
+    """
+    action = bpy.data.actions[base].copy()
+    action.name = name
+    for fc in action.fcurves:
+        while len(fc.keyframe_points) > 1:
+            fc.keyframe_points.remove(fc.keyframe_points[-1])
+    rig.animation_data.action = action
+    bpy.context.scene.frame_set(0)
+    bones = sorted({b for _, aims in keys for b, _ in aims})
+    rest = {b: rig.pose.bones[b].rotation_quaternion.copy() for b in bones}
+
+    def key(frame, aims):
+        for b in bones:
+            rig.pose.bones[b].rotation_quaternion = rest[b]
+        for b, d in aims:
+            _aim(rig, b, d)
+        for b in bones:
+            rig.pose.bones[b].keyframe_insert('rotation_quaternion', frame=frame)
+
+    key(0, [])
+    for frame, aims in keys:
+        key(frame, aims)
+    key(end, [])
+    rig.animation_data.action = None
+    track = rig.animation_data.nla_tracks.new()
+    track.strips.new(name, 0, action)
+    name_clip(rig, action, name)
+    return {'frames': end, 'seconds': round(end / FPS, 3)}

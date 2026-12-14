@@ -118,6 +118,7 @@ import {
   spellVisualOf,
 } from './vfx/catalog';
 import type { ChartRemap } from './vfx/chart_shift';
+import { preloadDainEffects } from './vfx/dain_fx';
 import { preloadElowenEffects } from './vfx/elowen_fx';
 import { SPRITE } from './vfx/sprites';
 import { preloadSylraEffects } from './vfx/sylra_fx';
@@ -956,7 +957,11 @@ export class Renderer {
       files: {
         pyrefang: preloadPyrefang,
         voidmaul: preloadVoidmaul,
-        effects: { sylra: preloadSylraEffects, elowen: preloadElowenEffects },
+        effects: {
+          sylra: preloadSylraEffects,
+          elowen: preloadElowenEffects,
+          dain: preloadDainEffects,
+        },
       },
       next: sliced(
         WARM_SLICE_MS,

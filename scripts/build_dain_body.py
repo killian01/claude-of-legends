@@ -20,6 +20,8 @@ but that file, this script:
   than he crosses the ground, so it is closed into one cycle, put in place,
   drawn toward his standing pose and slowed, and the speed
   at which his feet then plant is measured for the manifest's `runSpeed`;
+- authors Emberfall's gesture (`Cast_R`) on the rig: the fists raised to
+  the sky over the fuse, the right one driven down as the comet lands;
 - writes the GLB and a summary (`dain.export.json`, not committed) under
   art_src/dain/.
 """
@@ -59,6 +61,35 @@ STRIDE_SWING = 0.6
 STRIDE_HIP_LIFT = 0.0
 STRIDE_TEMPO = 1.5
 
+# Emberfall's gesture (Cast_R), authored on his rig at 24 fps. He faces -Y,
+# his right hand on -X. He throws both fists to the sky as the comet is
+# called (frame 8), holds them there over the fuse, and drives his right
+# fist down at frame 30, 1.25 s, as the comet lands at 1.3 s
+# (src/sim/content/champions/dain.ts), his left arm pulled back in guard.
+RAISED = [
+    ('Spine02', (0, 0.15, 1)),
+    ('R_Upperarm', (-0.35, -0.1, 1)),
+    ('R_Forearm', (-0.1, -0.15, 1)),
+    ('L_Upperarm', (0.35, -0.1, 1)),
+    ('L_Forearm', (0.1, -0.15, 1)),
+]
+HIGHEST = [
+    ('Spine02', (0, 0.22, 1)),
+    ('R_Upperarm', (-0.25, -0.05, 1)),
+    ('R_Forearm', (-0.05, -0.1, 1)),
+    ('L_Upperarm', (0.25, -0.05, 1)),
+    ('L_Forearm', (0.05, -0.1, 1)),
+]
+SLAM = [
+    ('Spine02', (0, -1, 0.8)),
+    ('R_Upperarm', (-0.1, -0.9, -0.25)),
+    ('R_Forearm', (0, -0.45, -1)),
+    ('L_Upperarm', (0.4, 0.3, -1)),
+    ('L_Forearm', (-0.3, -0.6, 0.7)),
+]
+CAST_R_KEYS = [(8, RAISED), (22, HIGHEST), (30, SLAM), (38, SLAM)]
+CAST_R_END = 48
+
 
 def clips(rig):
     out = {}
@@ -89,6 +120,8 @@ def clips(rig):
             ob.start_over_idle(rig, action, idle_hip)
         ob.name_clip(rig, action, name)
         out[name] = {'frames': frames, 'seconds': round(frames / ob.FPS, 3)}
+    frames = ob.gesture(rig, 'Cast_R', 'Idle', CAST_R_KEYS, CAST_R_END)
+    out['Cast_R'] = frames
     ob.drop_actions_but(out)
     rig.animation_data.action = None
     return out

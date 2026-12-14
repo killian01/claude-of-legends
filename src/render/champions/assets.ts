@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { skinOf } from '../../sim/content/skins';
+import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
 import { CHAMPION_VISUALS, type ChampionVisualDef, propMaterialRole } from './manifest';
@@ -162,6 +163,7 @@ export function preloadChampionAssets(renderer?: THREE.WebGLRenderer): void {
   // tests/champion_readiness.test.ts holds this list to that folder.
   void preloadSylraEffects();
   void preloadElowenEffects();
+  void preloadDainEffects();
   if (pending.size > 0) return;
   const ktx2 = new KTX2Loader().setTranscoderPath('/vendor/basis/');
   if (renderer) ktx2.detectSupport(renderer);

@@ -35,6 +35,19 @@ export interface NewsEntry {
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-14',
+    title: 'Emberfall comes down as a burning comet',
+    body: [
+      'Dain now calls his ultimate with both fists thrown to the sky, and drives one down ' +
+        'as it lands. Over the fuse a boulder split by molten seams falls in a tail of fire.',
+      'Where it strikes, the ground tears open: a crater at the heart, two crowns of rock ' +
+        'spikes out to the edge of the blast, a column of fire and burning stones thrown ' +
+        'wide. The spikes sink back within two seconds, so the fight is clear again. ' +
+        'Emberfall hits exactly as before: only how it looks has changed.',
+    ],
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
     day: '2026-12-13',
     title: 'The match keeps up on a computer that draws it slowly',
     body: [
