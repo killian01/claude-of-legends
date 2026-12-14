@@ -2947,6 +2947,11 @@ const wss = new WebSocketServer({
   maxPayload: 16 * 1024,
   // The snapshots go deflated to a browser that offers it.
   perMessageDeflate: STREAM_DEFLATE,
+  // A WebSocket ping from the other end gets no pong. A browser never sends
+  // one and the round trip is the game's own probe (below), so nothing waits
+  // for it; answering would let a client that pings without reading queue
+  // pong after pong in the server's memory.
+  autoPong: false,
   // A seat is handed out on the upgrade, so both gates live here: a page
   // we never served does not get one (a client with no Origin header, a
   // headless bot, does), and neither does a visitor with no live session.
