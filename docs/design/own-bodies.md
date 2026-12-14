@@ -1,6 +1,6 @@
 # Every champion on a body of its own
 
-Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13, slice 3 (Dain's Emberfall) on 2026-12-14.
+Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13, slice 3 (Dain's Emberfall) on 2026-12-14, slice 4's first part (Dain's Blazing Jab) on 2026-12-15.
 
 ## What it is
 
@@ -65,7 +65,11 @@ finished only once the champion before it has all six.
    `scripts/present_champion.mjs`).
 3. Dain's Emberfall (2026-12-14): its gesture (`Cast_R`) and its shapes built in Blender
    (`scripts/build_dain_effects.py`).
-4. Dain's Blazing Jab and Cinder Guard, then Ember Flurry: a gesture and a shape each.
+4. Dain's Blazing Jab (2026-12-15: `Cast_Q` and `scripts/build_dain_jab.py`), then
+   Cinder Guard and Ember Flurry: a gesture and a shape each. The presentation stage
+   now shows a champion alone for its standing and stride pictures, its face toward
+   the lens, with no team rings or numbers, and stands an ally by it for a spell that
+   needs one.
 5. Ysmer's four keys, the ultimate first.
 6. onward: Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera, Rhoka, each body as the credits
    allow, each followed by its gestures and spells before the next.

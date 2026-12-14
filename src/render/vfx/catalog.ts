@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { SfxName } from '../../game/sfx';
 import type { IWorld } from '../../world_api';
 import { resolveLook } from '../ability_vfx';
-import { buildEmberfallComet, emberfallEruption } from './dain_fx';
+import { blazingJab, buildEmberfallComet, emberfallEruption } from './dain_fx';
 import {
   buildAttackWisp,
   buildMistLance,
@@ -81,6 +81,13 @@ import {
   wickTrail,
 } from './ysmer_fx';
 
+// The caster's drawn body, for an effect that rides it (a dash): its holder
+// in the scene, and where the sim has the caster now (null once it is gone).
+export interface CasterBody {
+  holder: THREE.Object3D;
+  at(): { x: number; z: number } | null;
+}
+
 export interface SchoolColors {
   main: number;
   glow: number;
@@ -116,6 +123,7 @@ export interface SpellVisual {
     colors: SchoolColors,
     fromX?: number,
     fromZ?: number,
+    body?: CasterBody,
   ) => void;
   // Replace the default zone mesh; hostile tells the viewer's foes apart.
   zone?: (radius: number, colors: SchoolColors, hostile: boolean) => THREE.Object3D;
@@ -245,6 +253,14 @@ export function buildBulletMesh(color: number): THREE.Object3D {
 }
 
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
+  // Dain Q: Blazing Jab, built in Blender (dain_fx.ts). The fist catches fire
+  // as it is thrown, a ram of flame rides it down the dash, a bell of fire
+  // bursts where he stops, and the furrow it burnt glows on behind him.
+  dain_Q: {
+    castFx: (fx, x, z, dirX, dirZ, _colors, fromX, fromZ, body) =>
+      blazingJab(fx, x, z, dirX, dirZ, body, fromX, fromZ),
+  },
+
   // Dain R: a comet called down on a telegraphed zone. The rock falls in at
   // an angle for the whole fuse, then the impact layers flash, shockwaves,
   // shrapnel, a fire pillar, smoke, and a scorch that outlives the fight.

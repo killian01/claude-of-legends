@@ -22,6 +22,8 @@ but that file, this script:
   at which his feet then plant is measured for the manifest's `runSpeed`;
 - authors Emberfall's gesture (`Cast_R`) on the rig: the fists raised to
   the sky over the fuse, the right one driven down as the comet lands;
+- authors Blazing Jab's gesture (`Cast_Q`): the right fist cocked and thrown
+  straight out as the dash sets off, held at full reach until it arrives;
 - writes the GLB and a summary (`dain.export.json`, not committed) under
   art_src/dain/.
 """
@@ -90,6 +92,28 @@ SLAM = [
 CAST_R_KEYS = [(8, RAISED), (22, HIGHEST), (30, SLAM), (38, SLAM)]
 CAST_R_END = 48
 
+# Blazing Jab's gesture (Cast_Q). The dash sets off on the cast's own tick and
+# lasts at most 0.39 s (7 at 18 a second), so the right fist is cocked by
+# frame 2, thrown straight out by frame 5 (0.21 s), and held at full reach,
+# the body leaning into it, until the punch arrives (frame 10), then back to
+# the guard. The left fist stays up at the chin.
+COCKED = [
+    ('Spine02', (0.15, 0.2, 1)),
+    ('R_Upperarm', (-0.45, 0.7, -0.55)),
+    ('R_Forearm', (0.1, -0.35, 0.95)),
+    ('L_Upperarm', (0.45, -0.35, -0.8)),
+    ('L_Forearm', (-0.35, -0.6, 0.75)),
+]
+THROWN = [
+    ('Spine02', (-0.1, -0.8, 1)),
+    ('R_Upperarm', (-0.08, -1, 0.12)),
+    ('R_Forearm', (0.02, -1, 0.06)),
+    ('L_Upperarm', (0.4, -0.3, -0.85)),
+    ('L_Forearm', (-0.35, -0.45, 0.85)),
+]
+CAST_Q_KEYS = [(2, COCKED), (5, THROWN), (10, THROWN)]
+CAST_Q_END = 18
+
 
 def clips(rig):
     out = {}
@@ -120,8 +144,8 @@ def clips(rig):
             ob.start_over_idle(rig, action, idle_hip)
         ob.name_clip(rig, action, name)
         out[name] = {'frames': frames, 'seconds': round(frames / ob.FPS, 3)}
-    frames = ob.gesture(rig, 'Cast_R', 'Idle', CAST_R_KEYS, CAST_R_END)
-    out['Cast_R'] = frames
+    out['Cast_R'] = ob.gesture(rig, 'Cast_R', 'Idle', CAST_R_KEYS, CAST_R_END)
+    out['Cast_Q'] = ob.gesture(rig, 'Cast_Q', 'Idle', CAST_Q_KEYS, CAST_Q_END)
     ob.drop_actions_but(out)
     rig.animation_data.action = None
     return out

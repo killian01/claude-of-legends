@@ -35,6 +35,14 @@ const FOES: readonly [string, Vec2][] = [
   ['korrath', { x: 79, z: 72.5 }],
   ['vesk', { x: 77.5, z: 70.5 }],
 ];
+// An ally behind the champion's shoulder, off the picture's edge, for a spell
+// that needs one (a jump onto a friend).
+const ALLY_AT: Vec2 = { x: 72.5, z: 77 };
+// Where the others wait while the champion is shown alone: out of the frame.
+const AWAY: Vec2 = { x: 75, z: 50 };
+// Where the champion stands alone: on the pale stone past the dark dais, so
+// a dark costume reads against the floor.
+const STAND_AT: Vec2 = { x: 75, z: 83.5 };
 const STRIDE_FROM: Vec2 = { x: 69, z: 76.5 };
 const STRIDE_TO: Vec2 = { x: 83, z: 73.5 };
 
@@ -42,6 +50,7 @@ const { orchard, terrain } = await loadStarOrchardMatch(() => {});
 const sim = orchardSim(orchard, 7);
 const hero: Unit = sim.addChampion(0, { ...HOME }, championId);
 const foes = FOES.map(([id, at]) => sim.addChampion(1, { ...at }, id));
+const ally: Unit = sim.addChampion(0, { ...ALLY_AT }, championId === 'maera' ? 'sylra' : 'maera');
 
 function topUp(): void {
   for (const u of sim.units.values()) {
@@ -54,15 +63,19 @@ function topUp(): void {
   }
 }
 
-function place(): void {
+// alone: the others stand out of the frame (a body announced by itself).
+function place(alone = false): void {
   topUp();
+  ally.pos = alone ? { ...AWAY } : { ...ALLY_AT };
+  ally.path = [];
+  sim.orderStop(ally.id);
   hero.pos = { ...HOME };
   hero.path = [];
   sim.orderStop(hero.id);
   for (const [i, foe] of foes.entries()) {
     const at = FOES[i]?.[1];
     if (!at) continue;
-    foe.pos = { ...at };
+    foe.pos = alone ? { x: AWAY.x + 3 * (i + 1), z: AWAY.z } : { ...at };
     foe.path = [];
     sim.orderStop(foe.id);
   }
@@ -79,16 +92,42 @@ const cam = renderer as unknown as {
   zoom: number;
   freeCam: { y: number } | null;
   groundHeight(x: number, z: number): number;
-  tracked: Map<number, { overhead?: { visible: boolean } }>;
+  tracked: Map<
+    number,
+    {
+      overhead?: { visible: boolean };
+      yaw: number;
+      mesh: { getObjectByName(name: string): { visible: boolean } | undefined };
+    }
+  >;
 };
 // Nothing of the interface in the picture: the bars and name plates over
 // every head are hidden before each frame is drawn.
+// The team rings at the feet and the floating numbers go too.
 function hideOverheads(): void {
-  for (const t of cam.tracked.values()) if (t.overhead) t.overhead.visible = false;
+  for (const t of cam.tracked.values()) {
+    if (t.overhead) t.overhead.visible = false;
+    const ring = t.mesh.getObjectByName('teamRing');
+    if (ring) ring.visible = false;
+  }
 }
-const view = (params.get('view') ?? '0,5.5,8.5').split(',').map(Number);
-cam.cameraOffset.set(view[0] ?? 0, view[1] ?? 10, view[2] ?? 14);
+(renderer as unknown as { fct: { spawn(): void } }).fct.spawn = () => {};
+const view = (params.get('view') ?? '0,4.2,9').split(',').map(Number);
+// The portrait distance: the champion alone fills more than half the frame.
+const near = (params.get('near') ?? '0,2.4,6.4').split(',').map(Number);
+function lens(close: boolean): void {
+  const v = close ? near : view;
+  cam.cameraOffset.set(v[0] ?? 0, v[1] ?? 10, v[2] ?? 14);
+}
+lens(false);
 cam.zoom = 1;
+
+// The body turns only while it is drawn walking, and the stage draws once a
+// step: a body shown alone is set facing where it goes.
+function face(dx: number, dz: number): void {
+  const drawn = cam.tracked.get(hero.id);
+  if (drawn) drawn.yaw = Math.atan2(dx, dz);
+}
 
 function aimCamera(at: Vec2): void {
   renderer.lookAtPoint(at.x, at.z);
@@ -125,31 +164,50 @@ const present = {
   // Back home, still, for the standing picture, after a short step toward
   // the foes so the champion faces them, and the camera.
   stand(): boolean {
-    place();
-    hero.pos = { x: HOME.x - 0.6, z: HOME.z + 0.6 };
-    sim.orderMove(hero.id, HOME.x, HOME.z);
-    aimCamera(FOCUS);
+    place(true);
+    hero.pos = { x: STAND_AT.x - 0.6, z: STAND_AT.z + 0.6 };
+    sim.orderMove(hero.id, STAND_AT.x, STAND_AT.z);
+    lens(true);
+    aimCamera(STAND_AT);
+    // Three quarters toward the lens (the sim's -z is toward it).
+    face(1, -1.6);
     return true;
   },
   // Across the frame at the champion's plain speed.
   stride(): boolean {
-    place();
+    place(true);
     hero.pos = { ...STRIDE_FROM };
     sim.orderMove(hero.id, STRIDE_TO.x, STRIDE_TO.z);
-    aimCamera(FOCUS);
+    lens(true);
+    // Where the walk is after the driver's 36 ticks: about the middle.
+    const speed = hero.moveSpeed;
+    const len = Math.max(1e-6, Math.abs(STRIDE_TO.x - STRIDE_FROM.x));
+    const t = Math.min(1, (speed * 1.8) / len);
+    aimCamera({
+      x: STRIDE_FROM.x + (STRIDE_TO.x - STRIDE_FROM.x) * t,
+      z: STRIDE_FROM.z + (STRIDE_TO.z - STRIDE_FROM.z) * t,
+    });
+    face(STRIDE_TO.x - STRIDE_FROM.x, STRIDE_TO.z - STRIDE_FROM.z);
     return true;
   },
   attack(): boolean {
     place();
+    lens(false);
+    aimCamera(FOCUS);
     const target = foes[0];
     if (!target) return false;
     sim.orderAttack(hero.id, target.id);
+    face(target.pos.x - hero.pos.x, target.pos.z - hero.pos.z);
     return true;
   },
   cast(key: AbilityKey): boolean {
     place();
+    lens(false);
+    aimCamera(FOCUS);
     const target = foes[0];
     if (!target) return false;
+    // Turned toward what it strikes, as a match's renderer would turn it.
+    face(target.pos.x - hero.pos.x, target.pos.z - hero.pos.z);
     // A spell on the caster or an ally is refused at a foe: aimed at the
     // caster's own feet then.
     return (

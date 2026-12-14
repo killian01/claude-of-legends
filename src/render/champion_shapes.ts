@@ -103,6 +103,8 @@ export function buildChampionMesh(
   );
   ring.position.y = 0.12;
   ring.rotation.x = Math.PI / 2;
+  // Named so a picture of the champion alone can hide it (src/dev/present.ts).
+  ring.name = 'teamRing';
   holder.add(ring);
 
   switch (look.deco) {

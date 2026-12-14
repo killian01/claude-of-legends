@@ -41,6 +41,21 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-15',
+    title: "Dain's Blazing Jab is thrown in a fist of fire",
+    body: [
+      'Dain now cocks his right fist by his head and throws it straight out as he goes, ' +
+        'and the fist is wrapped in white-hot fire that streams back over his arm for the ' +
+        'whole dash.',
+      'Where he stops, a bell of flame bursts on along his line with a ring of heat at ' +
+        'its mouth, and the ground he crossed is left torn by a glowing crack that cools ' +
+        'over a couple of seconds. Blazing Jab hits exactly as before: only how it looks ' +
+        'has changed.',
+    ],
+    image: 'dain-blazing-jab.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
     day: '2026-12-14',
     title: 'Your first foe on the Wanderseed is marked',
     body: [
@@ -63,6 +78,7 @@ export const NEWS: readonly NewsEntry[] = [
         'wide. The spikes sink back within two seconds, so the fight is clear again. ' +
         'Emberfall hits exactly as before: only how it looks has changed.',
     ],
+    image: 'dain-emberfall.webp',
     link: { label: 'See the champions', to: 'champions' },
   },
   {
