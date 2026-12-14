@@ -43,3 +43,33 @@ export function redialDelay(s: RedialState, now: number): number | null {
   if (now + wait - s.lostAt > REDIAL_WITHIN_MS) return null;
   return wait;
 }
+
+// The little of a WebSocket the farewell uses: a test hands in a fake.
+export interface FarewellSocket {
+  send(data: string): void;
+  close(): void;
+  addEventListener(type: 'open' | 'error', listener: () => void): void;
+}
+
+// The page left (its pause menu, Back) while its link was down and dialing:
+// the server still holds the champion for this account, and the next Play
+// would hand that champion back, in the match just left. One more socket says
+// leave, away, alone (no hello, which would claim it) and closes, so the
+// hold is let go (server/royale_service.ts). Given up after
+// REDIAL_ANSWER_MS: a link still down holds it out its minute.
+export function sayLeave(
+  open: () => FarewellSocket,
+  later: (fn: () => void, ms: number) => void,
+): void {
+  let sock: FarewellSocket;
+  try {
+    sock = open();
+  } catch {
+    return;
+  }
+  sock.addEventListener('open', () => {
+    sock.send(JSON.stringify({ t: 'leave', away: true }));
+    sock.close();
+  });
+  later(() => sock.close(), REDIAL_ANSWER_MS);
+}

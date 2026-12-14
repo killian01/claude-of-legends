@@ -74,7 +74,7 @@ import {
   restorePolicies,
 } from './net/replay';
 import { isRoyaleResult, royaleKill, royaleNotes, startRoyale } from './net/royale_client';
-import { REDIAL_ANSWER_MS, REDIAL_DELAYS_MS, redialDelay } from './net/royale_redial';
+import { REDIAL_ANSWER_MS, REDIAL_DELAYS_MS, redialDelay, sayLeave } from './net/royale_redial';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from './net/royale_wire';
 import {
   installStats,
@@ -1691,6 +1691,8 @@ async function runRoyale(
     let lostAt: number | null = null;
     let dials = 0;
     let redialTimer: number | null = null;
+    // The dials gave up and said so: the hold runs out on its own.
+    let gaveUp = false;
     // What arrived before the presentation opened: the points, the result.
     let pendingPoints: Extract<ServerMsg, { t: 'points' }> | null = null;
     let pendingResult: RoyaleResult | null = null;
@@ -1727,7 +1729,16 @@ async function runRoyale(
       if (ws.readyState === ws.OPEN) {
         ws.send(JSON.stringify({ t: 'leave' }));
         ws.close();
-      } else if (ws.readyState === ws.CONNECTING) ws.close();
+      } else {
+        if (ws.readyState === ws.CONNECTING) ws.close();
+        // Left while dialing back: the held champion is let go on one more
+        // socket, so the next Play never lands in this match again.
+        if (lostAt !== null && !gaveUp)
+          sayLeave(
+            () => new WebSocket(url),
+            (fn, ms) => window.setTimeout(fn, ms),
+          );
+      }
       layer.closed();
       resolve(action);
     };
@@ -1912,6 +1923,7 @@ async function runRoyale(
         redialTimer = window.setTimeout(dial, wait);
         return;
       }
+      gaveUp = true;
       joining.remove();
       void showNotice(
         container,

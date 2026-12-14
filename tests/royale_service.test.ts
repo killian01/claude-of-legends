@@ -707,6 +707,62 @@ describe('leaving and coming back', () => {
     expect(sim.policies.has(self)).toBe(false);
   });
 
+  it('a Leave said on a new socket while the link was down holds the champion no longer', () => {
+    const logs: string[] = [];
+    const h = harness({ log: (l) => logs.push(l) });
+    const a = h.connect(1, 'alice');
+    h.enter(a);
+    const self = h.last(1, 'match_start')!.selfUnitId;
+    const sim = h.fake.sims[0]!;
+    h.service.disconnect(a);
+    // The page left from its pause menu while dialing: one socket says
+    // leave alone, with no hello first.
+    const bye = h.connect(3, 'alice');
+    (bye as { accountId: number }).accountId = 1;
+    // A plain leave from another tab (a 5v5 queue, a lobby) holds on.
+    const other = h.connect(5, 'alice');
+    (other as { accountId: number }).accountId = 1;
+    expect(h.say(other, { t: 'leave' })).toBe(false);
+    expect(logs.filter((l) => l.endsWith('left while away'))).toHaveLength(0);
+    // Not answered as the royale's own: the server's other queues hear it too.
+    expect(h.say(bye, { t: 'leave', away: true })).toBe(false);
+    expect(logs.filter((l) => l.endsWith('alice left while away'))).toHaveLength(1);
+    // The bot plays on, and the next Play enters afresh: no held champion to
+    // claim, so no reconnection.
+    expect(sim.policies.has(self)).toBe(true);
+    const next = h.connect(4, 'alice');
+    (next as { accountId: number }).accountId = 1;
+    expect(h.service.rejoin(next)).toBe(false);
+    h.enter(next);
+    expect(h.last(4, 'match_start')).toBeDefined();
+    expect(logs.filter((l) => l.includes('reconnected'))).toHaveLength(0);
+    // A second leave with nothing held logs nothing more.
+    h.say(bye, { t: 'leave', away: true });
+    expect(logs.filter((l) => l.endsWith('left while away'))).toHaveLength(1);
+  });
+
+  it('a Leave said away before the old socket is seen to close holds nothing at that close', () => {
+    const logs: string[] = [];
+    const h = harness({ log: (l) => logs.push(l) });
+    const a = h.connect(1, 'alice');
+    h.enter(a);
+    // The link went quiet: the server still thinks the old socket plays.
+    const bye = h.connect(3, 'alice');
+    (bye as { accountId: number }).accountId = 1;
+    expect(h.say(bye, { t: 'leave', away: true })).toBe(false);
+    h.service.disconnect(a);
+    expect(logs.filter((l) => l.endsWith('alice left while away'))).toHaveLength(1);
+    const next = h.connect(4, 'alice');
+    (next as { accountId: number }).accountId = 1;
+    expect(h.service.rejoin(next)).toBe(false);
+    // The mark is spent: a later drop in a new match is held as ever.
+    h.enter(next);
+    h.service.disconnect(next);
+    const back = h.connect(6, 'alice');
+    (back as { accountId: number }).accountId = 1;
+    expect(h.service.rejoin(back)).toBe(true);
+  });
+
   it('One life: a champion that fell while its person was away hands back its result on return', () => {
     const logs: string[] = [];
     const h = harness({ log: (l) => logs.push(l) });
