@@ -123,6 +123,7 @@ describe('the arrows', () => {
       'seedfall',
       'burr',
       'goal',
+      'foe',
       'rising',
       'wrath',
       'lodestar',
@@ -461,7 +462,7 @@ describe('the thumb buttons on a phone', () => {
     expect(picks).toContain('.hud-attack');
   });
 
-  it("keep the cache's arrow, which is tapped, off every spell, sigil and attack button", () => {
+  it("keep the cache's and the foe's arrows, which are tapped, off every spell, sigil and attack button", () => {
     const view: EdgeView = { width: 844, height: 390, top: 14, right: 26, bottom: 38, left: 26 };
     const ring = compactRing(view);
     const c = thumbCluster();
@@ -472,23 +473,23 @@ describe('the thumb buttons on a phone', () => {
       bottom: view.height - k.bottom + k.r + 4,
     });
     const buttons = [c.attack, ...c.slots, ...c.sigils].map(box);
-    // A cache off the screen at every heading round the champion.
-    for (let deg = 0; deg < 360; deg += 15) {
-      const a = (deg * Math.PI) / 180;
-      const far = { x: 422 + 3000 * Math.cos(a), y: 195 + 3000 * Math.sin(a) };
-      const arrows = edgeArrows(
-        [target({ key: 'cache', kind: 'cache', ...far, distance: 40 })],
-        view,
-        ring,
-      );
-      const [at] = layoutArrows(arrows, [50], buttons, view, ring);
-      const dial = arrowRect(at!, arrowBox(0));
-      for (const b of buttons) {
-        const hit =
-          dial.left < b.right && dial.right > b.left && dial.top < b.bottom && dial.bottom > b.top;
-        expect(hit).toBe(false);
+    // A cache or a foe off the screen at every heading round the champion.
+    for (const kind of ['cache', 'foe'] as const)
+      for (let deg = 0; deg < 360; deg += 15) {
+        const a = (deg * Math.PI) / 180;
+        const far = { x: 422 + 3000 * Math.cos(a), y: 195 + 3000 * Math.sin(a) };
+        const arrows = edgeArrows([target({ key: kind, kind, ...far, distance: 40 })], view, ring);
+        const [at] = layoutArrows(arrows, [50], buttons, view, ring);
+        const dial = arrowRect(at!, arrowBox(0));
+        for (const b of buttons) {
+          const hit =
+            dial.left < b.right &&
+            dial.right > b.left &&
+            dial.top < b.bottom &&
+            dial.bottom > b.top;
+          expect(hit).toBe(false);
+        }
       }
-    }
   });
 });
 
