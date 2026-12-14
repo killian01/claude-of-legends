@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type { SfxName } from '../../game/sfx';
 import type { IWorld } from '../../world_api';
 import { resolveLook } from '../ability_vfx';
+import { buildEmberfallComet, emberfallEruption } from './dain_fx';
 import {
   buildAttackWisp,
   buildMistLance,
@@ -67,6 +68,7 @@ import {
   verdantShellCast,
 } from './sylra_fx';
 import type { VfxSystem } from './system';
+import { disposeEffect } from './timed';
 import {
   buildHungLantern,
   buildSpark,
@@ -263,6 +265,16 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       rock.position.y = 40;
       holder.add(rock);
       holder.userData.rock = rock;
+      // The authored comet (dain_fx.ts) takes the plain rock's place once
+      // its file is in; the rock stays as the fallback.
+      const comet = buildEmberfallComet();
+      if (comet) {
+        rock.remove(core);
+        core.geometry.dispose();
+        (core.material as THREE.Material).dispose();
+        rock.add(comet);
+        rock.userData.spin = comet.userData.spin;
+      }
       return holder;
     },
     zoneTick: (fx, holder, x, z, _radius, ageMs, _colors, _dtMs) => {
@@ -273,10 +285,27 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       growSweep(holder, p);
       const rock = holder.userData.rock as THREE.Group | undefined;
       if (!rock) return;
+      // A zone built before the comet's file came in takes it up now.
+      if (!rock.userData.spin) {
+        const comet = buildEmberfallComet();
+        if (comet) {
+          for (const child of rock.children) disposeEffect(child);
+          rock.clear();
+          rock.rotation.set(0, 0, 0);
+          rock.add(comet);
+          rock.userData.spin = comet.userData.spin;
+        }
+      }
       const fall = 1 - (1 - p) ** 2;
       rock.position.set(9 * (1 - fall), 0.7 + 42 * (1 - fall), 0);
-      rock.rotation.x += 0.11;
-      rock.rotation.y += 0.07;
+      const spin = rock.userData.spin as THREE.Object3D | undefined;
+      if (spin) {
+        // The authored comet turns about its own tail, which keeps its lean.
+        spin.rotation.y += 0.09;
+      } else {
+        rock.rotation.x += 0.11;
+        rock.rotation.y += 0.07;
+      }
       // Ember wake behind the falling rock.
       for (let i = 0; i < 2; i++) {
         fx.particles.spawn({
@@ -307,6 +336,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       fx.smokePuffs(x, z, 0x8a6a52, 8, radius * 0.7);
       fx.lightPulse(x, z, 0xff8a3a, 40, 600);
       fx.onShake(0.55);
+      emberfallEruption(fx, x, z, radius);
     },
   },
 

@@ -18,6 +18,7 @@ export const EFFECT_FILES: readonly string[] = [
   'elowen_step.glb',
   'elowen_veil.glb',
   'elowen_whiteout.glb',
+  'dain_emberfall.glb',
 ];
 
 export function championWarmFiles(): string[] {

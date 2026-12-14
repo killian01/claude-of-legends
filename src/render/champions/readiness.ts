@@ -7,6 +7,7 @@
 // the match plays), so this resolves on every answer, loaded or not: it
 // only ever waits, never blocks.
 
+import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
 import { preloadChampionAssets, whenChampionTemplateReady } from './assets';
@@ -48,5 +49,6 @@ export async function whenChampionModelsReady(
     ...ids.map(one),
     preloadSylraEffects().catch(() => undefined),
     preloadElowenEffects().catch(() => undefined),
+    preloadDainEffects().catch(() => undefined),
   ]);
 }
