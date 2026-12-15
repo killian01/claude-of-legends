@@ -395,6 +395,24 @@ is seen like any zone. People and bots see it by the one rule. It works on the p
 code, the primitive is a trap (src/sim/traps.ts).
 _Avoid_: mine, ward, trap in game text
 
+**Sabran**:
+A champion in design (docs/design/sabran.md), not yet built: the Graveknock, a sexton who strikes
+the ground with its staff and raises the drowned dead of its village to fight for it. Every
+Siltwight rises from ground its staff struck.
+_Avoid_: necromancer, summoner (as its title), lich
+
+**Siltwight**:
+One of Sabran's risen dead: a small, frail unit that climbs out of the ground Sabran's staff
+struck, walks ahead of Sabran at whatever it fights, and lasts until it is killed or Sabran falls
+or recalls. Sabran keeps at most sixteen; a rise past that fuses into a Mourner.
+_Avoid_: skeleton, minion (the lanes' own units), pet, summon in game text
+
+**Mourner**:
+Two Siltwights grown into one: half again as tall, twice the health and twice the strike, made
+when a rise finds Sabran's sixteen already standing. Every Siltwight is one for the length of
+Sabran's ultimate.
+_Avoid_: elite, champion (a person's or a bot's own), giant
+
 **Lurk**:
 Hiding by stillness: a champion whose passive lurks is hidden from its enemies once it has
 kept still, or kept to one brush, for a beat, until it acts, moves in the open or leaves the
@@ -1500,3 +1518,16 @@ it is on a tie, and is worn by nobody while its wearer is down. Taking its weare
 three takedowns. Every champion sees who wears it, and a gold arrow at the screen's edge points
 to its wearer while they are off the screen.
 _Avoid_: the crown, the bounty, a bot mark, the Burr
+
+**Sapchase**:
+The Thornfray bout where a fall costs five seconds and the most Sapwells drunk when its clock runs
+out wins. One Sapwell stands at a time; the moment it is drunk the next wells up somewhere else in
+the Thornyard, so the bout is a run of races, each ending in a fight over who stands in it alone.
+_Avoid_: capture the flag, race, checkpoints, the Glow (Emberstray's), a Cairn (Cairnhold's)
+
+**Sapwell**:
+Sapchase's goal: a pool of bright sap eight meters across welling up out of the ground inside the
+Thornyard, one at a time. A champion standing in it alone for a second and a half drinks it and
+counts one; a second champion in it stops the drink, and a champion still untargetable from its
+return cannot drink. Once drunk it runs dry, and the next wells up sixteen to thirty meters away.
+_Avoid_: a cache (what a champion opens for gold), a Seedfall, a potion, a fountain

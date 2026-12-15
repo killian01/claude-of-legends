@@ -76,6 +76,7 @@ descriptions rather than names.
 - **Lull**: the breath between two bouts.
 - **Lastwick**: the last wick still burning as the Dusk snuffs the others.
 - **Starglean**: gleaning what falls from the Star Orchard.
+- **Sapchase**: chasing the sap the Wanderseed wells up; a **Sapwell** is where it wells.
 
 ## The match
 
@@ -421,6 +422,14 @@ by everyone, and taking its wearer down counts three. Respawn's death. Its desig
 measure are `docs/design/wreathfall.md`; its data `src/sim/content/bouts/wreathfall.ts`, its goal
 `src/sim/royale/bouts/goal_wreathfall.ts`, its count `src/sim/royale/bouts/score_wreathfall.ts`, its
 bots' errand `crownCall`.
+
+## Sapchase
+
+The most Sapwells drunk, in the Ruins or the Cliffs. One Sapwell stands at a time: stand alone in
+it 1.5 s to drink it, and the next wells up at once 16 to 30 m away. Respawn's death. Its design,
+numbers and measure are `docs/design/sapchase.md`; its data `src/sim/content/bouts/sapchase.ts`, its
+goal `src/sim/royale/bouts/goal_sapchase.ts`, its count `src/sim/royale/bouts/score_sapchase.ts`, its
+bots' errand Cairnhold's `claimCall`.
 
 ## How a person plays a bout
 
