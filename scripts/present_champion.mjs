@@ -5,6 +5,7 @@
 //
 //   node scripts/present_champion.mjs <championId> <outDir> [--size 1600x1000] [--keep]
 //     [--keys Q,R] (only those beats, `none` for the standing and the stride alone)
+//     [--near x,y,z] (the close camera's offset, for a taller frame)
 //
 // Needs the Vite client running (the dev-server skill; CLIENT_PORT, default
 // 5173). Drives present.html (src/dev/present.ts) on a clock of its own, so a
@@ -41,6 +42,10 @@ const ALL_BEATS = [
 
 const keysArg = process.argv.indexOf('--keys');
 const only = keysArg > 0 ? process.argv[keysArg + 1].split(',') : null;
+// The close camera's offset from the subject (x,y,z), for a body whose held
+// thing stands over its head: `--near 0,2.6,8` steps the lens back.
+const nearArg = process.argv.indexOf('--near');
+const nearQuery = nearArg > 0 ? `&near=${process.argv[nearArg + 1]}` : '';
 const BEATS = only ? ALL_BEATS.filter((b) => only.includes(b.name)) : ALL_BEATS;
 
 mkdirSync(outDir, { recursive: true });
@@ -57,9 +62,12 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width, height });
   page.on('pageerror', (e) => console.error('page error:', e.message));
-  await page.goto(`http://localhost:${port}/present.html?champion=${championId}&quality=full`, {
-    waitUntil: 'load',
-  });
+  await page.goto(
+    `http://localhost:${port}/present.html?champion=${championId}&quality=full${nearQuery}`,
+    {
+      waitUntil: 'load',
+    },
+  );
   await page.waitForFunction('window.__presentReady === true', { timeout: 120_000 });
   // Models and pictures arrive over real time: draw slowly until they have.
   for (let i = 0; i < 12; i++) {
