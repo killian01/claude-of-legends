@@ -333,7 +333,7 @@ export function wrestCall(sense: Sense, bots: BoutBots): BoutErrand | null {
   return { why: 'wrest-chase', action: moveTo(sense, at) };
 }
 
-// Cairnhold's errand, the claim: from the kind's health floor, to the
+// Cairnhold's errand, the claim (Sapchase's too, on its one Sapwell): from the kind's health floor, to the
 // nearest cairn (its 'circle' goals, goal_cairnhold.ts) within the kind's
 // reach that is not the bot's own, to its heart until the bot stands within
 // CLAIM_SETTLE_SHARE of its radius from it, and held there until it is

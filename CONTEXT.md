@@ -1518,3 +1518,16 @@ it is on a tie, and is worn by nobody while its wearer is down. Taking its weare
 three takedowns. Every champion sees who wears it, and a gold arrow at the screen's edge points
 to its wearer while they are off the screen.
 _Avoid_: the crown, the bounty, a bot mark, the Burr
+
+**Sapchase**:
+The Thornfray bout where a fall costs five seconds and the most Sapwells drunk when its clock runs
+out wins. One Sapwell stands at a time; the moment it is drunk the next wells up somewhere else in
+the Thornyard, so the bout is a run of races, each ending in a fight over who stands in it alone.
+_Avoid_: capture the flag, race, checkpoints, the Glow (Emberstray's), a Cairn (Cairnhold's)
+
+**Sapwell**:
+Sapchase's goal: a pool of bright sap eight meters across welling up out of the ground inside the
+Thornyard, one at a time. A champion standing in it alone for a second and a half drinks it and
+counts one; a second champion in it stops the drink, and a champion still untargetable from its
+return cannot drink. Once drunk it runs dry, and the next wells up sixteen to thirty meters away.
+_Avoid_: a cache (what a champion opens for gold), a Seedfall, a potion, a fountain

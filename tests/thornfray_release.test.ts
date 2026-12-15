@@ -36,7 +36,8 @@ describe('the release', () => {
       'cairnhold',
       'wreathfall',
     ]);
-    expect(BOUT_KINDS.every((k) => k.released)).toBe(true);
+    // Sapchase is registered and waits for its release with its News.
+    expect(BOUT_KINDS.filter((k) => !k.released).map((k) => k.id)).toEqual(['sapchase']);
   });
 
   it('offers it on the home, beside the battle royale', () => {

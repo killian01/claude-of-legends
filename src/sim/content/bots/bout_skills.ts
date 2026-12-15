@@ -179,3 +179,18 @@ export const GLEAN_STEP_IN_M = 6;
 export const HUNT_CACHE_M = 12;
 export const HUNT_STALE_S = 20;
 export const HUNT_LIT_MARGIN_S = 4;
+
+// Sapchase: the claim errand (bout_calls.ts claimCall) from 30 percent
+// health, to the one Sapwell anywhere in the Thornyard (80 m, its width),
+// stood in until it is drunk; the next is walked to at once. The rest as
+// every Respawn bout: half the Dusk margin, cornered under 8 m, no calm and
+// no pace.
+export const SAPCHASE_BOTS: BoutBots = {
+  errand: 'claim',
+  floor: 0.3,
+  reach: 80,
+  duskMargin: 0.5,
+  cornered: 8,
+  calm: 0,
+  pace: null,
+};
