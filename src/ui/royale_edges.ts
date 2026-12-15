@@ -41,6 +41,17 @@ export const EDGE_PRIORITY: readonly EdgeKind[] = [
 // At most this many arrows at once: more is a frame of noise.
 export const MAX_ARROWS = 3;
 
+// The loud moments: what the whole Wanderseed is called to.
+const LOUD: ReadonlySet<EdgeKind> = new Set(['seedfall', 'rising', 'wrath', 'lodestar', 'ablaze']);
+
+// Until the own champion first fights (ui/royale_steps.ts foughtBetween),
+// a loud moment farther than this along the ground is one of the far
+// ones, and at most one of them is pointed at: in the first minute the
+// Seedfalls, the Risings and the Lodestar a long walk away took every
+// place, and the foe a few steps off and the first cache went unpointed.
+export const QUIET_NEAR_M = 60;
+export const QUIET_FAR_ARROWS = 1;
+
 // A target as the renderer projected it: its screen point in the stage's
 // pixels (off the screen when it is), whether it stands behind the camera
 // (the point is then mirrored through the screen's middle, as a
@@ -206,18 +217,28 @@ function ringAt(angle: number, v: EdgeView, ring: EdgeRing): { x: number; y: num
 
 // The arrows this frame: the targets off the screen, by priority then
 // nearest, at most MAX_ARROWS; on the safe area's border, or on the ring
-// when one is given.
+// when one is given. `quiet` before the first fight: one far loud moment
+// at most (QUIET_NEAR_M).
 export function edgeArrows(
   targets: readonly EdgeTarget[],
   v: EdgeView,
   ring?: EdgeRing,
+  quiet = false,
 ): EdgeArrow[] {
-  const off = targets.filter((t) => !onScreen(t, v));
+  let off = targets.filter((t) => !onScreen(t, v));
   off.sort((a, b) => {
     const pa = EDGE_PRIORITY.indexOf(a.kind);
     const pb = EDGE_PRIORITY.indexOf(b.kind);
     return pa !== pb ? pa - pb : a.distance - b.distance;
   });
+  if (quiet) {
+    let far = 0;
+    off = off.filter((t) => {
+      if (!LOUD.has(t.kind) || t.distance <= QUIET_NEAR_M) return true;
+      far += 1;
+      return far <= QUIET_FAR_ARROWS;
+    });
+  }
   return off.slice(0, MAX_ARROWS).map((t) => {
     let at: { x: number; y: number; angle: number };
     if (ring) {
