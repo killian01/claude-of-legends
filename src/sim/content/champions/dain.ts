@@ -54,6 +54,7 @@ export const DAIN: ChampionDef = {
   abilities: {
     Q: {
       name: 'Blazing Jab',
+      sound: 'firefist',
       manaCost: 30,
       cooldown: 4,
       castRange: 7,

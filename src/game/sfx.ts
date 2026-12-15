@@ -46,6 +46,9 @@ export type SfxName =
   // Respawn's Last light beginning (takedowns count double): a horn-like
   // call rising a fifth over a low drum.
   | 'lastlight'
+  // A made spell's hit, played by its effect file on its beat
+  // (render/vfx): Blazing Jab's fist bursting where Dain stops.
+  | 'firefist_hit'
   // The basic-attack palette a forged creator picks from
   // (src/sim/content/sounds.ts): swing and gunshot the roster's own, the
   // rest recordings in the bank, synthesized through their family.
@@ -255,6 +258,7 @@ const MIN_INTERVAL_MS: Partial<Record<SfxName, number>> = {
   whoosh: 300,
   gong: 400,
   boom: 300,
+  firefist_hit: 120,
 };
 const MIN_ATTACK_INTERVAL_MS = 90;
 
@@ -460,6 +464,12 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       // The crack of YOUR damage landing on someone else.
       noise(b, { dur: 0.06, freq: 2200 * j, slideTo: 600, q: 1.4, vol: 0.5 });
       tone(b, { freq: 220 * j, slideTo: 110, dur: 0.07, type: 'sine', vol: 0.4 });
+      break;
+    case 'firefist_hit':
+      // A knuckle crack, a low thump under it, and fire roaring off.
+      noise(b, { dur: 0.05, freq: 2400 * j, slideTo: 700, q: 1.2, vol: 0.5 });
+      tone(b, { freq: 150 * j, slideTo: 55, dur: 0.22, type: 'sine', vol: 0.7 });
+      noise(b, { dur: 0.5, freq: 1600 * j, slideTo: 250, type: 'lowpass', vol: 0.45, verb: 0.3 });
       break;
     case 'towershot':
       // A heavy arcane bolt: unmistakably a tower.

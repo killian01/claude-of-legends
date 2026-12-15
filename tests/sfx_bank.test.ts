@@ -5,10 +5,11 @@
 // here, along with the palette coverage (every cast and attack sound a
 // forged creator can pick has a recording) and the size budget.
 
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SFX_BANK } from '../src/game/sfx_bank';
+import { CHAMPION_LIST } from '../src/sim/content/champions';
 import { ATTACK_SOUNDS, CAST_SOUNDS } from '../src/sim/content/sounds';
 
 const DIR = join(process.cwd(), 'public', 'sfx');
@@ -43,5 +44,29 @@ describe('the recorded sound bank', () => {
     }
     expect(total).toBeLessThan(BANK_MAX_KB * 1024);
     expect(existsSync(join(DIR, 'CREDITS.md'))).toBe(true);
+  });
+
+  it('has a recording for every sound an effect plays on its beat', () => {
+    const dir = join(process.cwd(), 'src', 'render', 'vfx');
+    const played = new Map<string, string>();
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.ts'))) {
+      const text = readFileSync(join(dir, f), 'utf8');
+      for (const m of text.matchAll(/onSound\(\s*'([a-z_]+)'/g)) played.set(m[1]!, f);
+    }
+    // Blazing Jab's burst where Dain stops.
+    expect(played.get('firefist_hit')).toBe('dain_fx.ts');
+    for (const [id, file] of played)
+      expect(SFX_BANK[id]?.length ?? 0, `${id} in ${file}`).toBeGreaterThan(1);
+  });
+
+  it("gives a made spell's own sound to no other roster spell", () => {
+    const owners = (id: string) =>
+      CHAMPION_LIST.flatMap((c) =>
+        Object.entries(c.abilities)
+          .filter(([, a]) => a.sound === id)
+          .map(([key]) => `${c.id}_${key}`),
+      );
+    expect(owners('firefist')).toEqual(['dain_Q']);
+    expect(SFX_BANK.cast_firefist?.length ?? 0).toBeGreaterThan(1);
   });
 });

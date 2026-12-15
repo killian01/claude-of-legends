@@ -684,6 +684,8 @@ export class Renderer {
       (root) => this.holdShaders(root),
     );
     this.vfx.onShake = (k) => this.addShake(k);
+    // A spell's hit sits with the casts (0.7), above a remote body hit.
+    this.vfx.onSound = (name, x, z) => playSfx(name, 0.8 * this.sfxGain(x, z));
     if (this.planet) {
       const projector = this.royaleProjector(this.planet);
       setRoyaleProjector(projector);

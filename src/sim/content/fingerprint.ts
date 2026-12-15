@@ -63,14 +63,21 @@ function canonical(value: unknown): string {
 }
 
 // The champion as the sim reads it: its body, its growth and its four
-// spells plus the passive. Its name, title and art are not in it.
-function championShape(c: (typeof CHAMPION_LIST)[number]): unknown {
+// spells plus the passive. Its name, title and art are not in it, and
+// neither is the sound a spell plays (`sound`), which the sim never reads.
+export function championShape(c: (typeof CHAMPION_LIST)[number]): unknown {
+  const abilities = Object.fromEntries(
+    Object.entries(c.abilities).map(([key, a]) => {
+      const { sound: _sound, ...rest } = a as { sound?: unknown };
+      return [key, rest];
+    }),
+  );
   return {
     id: c.id,
     role: c.role,
     base: c.base,
     growth: c.growth,
-    abilities: c.abilities,
+    abilities,
     passive: (c as { passive?: unknown }).passive ?? null,
   };
 }

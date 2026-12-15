@@ -53,7 +53,15 @@ const RX = 'randomsfx/SFX';
 //   delay    ms before it starts in the mix
 //   hp, lp   highpass / lowpass cutoffs in Hz
 //   reverse  play backwards
+//   fade     seconds of fade-out at the end of the kept part (needs dur)
 const L = (file, o = {}) => ({ file, ...o });
+// A layer read from the bank itself (public/sfx/), for the sounds built
+// from what the bank already holds: they render without SFX_SRC, after
+// their sources, so a full rebuild keeps them last.
+const BANK = 'bank:';
+const B = (file, o = {}) => L(`${BANK}${file}`, o);
+const sourceOf = (file) =>
+  file.startsWith(BANK) ? path.join(OUT, file.slice(BANK.length)) : path.join(SRC ?? '', file);
 
 // A recipe: id (the bank key), the mix length cap in seconds, the reverb
 // send (0 = dry), a dB trim after normalization, and the variants, each
@@ -1613,6 +1621,60 @@ const RECIPES = [
       ],
     ],
   },
+  // ---- the made champions' own spells, from the bank (docs/design/sound.md)
+  // Dain's Blazing Jab (Q), on the beats of src/render/vfx/dain_fx.ts. The
+  // cast is the gather and the release: the fist catching (a short bright
+  // flare), the flame flung with the lunge under it (a low body thump), a
+  // crackling sheath riding the dash, which runs its 7 m in under 0.4 s.
+  {
+    id: 'cast_firefist',
+    len: 0.8,
+    reverb: 0.1,
+    trim: -1,
+    variants: [
+      [
+        B('cast_ember_1.ogg', { start: 0.1, dur: 0.2, pitch: 1.6, gain: -4 }),
+        B('cast_fireball_2.ogg', { pitch: 0.92, delay: 20 }),
+        B('cast_dash_2.ogg', { gain: -3, delay: 20 }),
+        B('cast_fire_2.ogg', { start: 0.2, dur: 0.55, hp: 1500, gain: -7, delay: 40, fade: 0.3 }),
+      ],
+      [
+        B('cast_ember_2.ogg', { start: 0.2, dur: 0.2, pitch: 1.5, gain: -4 }),
+        B('cast_fireball_1.ogg', { dur: 0.4, pitch: 0.95, delay: 20, fade: 0.2 }),
+        B('cast_dash_1.ogg', { gain: -3, delay: 20 }),
+        B('cast_fire_1.ogg', { start: 0.1, dur: 0.5, hp: 1200, gain: -6, delay: 40, fade: 0.3 }),
+      ],
+      [
+        B('cast_ember_1.ogg', { start: 0.15, dur: 0.2, pitch: 1.4, gain: -4 }),
+        B('cast_fireball_2.ogg', { pitch: 1.05, delay: 20 }),
+        B('cast_dash_2.ogg', { pitch: 0.9, gain: -3, delay: 20 }),
+        B('cast_fire_3.ogg', { start: 0.15, dur: 0.5, hp: 1500, gain: -7, delay: 40, fade: 0.3 }),
+      ],
+    ],
+  },
+  // Where he stops (the hit and what stays behind): a knuckle crack on the
+  // beat, the bell of fire bursting off it, a low thump in the ground, and
+  // the furrow's crackle dying away behind.
+  {
+    id: 'firefist_hit',
+    len: 1.3,
+    reverb: 0.18,
+    trim: 0,
+    variants: [
+      [
+        B('punch_2.ogg', { start: 0.06 }),
+        B('cast_explosion_1.ogg', { dur: 0.5, pitch: 1.15, gain: -3, fade: 0.25 }),
+        B('cast_crush_2.ogg', { start: 0.05, dur: 0.35, lp: 300, gain: -2, fade: 0.15 }),
+        B('cast_fire_2.ogg', { start: 0.3, dur: 1.05, hp: 900, gain: -6, delay: 100, fade: 0.7 }),
+      ],
+      [
+        B('punch_3.ogg', { start: 0.06 }),
+        B('cast_explosion_1.ogg', { start: 0.02, dur: 0.45, pitch: 1.25, gain: -4, fade: 0.2 }),
+        B('cast_crush_1.ogg', { start: 0.08, dur: 0.4, lp: 300, gain: -3, fade: 0.15 }),
+        B('cast_fire_3.ogg', { start: 0.35, dur: 1.0, hp: 900, gain: -6, delay: 100, fade: 0.65 }),
+      ],
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------- ffmpeg
@@ -1666,6 +1728,11 @@ function layerChain(layer, index) {
   if (layer.hp !== undefined) parts.push(`highpass=f=${layer.hp}`);
   if (layer.lp !== undefined) parts.push(`lowpass=f=${layer.lp}`);
   parts.push('afade=t=in:st=0:d=0.004');
+  if (layer.fade !== undefined && layer.dur !== undefined) {
+    const kept = layer.dur / (layer.pitch ?? 1);
+    const st = Math.max(0, kept - layer.fade).toFixed(3);
+    parts.push(`afade=t=out:st=${st}:d=${layer.fade}`);
+  }
   if (layer.gain) parts.push(`volume=${layer.gain}dB`);
   if (layer.delay) parts.push(`adelay=delays=${layer.delay}:all=1`);
   return `[${index}:a]${parts.join(',')}[l${index}]`;
@@ -1674,7 +1741,7 @@ function layerChain(layer, index) {
 // Mixes one variant to a wav, unnormalized.
 function renderMix(recipe, layers, irFile, outWav) {
   const inputs = [];
-  for (const l of layers) inputs.push('-i', path.join(SRC, l.file));
+  for (const l of layers) inputs.push('-i', sourceOf(l.file));
   const irIndex = layers.length;
   inputs.push('-i', irFile);
   const chains = layers.map((l, i) => layerChain(l, i));
@@ -1775,19 +1842,28 @@ function main() {
     for (const r of RECIPES) console.log(`  ${r.id}: files('${r.id}', ${r.variants.length}),`);
     return;
   }
-  if (!SRC) throw new Error('SFX_SRC must point at the directory holding the source packs');
   const onlyAt = args.indexOf('--only');
   const only = onlyAt >= 0 ? args[onlyAt + 1] : null;
   const recipes = only ? RECIPES.filter((r) => r.id === only) : RECIPES;
   if (recipes.length === 0) throw new Error(`no recipe named ${only}`);
+  const packs = recipes.some((r) =>
+    r.variants.some((v) => v.some((l) => !l.file.startsWith(BANK))),
+  );
+  if (packs && !SRC)
+    throw new Error('SFX_SRC must point at the directory holding the source packs');
   // Every source must be there before anything renders.
+  // A bank layer may come from a recipe rendered earlier in this run,
+  // never a later one (an empty public/sfx/ rebuilds whole).
   const missing = [];
+  const rendered = new Set();
   for (const r of recipes) {
     for (const v of r.variants) {
       for (const l of v) {
-        if (!existsSync(path.join(SRC, l.file))) missing.push(l.file);
+        const earlier = l.file.startsWith(BANK) && rendered.has(l.file.slice(BANK.length));
+        if (!earlier && !existsSync(sourceOf(l.file))) missing.push(l.file);
       }
     }
+    for (let i = 1; i <= r.variants.length; i += 1) rendered.add(`${r.id}_${i}.ogg`);
   }
   if (missing.length > 0) throw new Error(`missing sources:\n${missing.join('\n')}`);
   mkdirSync(OUT, { recursive: true });
