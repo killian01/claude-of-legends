@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../src/sim/content/items';
-import { closesAfterBuy, OPENING_SHOP_LINE, openingShop } from '../src/ui/opening_shop';
+import {
+  closesAfterBuy,
+  OPENING_SHOP_LINE,
+  openingShop,
+  openingShopLine,
+} from '../src/ui/opening_shop';
 
 describe('openingShop', () => {
   const top = { time: 0, finished: false, guide: 'play' as const, range: false };
@@ -57,5 +62,16 @@ describe('closesAfterBuy', () => {
 
   it('tells the opening shop that the buy is the way in', () => {
     expect(OPENING_SHOP_LINE).toMatch(/closes/);
+  });
+
+  it('names the + while no spell is learned, in the words of the hands', () => {
+    expect(openingShopLine(true, false)).toBe(OPENING_SHOP_LINE);
+    expect(openingShopLine(true, true)).toBe(OPENING_SHOP_LINE);
+    const mouse = openingShopLine(false, false);
+    expect(mouse.startsWith(OPENING_SHOP_LINE)).toBe(true);
+    expect(mouse).toMatch(/click the \+ on Q, W or E/);
+    const touch = openingShopLine(false, true);
+    expect(touch).toMatch(/tap the \+/);
+    expect(touch).not.toMatch(/click|Q, W/);
   });
 });
