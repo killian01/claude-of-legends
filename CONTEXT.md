@@ -395,6 +395,24 @@ is seen like any zone. People and bots see it by the one rule. It works on the p
 code, the primitive is a trap (src/sim/traps.ts).
 _Avoid_: mine, ward, trap in game text
 
+**Sabran**:
+A champion in design (docs/design/sabran.md), not yet built: the Graveknock, a sexton who strikes
+the ground with its staff and raises the drowned dead of its village to fight for it. Every
+Siltwight rises from ground its staff struck.
+_Avoid_: necromancer, summoner (as its title), lich
+
+**Siltwight**:
+One of Sabran's risen dead: a small, frail unit that climbs out of the ground Sabran's staff
+struck, walks ahead of Sabran at whatever it fights, and lasts until it is killed or Sabran falls
+or recalls. Sabran keeps at most sixteen; a rise past that fuses into a Mourner.
+_Avoid_: skeleton, minion (the lanes' own units), pet, summon in game text
+
+**Mourner**:
+Two Siltwights grown into one: half again as tall, twice the health and twice the strike, made
+when a rise finds Sabran's sixteen already standing. Every Siltwight is one for the length of
+Sabran's ultimate.
+_Avoid_: elite, champion (a person's or a bot's own), giant
+
 **Lurk**:
 Hiding by stillness: a champion whose passive lurks is hidden from its enemies once it has
 kept still, or kept to one brush, for a beat, until it acts, moves in the open or leaves the
