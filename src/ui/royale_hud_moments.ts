@@ -828,7 +828,9 @@ export class RoyaleHudMoments {
       const news = targets.filter((t) => t.kind === 'seedfall' || t.kind === 'rising');
       for (const c of this.chimes.step(news, view)) playSfx('chime', 0.85, { pan: c.pan });
       const ring = this.host.root.classList.contains('compact') ? compactRing(view) : undefined;
-      const arrows = edgeArrows(targets, view, ring);
+      // Before the first fight, one far loud moment at most: the foe and
+      // the first cache keep their places (ui/royale_edges.ts).
+      const arrows = edgeArrows(targets, view, ring, !this.host.fought());
       // Each line's words first: its width is part of the arrow's room.
       const relabeled: HTMLElement[] = [];
       const nodes = arrows.map((a) => {

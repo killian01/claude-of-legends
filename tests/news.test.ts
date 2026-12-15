@@ -41,6 +41,13 @@ describe('the table', () => {
     }
   });
 
+  // An entry carries the day it ships: one written ahead of its day stood
+  // first in the News with a date still to come.
+  it('dates no entry after today, UTC', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const e of NEWS) expect(e.day <= today, `${e.title} is dated ${e.day}`).toBe(true);
+  });
+
   it('names every entry once, with something to read', () => {
     const titles = new Set<string>();
     for (const e of NEWS) {

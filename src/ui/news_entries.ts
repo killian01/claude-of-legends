@@ -55,7 +55,7 @@ export const NEWS: readonly NewsEntry[] = [
     link: { label: 'See the champions', to: 'champions' },
   },
   {
-    day: '2026-12-15',
+    day: '2026-12-14',
     title: "Dain's Blazing Jab is thrown in a fist of fire",
     body: [
       'Dain now cocks his right fist by his head and throws it straight out as he goes, ' +

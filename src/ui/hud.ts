@@ -116,7 +116,7 @@ import {
   stepGuide,
   stepLaneCard,
 } from './lane_guide';
-import { closesAfterBuy, OPENING_SHOP_LINE, openingShop } from './opening_shop';
+import { closesAfterBuy, openingShop, openingShopLine } from './opening_shop';
 import { HIDE_ARM_S, type HideArm, pressHide, STEPS_HIDE_SURE } from './steps_hide';
 import { thumbClusterCss } from './thumb_cluster';
 
@@ -698,6 +698,9 @@ const CSS = `
   background: rgba(61, 23, 16, 0.95); border: 1px solid #a05040; border-radius: 6px;
   color: #f5c9c0; font-size: 12px; padding: 6px 12px; opacity: 0; transition: opacity 0.25s;
   width: max-content; max-width: calc(90 * var(--vw, 1vw)); text-align: center;
+  /* Over the shop: a spell key refused or a buy refused there is told,
+     not drawn behind the panel. */
+  z-index: 13;
 }
 /* The scoreboard answers three questions at a glance: who is behind the
    champion, how the lane is going, and what they have built. The two teams
@@ -3875,7 +3878,10 @@ export class Hud {
         : shopOk
           ? suggestion !== null
             ? this.openingShopUp
-              ? OPENING_SHOP_LINE
+              ? openingShopLine(
+                  (['Q', 'W', 'E'] as const).some((k) => effectiveRank(u, k) > 0),
+                  this.stepsInput !== 'mouse',
+                )
               : 'The glowing item suits your champion: Buy, or double-click an item.'
             : 'Click an item to inspect it; Buy or double-click to purchase.'
           : 'Browse anywhere; buying needs your fountain.';

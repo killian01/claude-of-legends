@@ -29,6 +29,7 @@ import {
   layoutArrows,
   MAX_ARROWS,
   onScreen,
+  QUIET_NEAR_M,
   SEEDFALL_STALE_S,
   seedfallPointed,
 } from '../src/ui/royale_edges';
@@ -656,5 +657,47 @@ describe('the arrows and the open Graft cards', () => {
     // Straight up on a phone, the ring's top stands on the open cards.
     const [p] = layoutArrows(arrows, [84], [], view, ring, [cardsCoverBox(844, true)]);
     expect(p!.labelShown && hit(lineOf(p!, 84), cardsCoverBox(844, true))).toBe(false);
+  });
+});
+
+describe('the arrows before the first fight', () => {
+  const VIEW2: EdgeView = { width: 1280, height: 720, top: 14, right: 26, bottom: 38, left: 26 };
+  const off = (key: string, kind: EdgeTarget['kind'], distance: number): EdgeTarget => ({
+    key,
+    kind,
+    x: -400,
+    y: 300,
+    behind: false,
+    distance,
+  });
+  const far = [
+    off('sf1', 'seedfall', 120),
+    off('sf2', 'seedfall', 90),
+    off('ri', 'rising', 75),
+    off('lo', 'lodestar', 208),
+  ];
+
+  it('give the far loud moments their three places once the champion has fought', () => {
+    const keys = edgeArrows([...far, off('cache', 'cache', 20)], VIEW2).map((a) => a.key);
+    expect(keys).toEqual(['sf2', 'sf1', 'ri']);
+  });
+
+  it('point at one far loud moment at most, so the foe and the first cache are shown', () => {
+    const targets = [...far, off('foe', 'foe', 25), off('cache', 'cache', 20)];
+    const keys = edgeArrows(targets, VIEW2, undefined, true).map((a) => a.key);
+    expect(keys).toEqual(['sf2', 'foe', 'cache']);
+  });
+
+  it('keep every loud moment close by', () => {
+    const near = [off('sf', 'seedfall', QUIET_NEAR_M), off('ri', 'rising', 30)];
+    const targets = [...near, ...far, off('cache', 'cache', 20)];
+    const keys = edgeArrows(targets, VIEW2, undefined, true).map((a) => a.key);
+    expect(keys).toEqual(['sf', 'sf2', 'ri']);
+  });
+
+  it('keep a near moment and the cache beside the one far moment', () => {
+    const targets = [...far, off('ri2', 'rising', 40), off('cache', 'cache', 20)];
+    const keys = edgeArrows(targets, VIEW2, undefined, true).map((a) => a.key);
+    expect(keys).toEqual(['sf2', 'ri2', 'cache']);
   });
 });

@@ -35,3 +35,14 @@ export function closesAfterBuy(gold: number, owned: readonly string[]): boolean 
 
 // What the opening shop's own line says, so the buy reads as the way in.
 export const OPENING_SHOP_LINE = 'Buy the glowing item to start: the shop then closes.';
+
+// The same line while no spell is learned yet: the shop stands over the
+// spell bar at the top of a match, so a newcomer who pressed Q, W or E in
+// it got nothing and read nothing until the shop was gone. It names the
+// next thing to do, in the words of the hands on the screen.
+export function openingShopLine(learned: boolean, touch: boolean): string {
+  if (learned) return OPENING_SHOP_LINE;
+  return touch
+    ? `${OPENING_SHOP_LINE} Then tap the + on a spell to learn it.`
+    : `${OPENING_SHOP_LINE} Then click the + on Q, W or E to learn your first spell.`;
+}
