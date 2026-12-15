@@ -96,6 +96,27 @@ describe('the Armory', () => {
     expect(lit.map(propMaterialRole)).toContain('light');
   });
 
+  it("plants Ysmer's staff from her fist to the ground, taller than her", () => {
+    const ysmer = ALL_CHAMPION_VISUALS.ysmer;
+    const staff = ysmer?.props?.find((p) => p.url === url('ysmer_lantern'));
+    expect(staff).toBeDefined();
+    // Held in the middle of the fist, not at the wrist the hand bone marks.
+    const [x, y, z] = staff?.pos ?? [0, 0, 0];
+    expect(Math.hypot(x, y, z)).toBeGreaterThan(0.15);
+    // The shaft reaches below the grip as far as her fist stands from the
+    // ground on her stance (about 2.5 world units), and its crook over her hood.
+    const g = readGltf(url('ysmer_lantern'));
+    let low = Number.POSITIVE_INFINITY;
+    for (const mesh of g.meshes) {
+      for (const prim of mesh.primitives) {
+        const a = g.accessors[prim.attributes.POSITION];
+        low = Math.min(low, a?.min?.[1] ?? low);
+      }
+    }
+    expect(low).toBeLessThan(-2.3);
+    expect(staff?.size ?? 0).toBeGreaterThan(ysmer?.height ?? 0);
+  });
+
   it('reads material roles by name', () => {
     expect(propMaterialRole('accent')).toBe('accent');
     expect(propMaterialRole('light')).toBe('light');

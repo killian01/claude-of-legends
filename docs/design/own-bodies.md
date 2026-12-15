@@ -59,7 +59,12 @@ it holds, a gesture for each spell, its spells built in Blender, and the picture
 present it. A slice is a part of a champion, never a body alone, and the next body is
 finished only once the champion before it has all six.
 
-1. Ysmer (2026-12-12): body and gait. Still owed: a gesture and a shape per key.
+1. Ysmer (2026-12-12): body and gait. Her stance and what she holds (2026-12-15): the
+   arms that stood out from the coat brought down, the right fist closed on a
+   lamplighter's staff planted by her boot and carried upright on the stride, the staff
+   rebuilt at her scale. The presentation stage now steps the bodies' clips with every
+   tick (a body caught fading into its idle stood half in its bind pose) and shows the
+   off-hand side to the lens. Still owed: a gesture and a shape per key.
 2. Dain (2026-12-13): body and gait, the run made a stride that plants at his speed
    (3.76 against 3.75); a presentation stage (`present.html`,
    `scripts/present_champion.mjs`).
