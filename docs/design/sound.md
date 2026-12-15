@@ -103,6 +103,37 @@ a wood impact 90 ms later and a sub thump under it; frost is the freeze
 recording with glass on the attack; thunder is a crunch, the roll of a
 real thunder clap and a low explosion.
 
+A recipe's layer may also read the bank itself (`B(...)`, a `bank:`
+path under `public/sfx/`). Those recipes need no `SFX_SRC`, sit at the
+end of the list so a full rebuild renders their sources first, and are
+how a sound is made on a machine without the packs:
+
+```
+node scripts/build_sfx.mjs --only cast_firefist
+```
+
+## A made spell's own sound
+
+A spell built with its own look gets a sound of its own on the same
+beats as its effect file (`src/render/vfx/<champion>_fx.ts`). The cast
+(the gather and the release) is a palette id the ability picks
+(`sound:` on its def), played when the cast is seen; the hit and what stays
+behind is a bank id the effect file plays at the moment it draws the hit,
+through `VfxSystem.onSound`, faded with the distance like every other
+combat sound. The synthesis has a case for each such id, for a browser
+without the bank. `tests/sfx_bank.test.ts` holds that every id an effect
+plays has recordings and that no other roster spell picks a made spell's
+own cast sound (it stays in the Forge's palette, where a forged spell may
+pick it). A spell's `sound` is presentation: the content fingerprint
+omits it, so a new sound never stops an older replay playing.
+
+| Spell | Cast (palette id) | Hit (bank id) |
+|---|---|---|
+| Dain, Blazing Jab (Q) | `firefist`: a bright flare as the fist catches, the flame flung over a low lunge, a crackle riding the dash (0.56 to 0.8 s) | `firefist_hit`: a knuckle crack on the beat, the fire bursting off it, a thump in the ground, the furrow's crackle dying away (1.1 s) |
+
+Each was built by measure against the bank's peers of its kind (length,
+peak, loudness, attack, tail, spectrum), not by ear.
+
 The bank ships as Ogg Vorbis; a browser that cannot decode it (Safari)
 plays the synthesis.
 

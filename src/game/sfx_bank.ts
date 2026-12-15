@@ -51,6 +51,7 @@ export const SFX_BANK: Readonly<Record<string, readonly string[]>> = {
   cast_fireball: files('cast_fireball', 3),
   cast_explosion: files('cast_explosion', 3),
   cast_ember: files('cast_ember', 2),
+  cast_firefist: files('cast_firefist', 3),
   cast_coldsnap: files('cast_coldsnap', 2),
   cast_shatter: files('cast_shatter', 3),
   cast_spark: files('cast_spark', 3),
@@ -98,6 +99,8 @@ export const SFX_BANK: Readonly<Record<string, readonly string[]>> = {
   hit: files('hit', 4),
   impact: files('impact', 3),
   towershot: files('towershot', 2),
+  // A made spell's hit, played by its effect file on the beat it lands.
+  firefist_hit: files('firefist_hit', 2),
 };
 
 export function sfxBankUrl(file: string): string {

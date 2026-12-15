@@ -27,6 +27,12 @@ packs, all CC0:
 - Sorth (opengameart.org): Ghost Voice Pack.
 - Ecrivain (opengameart.org): Random SFX.
 
+Some sounds are built from the bank's own files rather than from a pack
+(the recipes that read `bank:` layers): `cast_firefist_*` and
+`firefist_hit_*` are layered from the fire, fireball, ember, dash,
+punch, crush and explosion sounds above, so they carry the same sources
+and the same dedication.
+
 CC0 asks for no attribution; these credits are kept out of respect for
 the recordists. docs/design/sound.md explains how the bank is built and
 which game sound each recording feeds.

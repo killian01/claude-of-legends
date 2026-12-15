@@ -344,6 +344,7 @@ function jabHit(fx: VfxSystem, x: number, z: number, dirX: number, dirZ: number)
   fx.lightPulse(hx, hz, FLAME, 24, 380);
   fx.decals.spawn(x, z, 1.5, 'scorch', 3000, { alpha: 0.75 });
   fx.onShake(0.15);
+  fx.onSound('firefist_hit', hx, hz);
 }
 
 // Blazing Jab, on the cast: the fist catches fire as it is thrown (the

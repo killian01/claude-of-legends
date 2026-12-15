@@ -18,7 +18,12 @@ import {
   replayPlayable,
 } from '../src/net/replay';
 import { CHAMPION_LIST } from '../src/sim/content/champions';
-import { contentFingerprint, contentMatches, fingerprintOf } from '../src/sim/content/fingerprint';
+import {
+  championShape,
+  contentFingerprint,
+  contentMatches,
+  fingerprintOf,
+} from '../src/sim/content/fingerprint';
 import { RINGS_CONTENT } from '../src/sim/content/rings';
 
 describe('the content fingerprint', () => {
@@ -43,6 +48,29 @@ describe('the content fingerprint', () => {
     );
     // The same content in another key order is the same content.
     expect(fingerprintOf({ a: 1, b: [2, 3] })).toBe(fingerprintOf({ b: [2, 3], a: 1 }));
+  });
+
+  it("keeps a spell's sound out: a new sound never stops a replay playing", () => {
+    const dain = CHAMPION_LIST.find((c) => c.id === 'dain');
+    expect(dain?.abilities.Q.sound).toBe('firefist');
+    if (!dain) return;
+    const resound = {
+      ...dain,
+      abilities: { ...dain.abilities, Q: { ...dain.abilities.Q, sound: 'fire' } },
+    };
+    const silent = {
+      ...dain,
+      abilities: { ...dain.abilities, Q: { ...dain.abilities.Q, sound: undefined } },
+    };
+    const at = fingerprintOf(championShape(dain));
+    expect(fingerprintOf(championShape(resound as typeof dain))).toBe(at);
+    expect(fingerprintOf(championShape(silent as typeof dain))).toBe(at);
+    // What the spell does still moves it.
+    const harder = {
+      ...dain,
+      abilities: { ...dain.abilities, Q: { ...dain.abilities.Q, cooldown: 5 } },
+    };
+    expect(fingerprintOf(championShape(harder as typeof dain))).not.toBe(at);
   });
 
   it('covers the rings: a creature clock or a favor number moves it', () => {

@@ -4,6 +4,7 @@
 // camera-shake budget hook. Presentation only; the renderer feeds it time.
 
 import * as THREE from 'three';
+import type { SfxName } from '../../game/sfx';
 import type { GroundHeight } from '../terrain';
 import { LightningBolts } from './bolts';
 import { type ChartRemap, framed, type SpawnFrame } from './chart_shift';
@@ -37,6 +38,9 @@ export class VfxSystem {
   readonly timed: TimedEffects;
   // Injected by the renderer: adds trauma to the camera shake budget.
   onShake: (strength: number) => void = () => undefined;
+  // Injected by the renderer: plays a sound at a beat of an effect, faded
+  // with the distance from the camera like every other combat sound.
+  onSound: (name: SfxName, x: number, z: number) => void = () => undefined;
   private readonly beats: { at: number; fn: () => void; epoch: number }[] = [];
   private readonly lights: LightSlot[] = [];
   // The planet's chart (vfx/chart_shift.ts): the epoch it is in, bumped by
