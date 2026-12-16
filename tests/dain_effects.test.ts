@@ -3,12 +3,13 @@
 // dain_fx.ts looks up, at the sim's own numbers, and the beats run in order
 // and end inside their life.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { EFFECT_FILES } from '../src/render/champions/warm_files';
 import { SPELL_VFX } from '../src/render/vfx/catalog';
 import {
+  BELL_AHEAD,
   BLAZING_JAB_FILE,
   burstAt,
   EMBERFALL_AUTHORED_RADIUS,
@@ -27,8 +28,14 @@ import { DAIN } from '../src/sim/content/champions/dain';
 
 interface Glb {
   nodes: { name: string; extras?: Record<string, unknown>; mesh?: number; children?: number[] }[];
-  meshes: { primitives: { attributes: { POSITION: number }; targets?: unknown[] }[] }[];
-  accessors: { min?: number[]; max?: number[] }[];
+  meshes: {
+    primitives: {
+      attributes: { POSITION: number };
+      targets?: { POSITION: number }[];
+      indices?: number;
+    }[];
+  }[];
+  accessors: { min?: number[]; max?: number[]; count?: number; type?: string }[];
 }
 
 function readGlb(): Glb {
@@ -139,17 +146,62 @@ describe('the Blazing Jab file', () => {
   const glb = readJab();
   const node = (name: string) => glb.nodes.find((n) => n.name === name);
 
-  it('ships the ram in three layers, the trail, the furrow and the hit, tagged', () => {
+  it('ships the ram, the trail, the furrow and the hit, tagged', () => {
     const kinds = glb.nodes.map((n) => `${n.name}:${String(n.extras?.effectKind)}`).sort();
     expect(kinds).toEqual([
       'Dain_JabBurst:burst',
-      'Dain_JabCore:core',
       'Dain_JabFurrow:furrow',
       'Dain_JabRam:ram',
-      'Dain_JabSheath:ram',
-      'Dain_JabShock:shock',
       'Dain_JabTrail:trail',
     ]);
+  });
+
+  it('opens the bell on what he struck, never metres out past it', () => {
+    const full = glb as Glb & {
+      meshes: {
+        primitives: { attributes: { POSITION: number }; targets?: { POSITION: number }[] }[];
+      }[];
+    };
+    const prim = full.meshes[node('Dain_JabBurst')?.mesh ?? -1]?.primitives[0];
+    const base = glb.accessors[prim?.attributes.POSITION ?? -1]?.max?.[2] ?? 0;
+    const grown = Math.max(
+      ...(prim?.targets ?? []).map((t) => glb.accessors[t.POSITION]?.max?.[2] ?? 0),
+    );
+    // From where the sim stops him to the mouth of the bell at its fullest.
+    expect(BELL_AHEAD + base + grown).toBeGreaterThan(2);
+    expect(BELL_AHEAD + base + grown).toBeLessThan(3.6);
+  });
+
+  it('stays light: four draw calls, under 10,000 triangles and 350 KB', () => {
+    const path = fileURLToPath(
+      new URL(`../public/models/effects/${BLAZING_JAB_FILE}`, import.meta.url),
+    );
+    expect(statSync(path).size).toBeLessThan(350_000);
+    const full = glb as Glb & {
+      meshes: { primitives: { indices?: number }[] }[];
+      accessors: { count: number }[];
+    };
+    const prims = full.meshes.flatMap((m) => m.primitives);
+    expect(prims).toHaveLength(4);
+    const triangles = prims.reduce(
+      (n, p) => n + (full.accessors[p.indices ?? -1]?.count ?? 0) / 3,
+      0,
+    );
+    expect(triangles).toBeGreaterThan(2000);
+    expect(triangles).toBeLessThan(10_000);
+  });
+
+  it('chars the ground it crossed: the furrow paints alpha, the fire does not', () => {
+    const full = glb as Glb & {
+      meshes: { primitives: { attributes: Record<string, number> }[] }[];
+      accessors: { type?: string }[];
+    };
+    const colourType = (name: string) => {
+      const mesh = full.meshes[node(name)?.mesh ?? -1];
+      return full.accessors[mesh?.primitives[0]?.attributes.COLOR_0 ?? -1]?.type;
+    };
+    expect(colourType('Dain_JabFurrow')).toBe('VEC4');
+    expect(colourType('Dain_JabRam')).toBe('VEC3');
   });
 
   it('is painted: every part carries its fire as a colour attribute', () => {
@@ -162,7 +214,7 @@ describe('the Blazing Jab file', () => {
   });
 
   it('opens the hit through the poses the runtime plays', () => {
-    for (const name of ['Dain_JabBurst', 'Dain_JabShock']) {
+    for (const name of ['Dain_JabBurst']) {
       const mesh = node(name)?.mesh;
       const targets = glb.meshes[mesh ?? -1]?.primitives[0]?.targets?.length;
       expect(targets, name).toBe(JAB_BURST_POSES + 1);
@@ -215,7 +267,8 @@ describe('the Blazing Jab beats', () => {
   it('keeps the furrow glowing a while, then gone', () => {
     expect(furrowGlow(0)).toBe(0);
     expect(furrowGlow(800)).toBe(1);
-    expect(furrowGlow(2600)).toBe(0);
+    expect(furrowGlow(1900)).toBe(1);
+    expect(furrowGlow(3600)).toBe(0);
   });
 
   it('is fired by the catalog on the cast', () => {

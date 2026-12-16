@@ -197,7 +197,11 @@ export function emberfallEruption(fx: VfxSystem, x: number, z: number, radius: n
   // What stays after it: embers rising off the crater while the spikes stand.
   for (let i = 0; i < 6; i++) {
     fx.schedule(250 + i * 280, () =>
-      fx.sparkBurst(x, 0.4, z, MAGMA, 6, 2.2, { life: 0.9, size: 0.35, gravity: -2 }),
+      fx.sparkBurst(x, fx.groundAt(x, z) + 0.4, z, MAGMA, 6, 2.2, {
+        life: 0.9,
+        size: 0.35,
+        gravity: -2,
+      }),
     );
   }
 }
@@ -206,28 +210,31 @@ export function emberfallEruption(fx: VfxSystem, x: number, z: number, radius: n
 
 // Every part of the jab is painted fire (its colour attribute: white-hot at
 // the heart, through orange to a red that fades to black at its rims), so it
-// draws additive and its edges go soft by themselves.
+// draws additive and its edges go soft by themselves. The furrow alone is
+// drawn over the ground: its paint carries alpha, charred rock round a molten
+// crack, so it shows on pale stone as on grass.
 function jabPart(name: string, opacity: number): THREE.Object3D | undefined {
   const found = jabTemplate?.getObjectByName(name);
   if (!found) return undefined;
   const copy = found.clone(true);
   copy.position.set(0, 0, 0);
+  const ground = name === 'Dain_JabFurrow';
   copy.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!(mesh as { isMesh?: boolean }).isMesh) return;
     mesh.userData.sharedGeo = true;
     mesh.frustumCulled = false;
-    mesh.renderOrder = 3;
+    mesh.renderOrder = ground ? 1 : 3;
     const material = new THREE.MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
       opacity,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      blending: ground ? THREE.NormalBlending : THREE.AdditiveBlending,
       toneMapped: false,
     });
-    if (name !== 'Dain_JabFurrow') softRim(material);
+    if (!ground) softRim(material);
     mesh.material = material;
   });
   return copy;
@@ -272,13 +279,17 @@ export interface JabRider {
 
 // Where the thrown fist sits on Dain's body (his Cast_Q at full reach,
 // scripts/build_dain_body.py): ahead of his chest, at his right shoulder.
-const FIST = new THREE.Vector3(-0.3, 3.05, 1.1);
+const FIST = new THREE.Vector3(-0.3, 2.75, 1.35);
+// The bone of the hand that throws the jab (scripts/build_dain_body.py).
+const HAND_BONE = 'R_Hand';
+const handAt = new THREE.Vector3();
 // The ride ends when he stops: the dash's whole reach at its speed, and a
 // little more for a slow frame.
 const RIDE_MAX_MS = (JAB_REACH / JAB_SPEED) * 1000 + 90;
 const BURST_MS = 520;
 const TRAIL_FADE_MS = 520;
-const FURROW_MS = 2600;
+const FURROW_MS = 3600;
+const FURROW_EMBERS = 8;
 
 // How the jab stands at a moment after he stopped (or not yet): pure, so a
 // test can hold the beats.
@@ -303,7 +314,7 @@ export function rideOver(ageMs: number, stillForMs: number): boolean {
 
 export function furrowGlow(ageMs: number): number {
   const rise = Math.min(1, ageMs / 120);
-  const fall = 1 - Math.max(0, (ageMs - 1400) / (FURROW_MS - 1400));
+  const fall = 1 - Math.max(0, (ageMs - 2000) / (FURROW_MS - 2000));
   return Math.max(0, rise * fall);
 }
 
@@ -315,34 +326,38 @@ export function burstAt(ageMs: number): { pose: number; opacity: number } {
   };
 }
 
-// Where Dain stops: the bell of fire thrown on along his line, the ring of
-// heat at its mouth, a flash, sparks, rock chips, a scorch, a short shake.
+// Where the bell opens: from his fist, ahead of where the sim has him, so it
+// blooms on what he struck and never out past it.
+export const BELL_AHEAD = 0.9;
+
+// Where Dain stops: the bell of fire thrown from his fist along his line,
+// the ring of heat at its mouth, a short hot flash at the knuckles, sparks,
+// a scorch, a short shake. The flash is small and quick and the
+// light gentle, so the body he struck keeps its own colours under the fire.
 function jabHit(fx: VfxSystem, x: number, z: number, dirX: number, dirZ: number): void {
+  const groundY = fx.groundAt(x, z);
   const yaw = Math.atan2(dirX, dirZ);
   const bell = new THREE.Group();
   bell.name = 'Dain_JabHit';
-  bell.position.set(x + dirX * 1.2, fx.groundAt(x, z) + FIST.y, z + dirZ * 1.2);
+  bell.position.set(x + dirX * BELL_AHEAD, groundY + FIST.y, z + dirZ * BELL_AHEAD);
   bell.rotation.y = yaw;
-  const parts = [jabPart('Dain_JabBurst', 0.95), jabPart('Dain_JabShock', 0.9)].filter(
-    (p): p is THREE.Object3D => p !== undefined,
-  );
-  for (const p of parts) bell.add(p);
-  const pose = (age: number) => {
-    const at = burstAt(age);
-    for (const p of parts) {
-      setMorphPose(p, at.pose);
-      setOpacity(p, at.opacity);
-    }
-  };
-  if (parts.length > 0) fx.timed.attach(bell, BURST_MS, pose);
-  const hx = x + dirX * 1.6;
-  const hz = z + dirZ * 1.6;
-  fx.glowFlash(hx, FIST.y, hz, 3.4, CORE, 0.24);
-  fx.sparkBurst(hx, FIST.y, hz, FLAME, 24, 12, { life: 0.5, size: 0.45, gravity: 10 });
-  fx.debris.burst(x, z, 0x2a1a14, 7, { speed: 6, up: 6, size: 0.16 });
-  fx.rings.spawn(hx, hz, 2.8, FLAME, 380, { alpha: 0.7 });
-  fx.lightPulse(hx, hz, FLAME, 24, 380);
-  fx.decals.spawn(x, z, 1.5, 'scorch', 3000, { alpha: 0.75 });
+  const burst = jabPart('Dain_JabBurst', 0.95);
+  if (burst) {
+    bell.add(burst);
+    fx.timed.attach(bell, BURST_MS, (age) => {
+      const at = burstAt(age);
+      setMorphPose(burst, at.pose);
+      setOpacity(burst, at.opacity);
+    });
+  }
+  const hx = x + dirX * (BELL_AHEAD + 0.4);
+  const hz = z + dirZ * (BELL_AHEAD + 0.4);
+  const hy = groundY + FIST.y;
+  fx.glowFlash(hx, hy, hz, 1.8, FLAME, 0.14);
+  fx.sparkBurst(hx, hy, hz, FLAME, 26, 12, { life: 0.5, size: 0.45, gravity: 10 });
+  fx.rings.spawn(hx, hz, 2.4, FLAME, 380, { alpha: 0.7 });
+  fx.lightPulse(hx, hz, FLAME, 8, 320);
+  fx.decals.spawn(x, z, 1.9, 'scorch', 4000, { alpha: 0.85 });
   fx.onShake(0.15);
   fx.onSound('firefist_hit', hx, hz);
 }
@@ -372,8 +387,9 @@ export function blazingJab(
   }
   const fx0 = x + dirX * FIST.z;
   const fz0 = z + dirZ * FIST.z;
-  fx.glowFlash(fx0, FIST.y, fz0, 1.6, CORE, 0.18);
-  fx.sparkBurst(fx0, FIST.y, fz0, FLAME, 10, 5, { life: 0.35, size: 0.3 });
+  const fy0 = fx.groundAt(fx0, fz0) + FIST.y;
+  fx.glowFlash(fx0, fy0, fz0, 1.6, CORE, 0.18);
+  fx.sparkBurst(fx0, fy0, fz0, FLAME, 10, 5, { life: 0.35, size: 0.3 });
   fx.lightPulse(fx0, fz0, FLAME, 12, 300);
   if (!jabTemplate) {
     void preloadDainEffects();
@@ -405,6 +421,21 @@ export function blazingJab(
     if (stoppedAt !== null) return;
     stoppedAt = age;
     jabHit(fx, lastAt.x, lastAt.z, dx, dz);
+    // The crack breathes embers along its length while it cools.
+    const along = run;
+    const [ox, oz, ex, ez] = [fromX, fromZ, dx, dz];
+    for (let i = 0; i < FURROW_EMBERS; i++) {
+      const k = (i + 0.5) / FURROW_EMBERS;
+      const ax = ox + ex * along * k;
+      const az = oz + ez * along * k;
+      fx.schedule(120 + i * 160, () =>
+        fx.sparkBurst(ax, fx.groundAt(ax, az) + 0.2, az, MAGMA, 3, 1.4, {
+          life: 0.9,
+          size: 0.3,
+          gravity: -2.5,
+        }),
+      );
+    }
   };
   const ride = (age: number) => {
     if (stoppedAt === null) {
@@ -421,7 +452,7 @@ export function blazingJab(
         if (moved > 0.01) {
           movedAt = age;
           // Embers shed off the fist as it goes.
-          fx.sparkBurst(now.x, FIST.y - 0.3, now.z, FLAME, 2, 2, {
+          fx.sparkBurst(now.x, fx.groundAt(now.x, now.z) + FIST.y - 0.3, now.z, FLAME, 2, 2, {
             life: 0.6,
             size: 0.3,
             gravity: -3,
@@ -451,22 +482,27 @@ export function blazingJab(
   const ram = new THREE.Group();
   ram.name = 'Dain_JabRide';
   ram.position.copy(FIST);
-  const layers = [
-    jabPart('Dain_JabSheath', 0.4),
-    jabPart('Dain_JabRam', 0.65),
-    jabPart('Dain_JabCore', 0.85),
-  ].filter((p): p is THREE.Object3D => p !== undefined);
-  for (const l of layers) ram.add(l);
+  // One mesh, three layers: the white-hot heart, the flame, the sheath.
+  const fire = jabPart('Dain_JabRam', 1);
+  if (fire) ram.add(fire);
+  // The fire sits on his right hand wherever the gesture carries it (the
+  // body's own bone), still pointing down his line.
+  let hand = rider.holder.getObjectByName(HAND_BONE);
   const sway = (age: number) => {
+    // The body may still be loading on the cast: looked up until it is in.
+    hand ??= rider.holder.getObjectByName(HAND_BONE);
+    if (hand && age > 0) {
+      hand.getWorldPosition(handAt);
+      rider.holder.worldToLocal(handAt);
+      ram.position.copy(handAt);
+    }
     const after = jabAfterStop(stoppedAt === null ? null : age - stoppedAt);
     // Thrown open over the first tenth of a second, then licking round
     // the fist as it goes.
     const open = Math.min(1, 0.35 + age / 110);
-    ram.scale.setScalar(1.25 * open * (0.6 + 0.4 * after.ram));
+    ram.scale.setScalar(0.8 * open * (0.6 + 0.4 * after.ram));
     ram.rotation.z = age * 0.012;
-    layers.forEach((l, i) => {
-      setOpacity(l, [0.4, 0.65, 0.85][i]! * after.ram);
-    });
+    if (fire) setOpacity(fire, 0.7 * after.ram);
     ram.visible = after.ram > 0.01;
   };
   fx.timed.attachTo(rider.holder, ram, RIDE_MAX_MS + 200, sway);
