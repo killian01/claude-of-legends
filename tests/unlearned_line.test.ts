@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ULT_RANK_LEVELS } from '../src/sim/stats';
-import { unlearnedLine } from '../src/ui/unlearned_line';
+import { blockedFlightLine, unlearnedLine } from '../src/ui/unlearned_line';
 
 describe('the unlearned spell line', () => {
   it('tells a mouse the key and the click', () => {
@@ -38,5 +38,13 @@ describe('the unlearned spell line', () => {
       }
     }
     expect(unlearnedLine('Last Word', 'R', at, true, 1)).toContain('Tap the gold +');
+  });
+});
+
+describe('blockedFlightLine', () => {
+  it('names the spell and the way out', () => {
+    const line = blockedFlightLine('Blazing Jab');
+    expect(line).toContain('Blazing Jab');
+    expect(line).toContain('clear line');
   });
 });
