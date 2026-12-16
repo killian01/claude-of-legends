@@ -66,8 +66,12 @@ function topUp(): void {
   }
 }
 
+// While a cast travels (a dash), the lens rides with the champion.
+let following = false;
+
 // alone: the others stand out of the frame (a body announced by itself).
 function place(alone = false): void {
+  following = false;
   topUp();
   ally.pos = alone ? { ...AWAY } : { ...ALLY_AT };
   ally.path = [];
@@ -115,6 +119,9 @@ function hideOverheads(): void {
   }
 }
 (renderer as unknown as { fct: { spawn(): void } }).fct.spawn = () => {};
+// The ring a match flashes under every caster is a cue, not the spell: the
+// stage shows the spell alone.
+renderer.flashMarker = () => {};
 const view = (params.get('view') ?? '0,4.2,9').split(',').map(Number);
 // The portrait distance: the champion alone fills more than half the frame.
 const near = (params.get('near') ?? '0,2.4,6.4').split(',').map(Number);
@@ -162,6 +169,7 @@ function step(ticks: number): void {
     // held out). Only the last frame is drawn.
     if (i < ticks - 1) renderer.render(1, undefined, false);
   }
+  if (following) aimCamera(hero.pos);
   hideOverheads();
   renderer.render(1);
 }
@@ -198,6 +206,21 @@ const present = {
     face(STRIDE_TO.x - STRIDE_FROM.x, STRIDE_TO.z - STRIDE_FROM.z);
     return true;
   },
+  // A key cast with the champion alone, for the picture that announces it:
+  // aimed (dx, dz) from where it stands (the sim's -z is toward the lens),
+  // from `back` units behind that spot so a dash ends on it, through the
+  // close lens (`near`) or the match's (`view`). A spell that travels takes
+  // the lens with it.
+  castAlone(key: AbilityKey, dx: number, dz: number, back = 0, camera = 'near'): boolean {
+    place(true);
+    const len = Math.max(1e-6, Math.hypot(dx, dz));
+    hero.pos = { x: STAND_AT.x - (dx / len) * back, z: STAND_AT.z - (dz / len) * back };
+    lens(camera === 'near');
+    following = back > 0;
+    aimCamera(back > 0 ? hero.pos : { x: hero.pos.x + dx * 0.5, z: hero.pos.z + dz * 0.5 });
+    face(dx, dz);
+    return sim.castAbility(hero.id, key, { x: hero.pos.x + dx, z: hero.pos.z + dz });
+  },
   attack(): boolean {
     place();
     lens(false);
@@ -228,6 +251,8 @@ const present = {
   },
 };
 (window as unknown as { __present: typeof present }).__present = present;
+// For a probe that has to switch one part of the renderer off.
+(window as unknown as { __renderer: Renderer }).__renderer = renderer;
 // The champion's model and the map's pictures load while the first frames draw.
 step(1);
 (window as unknown as { __presentReady: boolean }).__presentReady = true;

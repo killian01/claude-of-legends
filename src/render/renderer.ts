@@ -74,6 +74,13 @@ import { FloatingText, makeTextSprite } from './floating_text';
 import { type FogDimUniforms, fogDimBody, fogDimTree, fogDimUniforms } from './fog_dim';
 import { type FogSheetUniforms, fogSheetGeometry, fogSheetMaterial } from './fog_sheet';
 import { FrameMemo } from './frame_memo';
+import {
+  applyHitFlash,
+  collectFlashMats,
+  type FlashMat,
+  HIT_FLASH_MS,
+  restoreHitFlash,
+} from './hit_flash';
 import { LOW_HEALTH_STYLE, lowHealthOpacity } from './low_health';
 import { buildMinionMesh } from './minion_shapes';
 import {
@@ -241,9 +248,9 @@ interface TrackedUnit {
   yaw: number;
   walkAmp: number;
   pulseUntil: number;
-  // Hit flash: a brief white emissive blink when the unit takes damage.
+  // Hit flash (hit_flash.ts): a brief blink when the unit takes damage.
   flashUntil: number;
-  flashMats: { mat: THREE.MeshLambertMaterial | THREE.MeshToonMaterial; orig: number }[] | null;
+  flashMats: FlashMat[] | null;
   // Auto-attack swing: lunge direction and end time.
   swingUntil: number;
   swingDir: Vec2;
@@ -2584,7 +2591,7 @@ export class Renderer {
       // camera kick, so fights read as impacts rather than draining bars.
       const dhp = t.lastHp - u.hp;
       if (visible && dhp >= 1 && !this.duskTick(id, dhp, u.maxHp)) {
-        t.flashUntil = performance.now() + 130;
+        t.flashUntil = performance.now() + HIT_FLASH_MS;
         // Rigged champions flinch on meaningful hits; the threshold keeps
         // damage-over-time ticks from looping the react forever.
         if (u.kind === 'champion' && dhp >= u.maxHp * 0.04) {
@@ -3063,7 +3070,8 @@ export class Renderer {
           if (this.planet && key !== undefined) {
             // Kept for the champion's return: taken off its body once the
             // fade is over, the hit flash put back first.
-            if (t.flashMats) for (const f of t.flashMats) f.mat.emissive.setHex(f.orig);
+            if (t.flashMats) restoreHitFlash(t.flashMats);
+            t.flashMats = null;
             const entry = this.dying[this.dying.length - 1];
             if (entry?.mesh === t.mesh) entry.release = () => this.poolVisual(key, cv);
           } else {
@@ -3784,23 +3792,12 @@ export class Renderer {
         }
       }
 
-      // Hit flash: blink the body materials white, restore on expiry.
+      // Hit flash: the body flares in its own colours, restored on expiry.
       if (t.flashUntil > now) {
-        if (!t.flashMats) {
-          t.flashMats = [];
-          t.mesh.traverse((child) => {
-            const mat = (child as THREE.Mesh).material as
-              | (THREE.MeshLambertMaterial & THREE.MeshToonMaterial)
-              | undefined;
-            if (mat?.isMeshLambertMaterial || mat?.isMeshToonMaterial) {
-              t.flashMats?.push({ mat, orig: mat.emissive.getHex() });
-            }
-          });
-        }
-        const k = (t.flashUntil - now) / 130;
-        for (const f of t.flashMats) f.mat.emissive.setScalar(0.55 * k);
+        if (!t.flashMats) t.flashMats = collectFlashMats(t.mesh);
+        applyHitFlash(t.flashMats, (t.flashUntil - now) / HIT_FLASH_MS);
       } else if (t.flashMats) {
-        for (const f of t.flashMats) f.mat.emissive.setHex(f.orig);
+        restoreHitFlash(t.flashMats);
         t.flashMats = null;
       }
 

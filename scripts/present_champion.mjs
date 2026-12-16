@@ -6,6 +6,9 @@
 //   node scripts/present_champion.mjs <championId> <outDir> [--size 1600x1000] [--keep]
 //     [--keys Q,R] (only those beats, `none` for the standing and the stride alone)
 //     [--near x,y,z] (the close camera's offset, for a taller frame)
+//     [--alone Q=dx,dz,back,near|view] (that key cast with the champion alone,
+//     aimed dx,dz from its spot, from `back` units behind it so a dash ends
+//     there, the lens riding along; repeatable)
 //
 // Needs the Vite client running (the dev-server skill; CLIENT_PORT, default
 // 5173). Drives present.html (src/dev/present.ts) on a clock of its own, so a
@@ -46,6 +49,14 @@ const only = keysArg > 0 ? process.argv[keysArg + 1].split(',') : null;
 // thing stands over its head: `--near 0,2.6,8` steps the lens back.
 const nearArg = process.argv.indexOf('--near');
 const nearQuery = nearArg > 0 ? `&near=${process.argv[nearArg + 1]}` : '';
+// Keys cast with the champion alone, for the picture that announces them.
+const alone = new Map();
+process.argv.forEach((arg, i) => {
+  if (arg !== '--alone') return;
+  const [key, spec] = process.argv[i + 1].split('=');
+  const [dx, dz, back, camera] = spec.split(',');
+  alone.set(key, [Number(dx), Number(dz), Number(back ?? 0), camera ?? 'near']);
+});
 const BEATS = only ? ALL_BEATS.filter((b) => only.includes(b.name)) : ALL_BEATS;
 
 mkdirSync(outDir, { recursive: true });
@@ -91,8 +102,14 @@ try {
     await page.evaluate(() => window.__present.stand());
     await page.evaluate(() => window.__present.step(6));
     const ok = await page.evaluate(
-      (name) => (name === 'attack' ? window.__present.attack() : window.__present.cast(name)),
+      (name, by) =>
+        by
+          ? window.__present.castAlone(name, ...by)
+          : name === 'attack'
+            ? window.__present.attack()
+            : window.__present.cast(name),
       beat.name,
+      alone.get(beat.name) ?? null,
     );
     if (!ok) console.error(`${beat.name}: refused`);
     let best = { size: -1, file: '' };

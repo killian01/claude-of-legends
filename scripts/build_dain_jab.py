@@ -15,19 +15,26 @@ displaced by noise into flame tongues, and painted with a colour attribute
 (white-hot at the core, through yellow and orange to a deep red that fades
 to black at the rims, so the additive drawing in the game gives soft edges).
 
+It is drawn in four meshes, one draw call each, about 8,000 triangles in
+all: the layers that move together are one mesh, their strengths baked into
+the paint (the game draws them additive, so a dimmer paint is a fainter
+layer).
+
 Nodes (src/render/vfx/dain_fx.ts plays them):
 
-- `Dain_JabRam`: the fire round the fist, its origin at the fist, a round
-  head 1.2 across at the front and tongues trailing 2.6 back.
-- `Dain_JabSheath`: a wider, dimmer second layer of the ram, licked harder.
-- `Dain_JabCore`: the white-hot heart of the fist.
+- `Dain_JabRam`: the fire round the fist, its origin at the fist, in three
+  layers: the white-hot heart, a round head 1.2 across with tongues trailing
+  2.6 back, and a wider, dimmer sheath licked harder.
 - `Dain_JabTrail`: a tube of flame one unit long from its origin forward,
   bright at the far (newest) end; stretched in the game to the path run.
-- `Dain_JabFurrow`: a ground strip one unit long, 1.8 wide, a jagged molten
-  crack down its middle with its branches; stretched like the trail.
-- `Dain_JabBurst`: the bell of fire thrown forward where the punch ends,
-  opening through shape keys `Pose_00` to `Pose_08`.
-- `Dain_JabShock`: the ring of heat at the bell's mouth, growing with it.
+- `Dain_JabFurrow`: a ground strip one unit long, 2.2 wide: charred rock
+  (dark, half see-through) with a jagged molten crack down its middle and its
+  branches; stretched like the trail. The only part drawn over, not added:
+  its paint carries alpha, so the char darkens any ground and the crack
+  shows on pale stone as on grass.
+- `Dain_JabBurst`: the bell of fire thrown from the fist where the punch
+  ends, and the ring of heat at its mouth, opening together through shape
+  keys `Pose_00` to `Pose_08`.
 """
 
 import math
@@ -52,8 +59,9 @@ def args():
     return out, blend
 
 
-def painted_material(name):
-    """A material that reads the colour attribute, so the exporter keeps it."""
+def painted_material(name, alpha=False):
+    """A material that reads the colour attribute, so the exporter keeps it
+    (and its alpha, for a part drawn over the ground rather than added)."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -63,11 +71,15 @@ def painted_material(name):
     mat.node_tree.links.new(attr.outputs['Color'], bsdf.inputs['Base Color'])
     mat.node_tree.links.new(attr.outputs['Color'], bsdf.inputs['Emission Color'])
     bsdf.inputs['Emission Strength'].default_value = 1.0
+    if alpha:
+        mat.node_tree.links.new(attr.outputs['Alpha'], bsdf.inputs['Alpha'])
+        mat.blend_method = 'BLEND'
     return mat
 
 
 # The game draws every part additive (dain_fx.ts); the name says so.
 FIRE = painted_material('Dain_JabFireAdd')
+CHAR = painted_material('Dain_JabChar', alpha=True)
 
 # The fire's ramp, white-hot to the dark red at its tips.
 RAMP = [
@@ -117,7 +129,7 @@ def tube(rows, segs, at, colour, closed_front=True):
     return bm, [paint[v] for v in bm.verts]
 
 
-def new_object(name, built, kind):
+def new_object(name, built, kind, material=None):
     bm, paint = built
     mesh = bpy.data.meshes.new(name)
     bm.normal_update()
@@ -125,14 +137,30 @@ def new_object(name, built, kind):
     bm.free()
     attr = mesh.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     for point, c in zip(attr.data, paint):
-        point.color = (*c, 1.0)
-    mesh.materials.append(FIRE)
+        point.color = (*c, 1.0) if len(c) == 3 else tuple(c)
+    mesh.materials.append(material or FIRE)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     obj['effectKind'] = kind
     for poly in mesh.polygons:
         poly.use_smooth = True
     return obj
+
+
+def merge(builts, strengths):
+    """One mesh of several layers, each layer's paint dimmed by its strength
+    (the game adds them, so the strength is how much the layer shows)."""
+    bm = bmesh.new()
+    paint = []
+    for (part, colours), k in zip(builts, strengths):
+        part.verts.index_update()
+        made = [bm.verts.new(v.co) for v in part.verts]
+        for f in part.faces:
+            bm.faces.new([made[v.index] for v in f.verts])
+        paint += [tuple(c * k for c in rgb) for rgb in colours]
+        part.free()
+    bm.verts.index_update()
+    return bm, paint
 
 
 def flame_radius(base, u, a, seed, licks, ragged):
@@ -146,7 +174,7 @@ def flame_radius(base, u, a, seed, licks, ragged):
 # ------------------------------------------------------------------- ram
 
 
-def ram(name, scale, seed, licks, ragged, dim, length, rows=48, segs=72):
+def ram(scale, seed, licks, ragged, dim, length, rows, segs):
     head = 0.9 * scale
 
     def radius(u):
@@ -174,29 +202,43 @@ def ram(name, scale, seed, licks, ragged, dim, length, rows=48, segs=72):
         u = i / rows
         a = j / segs * math.tau
         n = noise.noise(Vector((math.cos(a) * 2 + seed, math.sin(a) * 2, u * 7)))
-        c = ramp(u * 0.95 + 0.12 * n)
+        c = ramp(0.1 + u * 0.85 + 0.12 * n)
         fade = 1 - smooth((u - 0.55) / 0.45)
         return tuple(x * dim * (0.35 + 0.65 * fade) for x in c)
 
-    return new_object(name, tube(rows, segs, at, colour), 'ram')
+    return tube(rows, segs, at, colour)
 
 
 def core():
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=24, radius=0.34)
+    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=0.34)
     for v in bm.verts:
         v.co.y *= 1.45
         v.co.y -= 0.15
         v.co *= 1 + 0.08 * noise.noise(v.co * 3.0)
-    paint = [ramp(0.05 + 0.3 * smooth((v.co.y + 0.2) / 0.8)) for v in bm.verts]
-    return new_object('Dain_JabCore', (bm, paint), 'core')
+    bm.verts.index_update()
+    paint = [ramp(0.1 + 0.3 * smooth((v.co.y + 0.2) / 0.8)) for v in bm.verts]
+    return bm, paint
+
+
+def fist_fire():
+    """The three layers on the fist, one mesh: sheath, flame, heart."""
+    built = merge(
+        [
+            ram(0.92, 5.3, 5, 1.3, 0.38, 3.4, rows=20, segs=32),
+            ram(0.66, 0.0, 7, 0.9, 0.62, 2.6, rows=28, segs=40),
+            core(),
+        ],
+        [0.28, 0.5, 0.55],
+    )
+    return new_object('Dain_JabRam', built, 'ram')
 
 
 # ----------------------------------------------------------------- trail
 
 
 def trail():
-    rows, segs = 40, 28
+    rows, segs = 24, 16
 
     def at(i, j):
         u = i / rows  # 0 at the start of the dash, 1 at the fist.
@@ -221,7 +263,7 @@ def trail():
 
 
 def furrow():
-    rows, cols, half = 96, 24, 0.9
+    rows, cols, half = 64, 22, 1.1
     bm = bmesh.new()
     grid = []
     for i in range(rows + 1):
@@ -235,7 +277,7 @@ def furrow():
     for _ in range(9):
         u0 = rng.uniform(0.05, 0.95)
         side = rng.choice((-1, 1))
-        branches.append((u0, side, rng.uniform(0.25, 0.7), rng.uniform(0.08, 0.18)))
+        branches.append((u0, side, rng.uniform(0.3, 0.8), rng.uniform(0.08, 0.18)))
 
     def crack_x(u):
         return 0.16 * noise.noise(Vector((u * 9.0, 1.7, 0.3))) + 0.06 * math.sin(u * 61.0)
@@ -244,22 +286,33 @@ def furrow():
     for v in bm.verts:
         x, u = v.co.x, -v.co.y
         d = abs(x - crack_x(u))
-        heat = math.exp(-((d / 0.11) ** 2)) + 0.3 * math.exp(-((d / 0.35) ** 2))
+        heat = math.exp(-((d / 0.16) ** 2)) + 0.35 * math.exp(-((d / 0.4) ** 2))
         for u0, side, reach, length in branches:
             t = (u - u0) / length
             if 0 <= t <= 1:
                 bx = crack_x(u0) + side * reach * t
-                heat = max(heat, (1 - t) * math.exp(-(((x - bx) / 0.05) ** 2)))
-        glow = 0.12 * max(0.0, noise.noise(Vector((x * 4, u * 14, 0.9))))
-        edge = 1 - smooth((abs(x) - 0.45) / 0.45)
-        ends = smooth(u / 0.08) * smooth((1 - u) / 0.05)
-        c = ramp(0.15 + 0.6 * (1 - heat))
-        k = (heat + glow) * edge * ends
-        paint.append((c[0] * k, c[1] * k, c[2] * k))
-    return new_object('Dain_JabFurrow', (bm, paint), 'furrow')
+                heat = max(heat, (1 - t) * math.exp(-(((x - bx) / 0.08) ** 2)))
+        heat = min(1.0, heat + 0.15 * max(0.0, noise.noise(Vector((x * 4, u * 14, 0.9)))))
+        # Charred rock round the crack, fading out to the strip's edge and
+        # its two ends; the crack itself burns opaque, white-yellow at its
+        # heart through orange.
+        edge = 1 - smooth((abs(x) - 0.35) / (half - 0.35))
+        ends = smooth(u / 0.06) * smooth((1 - u) / 0.04)
+        char = (0.07, 0.035, 0.02)
+        c = ramp(0.08 + 0.62 * (1 - heat))
+        k = smooth(heat / 0.75)
+        rgb = tuple(a + (b - a) * k for a, b in zip(char, c))
+        alpha = max(0.62 * edge * (0.75 + 0.25 * noise.noise(Vector((x * 3, u * 8, 2.1)))), k) * ends
+        paint.append((*rgb, min(1.0, alpha)))
+    return new_object('Dain_JabFurrow', (bm, paint), 'furrow', CHAR)
 
 
 # ----------------------------------------------------------------- burst
+# The bell opens from the fist itself, so it blooms on what he struck, never
+# out past it: 2.3 long at its fullest, its mouth 1.8 across.
+
+BELL_LENGTH = 2.0
+BELL_MOUTH = 1.8
 
 
 def add_poses(obj, poses):
@@ -271,8 +324,8 @@ def add_poses(obj, poses):
     obj.data.shape_keys.use_relative = True
 
 
-def burst():
-    rows, segs = 20, 64
+def bell_parts():
+    rows, segs = 12, 40
 
     def shape(i, j, k):
         if i < 0:
@@ -281,61 +334,63 @@ def burst():
         u = i / rows
         a = j / segs * math.tau
         grow = smooth(t / 0.7)
-        length = 0.3 + 2.8 * grow
-        mouth = 0.2 + 2.0 * grow
+        length = 0.3 + BELL_LENGTH * grow
+        mouth = 0.2 + BELL_MOUTH * grow
         # A bell: narrow at the fist, flaring hard at the mouth, its rim
         # torn into tongues that curl back as it spends itself.
         r = mouth * (0.18 + 0.82 * u ** 1.6)
         r = flame_radius(r, u, a, 7.7, 9, 0.8)
-        curl = 0.9 * smooth((t - 0.4) / 0.6) * u ** 3
+        curl = 0.8 * smooth((t - 0.4) / 0.6) * u ** 3
         return Vector((math.cos(a) * r, -u * length + curl, math.sin(a) * r * 0.85))
 
     def colour(i, j):
         if i < 0:
-            return ramp(0)
+            return ramp(0.15)
         u = i / rows
         a = j / segs * math.tau
         n = noise.noise(Vector((math.cos(a) * 3, math.sin(a) * 3, u * 4)))
-        c = ramp(0.1 + 0.85 * u + 0.12 * n)
+        # Yellow at the throat, never the white of the fist: what it blooms
+        # on still shows through it.
+        c = ramp(0.2 + 0.78 * u + 0.12 * n)
         rim = 1 - smooth((u - 0.7) / 0.3)
-        return tuple(x * 0.8 * (0.2 + 0.8 * rim) for x in c)
+        return tuple(x * 0.7 * (0.2 + 0.8 * rim) for x in c)
 
-    built = tube(rows, segs, lambda i, j: shape(i, j, 0), colour)
-    obj = new_object('Dain_JabBurst', built, 'burst')
-    order = [(i, j) for i in range(rows + 1) for j in range(segs)] + [(-1, 0)]
-    poses = [[shape(i, j, k) for i, j in order] for k in range(POSES + 1)]
-    add_poses(obj, poses)
-    return obj
+    bell = tube(rows, segs, lambda i, j: shape(i, j, 0), colour)
+    bell_order = [(i, j) for i in range(rows + 1) for j in range(segs)] + [(-1, 0)]
 
+    rings, rsegs = 3, 48
 
-def shock():
-    rings, segs = 6, 72
-
-    def at(i, j, k):
+    def ring_at(i, j, k):
         t = k / POSES
-        a = j / segs * math.tau
-        inner = 0.3 + 2.4 * smooth(t / 0.8)
-        width = 0.55 * (1 - 0.6 * t)
+        a = j / rsegs * math.tau
+        inner = 0.3 + 2.0 * smooth(t / 0.8)
+        width = 0.5 * (1 - 0.6 * t)
         r = inner + width * i / rings
         r *= 1 + 0.05 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, t)))
-        return Vector((math.cos(a) * r, -2.4 * smooth(t / 0.8), math.sin(a) * r))
+        return Vector((math.cos(a) * r, -BELL_LENGTH * smooth(t / 0.8), math.sin(a) * r))
 
     bm = bmesh.new()
-    grid = [[bm.verts.new(at(i, j, 0)) for j in range(segs)] for i in range(rings + 1)]
+    grid = [[bm.verts.new(ring_at(i, j, 0)) for j in range(rsegs)] for i in range(rings + 1)]
     for i in range(rings):
-        for j in range(segs):
-            k = (j + 1) % segs
+        for j in range(rsegs):
+            k = (j + 1) % rsegs
             bm.faces.new((grid[i][j], grid[i][k], grid[i + 1][k], grid[i + 1][j]))
     paint = []
     for i, row in enumerate(grid):
         for _ in row:
             s = i / rings
             # Bright at its inner edge, gone at the outer.
-            c = ramp(0.2 + 0.6 * s)
+            c = ramp(0.25 + 0.6 * s)
             k = math.sin(math.pi * min(1.0, s * 1.4 + 0.05)) * (1 - s * 0.6)
             paint.append((c[0] * k, c[1] * k, c[2] * k))
-    obj = new_object('Dain_JabShock', (bm, paint), 'shock')
-    poses = [[at(i, j, k) for i in range(rings + 1) for j in range(segs)] for k in range(POSES + 1)]
+    bm.verts.index_update()
+    built = merge([bell, (bm, paint)], [1.0, 0.95])
+    obj = new_object('Dain_JabBurst', built, 'burst')
+    ring_order = [(i, j) for i in range(rings + 1) for j in range(rsegs)]
+    poses = [
+        [shape(i, j, k) for i, j in bell_order] + [ring_at(i, j, k) for i, j in ring_order]
+        for k in range(POSES + 1)
+    ]
     add_poses(obj, poses)
     return obj
 
@@ -344,13 +399,10 @@ def main():
     out, blend = args()
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
-    ram('Dain_JabRam', 0.66, 0.0, 7, 0.9, 0.62, 2.6)
-    ram('Dain_JabSheath', 0.92, 5.3, 5, 1.3, 0.38, 3.4, rows=36, segs=56)
-    core()
+    fist_fire()
     trail()
     furrow()
-    burst()
-    shock()
+    bell_parts()
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects)
     if blend:
         os.makedirs(os.path.dirname(os.path.abspath(blend)), exist_ok=True)
@@ -366,6 +418,7 @@ def main():
         export_animations=False,
         export_yup=True,
         export_vertex_color='ACTIVE',
+        export_texcoords=False,
     )
     print(f'wrote {out}: {os.path.getsize(out)} bytes, {tris} triangles')
     print(f'objects: {[o.name for o in bpy.data.objects]}')
