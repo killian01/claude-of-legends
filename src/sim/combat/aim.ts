@@ -5,7 +5,7 @@ import { copy, dirTo, dist, norm, offset, onSphere, settle } from '../geo';
 import type { Vec2 } from '../types';
 
 // The aim on the caster's ground: on the sphere an aim is put back on the
-// caster's sphere, since a click or a bot's arithmetic can leave it a hair
+// caster's sphere, since a click or a bot's arithmetic can put it a hair
 // off and a zone or a leap lands where the aim is.
 export function aimOnGround(from: Vec2, aim: Vec2): Vec2 {
   if (!onSphere(from) || !onSphere(aim) || norm(aim) <= 0) return aim;

@@ -87,7 +87,7 @@ export interface IWorld {
   castAbility(unitId: number, key: AbilityKey, aim: Vec2): boolean;
   // True when a cast of the key aimed there is a flight the ground refuses
   // (src/sim/combat/dash_line.ts): its line crosses a ledge or a wall. A
-  // world that cannot tell leaves it out.
+  // world that cannot tell does without it.
   flightRefused?(unitId: number, key: AbilityKey, aim: Vec2): boolean;
   castSigil(unitId: number, slot: number, aim: Vec2): boolean;
   buyItem(unitId: number, itemId: string): boolean;

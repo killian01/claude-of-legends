@@ -14,7 +14,7 @@ import { TerrainNavGrid } from '../src/sim/terrain_nav';
 import type { Vec2 } from '../src/sim/types';
 
 // A Classic 5v5 as the server serves it, Dain on team 0 at his fountain
-// with Blazing Jab learned, and a mirror fed the seat's snapshots.
+// with Blazing Jab learned, and a mirror fed the side's snapshots.
 function served() {
   const match = new Match(5, [
     { clientId: 1, name: 'human', team: 0, championId: 'dain', sigils: ['riftstep', 'mend'] },

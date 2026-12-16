@@ -83,7 +83,7 @@ describe('barOverShop', () => {
     expect(barOverShop({ shopOpen: true, compact: false, points: 1 })).toBe(true);
   });
 
-  it('leaves the bar under the shop with no point to spend, on a phone, or with the shop shut', () => {
+  it('keeps the bar under the shop with no point to spend, on a phone, or with the shop shut', () => {
     expect(barOverShop({ shopOpen: true, compact: false, points: 0 })).toBe(false);
     expect(barOverShop({ shopOpen: true, compact: true, points: 1 })).toBe(false);
     expect(barOverShop({ shopOpen: false, compact: false, points: 1 })).toBe(false);
