@@ -18,8 +18,8 @@ import { boutCardWords } from '../src/ui/bout_card';
 import { cardsCoverBox, chipBox } from '../src/ui/royale_grafts';
 import {
   announceBox,
-  BAR_HALF_PX,
   BOLD_EM_PER_CHAR,
+  barHalfWidth,
   championBox,
   compactFeedBox,
   compactNotesBox,
@@ -90,9 +90,9 @@ const WORDS: readonly [string, WinCardWords][] = [
 // The bar with its bars, slots and loot row at the bottom center of a
 // desktop, and the hints at its bottom left.
 const bar = (w: number, h: number): ScreenBox => ({
-  left: w / 2 - BAR_HALF_PX,
+  left: w / 2 - barHalfWidth(w),
   top: h - 175,
-  right: w / 2 + BAR_HALF_PX,
+  right: w / 2 + barHalfWidth(w),
   bottom: h,
 });
 const hints = (h: number): ScreenBox => ({

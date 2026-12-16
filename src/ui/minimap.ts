@@ -10,6 +10,7 @@ import { followUiScale } from '../game/ui_scale';
 import { aspectColor, WRATH_COLOR } from '../render/aspect_colors';
 import { POST_CSS } from '../render/post_look';
 import type { TeamId, Vec2 } from '../sim/types';
+import type { Unit } from '../sim/unit';
 import type { IWorld } from '../world_api';
 import { type LaneGuide, ownCamps } from './lane_guide';
 import { teamLook } from './team_look';
@@ -75,7 +76,8 @@ export class Minimap {
     this.canvas.style.cssText =
       `width:${displayPx}px;height:${displayPx}px;position:absolute;` +
       `right:calc(12px + var(--safe-right, env(safe-area-inset-right, 0px)));${edge};` +
-      'border:1px solid #466030;border-radius:6px;pointer-events:auto;z-index:5;opacity:0.88;';
+      'border:1px solid #ba9c62;border-radius:6px;pointer-events:auto;z-index:5;opacity:0.96;' +
+      'box-shadow:0 0 0 2px #09111b,0 3px 14px #0009;';
     container.appendChild(this.canvas);
     this.stopScale = followUiScale(
       this.canvas,
@@ -132,7 +134,7 @@ export class Minimap {
   }
 
   update(): void {
-    const { g } = this;
+    const g = this.g;
     g.drawImage(this.background, 0, 0, SIZE_PX, SIZE_PX);
 
     // Fog of war shading: darken everything, then punch soft holes around
@@ -162,6 +164,11 @@ export class Minimap {
     }
 
     this.drawLaneGuide();
+
+    // Champions must stay readable above minion waves. Keep the viewer
+    // on top even when several teammates share the same position.
+    const champions: Readonly<Unit>[] = [];
+    let self: Readonly<Unit> | undefined;
 
     for (const u of this.world.units.values()) {
       if (u.dead) continue;
@@ -219,24 +226,35 @@ export class Minimap {
         g.lineWidth = 1.5;
         g.stroke();
       } else if (u.kind === 'champion') {
-        g.fillStyle = color;
-        g.beginPath();
-        g.arc(x, z, 4, 0, Math.PI * 2);
-        g.fill();
-        if (u.id === this.selfId) {
-          g.strokeStyle = '#ffffff';
-          g.lineWidth = 1.5;
-          g.stroke();
-        }
-        g.font = 'bold 6px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillStyle = '#ffffff';
-        g.fillText((u.championId?.[0] ?? '?').toUpperCase(), x, z + 0.5);
+        if (u.id === this.selfId) self = u;
+        else champions.push(u);
       } else {
         g.fillStyle = color;
         g.fillRect(x - 1, z - 1, 2, 2);
       }
+    }
+
+    if (self) champions.push(self);
+    g.font = 'bold 8px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    for (const u of champions) {
+      const x = this.px(u.pos.x);
+      const z = this.pz(u.pos.z);
+      const own = u === self;
+      const blue = teamLook(u.team, this.viewerTeam, this.world.teamCount) === 0;
+      g.beginPath();
+      g.arc(x, z, own ? 6.5 : 5.5, 0, Math.PI * 2);
+      g.fillStyle = own ? '#155036' : blue ? '#153667' : '#721f2b';
+      g.fill();
+      g.strokeStyle = '#080f1c';
+      g.lineWidth = 3;
+      g.stroke();
+      g.strokeStyle = own ? '#91ffa6' : blue ? '#84caff' : '#ff8271';
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.fillText((u.championId?.[0] ?? '?').toUpperCase(), x, z + 0.5);
     }
 
     const now = performance.now();
@@ -261,7 +279,7 @@ export class Minimap {
   private drawLaneGuide(): void {
     const guide = this.laneGuide;
     if (!guide) return;
-    const { g } = this;
+    const g = this.g;
     g.save();
     g.lineCap = 'round';
     g.lineJoin = 'round';

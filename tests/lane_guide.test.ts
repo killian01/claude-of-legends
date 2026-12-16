@@ -443,6 +443,11 @@ describe('the arrow', () => {
     expect(arrowPlace(feet, head, feet)).toBeNull();
   });
 
+  it('keeps a diagonal arrow clear of a wide bar', () => {
+    const at = arrowPlace(feet, head, { x: 460, y: 255 }, 60)!;
+    expect(Math.hypot(at.x - 460, at.y - 210)).toBeCloseTo(ARROW_GAP_PX);
+  });
+
   it('keeps its ring between bounds at any zoom', () => {
     const tiny = arrowPlace(feet, { x: 400, y: 296 }, { x: 430, y: 300 })!;
     expect(tiny.x - 400).toBeCloseTo(ARROW_MIN_PX);

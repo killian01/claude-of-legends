@@ -126,7 +126,12 @@ uniform float fogSize;
 uniform float fogLift;
 uniform vec3 cameraLocal;
 varying vec2 vFogUv;
+varying float vFogEdge;
 void main() {
+  // Feather the outermost sky beyond the islands. The playable square
+  // and the ring platforms keep the full fog value.
+  vec2 outer = abs(position.xz - fogSize * 0.5) - fogSize * 0.5;
+  vFogEdge = 1.0 - smoothstep(13.0, ${FOG_MARGIN.toFixed(1)}, max(outer.x, outer.y));
   float drop = max(cameraLocal.y - position.y, 1e-3);
   vec2 ground = position.xz + (position.xz - cameraLocal.xz) * (fogLift / drop);
   vFogUv = vec2(ground.x / fogSize, 1.0 - ground.y / fogSize);
@@ -135,8 +140,9 @@ void main() {
     fragmentShader: `
 uniform sampler2D fogMap;
 varying vec2 vFogUv;
+varying float vFogEdge;
 void main() {
-  gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(fogMap, vFogUv).a);
+  gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(fogMap, vFogUv).a * vFogEdge);
 }`,
     transparent: true,
     depthWrite: false,

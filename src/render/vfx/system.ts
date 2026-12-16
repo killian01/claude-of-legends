@@ -126,6 +126,49 @@ export class VfxSystem {
     slot.light.position.set(x, 3 + (this.groundHeight?.(x, z) ?? 0), z);
   }
 
+  // A short, bright cross at contact and a fan that carries the hit
+  // forward. Reuse the particle atlas, including on the shadowless rung.
+  contact(x: number, z: number, dx: number, dz: number, color: number, size = 1): void {
+    const heading = Math.atan2(dz, dx);
+    const axis = Math.atan2(dx, -dz * 0.85);
+    for (const along of [true, false]) {
+      this.particles.spawn({
+        x,
+        y: 1.05,
+        z,
+        rot: along ? axis : axis + Math.PI / 2,
+        sprite: SPRITE.spark,
+        life: along ? 0.16 : 0.12,
+        size0: (along ? 2.45 : 1.55) * size,
+        size1: 0.15,
+        color0: along ? 0xfff8d9 : color,
+        color1: color,
+      });
+    }
+    for (let i = -2; i <= 2; i++) {
+      const angle = heading + i * 0.51;
+      const speed = (7 - Math.abs(i)) * size;
+      const streak = Math.abs(i) === 1;
+      this.particles.spawn({
+        x,
+        y: 1,
+        z,
+        vx: Math.cos(angle) * speed,
+        vz: Math.sin(angle) * speed,
+        vy: 1 + (i + 2) * 0.6,
+        gravity: 13,
+        drag: 1.5,
+        sprite: streak ? SPRITE.spark : SPRITE.fleck,
+        rot: Math.atan2(Math.cos(angle), -Math.sin(angle) * 0.85),
+        life: 0.22 + 0.04 * Math.abs(i),
+        size0: (streak ? 0.98 : 0.42) * size,
+        size1: 0.04,
+        color0: streak ? color : 0xffffff,
+        color1: color,
+      });
+    }
+  }
+
   // A radial burst of hot sparks; the workhorse impact garnish.
   sparkBurst(
     x: number,

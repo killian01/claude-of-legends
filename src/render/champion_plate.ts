@@ -1,0 +1,215 @@
+// One camera-facing sprite for a champion. The level, ticks, shield and
+// resource bars share the same pixel grid at every camera angle.
+import * as THREE from 'three';
+import type { Unit } from '../sim/unit';
+import { activeShield, DamageTrail, shieldOverflow } from './health_bar';
+
+const WIDTH = 144;
+const HEIGHT = 36;
+const BAR = 76;
+const LEFT = 43;
+const PIXELS_PER_METER = 24;
+// At phone height, grow the lettering without letting it cover a wave.
+export function plateScale(height: number): number {
+  return THREE.MathUtils.clamp(740 / height, 0.9, 1.45);
+}
+
+export function plateHalfWidth(height: number): number {
+  return ((BAR + 22) / 2 / PIXELS_PER_METER) * plateScale(height);
+}
+const COLORS = {
+  self: ['#87ef96', '#24934c', '#ffe49a'],
+  ally: ['#87d9ff', '#357bcc', '#b6dcff'],
+  enemy: ['#ff8870', '#cd3938', '#ffc3b1'],
+} as const;
+type Side = keyof typeof COLORS;
+
+export function plateFills(unit: Pick<Unit, 'hp' | 'maxHp' | 'mana' | 'maxMana'>, shield: number) {
+  const pixels = (value: number, max: number) =>
+    max > 0 ? Math.round(BAR * Math.min(1, Math.max(0, value / max))) : 0;
+  const hp = Math.max(unit.hp > 0 ? 1 : 0, pixels(unit.hp, unit.maxHp));
+  return {
+    hp,
+    shield: Math.max(0, pixels(unit.hp + shield, unit.maxHp) - hp),
+    mana: pixels(unit.mana, unit.maxMana),
+  };
+}
+
+// A tank's bar still needs distinct marks. Keep the thousand-point
+// divisions when a hundred points would be less than two pixels apart.
+export function plateTicks(maxHp: number): { x: number; major: boolean }[] {
+  const step = maxHp > BAR * 50 ? 500 : 100;
+  const ticks = [];
+  for (let hp = step; hp < maxHp; hp += step) {
+    const x = Math.round((BAR * hp) / maxHp);
+    if (x < BAR) ticks.push({ x, major: hp % 1000 === 0 });
+  }
+  return ticks;
+}
+
+// Coordinates in the camera plane, divided by depth. No canvas reads,
+// even with a rotated phone or a zoomed camera.
+export interface PlateBox {
+  x: number;
+  bottom: number;
+  width: number;
+  height: number;
+  fixed: boolean;
+  lift: number;
+}
+
+// Stack from the bottom up, with the followed champion anchored. Limit
+// the shift in a crowd so a bar stays close to the champion it belongs to.
+export function separatePlates(boxes: PlateBox[]): void {
+  boxes.sort((a, b) => Number(b.fixed) - Number(a.fixed) || a.bottom - b.bottom);
+  for (let i = 0; i < boxes.length; i++) {
+    const box = boxes[i]!;
+    box.lift = 0;
+    if (box.fixed) continue;
+    for (let j = 0; j < i; j++) {
+      const other = boxes[j]!;
+      if (Math.abs(box.x - other.x) >= (box.width + other.width) / 2) continue;
+      const bottom = other.bottom + other.lift;
+      const top = bottom + other.height;
+      if (box.bottom + box.height + box.lift <= bottom) continue;
+      const lift = top - box.bottom;
+      if (lift > box.lift && lift <= 1.65 * box.height) box.lift = lift;
+    }
+  }
+}
+
+const ANCHOR = 0.28;
+
+export class ChampionPlate {
+  readonly sprite: THREE.Sprite;
+  readonly damage = new DamageTrail();
+  private readonly g: CanvasRenderingContext2D;
+  private key = '';
+  private inkWidth = WIDTH;
+  readonly box: PlateBox = { x: 0, bottom: 0, width: 0, height: 0, fixed: false, lift: 0 };
+
+  constructor(barY: number, height: number) {
+    const canvas = document.createElement('canvas');
+    canvas.width = WIDTH * 2;
+    canvas.height = HEIGHT * 2;
+    const g = canvas.getContext('2d');
+    if (!g) throw new Error('Champion plate needs a 2D context');
+    this.g = g;
+    g.scale(2, 2);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.generateMipmaps = false;
+    map.minFilter = THREE.LinearFilter;
+    this.sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    );
+    this.sprite.position.y = barY;
+    this.sprite.center.set(0.5, ANCHOR);
+    this.resize(height);
+  }
+
+  resize(height: number): void {
+    const scale = plateScale(height) / PIXELS_PER_METER;
+    this.sprite.scale.set(WIDTH * scale, HEIGHT * scale, 1);
+  }
+
+  project(point: THREE.Vector3, scale: number, fixed: boolean): PlateBox {
+    const box = this.box;
+    const depth = -point.z;
+    box.x = point.x / depth;
+    box.height = (this.sprite.scale.y * scale) / depth;
+    box.width = box.height * (this.inkWidth / HEIGHT);
+    box.bottom = point.y / depth - ANCHOR * box.height;
+    box.fixed = fixed;
+    return box;
+  }
+
+  // The sprite center shifts in screen space, even around the planet's
+  // curve. Move the status icons with the bar without moving the body.
+  place(): void {
+    const lift = this.box.lift / this.box.height;
+    this.sprite.center.y = ANCHOR - lift;
+    for (const mark of this.sprite.parent?.children ?? []) {
+      if (mark instanceof THREE.Sprite && mark !== this.sprite) {
+        mark.center.y = 0.5 - (lift * this.sprite.scale.y) / mark.scale.y;
+      }
+    }
+  }
+
+  update(u: Readonly<Unit>, name: string, side: Side, now: number): void {
+    const shield = activeShield(u, now);
+    const fill = plateFills(u, shield);
+    const overflow = Math.ceil(BAR * shieldOverflow(u, shield));
+    const trail = Math.max(0, Math.round(BAR * this.damage.update(u, now)) - fill.hp - fill.shield);
+    // Regeneration below a pixel costs no texture upload.
+    const key = [
+      side,
+      u.level,
+      u.maxHp,
+      fill.hp,
+      fill.shield,
+      fill.mana,
+      overflow,
+      trail,
+      name,
+    ].join('|');
+    if (key === this.key) return;
+    this.key = key;
+    this.sprite.renderOrder = side === 'self' ? 6 : 5;
+    const g = this.g;
+    const [light, dark, accent] = COLORS[side];
+    g.clearRect(0, 0, WIDTH, HEIGHT);
+    g.font = 'bold 12px system-ui, sans-serif';
+    this.inkWidth = THREE.MathUtils.clamp(g.measureText(name).width + 6, BAR + 22, WIDTH);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 3;
+    g.strokeStyle = '#070e18';
+    g.strokeText(name, WIDTH / 2, 9, WIDTH - 6);
+    g.fillStyle = side === 'self' ? accent : '#fff';
+    g.fillText(name, WIDTH / 2, 9, WIDTH - 6);
+
+    g.fillStyle = '#080f1c';
+    g.fillRect(23, 18, 98, 16);
+    g.fillRect(24, 16, 18, 20);
+    g.fillStyle = '#2c3742';
+    g.fillRect(LEFT, 20, BAR, 12);
+    const health = g.createLinearGradient(0, 20, 0, 28);
+    health.addColorStop(0, light);
+    health.addColorStop(1, dark);
+    g.fillStyle = health;
+    g.fillRect(LEFT, 20, fill.hp, 8);
+    g.fillStyle = '#e1efff';
+    g.fillRect(LEFT + fill.hp, 20, fill.shield, 8);
+    if (trail) {
+      g.fillStyle = '#f1a253';
+      g.fillRect(LEFT + fill.hp + fill.shield, 20, trail, 8);
+    }
+    for (const { x, major } of plateTicks(u.maxHp)) {
+      g.fillStyle = major ? '#071320' : 'rgba(0,12,24,0.65)';
+      g.fillRect(LEFT + x, 20, major ? 1.5 : 1, major ? 8 : 4);
+    }
+    if (overflow) {
+      g.fillStyle = '#c7f5ff';
+      g.fillRect(LEFT + BAR - overflow, 19, overflow, 2);
+    }
+    g.fillStyle = '#080f1c';
+    g.fillRect(LEFT, 28, BAR, 1);
+    g.fillStyle = '#55bcff';
+    g.fillRect(LEFT, 29, fill.mana, 3);
+
+    g.strokeStyle = accent;
+    g.lineWidth = 1;
+    g.strokeRect(25.5, 17.5, 15, 17);
+    g.fillStyle = '#fff6db';
+    g.fillText(String(u.level), 33, 26, 14);
+    this.sprite.material.map!.needsUpdate = true;
+  }
+}

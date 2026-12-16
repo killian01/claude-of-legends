@@ -11,6 +11,7 @@ import type { RoyaleNote } from '../net/royale_client';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
 import { schoolColorOf } from '../render/ability_vfx';
 import { aspectColor } from '../render/aspect_colors';
+import { plateHalfWidth } from '../render/champion_plate';
 import { Renderer } from '../render/renderer';
 import type { RenderTerrain } from '../render/terrain';
 import { boutKindOf } from '../sim/content/bouts';
@@ -973,7 +974,11 @@ export function startPresentation(
     const top = renderer.overheadTop(selfId) ?? ARROW_HEAD_M;
     const head = feet ? renderer.projectToScreen(self.x, top, self.z) : null;
     const ahead = lead && head ? renderer.projectToScreen(lead.x, ARROW_LIFT, lead.z) : null;
-    const at = feet && head && ahead ? arrowPlace(feet, head, ahead) : null;
+    const edge = head
+      ? renderer.projectToScreen(self.x + plateHalfWidth(view.height), top, self.z)
+      : null;
+    const at =
+      feet && head && ahead && edge ? arrowPlace(feet, head, ahead, edge.x - head.x) : null;
     laneArrow.place(at ? clearOfCard(at, hud.laneCardRect(), arrowHalf) : null);
   };
 

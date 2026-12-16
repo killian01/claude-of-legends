@@ -47,6 +47,7 @@ import {
 import { aspectColor, WRATH_COLOR } from './aspect_colors';
 import { bodyDress, dressBody, warmUnit } from './body_dress';
 import { buildCampMesh, campBarWidth } from './camp_shapes';
+import { ChampionPlate, type PlateBox, plateScale, separatePlates } from './champion_plate';
 import { buildChampionMesh } from './champion_shapes';
 import {
   type ChampionVisual,
@@ -57,6 +58,8 @@ import {
   preloadChampionAssets,
 } from './champions';
 import { CHAMPION_VISUALS } from './champions/manifest';
+import { blendMotion, RECOVERY_MS, strideStep, swingPose } from './combat_motion';
+import { ContactShadows, footprint, SUN_OFFSET } from './contact_shadows';
 import { creatureRest, HOME_RADIUS, REST_AFTER_SWING_MS } from './creature_facing';
 import { buildCreatureMesh } from './creature_shapes';
 import {
@@ -73,6 +76,7 @@ import {
 import { FloatingText, makeTextSprite } from './floating_text';
 import { type FogDimUniforms, fogDimBody, fogDimTree, fogDimUniforms } from './fog_dim';
 import { type FogSheetUniforms, fogSheetGeometry, fogSheetMaterial } from './fog_sheet';
+import { Foliage } from './foliage';
 import { FrameMemo } from './frame_memo';
 import {
   applyHitFlash,
@@ -83,12 +87,14 @@ import {
 } from './hit_flash';
 import { LOW_HEALTH_STYLE, lowHealthOpacity } from './low_health';
 import { buildMinionMesh } from './minion_shapes';
+import { moveMarkerGeometry } from './move_marker';
 import {
   estimatedMuzzleOffset,
   muzzleSpawnOffset,
   PROJECTILE_Y,
   type SpawnOffset,
 } from './muzzle_spawn';
+import { orchardSky } from './orchard_sky';
 import { type PictureWatch, watchPicture } from './picture_watch';
 import { attachGhosts, ghostColor, ghostMaterial } from './planet_ghost';
 import { heartwoodIcon } from './planet_graft_aura';
@@ -127,6 +133,7 @@ import {
 import type { ChartRemap } from './vfx/chart_shift';
 import { preloadDainEffects } from './vfx/dain_fx';
 import { preloadElowenEffects } from './vfx/elowen_fx';
+import { projectileTrail } from './vfx/projectile_trail';
 import { SPRITE } from './vfx/sprites';
 import { preloadSylraEffects } from './vfx/sylra_fx';
 import { VfxSystem } from './vfx/system';
@@ -204,19 +211,12 @@ interface TrackedUnit {
   // sliding the bar sideways and up into the nameplate.
   overhead: THREE.Group;
   kind: string;
-  hpFill: THREE.Sprite;
-  hpBack: THREE.Sprite;
-  manaFill: THREE.Sprite | null;
-  // Shield overlay: a pale extension of the health fill, created lazily
-  // the first time the unit carries a live shield status.
-  shieldFill: THREE.Sprite | null;
+  footprint: number;
+  bar: { fill: THREE.Sprite; back: THREE.Sprite; width: number } | null;
+  plate: ChampionPlate | null;
   // An authored shield body riding the unit (the catalog's shield hooks),
   // attached when its cast lands and ended when the status leaves.
   shieldFx: { holder: THREE.Object3D; vis: SpellVisual; bornAt: number } | null;
-  // Champion graduation ticks, rebuilt when maxHp crosses a 100-hp band.
-  hpTicks: THREE.Group | null;
-  hpTickKey: number;
-  barWidth: number;
   barY: number;
   lastHp: number;
   stunMark: THREE.Sprite | null;
@@ -235,8 +235,6 @@ interface TrackedUnit {
   // Mark pips (Sylra thorns, Elowen mist): rebuilt when the count changes.
   markPips: THREE.Group | null;
   markKey: number;
-  namePlate: THREE.Sprite | null;
-  nameKey: string;
   // The battle royale's Heartwood mark over the plate (CONTEXT.md: Graft),
   // rebuilt when the Graft changes.
   graftIcon: THREE.Sprite | null;
@@ -247,12 +245,15 @@ interface TrackedUnit {
   // and the end time of the cast pulse.
   yaw: number;
   walkAmp: number;
+  stride: number;
   pulseUntil: number;
   // Hit flash (hit_flash.ts): a brief blink when the unit takes damage.
   flashUntil: number;
   flashMats: FlashMat[] | null;
   // Auto-attack swing: lunge direction and end time.
   swingUntil: number;
+  swingWindup: number;
+  swingReach: number;
   swingDir: Vec2;
   // Spell cast pose: both arms raise while this runs.
   castUntil: number;
@@ -307,6 +308,7 @@ export interface AimPreview {
 
 interface TrackedMobile {
   mesh: THREE.Object3D;
+  trailDistance: number;
   color: number;
   prev: Vec2;
   curr: Vec2;
@@ -376,6 +378,7 @@ export class Renderer {
   private readonly gl: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
+  private viewHeight: number;
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   // Drawn after the ground and the Voidmaul's rift (its opening is a hole
@@ -384,6 +387,8 @@ export class Renderer {
     renderOrder: VOIDMAUL_HOLE_ORDER + 1,
   });
   private readonly tracked = new Map<number, TrackedUnit>();
+  private readonly contacts = new ContactShadows();
+  private readonly foliage: Foliage;
   // Rigged GLB visuals for champions whose asset has arrived; champions
   // absent here still animate through the procedural AnimParts path.
   private readonly championVisuals = new Map<number, ChampionVisual>();
@@ -427,6 +432,7 @@ export class Renderer {
   private toScene(p: THREE.Vector3): THREE.Vector3 {
     return new THREE.Vector3(p.x, p.y, this.sceneZ(p.z));
   }
+  private readonly moveGeometry = moveMarkerGeometry();
   private readonly markerGeometry = new THREE.RingGeometry(0.5, 0.8, 24);
   private readonly rootGeometry = new THREE.RingGeometry(0.7, 0.95, 18);
   private readonly auraGeometry = new THREE.RingGeometry(1.0, 1.4, 36);
@@ -437,10 +443,6 @@ export class Renderer {
     // Cast effects EXPAND as they fade (an impact); order rings shrink.
     grow?: boolean;
   }[] = [];
-  // Short-lived glow sprites trailing behind live projectiles.
-  private readonly trails: { sprite: THREE.Sprite; bornAt: number }[] = [];
-  private lastTrailDropAt = 0;
-  private trailTexture: THREE.Texture | null = null;
   // Shared diamond texture for mark pips; built once, never disposed with
   // any single unit (sprites carry userData.sharedMap).
   private markTexture: THREE.Texture | null = null;
@@ -594,8 +596,8 @@ export class Renderer {
     });
     this.gl = new THREE.WebGLRenderer({ antialias: this.dial.lean.antialias });
     this.gl.setPixelRatio(this.dial.rung.ratio);
-    this.gl.setSize(container.clientWidth, container.clientHeight);
-    this.gl.shadowMap.enabled = true;
+    this.viewHeight = container.clientHeight;
+    this.gl.setSize(container.clientWidth, this.viewHeight);
     // Plain PCF, not PCFSoft: it is the kernel that honors shadow.radius.
     this.gl.shadowMap.type = THREE.PCFShadowMap;
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -608,7 +610,7 @@ export class Renderer {
     container.appendChild(this.gl.domElement);
     this.scene.background = new THREE.Color(COLOR_BACKGROUND);
     this.scene.fog = new THREE.Fog(COLOR_BACKGROUND, 120, 300);
-    this.scene.add(this.unitLayer);
+    this.scene.add(this.unitLayer, this.contacts.mesh);
 
     // A cheap display grade: slight saturation and contrast on the canvas
     // plus a vignette overlay. The HUD lives outside this container.
@@ -652,7 +654,7 @@ export class Renderer {
         heightAt: (x, z) => planet.heightAt(x, z),
         structure: () => null,
       };
-      this.scene.background = new THREE.Color(0x02040b);
+      this.scene.background = new THREE.Color(0x0b1c34);
       this.scene.fog = new THREE.Fog(0x0b1a33, 150, 330);
     }
     // The z mirror (see sceneZ). Three flips face winding under a negative
@@ -711,7 +713,9 @@ export class Renderer {
 
     const onResize = (): void => {
       this.canvasAt.forget();
-      this.gl.setSize(container.clientWidth, container.clientHeight);
+      this.viewHeight = container.clientHeight;
+      this.gl.setSize(container.clientWidth, this.viewHeight);
+      for (const t of this.tracked.values()) t.plate?.resize(this.viewHeight);
       this.camera.aspect = container.clientWidth / Math.max(1, container.clientHeight);
       this.camera.updateProjectionMatrix();
       fitParticles();
@@ -862,6 +866,7 @@ export class Renderer {
 
     this.buildLights();
     this.buildMap();
+    this.foliage = new Foliage(this.terrain.root, this.planet !== null);
     // Every terrain picture goes up to the GPU now, before the first frame
     // (the loading card is still what the screen shows), rather than as
     // the camera first meets it on the walk to lane, and its decoded copy
@@ -1259,25 +1264,6 @@ export class Renderer {
     return this.planet ? Math.max(1, Math.min(96, Math.ceil(len / 1.5))) : 1;
   }
 
-  // Radial glow used by projectile trails; built once.
-  private glowTexture(): THREE.Texture {
-    if (this.trailTexture) return this.trailTexture;
-    const canvas = document.createElement('canvas');
-    canvas.width = 32;
-    canvas.height = 32;
-    const g = canvas.getContext('2d');
-    if (g) {
-      const grad = g.createRadialGradient(16, 16, 1, 16, 16, 16);
-      grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-      grad.addColorStop(0.5, 'rgba(255,255,255,0.25)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 32, 32);
-    }
-    this.trailTexture = new THREE.CanvasTexture(canvas);
-    return this.trailTexture;
-  }
-
   // A soft-edged diamond for mark pips; built once.
   private diamondTexture(): THREE.Texture {
     if (this.markTexture) return this.markTexture;
@@ -1422,26 +1408,50 @@ export class Renderer {
     };
   }
 
-  // How high a unit's overhead reaches above its feet, bars and nameplate
-  // (barY + 1.0 is the plate's middle), in meters: what the screen
-  // furniture drawn beside it keeps clear of (the lane arrow, ADR 0026).
+  private readonly plateBoxes: PlateBox[] = [];
+  private readonly visiblePlates: ChampionPlate[] = [];
+
+  private placePlates(): void {
+    this.plateBoxes.length = this.visiblePlates.length = 0;
+    for (const [id, t] of this.tracked) {
+      if (!t.plate || !t.mesh.visible || !t.overhead.visible) continue;
+      const { x, y, z } = t.mesh.position;
+      const scale = t.mesh.scale.y;
+      const height = y + t.barY * scale;
+      const point = this.planet
+        ? this.planet.bentWorld(x, height, z)
+        : new THREE.Vector3(x, height, this.sceneZ(z));
+      point.applyMatrix4(this.camera.matrixWorldInverse);
+      if (point.z >= -this.camera.near || scale <= 0) continue;
+      this.plateBoxes.push(t.plate.project(point, scale, id === this.followId));
+      this.visiblePlates.push(t.plate);
+    }
+    separatePlates(this.plateBoxes);
+    for (const plate of this.visiblePlates) plate.place();
+  }
+
+  // Height to clear the name at the play camera angle (lane arrow, ADR 0026).
   // Null for a unit not drawn yet.
   overheadTop(id: number): number | null {
     const t = this.tracked.get(id);
-    return t ? t.barY + 1.3 : null;
+    return t ? t.barY + 1.8 * plateScale(this.viewHeight) : null;
   }
 
-  // A brief ground ring: move orders (green) and cast flashes (team tint).
+  // Move orders converge on a point. Colored flashes keep the ring.
   // On the planet the point is a sphere point, its y fourth.
-  flashMarker(x: number, z: number, color = 0x9be86a, y?: number): void {
+  flashMarker(x: number, z: number, color?: number, y?: number): void {
     if (this.planet && y !== undefined) ({ x, z } = this.planet.toLocal({ x, y, z }));
+    const move = color === undefined;
     const material = new THREE.MeshBasicMaterial({
-      color,
+      color: color ?? 0xffffff,
+      vertexColors: move,
+      toneMapped: !move,
       transparent: true,
+      depthWrite: false,
       opacity: 0.9,
       side: THREE.DoubleSide,
     });
-    const mesh = new THREE.Mesh(this.markerGeometry, material);
+    const mesh = new THREE.Mesh(move ? this.moveGeometry : this.markerGeometry, material);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x, this.groundHeight(x, z) + 0.15, z);
     this.scene.add(mesh);
@@ -1491,26 +1501,16 @@ export class Renderer {
           });
         }
       } else {
-        t.swingUntil = performance.now() + 200;
-        this.creatureVisuals
-          .get(atk.unitId)
-          ?.playAttack(
-            attacker?.pendingAttack
-              ? Math.max(0.01, attacker.pendingAttack.resolveAt - this.world.time)
-              : attacker
-                ? strikeWindupSeconds(attacker, attacker.stats.attackSpeed)
-                : 0.5,
-            atk.voidmaulAttack,
-          );
-        this.championVisuals
-          .get(atk.unitId)
-          ?.playAttack(
-            attacker?.pendingAttack
-              ? Math.max(0.01, attacker.pendingAttack.resolveAt - this.world.time)
-              : attacker
-                ? attackWindupSeconds(attacker.stats.attackSpeed, true)
-                : undefined,
-          );
+        const windup = attacker?.pendingAttack
+          ? Math.max(0.01, attacker.pendingAttack.resolveAt - this.world.time)
+          : attacker
+            ? strikeWindupSeconds(attacker, attacker.stats.attackSpeed)
+            : 0.2;
+        t.swingWindup = windup * 1000;
+        t.swingUntil = performance.now() + t.swingWindup + RECOVERY_MS;
+        t.swingReach = attacker && attacker.stats.attackRange > RANGED_THRESHOLD ? 0.08 : 0.28;
+        this.creatureVisuals.get(atk.unitId)?.playAttack(windup, atk.voidmaulAttack);
+        this.championVisuals.get(atk.unitId)?.playAttack(windup);
         if (target) {
           const dx = target.pos.x - t.curr.x;
           const dz = target.pos.z - t.curr.z;
@@ -1545,15 +1545,26 @@ export class Renderer {
       ) {
         const targetId = atk.targetId;
         const sparkColor = TEAM_LIGHT[this.look(attacker.team)] ?? 0xffffff;
-        const beatMs = strikeWindupSeconds(attacker, attacker.stats.attackSpeed) * 1000;
-        this.vfx.schedule(beatMs, () => {
-          const tt = this.tracked.get(targetId);
-          if (!tt?.mesh.visible) return;
-          const px = tt.mesh.position.x;
-          const pz = tt.mesh.position.z;
-          this.vfx.sparkBurst(px, 1.0, pz, sparkColor, 6, 5, { life: 0.3, size: 0.38 });
-          this.vfx.glowFlash(px, 1.1, pz, 0.9, sparkColor, 0.16);
-        });
+        this.vfx.schedule(
+          t.swingWindup,
+          () => {
+            const tt = this.tracked.get(targetId);
+            if (!tt?.mesh.visible) return;
+            const px = tt.mesh.position.x;
+            const pz = tt.mesh.position.z;
+            const from = this.tracked.get(atk.unitId)?.mesh.position;
+            if (!from) return;
+            this.vfx.contact(
+              px,
+              pz,
+              px - from.x,
+              pz - from.z,
+              sparkColor,
+              attacker.kind === 'champion' ? 1 : 0.7,
+            );
+          },
+          true,
+        );
       }
       // Tower fire is unmistakable: a red flash on the victim and a heavy
       // bolt sound when it is shooting YOU.
@@ -1803,17 +1814,16 @@ export class Renderer {
   }
 
   private buildLights(): void {
-    // Warm golden key against a cool sky fill and a green ground bounce:
-    // the color contrast between key and fill does most of the work.
-    const sky = new THREE.HemisphereLight(0xdcefff, 0x465f39, 1.15);
+    // Cool fill lifts the shadowed faces of the trees and champions.
+    const sky = new THREE.HemisphereLight(0xbfdeff, 0x80999e, 1.55);
     this.scene.add(sky);
-    const sun = new THREE.DirectionalLight(0xffdfaa, 2.4);
+    const sun = new THREE.DirectionalLight(0xffe5bf, 2.65);
     this.sun = sun;
     const half = this.world.map.size / 2;
     // In sim coordinates, inside the mirror: the key sits up-screen and to
     // the right, so shadows fall down and to the left of what casts them.
-    sun.position.set(half + 70, 120, half + 45);
     sun.target.position.set(half, 0, half);
+    sun.position.copy(sun.target.position).add(SUN_OFFSET);
     sun.castShadow = true;
     const shadowSize = this.quality.shadowMapSize;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -1826,7 +1836,7 @@ export class Renderer {
     sun.shadow.camera.bottom = -s;
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.035;
-    sun.shadow.radius = 2.25;
+    sun.shadow.radius = this.planet ? 2.25 : 1.6;
     if (this.planet) {
       // On the planet the lights stay put over the chart's origin as it
       // moves (the stage never carries them), and the shadows only need
@@ -1865,6 +1875,15 @@ export class Renderer {
     this.scene.add(this.terrain.root);
     if (this.fogDim) fogDimTree(this.terrain.root, this.fogDim);
     if (this.planet) this.scene.add(this.planet.sky.group);
+    else {
+      const sky = orchardSky(this.world.map.size);
+      this.scene.add(sky);
+      this.cleanups.push(() => {
+        sky.material.map?.dispose();
+        sky.material.dispose();
+        sky.geometry.dispose();
+      });
+    }
   }
 
   // A unit's body as the match shows it: its mesh, dressed (body_dress.ts:
@@ -2121,18 +2140,15 @@ export class Renderer {
     attachGhosts(body, mat);
   }
 
-  // Health bar, plus a thin mana strip stacked BELOW it for champions: two
-  // separate rows so the bars never sit on top of each other. Structures get
-  // a thick bar (they carry thousands of hp; a thin sliver read as "empty").
+  // Non-champions have one health row. Structures have a thicker one.
   private buildHpBar(
     holder: THREE.Group,
     barY: number,
     width: number,
-    withMana: boolean,
-    thick = false,
-    segments = 0,
-  ): { fill: THREE.Sprite; back: THREE.Sprite; manaFill: THREE.Sprite | null } {
-    const backH = thick ? 0.56 : withMana ? 0.5 : 0.34;
+    thick: boolean,
+    segments: number,
+  ) {
+    const backH = thick ? 0.56 : 0.34;
     // The backing must never write depth: sprites depth-test at their
     // CENTER, and the holder's yaw rotation could put the back a hair
     // nearer than the fill, swallowing it whole (the black-bar bug on
@@ -2146,18 +2162,9 @@ export class Renderer {
     const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffffff }));
     fill.center.set(0, 0.5);
     fill.scale.set(width, thick ? 0.44 : 0.24, 1);
-    fill.position.set(-width / 2, barY + (withMana ? 0.09 : 0), 0);
+    fill.position.set(-width / 2, barY, 0);
     fill.renderOrder = 1;
     holder.add(back, fill);
-    let manaFill: THREE.Sprite | null = null;
-    if (withMana) {
-      manaFill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x3f76d9 }));
-      manaFill.center.set(0, 0.5);
-      manaFill.scale.set(width, 0.12, 1);
-      manaFill.position.set(-width / 2, barY - 0.12, 0);
-      manaFill.renderOrder = 1;
-      holder.add(manaFill);
-    }
     // Segment notches on thick (structure) bars: chunks visibly disappear,
     // so thousands of hp read as progress instead of a static bar. Slim,
     // translucent, and only partial height, so they read as etched marks
@@ -2174,55 +2181,7 @@ export class Renderer {
         holder.add(tick);
       }
     }
-    return { fill, back, manaFill };
-  }
-
-  // Graduation ticks on champion bars (playtest round 2, redone in round 3):
-  // a fine mark every 100 hp and a heavier one every 1000, so a tank build
-  // reads at a glance. Drawn as ONE canvas-textured overlay sitting exactly
-  // over the bar rather than a sprite per mark: per-mark sprites were about
-  // a pixel wide at the play camera and simply vanished, and their fixed
-  // world height spilled out of the bar. A texture is crisp at any zoom and
-  // is clipped to the bar's rectangle by construction. Mipmaps are off for
-  // the same reason: they average thin marks into nothing.
-  private buildHpTicks(width: number, barY: number, maxHp: number): THREE.Group {
-    const group = new THREE.Group();
-    const marks = Math.floor(maxHp / 100);
-    if (marks < 1) return group;
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 32;
-    const g = canvas.getContext('2d');
-    if (!g) return group;
-    for (let i = 1; i <= marks; i++) {
-      const frac = (i * 100) / maxHp;
-      if (frac >= 0.995) continue;
-      const heavy = i % 10 === 0;
-      const x = Math.round(frac * canvas.width);
-      const w = heavy ? 3 : 2;
-      const top = heavy ? 0 : canvas.height * 0.22;
-      const h = heavy ? canvas.height : canvas.height * 0.56;
-      // A dark mark with a light edge: legible on a green fill, on a red
-      // one, and on the empty backing alike.
-      g.fillStyle = heavy ? 'rgba(0, 0, 0, 0.9)' : 'rgba(0, 0, 0, 0.62)';
-      g.fillRect(x, top, w, h);
-      g.fillStyle = 'rgba(255, 255, 255, 0.3)';
-      g.fillRect(x + w, top, 1, h);
-    }
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.generateMipmaps = false;
-    texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    const overlay = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }),
-    );
-    // Anchored and sized exactly like the fill, one row above it.
-    overlay.center.set(0, 0.5);
-    overlay.scale.set(width, 0.24, 1);
-    overlay.position.set(-width / 2, barY + 0.09, 0.02);
-    overlay.renderOrder = 2;
-    group.add(overlay);
-    return group;
+    return { fill, back, width };
   }
 
   // Health bar color by relation to the viewer: green self, blue allies,
@@ -2474,26 +2433,25 @@ export class Renderer {
           u.kind === 'sanctum' ||
           u.kind === 'warden' ||
           u.kind === 'creature';
-        const barWidth =
-          u.kind === 'champion'
-            ? 1.8
-            : u.kind === 'minion'
-              ? Math.min(2.2, 1.2 + u.maxHp / 900)
-              : u.kind === 'camp'
-                ? campBarWidth(u)
-                : u.kind === 'post'
-                  ? 2.2
-                  : 3.2;
         const overhead = new THREE.Group();
         holder.add(overhead);
-        const { fill, back, manaFill } = this.buildHpBar(
-          overhead,
-          barY,
-          barWidth,
-          u.kind === 'champion',
-          structure,
-          structure ? Math.round(u.maxHp / 300) : 0,
-        );
+        const plate = u.kind === 'champion' ? new ChampionPlate(barY, this.viewHeight) : null;
+        if (plate) overhead.add(plate.sprite);
+        const bar = plate
+          ? null
+          : this.buildHpBar(
+              overhead,
+              barY,
+              u.kind === 'minion'
+                ? Math.min(2.2, 1.2 + u.maxHp / 900)
+                : u.kind === 'camp'
+                  ? campBarWidth(u)
+                  : u.kind === 'post'
+                    ? 2.2
+                    : 3.2,
+              structure,
+              structure ? Math.round(u.maxHp / 300) : 0,
+            );
         holder.position.set(u.pos.x, this.groundHeight(u.pos.x, u.pos.z), u.pos.z);
         holder.userData.unitId = id;
         holder.userData.team = u.team;
@@ -2502,14 +2460,10 @@ export class Renderer {
           mesh: holder,
           overhead,
           kind: u.kind,
-          hpFill: fill,
-          hpBack: back,
-          manaFill,
-          shieldFill: null,
+          footprint: footprint(u),
+          bar,
+          plate,
           shieldFx: null,
-          hpTicks: null,
-          hpTickKey: -1,
-          barWidth,
           barY,
           lastHp: u.hp,
           stunMark: null,
@@ -2520,18 +2474,19 @@ export class Renderer {
           wrathMark: null,
           markPips: null,
           markKey: 0,
-          namePlate: null,
-          nameKey: '',
           graftIcon: null,
           graftKey: '',
           prev: { x: u.pos.x, z: u.pos.z },
           curr: { x: u.pos.x, z: u.pos.z },
           yaw: this.restYawOf(id, u),
           walkAmp: 0,
+          stride: id * 1.7,
           pulseUntil: 0,
           flashUntil: 0,
           flashMats: null,
           swingUntil: 0,
+          swingWindup: 0,
+          swingReach: 0,
           swingDir: { x: 0, z: 1 },
           castUntil: 0,
           recallFx: null,
@@ -2588,6 +2543,7 @@ export class Renderer {
         // and nothing on the ground while the drop shows the globe.
         (this.planet === null || this.planet.sees(u.pos.x, u.pos.z, 1));
       t.mesh.visible = visible;
+      if (!visible) t.plate?.damage.reset();
 
       // Damage numbers: your own taken damage in red, your dealt damage via
       // combat notes in gold, and every other visible champion fight in a
@@ -2638,9 +2594,7 @@ export class Renderer {
         }
       }
 
-      // Nameplate: player or bot name plus level, rebuilt on change only.
-      // It floats a full step above the bars so the two never overlap.
-      if (u.kind === 'champion') {
+      if (t.plate && visible) {
         const row = scoreRows.find((r) => r.unitId === id);
         // An allied bot's active play rides the plate (ADR 0013): what it is
         // doing, readable at a glance in spectate, replay and practice.
@@ -2649,29 +2603,10 @@ export class Renderer {
         // or a bot's invented one) with the bot mark, and the level.
         const seat = this.planet ? (this.world.seat?.(id) ?? null) : null;
         const label = seat
-          ? `${seat.name}${seat.bot ? ' [bot]' : ''}  Lv${u.level}`
-          : `${row?.name ?? u.championId ?? ''}  Lv${u.level}${play}`;
-        if (t.nameKey !== label) {
-          if (t.namePlate) {
-            t.overhead.remove(t.namePlate);
-            const mat = t.namePlate.material as THREE.SpriteMaterial;
-            mat.map?.dispose();
-            mat.dispose();
-          }
-          const plate = makeTextSprite(
-            label,
-            u.team === this.viewerTeam && !u.neutral ? '#d8ecff' : '#ffd8d2',
-            0.55,
-            play ? 384 : 256,
-            24,
-          );
-          if (plate) {
-            plate.position.set(0, t.barY + 1.0, 0);
-            t.overhead.add(plate);
-            t.namePlate = plate;
-          }
-          t.nameKey = label;
-        }
+          ? `${seat.name}${seat.bot ? ' [bot]' : ''}`
+          : `${row?.name ?? u.championId ?? ''}${play}`;
+        const side = u.team !== this.viewerTeam ? 'enemy' : id === this.followId ? 'self' : 'ally';
+        t.plate.update(u, label, side, this.world.time);
         // A Heartwood's mark over the plate, for everyone who sees it.
         const hw = this.planet && u.grafts.length > 0 ? (heartwoodOf(u) ?? '') : '';
         if (t.graftKey !== hw) {
@@ -2692,45 +2627,30 @@ export class Renderer {
         }
       }
 
-      const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
-      // A living unit always keeps a visible sliver of bar.
-      t.hpFill.scale.x = Math.max(0.07, t.barWidth * frac);
-      let fillColor = this.barColor(id, u.team);
-      // Neutral bars: violet Warden, amber jungle camps, a ring creature in
-      // its aspect's color, for everyone.
-      if (u.kind === 'warden') fillColor = 0xc06ae8;
-      else if (u.kind === 'creature') fillColor = aspectColor(u.aspect, u.ascendant).hex;
-      else if (u.kind === 'camp') fillColor = 0xd8a24f;
-      else if (u.kind === 'post') fillColor = POST_COLOR;
-      // Last-hit aid: an enemy minion that one of the player's autos would
-      // finish turns its bar gold, like the genre's execute indicators.
-      if (u.kind === 'minion' && u.team !== this.viewerTeam) {
-        const me = this.followId !== null ? this.world.units.get(this.followId) : undefined;
-        const ad = me?.stats.ad ?? 0;
-        if (ad > 0 && u.hp <= ad * (100 / (100 + Math.max(0, u.stats.armor)))) {
-          fillColor = 0xffd94a;
-        }
-      }
-      (t.hpFill.material as THREE.SpriteMaterial).color.set(fillColor);
-      // Minion bars only show once damaged, like the genre: less clutter.
+      // A minion shows its bar only once damaged.
       const barVisible = visible && (u.kind !== 'minion' || u.hp < u.maxHp - 1);
-      t.hpFill.visible = barVisible;
-      t.hpBack.visible = barVisible;
-
-      // Champion graduations follow the max hp as it grows with levels and
-      // items; rebuilt only when a new 100-hp band is crossed.
-      if (u.kind === 'champion') {
-        const tickKey = Math.floor(u.maxHp / 100);
-        if (tickKey !== t.hpTickKey) {
-          t.hpTickKey = tickKey;
-          if (t.hpTicks) {
-            t.overhead.remove(t.hpTicks);
-            disposeDeep(t.hpTicks);
+      if (t.bar) {
+        const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
+        t.bar.fill.scale.x = Math.max(0.07, t.bar.width * frac);
+        let fillColor = this.barColor(id, u.team);
+        // Neutral bars: violet Warden, amber jungle camps, a ring creature in
+        // its aspect's color, for everyone.
+        if (u.kind === 'warden') fillColor = 0xc06ae8;
+        else if (u.kind === 'creature') fillColor = aspectColor(u.aspect, u.ascendant).hex;
+        else if (u.kind === 'camp') fillColor = 0xd8a24f;
+        else if (u.kind === 'post') fillColor = POST_COLOR;
+        // Last-hit aid: an enemy minion that one of the player's autos would
+        // finish turns its bar gold, like the genre's execute indicators.
+        if (u.kind === 'minion' && u.team !== this.viewerTeam) {
+          const me = this.followId !== null ? this.world.units.get(this.followId) : undefined;
+          const ad = me?.stats.ad ?? 0;
+          if (ad > 0 && u.hp <= ad * (100 / (100 + Math.max(0, u.stats.armor)))) {
+            fillColor = 0xffd94a;
           }
-          t.hpTicks = this.buildHpTicks(t.barWidth, t.barY, u.maxHp);
-          t.overhead.add(t.hpTicks);
         }
-        if (t.hpTicks) t.hpTicks.visible = barVisible;
+        t.bar.fill.material.color.set(fillColor);
+        t.bar.fill.visible = barVisible;
+        t.bar.back.visible = barVisible;
       }
 
       // Damaged structures print their remaining hp: thousands of points
@@ -2768,46 +2688,6 @@ export class Renderer {
         }
         if (t.hpLabel) t.hpLabel.visible = showLabel;
       }
-      if (t.manaFill) {
-        const mfrac = u.maxMana > 0 ? Math.max(0, Math.min(1, u.mana / u.maxMana)) : 0;
-        t.manaFill.scale.x = Math.max(0.001, t.barWidth * mfrac);
-        t.manaFill.visible = barVisible;
-      }
-
-      // Shields read on the bar itself: a pale grey fill continuing where
-      // the health ends, capped at the bar's edge. Every shield spell
-      // (Verdant Shell and the rest) feeds the same status, so this covers
-      // them all, offline and over the wire alike.
-      if (u.kind === 'champion') {
-        const shield = u.statuses.reduce(
-          (acc, s) => acc + (s.kind === 'shield' && s.until > this.world.time ? s.remaining : 0),
-          0,
-        );
-        const shieldW =
-          u.maxHp > 0 ? t.barWidth * Math.max(0, Math.min(1, frac + shield / u.maxHp) - frac) : 0;
-        if (shieldW > 0.02 && barVisible) {
-          if (!t.shieldFill) {
-            const sf = new THREE.Sprite(
-              new THREE.SpriteMaterial({
-                color: 0xdfe9f2,
-                transparent: true,
-                opacity: 0.9,
-                depthWrite: false,
-              }),
-            );
-            sf.center.set(0, 0.5);
-            sf.renderOrder = 1;
-            t.overhead.add(sf);
-            t.shieldFill = sf;
-          }
-          t.shieldFill.scale.set(shieldW, 0.24, 1);
-          t.shieldFill.position.set(-t.barWidth / 2 + t.barWidth * frac, t.barY + 0.09, 0.01);
-          t.shieldFill.visible = true;
-        } else if (t.shieldFill) {
-          t.shieldFill.visible = false;
-        }
-      }
-
       // Crowd-control telegraphs: a yellow "!" for stuns, a ground ring for
       // roots (fairness rule: never hide actionable state). The mark sits
       // above the nameplate, clear of both bars and name.
@@ -2820,7 +2700,10 @@ export class Renderer {
           t.stunMark = mark;
         }
       }
-      if (t.stunMark) t.stunMark.visible = stunned;
+      if (t.stunMark) {
+        t.stunMark.visible = stunned;
+        if (stunned && t.plate) t.stunMark.position.y = t.barY + 2.45 * plateScale(this.viewHeight);
+      }
       const fumbling = visible && !stunned && isFumbled(u, this.world.time);
       if (fumbling && !t.fumbleMark) {
         const mark = makeTextSprite('?', '#f0a050', 0.8);
@@ -2830,7 +2713,11 @@ export class Renderer {
           t.fumbleMark = mark;
         }
       }
-      if (t.fumbleMark) t.fumbleMark.visible = fumbling;
+      if (t.fumbleMark) {
+        t.fumbleMark.visible = fumbling;
+        if (fumbling && t.plate)
+          t.fumbleMark.position.y = t.barY + 2.45 * plateScale(this.viewHeight);
+      }
       const sworn = visible && u.kind === 'champion' && isSworn(u, this.world.time);
       if (sworn && !t.swornMark) {
         const pennant = buildSwornPennant();
@@ -2931,7 +2818,7 @@ export class Renderer {
         if (doomed) t.wrathMark.scale.setScalar(1.0 + 0.25 * Math.sin(nowMs / 110));
       }
 
-      // Mark pips: a row of small violet diamonds above the bar, one per
+      // Mark pips: a row of small violet diamonds below the bar, one per
       // stack (Sylra thorns, Elowen mist). The victim sees the trigger
       // building; the caster sees the combo cooking. Both hosts feed this
       // from unit statuses (the wire ships a summed mark chip).
@@ -2962,7 +2849,12 @@ export class Renderer {
             );
             sprite.userData.sharedMap = true;
             sprite.scale.setScalar(0.42);
-            sprite.position.set((i - (shownStacks - 1) / 2) * 0.46, t.barY + 0.52, 0);
+            sprite.position.set(
+              (i - (shownStacks - 1) / 2) * 0.46,
+              t.barY + (t.plate ? -1.15 : 0.52),
+              0,
+            );
+            sprite.renderOrder = 7;
             group.add(sprite);
           }
           t.overhead.add(group);
@@ -3092,11 +2984,11 @@ export class Renderer {
       const t = this.trackedProjectiles.get(id);
       if (!t) {
         const teamLight = TEAM_LIGHT[this.look(p.team)] ?? 0xffffff;
-        const colors = spellColorsOf(p.vfx, this.world, teamLight);
         const crown = this.crownFlight(p);
         // A structure's bolt is the authored missile (vfx/tower_shot_fx.ts),
         // whatever art the bolt would otherwise get.
         const vis = crown ? null : spellVisualOf(p.vfx, this.world);
+        const colors = spellColorsOf(p.vfx, this.world, teamLight, vis?.projectilePalette);
         const mesh = crown
           ? this.towerShots.projectile(performance.now())
           : vis?.projectile
@@ -3120,6 +3012,7 @@ export class Renderer {
         this.scene.add(mesh);
         this.trackedProjectiles.set(id, {
           mesh,
+          trailDistance: 0,
           color: colors.main,
           prev: { x: p.pos.x, z: p.pos.z },
           curr: { x: p.pos.x, z: p.pos.z },
@@ -3157,15 +3050,13 @@ export class Renderer {
             this.vfx,
           );
         } else if (t.vis?.impact) t.vis.impact(this.vfx, t.curr.x, t.curr.z, t.colors);
-        else if (t.tag && !t.tag.endsWith('_A'))
-          genericImpact(this.vfx, t.curr.x, t.curr.z, t.colors);
         else {
-          this.vfx.sparkBurst(t.curr.x, 1.0, t.curr.z, t.color, 5, 4.5, {
-            life: 0.3,
-            size: 0.38,
-            gravity: 10,
-          });
-          this.vfx.glowFlash(t.curr.x, 1.1, t.curr.z, 1.0, t.color, 0.16);
+          const { x, z } = t.curr;
+          if (t.tag && !t.tag.endsWith('_A')) {
+            genericImpact(this.vfx, x, z, t.colors, x - t.prev.x, z - t.prev.z);
+          } else {
+            this.vfx.contact(x, z, x - t.prev.x, z - t.prev.z, t.color, t.tag ? 1 : 0.7);
+          }
         }
         this.scene.remove(t.mesh);
         disposeDeep(t.mesh);
@@ -3621,6 +3512,7 @@ export class Renderer {
     let followPos: THREE.Vector3 | null = null;
     let watchPos: THREE.Vector3 | null = null;
     const fadeAt: { id: number; x: number; y: number; z: number }[] = [];
+    if (draw) this.contacts.begin(this.tracked.size);
     for (const [id, t] of this.tracked) {
       const ahead = id === this.followId ? this.selfDrawn : null;
       const { x, z } = this.drawnXZ(id, t, alpha);
@@ -3629,6 +3521,7 @@ export class Renderer {
       // The time that step took: the prediction's heading is one tick's,
       // two snapshots are the gap between them apart.
       const stepS = ahead ? DT : this.tickGapS;
+      const speed = Math.hypot(dx, dz) / stepS;
       const creature = this.creatureVisuals.get(id);
       // A rigged creature turns and walks like the living do.
       const living = t.kind === 'champion' || t.kind === 'minion' || creature !== undefined;
@@ -3637,12 +3530,12 @@ export class Renderer {
 
       if (living) {
         // Smoothly turn to face the direction of motion.
-        if (moving) {
+        if (moving && now >= t.swingUntil - RECOVERY_MS) {
           const target = Math.atan2(dx, dz);
           let dyaw = target - t.yaw;
           while (dyaw > Math.PI) dyaw -= Math.PI * 2;
           while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-          t.yaw += dyaw * Math.min(1, dtMs * 0.014);
+          t.yaw += dyaw * blendMotion(dtMs, 62);
         } else if (creature) {
           // Home and calm, a creature turns back to its lane.
           const rest = this.creatureRests.get(id);
@@ -3654,15 +3547,16 @@ export class Renderer {
             let dyaw = rest.yaw - t.yaw;
             while (dyaw > Math.PI) dyaw -= Math.PI * 2;
             while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-            t.yaw += dyaw * Math.min(1, dtMs * 0.003);
+            t.yaw += dyaw * blendMotion(dtMs, 320);
           }
         }
         t.mesh.rotation.y = t.yaw;
         // Blend the walk cycle in and out instead of snapping.
-        t.walkAmp += ((moving ? 1 : 0) - t.walkAmp) * Math.min(1, dtMs * 0.012);
+        t.walkAmp += ((moving ? 1 : 0) - t.walkAmp) * blendMotion(dtMs, 75);
+        if (moving) t.stride += strideStep(speed, dtMs);
       }
 
-      const phase = now * 0.013 + id * 1.7;
+      const phase = t.stride;
       const cv = this.championVisuals.get(id);
       // Rigged champions bob inside their clips; only figures fake it.
       let bobY = cv || creature ? 0 : Math.abs(Math.sin(phase)) * 0.1 * t.walkAmp;
@@ -3679,13 +3573,24 @@ export class Renderer {
       const swinging = t.swingUntil > now;
       const swingK =
         swinging && !(creature instanceof VoidmaulVisual)
-          ? Math.sin((1 - (t.swingUntil - now) / 200) * Math.PI)
+          ? swingPose(now - t.swingUntil + RECOVERY_MS + t.swingWindup, t.swingWindup)
           : 0;
+      const ground = this.groundHeight(x, z);
       t.mesh.position.set(
-        x + t.swingDir.x * swingK * 0.28,
-        this.groundHeight(x, z) + bobY,
-        z + t.swingDir.z * swingK * 0.28,
+        x + t.swingDir.x * swingK * t.swingReach,
+        ground + bobY,
+        z + t.swingDir.z * swingK * t.swingReach,
       );
+      if (draw && t.mesh.visible && !t.wasDead) {
+        const reach = t.kind === 'tower' ? 2.1 : this.dial.rung.shadows ? 0 : 0.9;
+        this.contacts.add(
+          t.mesh.position,
+          ground,
+          t.footprint,
+          reach,
+          this.planet ? this.terrain.heightAt : undefined,
+        );
+      }
       if (swinging) t.mesh.rotation.y = t.yaw;
       // The overhead UI never turns with the body: its anchors stay put.
       // On the planet it also turns to the camera on the curve, and hides
@@ -3708,7 +3613,7 @@ export class Renderer {
       }
 
       const anim = t.mesh.userData.anim as AnimParts | undefined;
-      creature?.update(dtMs, { moving, speed: Math.hypot(dx, dz) / stepS }, (at) =>
+      creature?.update(dtMs, { moving, speed }, (at) =>
         this.vfx.particles.spawn({
           x: at.x + (Math.random() - 0.5) * 0.4,
           y: at.y,
@@ -3737,7 +3642,7 @@ export class Renderer {
           moving,
           windingUp: this.windups.has(id),
           dead: this.world.units.get(id)?.dead ?? false,
-          speed: Math.hypot(dx, dz) / stepS,
+          speed,
         });
       } else if (anim) {
         // Walk cycle on the limb pivots; a slow breath at rest.
@@ -3857,6 +3762,17 @@ export class Renderer {
         const reach = this.crownReachAt(t.crown, x, z);
         px += reach.x;
         pz += reach.z;
+      } else {
+        t.trailDistance = projectileTrail(
+          this.vfx.particles,
+          t.mesh.position,
+          px,
+          py,
+          pz,
+          t.trailDistance,
+          t.colors,
+          !!t.tag && !t.tag.endsWith('_A'),
+        );
       }
       t.mesh.position.set(px, py, pz);
       const ddx = t.curr.x - t.prev.x;
@@ -3936,50 +3852,19 @@ export class Renderer {
       if (age >= 1) {
         this.scene.remove(m.mesh);
         m.material.dispose();
-        // Cast-fx meshes own their geometry; ring markers share one.
-        if (m.mesh.geometry !== this.markerGeometry) m.mesh.geometry.dispose();
+        // Only cast effects own their geometry.
+        if (m.grow) m.mesh.geometry.dispose();
         this.markers.splice(i, 1);
       } else if (m.grow) {
         m.mesh.scale.setScalar(0.55 + 0.75 * age);
         m.material.opacity = 0.7 * (1 - age * age);
+      } else if (m.mesh.geometry === this.moveGeometry) {
+        const remaining = 1 - age;
+        m.mesh.scale.setScalar(0.64 + 0.64 * remaining ** 3);
+        m.material.opacity = 1 - age * age;
       } else {
         m.mesh.scale.setScalar(1 - 0.4 * age);
         m.material.opacity = 0.9 * (1 - age);
-      }
-    }
-
-    // Projectile trails: drop a glow behind every live bolt, fade fast.
-    if (now - this.lastTrailDropAt > 55 && this.trackedProjectiles.size > 0) {
-      this.lastTrailDropAt = now;
-      for (const t of this.trackedProjectiles.values()) {
-        if (this.trails.length >= 90) break;
-        // The tower's missile streams its own sparks (vfx/tower_shot_fx.ts).
-        if (t.crown) continue;
-        const sprite = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: this.glowTexture(),
-            color: t.color,
-            transparent: true,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          }),
-        );
-        sprite.position.copy(t.mesh.position);
-        sprite.scale.setScalar(1.1);
-        this.scene.add(sprite);
-        this.trails.push({ sprite, bornAt: now });
-      }
-    }
-    for (let i = this.trails.length - 1; i >= 0; i--) {
-      const tr = this.trails[i]!;
-      const age = (now - tr.bornAt) / 260;
-      if (age >= 1) {
-        this.scene.remove(tr.sprite);
-        (tr.sprite.material as THREE.SpriteMaterial).dispose();
-        this.trails.splice(i, 1);
-      } else {
-        (tr.sprite.material as THREE.SpriteMaterial).opacity = 0.55 * (1 - age);
-        tr.sprite.scale.setScalar(1.1 * (1 - 0.5 * age));
       }
     }
 
@@ -4014,6 +3899,10 @@ export class Renderer {
       this.vignette.style.visibility = '';
     }
 
+    if (draw) {
+      this.contacts.finish();
+      this.foliage.time.value = now / 1000;
+    }
     this.updateFreeCam(dtMs, watchPos ?? followPos);
     const target =
       this.freeCam ??
@@ -4040,6 +3929,7 @@ export class Renderer {
       this.planet.bendScene(this.scene);
       // Left out: the next frame drawn is counted over the whole wait.
       if (!draw) return;
+      this.placePlates();
       const restore = this.planet.beginDraw(this.vfx.pooledLights());
       this.gl.render(this.scene, this.camera);
       restore();
@@ -4065,6 +3955,7 @@ export class Renderer {
     this.fogMesh.worldToLocal(this.fogUniforms.cameraLocal.value.copy(this.camera.position));
     this.fogDim?.colFogFromWorld.value.copy(this.fogMesh.matrixWorld).invert();
     if (!draw) return;
+    this.placePlates();
     this.gl.render(this.scene, this.camera);
     this.programs.keep(this.gl.info.programs ?? []);
     this.shown();
@@ -4218,6 +4109,14 @@ export class Renderer {
     for (const pv of this.creatureVisuals.values()) pv.dispose();
     this.creatureVisuals.clear();
     this.championVisuals.clear();
+    for (const marker of this.markers) {
+      marker.material.dispose();
+      if (marker.grow) marker.mesh.geometry.dispose();
+    }
+    this.moveGeometry.dispose();
+    this.markerGeometry.dispose();
+    this.contacts.dispose();
+    this.foliage.dispose();
     this.fogTexture.dispose();
     this.fogDim?.colFogGround.value.dispose();
     this.fogMesh.geometry.dispose();

@@ -26,7 +26,7 @@ function gradientRamp(): THREE.DataTexture {
 
 // Swaps every MeshLambertMaterial under root for its toon twin, in place.
 // Safe to call repeatedly; already-toon and non-lit materials pass through.
-export function toonifyMaterials(root: THREE.Object3D): void {
+export function toonifyMaterials(root: THREE.Object3D, rim = false): void {
   root.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -42,6 +42,19 @@ export function toonifyMaterials(root: THREE.Object3D): void {
         side: src.side,
         vertexColors: src.vertexColors,
       });
+      // A soft edge from the sky separates dark cloth from the ground
+      // without drawing a second silhouette. Leave animated emissives alone.
+      if (rim) {
+        out.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            `float edge = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+             outgoingLight += diffuseColor.rgb * 0.24 + vec3(0.055, 0.085, 0.115) * edge * edge;
+             #include <opaque_fragment>`,
+          );
+        };
+        out.customProgramCacheKey = () => 'champion-rim';
+      }
       out.name = src.name;
       out.emissive.copy(src.emissive);
       out.emissiveIntensity = src.emissiveIntensity;

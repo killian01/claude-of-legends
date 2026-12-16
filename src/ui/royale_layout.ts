@@ -13,16 +13,23 @@ export interface ScreenBox {
   bottom: number;
 }
 
-// The bottom bar's half width (the level, the bars, Q W E R D F and the
-// loot row under them), and the hints' height at the bottom left over
-// their 12 px margin.
-export const BAR_HALF_PX = 153;
+// The keyboard deck is 306px of spells and 26px of frame when stacked.
+// At full width the portrait and two rows of loot flank the spells.
+// Leave room for a 260px notice beside it at the breakpoint.
+export const WIDE_DECK_PX = 1160;
+export const STACKED_HALF_PX = 166;
+export const WIDE_HALF_PX = 296;
+export const NOTES_GAP_PX = 12;
+
+export function barHalfWidth(width: number): number {
+  return width >= WIDE_DECK_PX ? WIDE_HALF_PX : STACKED_HALF_PX;
+}
+
 export const HINTS_TOP_PX = 12 + 64;
 
 // The notices' lane: its right edge this far left of the screen's middle,
 // its foot this high, up to NOTES_MAX notices of up to NOTE_H_PX each (a
 // long line wraps to two).
-export const NOTES_FROM_MIDDLE_PX = 172;
 export const NOTES_BOTTOM_PX = 92;
 export const NOTES_MAX = 4;
 export const NOTE_H_PX = 46;
@@ -54,7 +61,7 @@ export function notesLane(width: number, height: number): ScreenBox {
   return {
     left: SIDE_MARGIN_PX,
     top: bottom - NOTES_MAX * NOTE_H_PX,
-    right: width / 2 - NOTES_FROM_MIDDLE_PX,
+    right: width / 2 - barHalfWidth(width) - NOTES_GAP_PX,
     bottom,
   };
 }

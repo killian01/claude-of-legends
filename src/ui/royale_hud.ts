@@ -50,10 +50,13 @@ import {
   FEED_RIGHT_PX,
   FEED_TOP_PX,
   NOTES_BOTTOM_PX,
-  NOTES_FROM_MIDDLE_PX,
+  NOTES_GAP_PX,
   NOTES_MAX,
   SIDE_MARGIN_PX,
+  STACKED_HALF_PX,
   THUMBS_FEED_TOP_PX,
+  WIDE_DECK_PX,
+  WIDE_HALF_PX,
 } from './royale_layout';
 import { royaleMode } from './royale_modes';
 import type { MomentCall } from './royale_moments';
@@ -114,8 +117,8 @@ const CSS = `
   align-items: center; gap: 4px; text-shadow: 0 1px 3px #000; }
 .br-head { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .br-dusk { display: flex; align-items: center; gap: 9px; padding: 5px 16px 5px 12px;
-  border-radius: 9px; border: 1px solid #6b5a2e; background: rgba(6, 10, 20, 0.84);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); white-space: nowrap;
+  border-radius: 6px; border: 1px solid #aa8d54; background: linear-gradient(#1b3544f5, #080f1bf7);
+  box-shadow: inset 0 0 0 2px #08111b, inset 0 3px 0 #f1d89942, 0 4px 12px #02071188; white-space: nowrap;
   font-family: Cinzel, Georgia, serif; font-size: 16px; font-weight: 700; letter-spacing: 1.4px;
   color: #f0dca0; font-variant-numeric: tabular-nums; }
 .br-dusk i { flex: none; width: 12px; height: 12px; border-radius: 50%;
@@ -209,9 +212,12 @@ const CSS = `
    aligned on the bar's side, wrapping before the screen's edge. */
 .br-notes { position: absolute; left: 50%; bottom: 262px; transform: translateX(-50%);
   display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; }
-.hud:not(.compact) .br-notes { left: auto; transform: none; align-items: flex-end;
-  right: calc(50% + ${NOTES_FROM_MIDDLE_PX}px); bottom: ${NOTES_BOTTOM_PX}px;
-  width: calc(50% - ${NOTES_FROM_MIDDLE_PX + SIDE_MARGIN_PX}px - var(--safe-left, env(safe-area-inset-left, 0px))); }
+.hud:not(.compact) .br-notes { transform: none; align-items: flex-end;
+  left: calc(${SIDE_MARGIN_PX}px + var(--safe-left, env(safe-area-inset-left, 0px)));
+  right: calc(50% + ${STACKED_HALF_PX + NOTES_GAP_PX}px); bottom: ${NOTES_BOTTOM_PX}px; }
+@container (min-width: ${WIDE_DECK_PX}px) {
+  .hud:not(.compact) .br-notes { right: calc(50% + ${WIDE_HALF_PX + NOTES_GAP_PX}px); }
+}
 .hud:not(.compact) .br-note { white-space: normal; max-width: 100%; line-height: 1.25;
   font-size: 14px; }
 .br-note { display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px;

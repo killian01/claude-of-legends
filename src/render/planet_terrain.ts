@@ -13,6 +13,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { versioned } from '../game/asset_version';
 import { loadPlanetRecords, PLANET_ROOT, type PlanetRecords } from '../game/planet_records';
 import type { Vec3 } from '../sim/geo';
+import { prepareFoliage } from './foliage';
 import { duskTree } from './planet_dusk';
 import {
   cubeCorners,
@@ -530,6 +531,38 @@ async function fetchBytes(url: string): Promise<ArrayBuffer | null> {
   }
 }
 
+// Linear colors for the two exports. The six ground maps share one
+// tint so the paths keep their color across the cube's edges.
+const PLANET_COLORS = new Map<string, [number, number, number]>([
+  ['Water', [0.025, 0.35, 0.48]],
+  ['Facade', [0.64, 0.73, 0.83]],
+  ['Limestone', [0.72, 0.78, 0.84]],
+  ['LimestoneDark', [0.32, 0.42, 0.48]],
+  ['Cypress', [0.018, 0.135, 0.105]],
+  ['CypressLight', [0.04, 0.24, 0.165]],
+  ['Hedge', [0.032, 0.17, 0.085]],
+  ['Olive', [0.095, 0.27, 0.13]],
+  ['Undergrowth', [0.012, 0.085, 0.055]],
+  ['BushLeaf', [0.085, 0.43, 0.15]],
+  ['BushTop', [0.31, 0.68, 0.19]],
+  ['Grass', [0.18, 0.4, 0.13]],
+  ['Fern', [0.04, 0.23, 0.13]],
+  ['Moss', [0.07, 0.22, 0.12]],
+]);
+
+function tintPlanet(material: THREE.Material): void {
+  if (!(material instanceof THREE.MeshStandardMaterial)) return;
+  if (material.name.startsWith('PlanetGround_')) {
+    material.color.setRGB(0.7, 1.04, 1.28);
+    if (material.map && !material.normalMap) {
+      material.bumpMap = material.map;
+      material.bumpScale = 1.4;
+    }
+  }
+  const color = PLANET_COLORS.get(material.name);
+  if (color) material.color.setRGB(...color);
+}
+
 // Loads the shipped Wanderseed, or builds the stand-in when the export is
 // not there: the light model on a phone (`light`). The layout and the grid
 // come through the page's one copy of the records (game/planet_records.ts),
@@ -565,6 +598,11 @@ export async function loadPlanetGround(
     model.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
+      if (Array.isArray(mesh.material)) mesh.material.forEach(tintPlanet);
+      else {
+        tintPlanet(mesh.material);
+        prepareFoliage(mesh.geometry, mesh.material.name);
+      }
       mesh.receiveShadow = true;
       mesh.castShadow = !opts.light && !isGroundMesh(mesh);
       if (isGroundMesh(mesh)) mesh.userData.ground = true;

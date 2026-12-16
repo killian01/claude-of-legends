@@ -29,6 +29,7 @@ import {
 } from '../ui/royale_return';
 import type { IWorld } from '../world_api';
 import { type ChartView, ChartWindow, ChartWorld } from './chart_world';
+import { SUN_OFFSET } from './contact_shadows';
 import { BEND_UNIFORMS, bendTree } from './planet_bend';
 import { bendTurn, PlanetChart, rotateAbout } from './planet_chart';
 import {
@@ -537,8 +538,8 @@ export class PlanetStage {
     if (!sun) return;
     const o = this.half;
     if (!this.dropping && !this.returning && !this.diveFrom) {
-      sun.position.set(o + 70, 120, o + 45);
       sun.target.position.set(o, 0, o);
+      sun.position.copy(sun.target.position).add(SUN_OFFSET);
       return;
     }
     const c = this.center;

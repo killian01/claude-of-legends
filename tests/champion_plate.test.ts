@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import {
+  plateFills,
+  plateHalfWidth,
+  plateScale,
+  plateTicks,
+  separatePlates,
+} from '../src/render/champion_plate';
+
+const hero = { hp: 750, maxHp: 1000, mana: 100, maxMana: 200 };
+
+describe('champion overhead', () => {
+  it('reserves the same enlarged width for the lane arrow on a phone', () => {
+    expect(plateScale(390)).toBe(1.45);
+    expect(plateScale(1080)).toBe(0.9);
+    expect(plateHalfWidth(390)).toBeCloseTo(plateHalfWidth(740) * 1.45);
+  });
+
+  it('draws shield from the end of health up to the edge of the bar', () => {
+    expect(plateFills(hero, 125)).toEqual({ hp: 57, shield: 10, mana: 38 });
+    expect(plateFills(hero, 900).shield).toBe(19);
+    expect(plateFills({ ...hero, hp: 1200 }, 400)).toEqual({ hp: 76, shield: 0, mana: 38 });
+  });
+
+  it('keeps the last hit point visible and empty resources empty', () => {
+    expect(plateFills({ ...hero, hp: 1, maxMana: 0 }, 0)).toEqual({ hp: 1, shield: 0, mana: 0 });
+    expect(plateFills({ ...hero, hp: 0, mana: 0 }, 0)).toEqual({ hp: 0, shield: 0, mana: 0 });
+  });
+
+  it('moves ticks when maximum health changes within a hundred-point band', () => {
+    expect(plateTicks(550)).toHaveLength(5);
+    expect(plateTicks(595)[4]!.x).toBeLessThan(plateTicks(550)[4]!.x);
+    expect(plateTicks(1000)).toHaveLength(9);
+    expect(plateTicks(2000).filter((t) => t.major)).toEqual([{ x: 38, major: true }]);
+    expect(plateTicks(5000).filter((t) => t.major)).toHaveLength(4);
+  });
+});
+
+describe('crowded champion plates', () => {
+  const box = (x: number, bottom: number, fixed = false) => ({
+    x,
+    bottom,
+    fixed,
+    width: 100,
+    height: 30,
+    lift: 0,
+  });
+
+  it('keeps the player anchored and separates overlapping opponents', () => {
+    const self = box(0, 0, true);
+    const near = box(10, -5);
+    const far = box(35, 18);
+    const side = box(140, 0);
+    separatePlates([near, far, self, side]);
+    expect(self.lift).toBe(0);
+    expect(near.bottom + near.lift).toBe(30);
+    expect(far.bottom + far.lift).toBe(60);
+    expect(side.lift).toBe(0);
+  });
+
+  it('limits the lift in a pile and resets it as the champions separate', () => {
+    const pile = Array.from({ length: 10 }, () => box(0, 0));
+    separatePlates(pile);
+    expect(pile[1]!.lift).toBe(30);
+    expect(pile.every((b) => b.lift < 2 * b.height)).toBe(true);
+    pile[1]!.x = 120;
+    separatePlates(pile);
+    expect(pile[1]!.lift).toBe(0);
+  });
+});

@@ -185,13 +185,14 @@ const CSS = `
 .br-edge[data-kind='foe'] b { color: ${FOE_ARROW_COLOR}; }
 /* The same foe on the screen: a tag at its feet, which a tap or a click
    attacks it through. */
-.br-foe-tag { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
+.br-foe-tag { position: absolute; left: 0; top: 10px; pointer-events: auto; cursor: pointer;
   padding: 3px 9px; border-radius: 10px; white-space: nowrap; font-size: 13px; font-weight: 700;
   color: #ffe4de; background: rgba(70, 12, 6, 0.86); border: 1px solid ${FOE_ARROW_COLOR};
   box-shadow: 0 0 12px rgba(255, 100, 80, 0.7); animation: br-foe-pulse 1.1s ease-in-out infinite; }
 .br-foe-tag[hidden] { display: none; }
 @keyframes br-foe-pulse { 50% { box-shadow: 0 0 20px rgba(255, 100, 80, 1); } }
-.hud.compact .br-foe-tag { font-size: 12px; padding: 5px 10px; }
+/* Keep the tap area close to the feet and clear of the next row of names. */
+.hud.compact .br-foe-tag { top: 0; font-size: 12px; padding: 5px 10px; }
 /* A tap or a click on it walks there: the dial and its line take the
    pointer, the dial's catch widened past its glow for a thumb. */
 .br-edge.walks i, .br-edge.walks b { pointer-events: auto; cursor: pointer; }
@@ -924,7 +925,7 @@ export class RoyaleHudMoments {
       this.foeTag = tag;
     }
     this.foeTag.hidden = false;
-    this.foeTag.style.transform = `translate(calc(${at.x.toFixed(1)}px - 50%), ${(at.y + 10).toFixed(1)}px)`;
+    this.foeTag.style.transform = `translate(calc(${at.x.toFixed(1)}px - 50%), ${at.y.toFixed(1)}px)`;
   }
 
   // The foe's arrow as a button, while a person plays the match: a tap or

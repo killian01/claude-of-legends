@@ -14,6 +14,7 @@ import { STAR_ORCHARD_TOWERS } from '../sim/content/star_orchard';
 import type { TerrainNavGrid } from '../sim/terrain_nav';
 import type { TeamId } from '../sim/types';
 import type { Unit } from '../sim/unit';
+import { prepareFoliage } from './foliage';
 import type { RenderTerrain } from './terrain';
 import { bitmapDecoder, sourceSpans, TerrainImages } from './terrain_images';
 
@@ -32,10 +33,31 @@ const SANCTUM_RING = { inner: 3.4, outer: 3.6 };
 const SANCTUM_BAR_Y = 6;
 const TOWER_RING = { inner: 2.15, outer: 2.35 };
 
+// A narrow inner line and eight compass points set a tower apart from
+// the plain Sanctum ring. All pieces share a single transparent draw.
+function towerCompass(): THREE.BufferGeometry {
+  const { inner, outer } = TOWER_RING;
+  const pieces: THREE.BufferGeometry[] = [
+    new THREE.RingGeometry(inner + 0.06, outer, 64),
+    new THREE.RingGeometry(inner - 0.15, inner - 0.1, 64),
+  ];
+  for (let i = 0; i < 8; i++) {
+    const point = new THREE.CircleGeometry(1, 4)
+      .scale(0.13, i % 2 ? 0.18 : 0.29, 1)
+      .translate(0, outer + 0.04, 0)
+      .rotateZ((i * Math.PI) / 4);
+    pieces.push(point);
+  }
+  const compass = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  if (!compass) throw new Error('incompatible tower ring geometry');
+  return compass;
+}
+
 // The bright ring under a team's structure, on the authored ground.
 function teamRing(team: TeamId, size: { inner: number; outer: number }): THREE.Mesh {
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(size.inner, size.outer, 48),
+    size === TOWER_RING ? towerCompass() : new THREE.RingGeometry(size.inner, size.outer, 48),
     new THREE.MeshBasicMaterial({
       color: TEAM_RING_COLORS[team] ?? 0xffffff,
       transparent: true,
@@ -114,6 +136,16 @@ function batchByMaterial(source: THREE.Group): THREE.Group {
   const result = new THREE.Group();
   for (const [material, geometries] of batches) {
     const batched = material.clone();
+    if (batched instanceof THREE.MeshStandardMaterial) {
+      // Cool the baked ochre on the lanes and lift the shaded canopy.
+      if (batched.name.includes('Limestone')) batched.color.setRGB(0.65, 0.8, 0.94);
+      if (
+        batched.name.includes('nuances du bosquet') ||
+        batched.name.includes('nervures du sous-bois')
+      )
+        batched.color.setRGB(1.1, 2.3, 2.6);
+      if (batched.name.includes('terre mousse')) batched.color.setRGB(0.68, 1.24, 1.05);
+    }
     // The merged geometry carries its coordinates as uv channel 0.
     for (const [key, value] of Object.entries(batched)) {
       if (!(value instanceof THREE.Texture) || value.channel === 0) continue;
@@ -121,8 +153,18 @@ function batchByMaterial(source: THREE.Group): THREE.Group {
       texture.channel = 0;
       Object.assign(batched, { [key]: texture });
     }
+    if (
+      batched instanceof THREE.MeshStandardMaterial &&
+      batched.map &&
+      !batched.normalMap &&
+      /Limestone|schiste feuillete|Pierre grise/.test(batched.name)
+    ) {
+      batched.bumpMap = batched.map;
+      batched.bumpScale = batched.name.includes('Limestone') ? 1.25 : 2;
+    }
     const merged = mergeGeometries(geometries, false);
     if (!merged) throw new Error('terrain batch could not be merged');
+    prepareFoliage(merged, batched.name);
     const mesh = new THREE.Mesh(merged, batched);
     mesh.receiveShadow = true;
     result.add(mesh);
@@ -240,6 +282,20 @@ export async function loadTerrain(
       if (!tower) throw new Error(`no painted tower at ${unit.pos.x},${unit.pos.z}`);
       const holder = new THREE.Group();
       holder.userData.authoredTerrain = true;
+      // Each tower owns its materials. Carry the team's color up to
+      // the crystal while keeping the amber charge visible at launch.
+      tower.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        const mat = part.material;
+        if (!(mat instanceof THREE.MeshStandardMaterial)) return;
+        if (mat.name.endsWith('Limestone')) mat.color.setRGB(0.72, 0.86, 1);
+        if (mat.name.includes('cristal ambre')) {
+          mat.emissive.setHex(TEAM_RING_COLORS[unit.team] ?? 0xffffff);
+          mat.emissiveMap = null;
+          mat.emissiveIntensity = 0.85;
+          mat.color.setScalar(0.38);
+        }
+      });
       const reflected = new THREE.Group();
       reflected.scale.z = -1;
       reflected.position.set(-unit.pos.x, -nav.heightAt(unit.pos.x, unit.pos.z), -unit.pos.z);

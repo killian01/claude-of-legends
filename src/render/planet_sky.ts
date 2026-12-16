@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 
-const STARS = 2200;
+const STARS = 3500;
 const SKY_R = 420;
 
 function seeded(seed: number): () => number {
@@ -76,18 +76,18 @@ export class PlanetSky {
       positions[i * 3 + 1] = z * SKY_R;
       positions[i * 3 + 2] = s * Math.sin(a) * SKY_R;
       // Mostly white, a few warm and a few cold, most of them faint.
-      const b = 0.35 + rand() ** 3 * 0.65;
+      const b = 0.26 + rand() ** 3 * 0.74;
       const tint = rand();
-      colors[i * 3] = b * (tint > 0.85 ? 1 : tint < 0.15 ? 0.75 : 0.95);
+      colors[i * 3] = b * (tint > 0.85 ? 1 : tint < 0.35 ? 0.42 : 0.95);
       colors[i * 3 + 1] = b * 0.92;
-      colors[i * 3 + 2] = b * (tint < 0.15 ? 1 : tint > 0.85 ? 0.7 : 0.95);
+      colors[i * 3 + 2] = b * (tint < 0.35 ? 1 : tint > 0.85 ? 0.43 : 0.95);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const starMap = starTexture();
     const starMat = new THREE.PointsMaterial({
-      size: 2.6,
+      size: 3.2,
       sizeAttenuation: false,
       map: starMap,
       vertexColors: true,

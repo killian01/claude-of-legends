@@ -29,7 +29,7 @@ import {
 import { cardsBox, cardsCoverBox, laterBox, titleBox } from '../src/ui/royale_grafts';
 import {
   announceBox,
-  BAR_HALF_PX,
+  barHalfWidth,
   championBox,
   compactFeedBox,
   compactNotesBox,
@@ -76,9 +76,9 @@ const phoneMap = (thumbs: boolean): ScreenBox =>
     : { left: PW - 12 - 112, top: PH - 12 - 112, right: PW - 12, bottom: PH - 12 };
 // The bar at the bottom center of a desktop.
 const bar = (w: number, h: number): ScreenBox => ({
-  left: w / 2 - BAR_HALF_PX,
+  left: w / 2 - barHalfWidth(w),
   top: h - 175,
-  right: w / 2 + BAR_HALF_PX,
+  right: w / 2 + barHalfWidth(w),
   bottom: h,
 });
 // A phone's ability buttons and their level-up marks (ui/thumb_cluster.ts),

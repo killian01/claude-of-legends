@@ -18,6 +18,7 @@ import {
   buildWhiteout,
   driftingStep,
   lanceImpact,
+  MIST,
   missileTick,
   veilTick,
   whiteoutTick,
@@ -46,6 +47,7 @@ import {
   gauntletImpact,
   gauntletTrail,
   lanceThrust,
+  OATH,
   oathfieldRise,
   standardTick,
 } from './ostrand_fx';
@@ -73,7 +75,9 @@ import {
   buildHungLantern,
   buildSpark,
   buildWick,
+  LAMP,
   lanternTick,
+  SPARK,
   sparkImpact,
   sparkTick,
   steadRaise,
@@ -96,6 +100,7 @@ export interface SchoolColors {
 // Every hook is optional; the renderer runs the generic instead when a hook
 // is absent. Positions are world-space ground coordinates.
 export interface SpellVisual {
+  projectilePalette?: SchoolColors;
   // Replace the default projectile mesh. Set holder.userData.stretch =
   // false to opt out of the renderer's generic bolt stretch.
   projectile?: (radius: number, colors: SchoolColors) => THREE.Object3D;
@@ -172,9 +177,16 @@ export interface SpellVisual {
 
 // ---------------------------------------------------------------- generics
 
-export function genericImpact(fx: VfxSystem, x: number, z: number, colors: SchoolColors): void {
+export function genericImpact(
+  fx: VfxSystem,
+  x: number,
+  z: number,
+  colors: SchoolColors,
+  dx: number,
+  dz: number,
+): void {
   fx.glowFlash(x, 1, z, 1.6, colors.glow, 0.22);
-  fx.sparkBurst(x, 0.9, z, colors.main, 7, 6, { life: 0.4, size: 0.4 });
+  fx.contact(x, z, dx, dz, colors.main, 1.35);
   fx.rings.spawn(x, z, 1.2, colors.main, 380, { alpha: 0.5 });
 }
 
@@ -203,20 +215,25 @@ export function genericWindupTick(
   // Sparks pulled inward, tightening as the cast fills.
   const r = 2 - progress * 0.9;
   for (let i = 0; i < 2; i++) {
-    const a = Math.random() * Math.PI * 2;
+    const a = (progress * 3 + i) * Math.PI;
+    const radialX = Math.cos(a);
+    const radialZ = Math.sin(a);
     fx.particles.spawn({
-      x: x + Math.cos(a) * r,
-      y: 0.4 + Math.random() * 1.4,
-      z: z + Math.sin(a) * r,
-      vx: -Math.cos(a) * 6,
-      vy: 0.6,
-      vz: -Math.sin(a) * 6,
+      x: x + radialX * r,
+      y: 0.45 + progress * 0.75,
+      z: z + radialZ * r,
+      vx: -radialX * r * 3.6 - radialZ * 1.8,
+      vy: 1.6,
+      vz: -radialZ * r * 3.6 + radialX * 1.8,
       life: 0.26,
-      size0: 0.34,
+      size0: 0.55 + progress * 0.25,
       size1: 0.1,
-      color0: colors.glow,
+      color0: colors.main,
+      color1: colors.glow,
+      rot: Math.atan2(radialX, -radialZ * 0.85),
+      rotVel: -3,
       alpha0: 0.9,
-      sprite: SPRITE.fleck,
+      sprite: SPRITE.spark,
     });
   }
   fx.glowFlash(x, 1.5, z, 0.8 + progress * 1.6, colors.glow, 0.09);
@@ -424,6 +441,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Vesk Q: a piercing rifle round. A supersonic tracer, not a magic orb;
   // the release is the muzzle flash.
   vesk_Q: {
+    projectilePalette: GOLD,
     release: (fx, fromX, fromZ) => {
       fx.glowFlash(fromX, 1.4, fromZ, 1.5, 0xfff0b0, 0.1);
     },
@@ -439,6 +457,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // tracer is a meter-long golden lance shedding sonic rings, the hit is a
   // gold detonation.
   vesk_R: {
+    projectilePalette: GOLD,
     windupTick: (fx, x, z, progress) => {
       genericWindupTick(fx, x, z, progress, GOLD);
       fx.glowFlash(x, 1.3, z, 0.6 + progress * 2.2, 0xfff0b0, 0.08);
@@ -497,6 +516,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Maera R: a wall of water. The crest is a real curved shell, the wake
   // sprays droplets, and the hit is a foaming splash.
   maera_R: {
+    projectilePalette: WATER,
     windupTick: (fx, x, z, progress) => {
       genericWindupTick(fx, x, z, progress, WATER);
     },
@@ -556,6 +576,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Elowen Q: the lance of the file, its mist spinning about the flight
   // axis, and its unfurling impact.
   elowen_Q: {
+    projectilePalette: { main: MIST.body, glow: MIST.light },
     projectile: () => buildMistLance(),
     projectileTick: (_fx, _x, _z, dtMs, _colors, _nowMs, holder) => missileTick(holder, dtMs),
     impact: (fx, x, z) => lanceImpact(fx, x, z),
@@ -652,6 +673,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // pollen; the hit is its burst expanding at chest height. The chain hop
   // is the sim's second projectile and wears the same thorn.
   sylra_Q: {
+    projectilePalette: { main: BRAMBLE.sap, glow: BRAMBLE.pollen },
     projectile: () => buildThornBolt(),
     projectileTick: (fx, x, z) => {
       if (Math.random() < 0.6) return;
@@ -715,6 +737,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Torv R: the faultline tears the ground open along its whole path:
   // cracks and rubble stay behind the wavefront.
   torv_R: {
+    projectilePalette: EARTH,
     projectile: () => {
       const holder = new THREE.Group();
       holder.userData.stretch = false;
@@ -893,6 +916,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Pepper Dart: a dart shedding stinging orange dust, bursting in a puff
   // at the victim's eyes.
   nisk_Q: {
+    projectilePalette: PEPPER,
     projectile: () => buildDart(PEPPER.main, 1.1),
     projectileTick: (fx, x, z) => pepperTrail(fx, x, z),
     impact: (fx, x, z) => pepperImpact(fx, x, z),
@@ -922,6 +946,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Ostrand (ostrand_fx.ts): battered steel and the oath's crimson.
   // Lance Drive: a steel point driven down the line on a crimson streak.
   ostrand_Q: {
+    projectilePalette: OATH,
     projectile: () => buildLancePoint(),
     castFx: (fx, x, z, dirX, dirZ) => lanceThrust(fx, x, z, dirX, dirZ),
     impact: (fx, x, z) => driveImpact(fx, x, z),
@@ -934,6 +959,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   },
   // Gauntlet Throw: a steel fist on a red ribbon, a clang where it swears.
   ostrand_E: {
+    projectilePalette: OATH,
     projectile: () => buildGauntlet(),
     projectileTick: (fx, x, z) => gauntletTrail(fx, x, z),
     impact: (fx, x, z) => gauntletImpact(fx, x, z),
@@ -952,6 +978,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   },
   // Wick Shot: a bead of lamplight dropping embers, bursting warm.
   ysmer_Q: {
+    projectilePalette: LAMP,
     projectile: (radius) => buildWick(radius),
     projectileTick: (fx, x, z) => wickTrail(fx, x, z),
     impact: (fx, x, z) => wickImpact(fx, x, z),
@@ -965,6 +992,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Changeling Spark: two motes of different light circling each other;
   // the trade itself draws its thread (the renderer's swap notes).
   ysmer_E: {
+    projectilePalette: { main: SPARK.warm, glow: SPARK.cool },
     projectile: (radius) => buildSpark(radius),
     projectileTick: (fx, x, z, _dtMs, _colors, _nowMs, holder) => sparkTick(fx, x, z, holder),
     impact: (fx, x, z) => sparkImpact(fx, x, z),

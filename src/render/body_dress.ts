@@ -25,6 +25,8 @@ export function warmUnit(sample: Partial<Unit>): Unit {
 export interface BodyDress {
   // Lambert materials turned toon.
   toon: boolean;
+  // A cool edge light on champions in both worlds.
+  rim: boolean;
   // The silhouette twins, seen through what hides the body.
   ghosts: boolean;
   // Its solid hide darkened by the fog where it rises past the fog's
@@ -47,6 +49,7 @@ export interface BodyPlace {
 export function bodyDress(kind: UnitKind, place: BodyPlace): BodyDress {
   return {
     toon: !place.authored,
+    rim: !place.authored && kind === 'champion',
     ghosts: place.planet && !place.authored && kind === 'champion',
     fog: place.sheet === true && revealedInFog(kind),
   };
@@ -62,7 +65,7 @@ export function dressBody(
   ghost: (body: THREE.Object3D) => void,
   fog: (body: THREE.Object3D) => void = () => undefined,
 ): void {
-  if (dress.toon) toonifyMaterials(body);
+  if (dress.toon) toonifyMaterials(body, dress.rim);
   if (dress.ghosts) ghost(body);
   if (dress.fog) fog(body);
 }

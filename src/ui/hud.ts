@@ -19,6 +19,7 @@ import type { PointsReason } from '../net/protocol';
 import { ownGraceFloor, type RoyaleNote } from '../net/royale_client';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
 import { aspectColor, WRATH_COLOR } from '../render/aspect_colors';
+import { activeShield, DamageTrail, shieldOverflow } from '../render/health_bar';
 import { championPortraitUrl } from '../render/portraits';
 import { POST_CSS } from '../render/post_look';
 import type { Status } from '../sim/combat/status';
@@ -55,6 +56,7 @@ import type { Unit } from '../sim/unit';
 import type { IWorld } from '../world_api';
 import { abilityIconUrl, passiveIconUrl, sigilIconUrl } from './ability_icons';
 import { AnnounceLine } from './announce_line';
+import { setPortrait } from './champion_art';
 import { chargeFace } from './charge_face';
 import {
   AuraWatch,
@@ -67,6 +69,7 @@ import {
   wrathChipFace,
 } from './chip_text';
 import { seatShops } from './coach_bar';
+import { COMBAT_HUD_CSS } from './combat_hud';
 import { COMPACT_ROW_GAP, COMPACT_SCALE, compactTapsCss } from './compact_taps';
 import { setText } from './dom_write';
 import { fillEndScreen } from './end_screen';
@@ -314,6 +317,8 @@ const CSS = `
 .hud-bars { width: 240px; display: flex; flex-direction: column; gap: 3px; }
 .hud-bar { position: relative; height: 12px; border-radius: 3px; background: #10160c; overflow: hidden; }
 .hud-bar-shield { position: absolute; top: 0; bottom: 0; background: rgba(223, 233, 242, 0.88); }
+.hud-bar-overflow { position: absolute; right: 0; top: 0; height: 2px; background: #c7f5ff; }
+.hud-bar-damage { position: absolute; inset: 0; transform-origin: left; background: #f1a253; }
 .hud-bar.flash { animation: hud-mana-flash 0.4s ease-out 2; }
 @keyframes hud-mana-flash {
   0% { filter: brightness(1); }
@@ -1295,7 +1300,10 @@ export class Hud {
   private readonly statusRow: HTMLElement;
   private readonly auraWatch = new AuraWatch();
   private readonly hpFill: HTMLElement;
+  private readonly hpDamage: HTMLElement;
+  private readonly damageTrail = new DamageTrail();
   private readonly hpShield: HTMLElement;
+  private readonly hpOverflow: HTMLElement;
   private readonly hpText: HTMLElement;
   private readonly manaFill: HTMLElement;
   private readonly manaText: HTMLElement;
@@ -1566,7 +1574,7 @@ export class Hud {
       : null;
 
     const style = document.createElement('style');
-    style.textContent = CSS;
+    style.textContent = CSS + COMBAT_HUD_CSS;
     document.head.appendChild(style);
     this.styleEl = style;
 
@@ -1610,6 +1618,7 @@ export class Hud {
     this.stepsInput = !coarsePointer ? 'mouse' : thumbs ? 'thumbs' : 'tap';
     root.className = coarsePointer ? `hud compact${thumbs ? ' thumbs' : ''} turn-needed` : 'hud';
     if (royale) root.classList.add('royale');
+    if (!coarsePointer) root.classList.add('keyboard');
     this.rootEl = root;
     // The interface size (src/game/ui_scale.ts): the screen's, or the
     // player's choice, followed live while the match is on. The screen is
@@ -1668,11 +1677,15 @@ export class Hud {
     const mana = mkBar('#3763b8');
     const xp = mkBar('#8a5fc9');
     this.hpFill = hp.fill;
+    this.hpDamage = el('div', 'hud-bar-damage');
+    hp.bar.prepend(this.hpDamage);
     // The shield overlay continues the health fill in pale grey, exactly
     // like the world-space bars, so a shielded champion reads shielded in
     // both places at once.
     this.hpShield = el('div', 'hud-bar-shield');
     hp.bar.insertBefore(this.hpShield, hp.text);
+    this.hpOverflow = el('div', 'hud-bar-overflow');
+    hp.bar.insertBefore(this.hpOverflow, hp.text);
     this.hpText = hp.text;
     this.manaBar = mana.bar;
     this.manaFill = mana.fill;
@@ -1690,7 +1703,15 @@ export class Hud {
         ? [`Level ${me.level}`, 'Maximum level reached.']
         : [`Level ${me.level}`, `XP ${Math.floor(me.xp)} / ${xpForNext(me.level)} to next level.`];
     });
-    const goldBox = el('div', 'hud-gold');
+    const canOpenShop = !royale && !coarsePointer && seatShops(guide);
+    const goldBox = el(canOpenShop ? 'button' : 'div', 'hud-gold');
+    if (canOpenShop) {
+      goldBox.title = 'Open shop (P)';
+      goldBox.addEventListener('click', () => {
+        goldBox.blur();
+        this.toggleShop();
+      });
+    }
     this.goldText = el('span', '', '0g');
     goldBox.append(el('span', 'hud-coin'), this.goldText);
     attachTooltip(goldBox, () => [
@@ -1953,6 +1974,16 @@ export class Hud {
       slots.appendChild(attack);
       root.appendChild(slots);
       bottom.append(this.statusRow, this.metaText, mainRow, inv);
+    } else if (!coarsePointer) {
+      const deck = el('div', 'hud-deck');
+      if (def) {
+        const portrait = el('img', 'hud-face');
+        portrait.alt = def.name;
+        setPortrait(portrait, def.id, TEAM_PORTRAIT_COLORS[selfTeam] ?? 0x4a7dd6);
+        deck.appendChild(portrait);
+      }
+      deck.append(mainRow, slots, inv);
+      bottom.append(this.statusRow, this.metaText, deck);
     } else {
       bottom.append(this.statusRow, this.metaText, mainRow, slots, inv);
     }
@@ -3651,10 +3682,7 @@ export class Hud {
     const wardenUp = objAt === null;
     const rings = this.world.ringClocks();
     const pit = this.world.wardenPit() ?? undefined;
-    setText(
-      this.metaText,
-      this.range ? clock : `${clock} · ${objectiveLine(rings, objAt, this.world.time, pit)}`,
-    );
+    setText(this.metaText, this.range ? '' : objectiveLine(rings, objAt, this.world.time, pit));
     const mineBoon = this.world.teamBuff(this.selfTeam);
     const enemyBoon = this.world.teamBuff(otherTeam(this.selfTeam));
     if (this.lastWardenUp !== null && wardenUp !== this.lastWardenUp) {
@@ -3695,15 +3723,14 @@ export class Hud {
     this.lastLevel = u.level;
     const hpFrac = Math.max(0, Math.min(1, u.hp / u.maxHp));
     this.hpFill.style.transform = `scaleX(${hpFrac})`;
+    this.hpDamage.style.transform = `scaleX(${this.damageTrail.update(u, this.world.time)})`;
     // Shields continue the fill in grey and print their total next to the
     // health, so a shielded bar never reads as plain missing health.
-    const shield = u.statuses.reduce(
-      (acc, s) => acc + (s.kind === 'shield' && s.until > this.world.time ? s.remaining : 0),
-      0,
-    );
+    const shield = activeShield(u, this.world.time);
     const shieldFrac = Math.max(0, Math.min(1, hpFrac + shield / u.maxHp) - hpFrac);
     this.hpShield.style.left = `${hpFrac * 100}%`;
     this.hpShield.style.width = `${shieldFrac * 100}%`;
+    this.hpOverflow.style.width = `${shieldOverflow(u, shield) * 100}%`;
     setText(
       this.hpText,
       shield > 0
@@ -3805,6 +3832,7 @@ export class Hud {
       const slot = this.slots.get(key);
       if (!slot) continue;
       const rank = effectiveRank(u, key);
+      const offer = seatCasts(this.guideMode) && rankable(u, key);
       const maxRank = key === 'R' ? ULT_MAX_RANK : BASIC_MAX_RANK;
       const face = chargeFace(
         def?.abilities[key],
@@ -3820,7 +3848,8 @@ export class Hud {
         slot.cd.style.display = 'flex';
         // R waits on champion level; basics wait on a skill point, which a
         // coach seat leaves to its bot (game/seat_casts.ts).
-        const waits = seatCasts(this.guideMode) ? '+' : '';
+        const separateButton = offer && !this.coarsePointer;
+        const waits = seatCasts(this.guideMode) && !separateButton ? '+' : '';
         setText(
           slot.cd,
           key === 'R' && u.level < ULT_RANK_LEVELS[0]! ? `Lv${ULT_RANK_LEVELS[0]}` : waits,
@@ -3845,7 +3874,8 @@ export class Hud {
       }
       // The sim's rule for a skill point (ui/slot_tap.ts).
       // A coach seat leaves the ranks to its bot (game/seat_casts.ts).
-      slot.up.style.display = seatCasts(this.guideMode) && rankable(u, key) ? 'block' : 'none';
+      slot.root.classList.toggle('rankable', offer);
+      slot.up.style.display = offer ? 'block' : 'none';
       const cost = def ? def.abilities[key].manaCost : 0;
       slot.root.classList.toggle('nomana', u.mana < cost);
       // In a battle royale's fight, the spells glow until the first cast.

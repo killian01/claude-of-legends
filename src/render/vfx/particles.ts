@@ -19,6 +19,7 @@ export interface ParticleSpawn {
   x: number;
   y: number;
   z: number;
+  absoluteY?: boolean;
   vx?: number;
   vy?: number;
   vz?: number;
@@ -189,12 +190,16 @@ export class ParticleCloud {
     this.material.uniforms.uMax!.value = MAX_POINT_PX * pixelScale;
   }
 
+  get roomForTrails(): boolean {
+    return this.count < CAP - 512;
+  }
+
   spawn(p: ParticleSpawn): void {
     if (this.count >= CAP) return;
     const s = this.slots[this.count++]!;
     const at = framed(this.frame, p.x, p.z);
     s.x = at.x;
-    s.y = p.y + (this.groundHeight?.(at.x, at.z) ?? 0);
+    s.y = p.absoluteY ? p.y : p.y + (this.groundHeight?.(at.x, at.z) ?? 0);
     s.z = at.z;
     s.vx = p.vx ?? 0;
     s.vy = p.vy ?? 0;

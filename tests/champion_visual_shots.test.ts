@@ -82,3 +82,15 @@ describe('champion one-shot release', () => {
     expect(action(v, 'baseActions', 'idle').getEffectiveWeight()).toBeGreaterThan(0.9);
   });
 });
+
+it('resumes the stride after an attack without resetting the lead foot', () => {
+  const visual = makeVisual();
+  pump(visual, 350, RUNNING);
+  const run = action(visual, 'baseActions', 'run');
+  visual.playAttack();
+  pump(visual, 410, RUNNING);
+  const before = run.time;
+  pump(visual, 80, RUNNING);
+  expect(run.time).toBeGreaterThanOrEqual(before);
+  expect(run.time).toBeLessThan(before + 0.1);
+});

@@ -82,10 +82,11 @@ export function spellColorsOf(
   vfx: string | null,
   world: IWorld,
   teamTint: number,
+  projectilePalette?: School,
 ): { main: number; glow: number } {
   const spec = resolveSpec(vfx, world);
   if (!spec) return { main: teamTint, glow: teamTint };
-  const school = resolveLook(vfx, world)?.palette ?? schoolOf(spec);
+  const school = projectilePalette ?? resolveLook(vfx, world)?.palette ?? schoolOf(spec);
   return {
     main: new THREE.Color(school.main).lerp(new THREE.Color(teamTint), 0.35).getHex(),
     glow: school.glow,

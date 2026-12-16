@@ -42,7 +42,7 @@ function ground(): THREE.Mesh {
 function fakeGl(ratio: number) {
   const gl = {
     ratio,
-    shadowMap: { autoUpdate: true, needsUpdate: false },
+    shadowMap: { enabled: true, autoUpdate: true, needsUpdate: false },
     domElement: { width: Math.round(1536 * ratio), height: Math.round(864 * ratio) },
     getPixelRatio: () => gl.ratio,
     setPixelRatio: (r: number) => {
@@ -142,6 +142,7 @@ describe('the dial', () => {
     // to the floor's ratio without shadows.
     expect(ratios).toEqual([0.75]);
     expect(gl.shadowMap.autoUpdate).toBe(false);
+    expect(gl.shadowMap.enabled).toBe(true);
     expect(floor.receiveShadow).toBe(false);
     expect(drawnQuality()).toMatchObject({ step: 4, ratio: 0.75, w: 1152, h: 648, shadows: false });
     dial.dispose();
@@ -294,6 +295,7 @@ describe('the dial', () => {
     expect(low.rung).toEqual({ ratio: 0.75, shadows: false });
     expect(low.lean).toEqual({ antialias: false, effectLights: false });
     const lowGl = attached(low).gl;
+    expect(lowGl.shadowMap.enabled).toBe(false);
     play(low, lowGl, 5, 120);
     expect([lowGl.ratio, lowGl.shadowMap.autoUpdate]).toEqual([0.75, false]);
   });

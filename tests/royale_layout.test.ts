@@ -14,7 +14,7 @@ import {
   announceBox,
   announceMaxWidthCss,
   announceWidth,
-  BAR_HALF_PX,
+  barHalfWidth,
   COMPACT_ANNOUNCE_TOP_PX,
   COMPACT_DONE_MAX_W_PX,
   COMPACT_MAP_TOP_PX,
@@ -52,6 +52,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The desktops played at interface size 1 (ui_scale: 1 up to 1080 rows).
 const SIZES: readonly [number, number][] = [
   [960, 540],
+  [1159, 652],
+  [1160, 652],
   [1280, 720],
   [1366, 768],
   [1920, 1080],
@@ -66,9 +68,9 @@ const topLine = (w: number): ScreenBox => ({
 });
 // The bar with its bars, slots and loot row at the bottom center.
 const bar = (w: number, h: number): ScreenBox => ({
-  left: w / 2 - BAR_HALF_PX,
+  left: w / 2 - barHalfWidth(w),
   top: h - 175,
-  right: w / 2 + BAR_HALF_PX,
+  right: w / 2 + barHalfWidth(w),
   bottom: h,
 });
 // The hints at the bottom left.

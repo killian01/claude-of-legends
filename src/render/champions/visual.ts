@@ -116,7 +116,11 @@ export class ChampionVisual {
     // While a one-shot holds the rig, only record the desired base; the
     // finished handler resumes it so the weights never fight.
     if (this.shot) return;
+    // A one-shot fades the gait out mid-step. Keep that foot forward
+    // when it returns, including between consecutive short move orders.
+    const phase = state === 'run' ? next.time : 0;
     this.startAction(next, FADE_BASE);
+    next.time = phase;
     if (prev && prev !== next) prev.fadeOut(FADE_BASE);
   }
 

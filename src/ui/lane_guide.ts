@@ -282,6 +282,7 @@ export function arrowPlace(
   feet: ScreenPoint,
   head: ScreenPoint,
   lead: ScreenPoint,
+  halfWidth = 0,
 ): ArrowPlace | null {
   const dx = lead.x - feet.x;
   const dy = lead.y - feet.y;
@@ -290,7 +291,10 @@ export function arrowPlace(
   const cx = (feet.x + head.x) / 2;
   const cy = (feet.y + head.y) / 2;
   const half = Math.hypot(feet.x - head.x, feet.y - head.y) / 2;
-  const r = Math.max(ARROW_MIN_PX, Math.min(ARROW_MAX_PX, half + ARROW_GAP_PX));
+  // The upper corners of a wide health bar extend outside the circle
+  // through the feet and head. Keep diagonal pointers outside them too.
+  const extent = dy < 0 ? Math.hypot(half, halfWidth) : half;
+  const r = Math.max(ARROW_MIN_PX, Math.min(ARROW_MAX_PX, extent + ARROW_GAP_PX));
   return { x: cx + (dx / len) * r, y: cy + (dy / len) * r, angle: Math.atan2(dy, dx) };
 }
 

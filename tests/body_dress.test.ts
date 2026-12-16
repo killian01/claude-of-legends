@@ -50,6 +50,15 @@ describe("a body's dress", () => {
     expect(bodyDress('tower', { authored: true, planet: false }).toon).toBe(false);
   });
 
+  it('lights the edges of champions on both maps', () => {
+    for (const planet of [true, false]) {
+      const place = { authored: false, planet };
+      expect(bodyDress('champion', place).rim).toBe(true);
+      expect(bodyDress('creature', place).rim).toBe(false);
+      expect(bodyDress('tower', { ...place, authored: true }).rim).toBe(false);
+    }
+  });
+
   it("gives a champion's body its ghosts on the planet only", () => {
     expect(bodyDress('champion', { authored: false, planet: true }).ghosts).toBe(true);
     expect(bodyDress('champion', { authored: false, planet: false }).ghosts).toBe(false);

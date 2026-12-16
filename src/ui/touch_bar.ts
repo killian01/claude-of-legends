@@ -57,12 +57,13 @@ export const TOUCH_BAR_CSS = `
 }
 .touchbar-btn {
   min-width: 56px; min-height: ${MIN_TAP_PX}px; padding: 0 8px;
-  border-radius: 8px; border: 1px solid #466030;
-  background: rgba(20, 30, 12, 0.72); color: #d8e6c0;
+  border-radius: 6px; border: 1px solid #aa8d54;
+  background: linear-gradient(#1b3544ed, #080f1bee); color: #fff3d4;
+  box-shadow: inset 0 0 0 2px #08111b, inset 0 3px 0 #f1d89942, 0 2px 6px #02071166;
   font: 700 12px system-ui, sans-serif; letter-spacing: 0.04em;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.touchbar-btn:active { background: rgba(70, 96, 48, 0.9); }
+.touchbar-btn:active { background: #355467; border-color: #ffda7f; }
 /* With the thumb controls the right edge belongs to the casting thumb. Its
    width is set, so what keeps clear of it knows where it ends. */
 .touchbar.left {

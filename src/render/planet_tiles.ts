@@ -138,7 +138,7 @@ const PM = new THREE.Matrix4();
 
 // The attributes baked: what a lit, textured, maybe vertex-colored
 // material reads. A tangent is left out (three derives one when needed).
-const BAKED = ['position', 'normal', 'uv', 'uv1', 'color'] as const;
+const BAKED = ['position', 'normal', 'uv', 'uv1', 'color', 'leafHeight'] as const;
 
 // How big the biggest of a mesh's copies is, meters across.
 function sizeOf(mesh: THREE.Mesh, matrices: readonly THREE.Matrix4[]): number {

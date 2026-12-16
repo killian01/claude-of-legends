@@ -203,6 +203,10 @@ export class QualityDial {
   // report pointed here.
   attach(host: DialHost): void {
     this.host = host;
+    // Pinned low never renders a shadow pass. Compile without its sampler
+    // or WebGL rejects lit draws for lack of a depth texture. Adaptive
+    // matches start with shadows and keep that texture across rung changes.
+    host.gl.shadowMap.enabled = this.rung.shadows;
     this.apply();
     reportQuality(this.source);
   }
