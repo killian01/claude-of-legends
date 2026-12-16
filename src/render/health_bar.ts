@@ -1,6 +1,16 @@
 import type { Unit } from '../sim/unit';
+import { aspectColor } from './aspect_colors';
+import { POST_CSS } from './post_look';
 
 type Health = Pick<Unit, 'hp' | 'maxHp'>;
+
+export function objectiveColor(unit: Pick<Unit, 'kind' | 'aspect' | 'ascendant'>, allied: boolean) {
+  if (unit.kind === 'warden') return '#c06ae8';
+  if (unit.kind === 'creature') return aspectColor(unit.aspect, unit.ascendant).css;
+  if (unit.kind === 'post') return POST_CSS;
+  if (unit.kind === 'camp') return '#d8a24f';
+  return allied ? '#59a6ed' : '#f25f50';
+}
 
 export function activeShield(unit: Pick<Unit, 'statuses'>, now: number): number {
   return unit.statuses.reduce(

@@ -17,6 +17,7 @@ describe('player settings', () => {
       sfx: 1,
       music: 0,
       announcer: false,
+      reducedEffects: false,
       uiScale: 'auto',
       touchScheme: 'thumbs',
       practiceBots: 'gentle',
@@ -35,6 +36,7 @@ describe('player settings', () => {
       sfx: 0.35,
       music: 0.8,
       announcer: true,
+      reducedEffects: false,
       uiScale: 'auto',
       touchScheme: 'thumbs',
       practiceBots: 'gentle',
@@ -49,6 +51,13 @@ describe('player settings', () => {
       royaleBest: 0,
       royaleGoal: 0,
     });
+  });
+
+  it('only enables reduced effects for an explicit choice', () => {
+    expect(clampSettings({ reducedEffects: true }).reducedEffects).toBe(true);
+    for (const bad of [false, 'false', 1, null]) {
+      expect(clampSettings({ reducedEffects: bad }).reducedEffects).toBe(false);
+    }
   });
 
   // The Respawn end card's best (ui/royale_result.ts): a whole count of

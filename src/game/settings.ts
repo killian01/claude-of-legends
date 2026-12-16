@@ -15,6 +15,7 @@ export interface GameSettings {
   sfx: number;
   music: number;
   announcer: boolean;
+  reducedEffects: boolean;
   // How big the interface is drawn (ui_scale.ts): the rule, or a multiplier.
   uiScale: UiScaleSetting;
   // How a phone plays (touch.ts): the thumb stick, or a tap to walk.
@@ -76,6 +77,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   sfx: 1,
   music: 1,
   announcer: true,
+  reducedEffects: false,
   uiScale: 'auto',
   touchScheme: 'thumbs',
   practiceBots: DEFAULT_PRACTICE_BOTS,
@@ -137,6 +139,7 @@ export function clampSettings(raw: unknown): GameSettings {
     sfx: clamp01(r.sfx, DEFAULT_SETTINGS.sfx),
     music: clamp01(r.music, DEFAULT_SETTINGS.music),
     announcer: typeof r.announcer === 'boolean' ? r.announcer : DEFAULT_SETTINGS.announcer,
+    reducedEffects: r.reducedEffects === true,
     uiScale: clampUiScale(r.uiScale),
     touchScheme: r.touchScheme === 'tap' ? 'tap' : 'thumbs',
     practiceBots: clampPracticeBots(r.practiceBots),

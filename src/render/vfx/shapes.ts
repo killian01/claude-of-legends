@@ -44,6 +44,40 @@ export function flatDisc(r: number, color: number, opacity: number, y: number): 
   return mesh;
 }
 
+// Keep the full warning inside the true radius. The ink along either
+// edge holds the team colour against both pale paving and dark grass.
+// Whiteout pulls a unit back when it crosses the rim on foot.
+export function zoneBorder(radius: number, hostile: boolean, ally: number, pull = false) {
+  const segments = 96;
+  const width = pull ? 0.34 : 0.25;
+  const geo = new THREE.RingGeometry(radius - width, radius, segments, 5);
+  const vertices = geo.getAttribute('position');
+  const colors = new THREE.BufferAttribute(new Float32Array(vertices.count * 3), 3);
+  const ink = new THREE.Color(0x171424);
+  const signal = new THREE.Color(hostile ? 0xff794e : ally);
+  const bands = [ink, ink, signal, signal, ink, ink];
+  for (let i = 0; i < vertices.count; i++) {
+    const row = Math.floor(i / (segments + 1));
+    const tip = pull && (i % (segments + 1)) % 8 === 0;
+    const color = bands[row]!;
+    colors.setXYZ(i, color.r, color.g, color.b);
+    if (tip && row < 4) {
+      const r = Math.hypot(vertices.getX(i), vertices.getY(i));
+      const scale = 1 - (row === 3 ? 0.22 : 0.39) / r;
+      vertices.setXY(i, vertices.getX(i) * scale, vertices.getY(i) * scale);
+    }
+  }
+  geo.setAttribute('color', colors);
+  const material = basicMat(0xffffff, 0.94);
+  material.vertexColors = true;
+  material.forceSinglePass = true;
+  const ring = new THREE.Mesh(geo, material);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.1;
+  ring.renderOrder = 5;
+  return ring;
+}
+
 // A warning telegraph for delayed zones: a dark contrast band under a hard
 // colored rim (readable even on the glowing river), a faint fill, and a
 // sweep disc the zoneTick grows with the fuse (the area must be readable

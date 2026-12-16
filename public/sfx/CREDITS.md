@@ -33,6 +33,11 @@ Some sounds are built from the bank's own files rather than from a pack
 punch, crush and explosion sounds above, so they carry the same sources
 and the same dedication.
 
+The `cinder_land`, `cinder_break`, `grove_impact`, `jade_step` and
+`shell_chord` variations also use these CC0 layers. Their recipes combine
+the bank’s stomp, ember, shatter, explosion, fire, blunt, growth, crush,
+chime and blessing recordings.
+
 CC0 asks for no attribution; these credits are kept out of respect for
 the recordists. docs/design/sound.md explains how the bank is built and
 which game sound each recording feeds.

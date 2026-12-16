@@ -15,11 +15,36 @@ Les seize premières vues utilisent la même caméra pour les deux versions de l
 
 ## Star Orchard · 5 contre 5
 
+- [Entraînement et sorts](index.html#range) présente les deux cibles d’entraînement, le saut de [Korrath](index.html#quake), le tir de [Vesk](index.html#horizon), les [ronces](index.html#brambles) et le [pollen](index.html#pollen) de Sylra, la tempête d’[Elowen](index.html#whiteout) et le [réglage des effets](index.html#calm).
+- [Unités et sorts](index.html#wave) montre les quatre familles de sbires, les [trois monstres de jungle](index.html#camps), le [Warden](index.html#warden) et les [effets de Dain et d’Ysmer](index.html#embers). La [vidéo de 12 secondes](orchard-cast.webm) présente les pas, les frappes et les chutes des huit modèles sur un plateau d’essai, avec un montage des sons d’impact et du bonus.
+- [Voies et objectifs](index.html#north) montre les feuilles, les étoiles et les croissants dans les bordures, une [entrée de jungle](index.html#entrance) et l’[arène active](index.html#arena).
 - [Ponts et place](index.html#crossing) montre la voûte, les appuis sur les rives, les [piliers des lanternes](index.html#pillar) et les raccords du plateau central.
 - [Forêt et dalles](index.html#cypress) permet de voir les cèdres de profil et en plongée, puis les [dalles de la place](index.html#paving) et celles des voies.
 - [Départs](index.html#team) montre les bases [bleue](index.html#team) et [rouge](index.html#team2) depuis la même hauteur.
 
 Chaque paire est capturée dans le moteur, à caméra fixe, brouillard désactivé. Les 19 vues des séries [Pavage](index.html#rim), [Barrières](index.html#span) et [Carte initiale](index.html#steps) conservent les étapes précédentes. L’[inventaire](objets.csv) décrit les 260 objets de la révision 123 avant les remplacements visuels.
+
+Les cibles sont rapprochées sur la place pour la comparaison. Les deux vues de chaque charge sont prises à 64 % de sa durée, du point de vue adverse. Les portées et les durées des sorts restent inchangées.
+
+La vue **Effets réduits** compare le même instant de l’éruption de Sylra, 112 ms après le début de l’impact. **Avant** montre le réglage standard et **Après** montre « Reduced effects ». Cette option des paramètres et du menu de pause coupe les secousses, réduit les particules et atténue les éclairs sur les deux cartes. Le navigateur mémorise ce choix.
+
+Pour comparer les silhouettes, les unités sont regroupées sur la place. La vue précédente du Warden correspond au prototype local. La scène des sorts montre les effets qui persistent après l’arrivée de Dain et la pose de la lanterne d’Ysmer. Pour dégager le sol de l’arène, la capture simule la présence d’un boss visible d’aspect Marée. En partie, les losanges s’éteignent dès que le boss disparaît.
+
+Les plantes de Star Orchard décorent les accès à la jungle. Les buissons qui dissimulent les joueurs et les rives des lacs se trouvent sur Wanderseed.
+
+## Reconstruire les unités et les effets
+
+Depuis la racine du projet, avec Blender 4.2, lancer les commandes suivantes.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P scripts/orchard/figures.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/orchard/spellwork.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/orchard/range.py
+```
+
+Les scènes modifiables s’appellent `Orchard.blend`, `Spellwork.blend` et `Range.blend` dans `art_src/orchard-cast/`. Les scripts réécrivent les fichiers `cast.json`, `spells.json` et `range.json` dans `src/render/figures/`. Le moteur anime les groupes de sommets des sbires et des monstres, les six pièces du Warden et la partie mobile de chaque cible. Les effets des champions sont indépendants de leurs modèles.
+
+Pour reconstruire un son avec FFmpeg à partir des pistes du jeu, exécuter `node scripts/build_sfx.mjs --only cinder_land`. Les autres identifiants sont `cinder_break`, `grove_impact`, `jade_step` et `shell_chord`.
 
 ## Départs et navigation
 

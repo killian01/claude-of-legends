@@ -34,6 +34,7 @@ const scl = new THREE.Vector3();
 const tmpColor = new THREE.Color();
 
 export class DebrisField {
+  reduced = false;
   private readonly mesh: THREE.InstancedMesh;
   private readonly chunks: Chunk[] = [];
   private count = 0;
@@ -79,6 +80,7 @@ export class DebrisField {
     count: number,
     opts?: { speed?: number; up?: number; size?: number; life?: number },
   ): void {
+    if (this.reduced) count = Math.ceil(count / 3);
     const speed = opts?.speed ?? 7;
     const up = opts?.up ?? 9;
     const size = opts?.size ?? 0.22;

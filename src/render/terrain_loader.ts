@@ -275,11 +275,12 @@ export async function loadTerrain(
   const root = batchByMaterial(asset.scene, rails !== null, paving, !!garden?.cedars);
   refineOrchard(root);
   for (const tower of towers) refineOrchard(tower);
+  let lightRings: RenderTerrain['lightRings'];
   if (garden) {
     finishDetails(root);
     crystalBounce(root);
     for (const tower of towers) crystalBounce(tower);
-    dressGarden(root, garden, paving);
+    lightRings = dressGarden(root, garden, paving);
     if (rails) finishRailings(rails, garden.atlas);
   }
   if (rails) root.add(rails);
@@ -312,6 +313,7 @@ export async function loadTerrain(
   );
   return {
     root,
+    lightRings,
     prepareView: garden ? plantVisibility(garden.plants) : undefined,
     minimap: paintMinimap(nav, map),
     heightAt: (x, z) => nav.heightAt(x, z),

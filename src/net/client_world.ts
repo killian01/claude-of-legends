@@ -215,10 +215,11 @@ export interface PlanetWalk {
 // A unit as the mirror holds it: in a battle royale a champion carries the
 // bot mark of its seat (the identity block's b, ADR 0031), beside the
 // sim's own fields.
-export type MirrorUnit = Unit & { bot?: boolean };
+export type MirrorUnit = Unit & { bot?: boolean; fire?: SnapUnit['fire'] };
 
 export class ClientWorld implements IWorld {
   readonly units = new Map<number, MirrorUnit>();
+  private readonly deaths = new Set<number>();
   readonly projectiles = new Map<number, Projectile>();
   readonly zones = new Map<number, Zone>();
   readonly walls = new Map<number, Wall>();
@@ -490,6 +491,10 @@ export class ClientWorld implements IWorld {
     return this.units.has(unitId);
   }
 
+  wasKilled(unitId: number): boolean {
+    return this.deaths.has(unitId);
+  }
+
   // Each order the hands send carries its number for the prediction, which
   // walks it at once; a coach's orders are the bot's to follow.
   orderMove(_unitId: number, x: number, z: number, y?: number): void {
@@ -692,6 +697,7 @@ export class ClientWorld implements IWorld {
       if (unit.kind === 'champion') unit.grafts = s.hw ? [s.hw] : [];
       unit.play = s.p ?? null;
       unit.coachOrder = s.co ?? null;
+      if (unit.championId === 'dain') unit.fire = s.fire;
       applyWireStatuses(unit, s.st, ccUntil);
       // Windup telegraph mirror: the renderer reads pendingSpell to draw
       // the charge and its aim for every visible champion.
@@ -887,8 +893,11 @@ export class ClientWorld implements IWorld {
 
     if (msg.royale) this.applyRoyale(msg.royale);
     if (this.royaleMatch) this.applyWatch(msg.royale?.wa, new Set(msg.units.map((s) => s.i)));
-    // The kill feed names champions the mirror never saw.
+    // A unit in gone may have simply walked into fog. Only a scoped
+    // death event confirms that a visible body should play its fall.
+    this.deaths.clear();
     for (const e of msg.events) {
+      if (e.e === 'death') this.deaths.add(e.unitId);
       if (e.e === 'death' || e.e === 'royale_out') {
         this.noteSeat(e.unitId, e.n, e.vb === 1);
         if (e.kn) this.noteSeat(e.killerId, e.kn, e.kb === 1);

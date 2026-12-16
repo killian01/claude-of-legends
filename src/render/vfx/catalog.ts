@@ -881,13 +881,9 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     },
   },
 
-  // Dain W: the cinder guard flares up around the body.
+  // The travelling guard opens on the shield edge in Embers.sync.
   dain_W: {
-    castFx: (fx, x, z) => {
-      fx.rings.spawn(x, z, 2.6, FIRE.main, 460, { alpha: 0.6 });
-      fx.sparkBurst(x, 0.8, z, 0xff8a3a, 10, 5, { life: 0.5, up: 6 });
-      fx.glowFlash(x, 1.2, z, 2.4, FIRE.glow, 0.2);
-    },
+    castFx: (fx, x, z) => fx.glowFlash(x, 1.35, z, 1.36, FIRE.glow, 0.11),
   },
 
   // Torv E: a stomp that kicks dust and gravel.
@@ -994,7 +990,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ysmer_E: {
     projectilePalette: { main: SPARK.warm, glow: SPARK.cool },
     projectile: (radius) => buildSpark(radius),
-    projectileTick: (fx, x, z, _dtMs, _colors, _nowMs, holder) => sparkTick(fx, x, z, holder),
+    projectileTick: (fx, x, z, dtMs, _colors, _nowMs, holder) => sparkTick(fx, x, z, holder, dtMs),
     impact: (fx, x, z) => sparkImpact(fx, x, z),
   },
   // In My Stead: the lantern raised, a column of lamplight where she stood.

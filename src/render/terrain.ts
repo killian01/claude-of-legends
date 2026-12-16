@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { RingClock } from '../sim/rings';
 import type { Unit } from '../sim/unit';
 import type { PlanetGround } from './planet_terrain';
 
@@ -9,6 +10,11 @@ export interface RenderTerrain {
   root: THREE.Group;
   // Called after the scene and camera world matrices have been updated.
   prepareView?(camera: THREE.Camera): void;
+  lightRings?(
+    clocks: readonly RingClock[],
+    visible: (unitId: number) => boolean,
+    time: number,
+  ): void;
   minimap: HTMLCanvasElement;
   heightAt(worldX: number, worldZ: number): number;
   structure(unit: Readonly<Unit>): { holder: THREE.Group; barY: number } | null;

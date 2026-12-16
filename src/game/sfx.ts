@@ -48,6 +48,11 @@ export type SfxName =
   | 'lastlight'
   // A made spell's hit, played by its effect file on its beat
   // (render/vfx): Blazing Jab's fist bursting where Dain stops.
+  | 'cinder_land'
+  | 'cinder_break'
+  | 'jade_step'
+  | 'shell_chord'
+  | 'grove_impact'
   | 'firefist_hit'
   // The basic-attack palette a forged creator picks from
   // (src/sim/content/sounds.ts): swing and gunshot the roster's own, the
@@ -259,6 +264,11 @@ const MIN_INTERVAL_MS: Partial<Record<SfxName, number>> = {
   gong: 400,
   boom: 300,
   firefist_hit: 120,
+  cinder_land: 160,
+  cinder_break: 160,
+  jade_step: 185,
+  shell_chord: 750,
+  grove_impact: 125,
 };
 const MIN_ATTACK_INTERVAL_MS = 90;
 
@@ -464,6 +474,44 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       // The crack of YOUR damage landing on someone else.
       noise(b, { dur: 0.06, freq: 2200 * j, slideTo: 600, q: 1.4, vol: 0.5 });
       tone(b, { freq: 220 * j, slideTo: 110, dur: 0.07, type: 'sine', vol: 0.4 });
+      break;
+    case 'cinder_land':
+      noise(b, { dur: 0.27, freq: 2900 * j, slideTo: 510, q: 0.72, vol: 0.31, verb: 0.24 });
+      tone(b, { freq: 171, slideTo: 59, dur: 0.18, type: 'sine', vol: 0.52 });
+      break;
+    case 'cinder_break':
+      noise(b, { dur: 0.23, freq: 4900 * j, slideTo: 620, q: 1.25, vol: 0.39, verb: 0.22 });
+      tone(b, { freq: 226, slideTo: 48, dur: 0.2, type: 'sine', vol: 0.46 });
+      break;
+    case 'jade_step':
+      tone(b, { freq: 127 * j, slideTo: 42, dur: 0.24, type: 'sine', vol: 0.6 });
+      noise(b, { dur: 0.13, freq: 670, slideTo: 185, q: 0.6, vol: 0.26 });
+      tone(b, {
+        freq: 691 * j,
+        slideTo: 619,
+        dur: 0.26,
+        type: 'triangle',
+        delay: 0.041,
+        vol: 0.13,
+        verb: 0.31,
+      });
+      break;
+    case 'grove_impact':
+      noise(b, { dur: 0.089, freq: 1580 * j, slideTo: 530, q: 1.16, vol: 0.21 });
+      tone(b, { freq: 235 * j, slideTo: 111, dur: 0.11, type: 'triangle', vol: 0.27 });
+      break;
+    case 'shell_chord':
+      for (const [i, freq] of [392, 587.33, 783.99].entries()) {
+        tone(b, { freq, dur: 0.45, delay: i * 0.087, type: 'sine', vol: 0.24, verb: 0.52 });
+        tone(b, {
+          freq: freq * 2.013,
+          dur: 0.19,
+          delay: i * 0.087,
+          type: 'triangle',
+          vol: 0.08,
+          verb: 0.32,
+        });
+      }
       break;
     case 'firefist_hit':
       // A knuckle crack, a low thump under it, and fire roaring off.

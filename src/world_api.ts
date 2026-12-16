@@ -31,6 +31,9 @@ export interface IWorld {
   championDef(championId: string): ChampionDef | null;
   scoreboard(): readonly ScoreRow[];
   isVisible(team: TeamId, unitId: number): boolean;
+  // Filtered worlds may drop a body from view while it is still alive.
+  // Called on removal, before playing its last pose.
+  wasKilled?(unitId: number): boolean;
   // Whether a team sees a zone (Sim.zoneSeen: an enemy pod only under the
   // team's reveal zone). Absent on a world whose zones already arrive
   // scoped to the viewer (the online mirror), where every zone it holds is

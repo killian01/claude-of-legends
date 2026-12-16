@@ -53,6 +53,52 @@ const road = /* glsl */ `
   diffuseColor.rgb *= mix(vec3(.73,.77,.81),vec3(1.),smoothstep(.27,.52,margin));
 `;
 
+// A leaf, a four-point star and a crescent cut into the same slab as the
+// verge. The bends have no stable tangent, so leave a gap at the elbows.
+function laneMark(id: number) {
+  if (id < 2 || id > 4) return '';
+
+  // Measure from the lane axis, never the atlas distance at a cross
+  // joint. At a stair that distance runs across the entire road.
+  const path =
+    id === 2
+      ? `float along = p.x < 19. ? p.y : p.x;
+     float lateral = p.x < 19. ? p.x-9.3913 : p.y-137.87;
+     float gate = max(step(p.y,113.),step(34.,p.x));`
+      : id === 4
+        ? `float along = p.y < 26. ? p.x : p.y;
+     float lateral = p.y < 26. ? p.y-15.78 : p.x-140.22;
+     float gate = max(step(p.x,115.),step(41.,p.y));`
+        : `vec2 fromStar = p-vec2(75.39,77.35);
+     float along = dot(fromStar,axis);
+     float lateral = dot(fromStar,vec2(-axis.y,axis.x));
+     float gate = step(18.,abs(along))*step(abs(along),62.);`;
+  const emblem =
+    id === 2
+      ? `
+    // Two arcs taper to the tips of the leaf.
+    float symbol=abs(length(vec2(leaf.x*.66,abs(leaf.y)+.198))-.375)-.028;
+    symbol=min(symbol,max(abs(leaf.y)-.02,abs(leaf.x)-.403));
+    vec3 enamel=vec3(.025,.109,.115);`
+      : id === 3
+        ? `
+    float symbol=min(abs(leaf.x)*.38+abs(leaf.y),abs(leaf.y)*.45+abs(leaf.x))-.139;
+    vec3 enamel=vec3(.047,.063,.151);`
+        : `
+    float symbol=max(length(leaf)-.29,.251-length(leaf-vec2(.122,.091)));
+    symbol=min(symbol,length(leaf-vec2(.16,.11))-.054);
+    vec3 enamel=vec3(.164,.069,.061);`;
+  return `
+    ${path}
+    vec2 leaf=vec2(${id === 3 ? 'mod(along,18.6)-9.3' : 'mod(along+1.,12.)-6.'},abs(lateral)-4.96);
+    float shield=abs(leaf.x)*.54+abs(leaf.y);
+    ${emblem}
+
+    float ink=gate*(1.-smoothstep(.33,.426,shield));
+    diffuseColor.rgb=mix(diffuseColor.rgb,enamel*shadow,ink*.86);
+    cut=min(cut,mix(1.,min(abs(shield-.397)-.027,symbol),gate));`;
+}
+
 const ring = /* glsl */ `
   // Leave the broad walking surface clear. Twin lines meet in a tapered
   // leaf either side of each small compass point.
@@ -161,7 +207,12 @@ export function engrave(geometry: THREE.BufferGeometry, name: string) {
         : id === 5 || id === 6
           ? new THREE.Vector2(0.776, -0.631)
           : new THREE.Vector2(1, 0);
-    return { shape: 'road', axis: axis.normalize(), code: linear + stone + road + fill };
+    return {
+      shape: 'road',
+      lane: id <= 4 ? id : 0,
+      axis: axis.normalize(),
+      code: linear + stone + road + laneMark(id) + fill,
+    };
   }
   const landing = /web_floor_(208|213) .*gradins concentriques/.test(name);
   if (landing) {

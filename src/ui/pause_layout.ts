@@ -108,10 +108,10 @@ export const PHONE_PAUSE: PauseMetrics = {
 };
 
 // The settings panel's rows (ui/settings_panel.ts): the volumes, the
-// announcer, the interface size and the first steps, with the left click
+// announcer, reduced effects, interface size and first steps, with the left click
 // on a mouse, or the touch controls and the upright phone on a touchscreen.
-export const SETTINGS_ROWS_MOUSE = 6;
-export const SETTINGS_ROWS_TOUCH = 7;
+export const SETTINGS_ROWS_MOUSE = 7;
+export const SETTINGS_ROWS_TOUCH = 8;
 
 export type PauseKind = 'wide' | 'two' | 'one';
 
@@ -315,7 +315,7 @@ ${sheet} .hud-pause-btn { height: ${m.buttonH}px; }
 ${sheet} .hud-pause-btn.fullscreen { margin-bottom: ${m.leaveGap}px; }
 ${sheet} .set-panel { gap: ${m.rowGap}px; }
 ${sheet} .set-row { min-height: ${m.rowH}px; }
-${sheet} .set-row label { width: ${m.rowLabelW}px; }
+${sheet} .set-row :is(label, .set-name) { width: ${m.rowLabelW}px; }
 @container pause (min-width: ${m.twoFrom}px) {
   ${sheet} {
     max-height: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

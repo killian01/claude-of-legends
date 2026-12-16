@@ -101,6 +101,11 @@ export const SFX_BANK: Readonly<Record<string, readonly string[]>> = {
   towershot: files('towershot', 2),
   // A made spell's hit, played by its effect file on the beat it lands.
   firefist_hit: files('firefist_hit', 2),
+  cinder_land: files('cinder_land', 2),
+  cinder_break: files('cinder_break', 2),
+  grove_impact: files('grove_impact', 3),
+  jade_step: files('jade_step', 2),
+  shell_chord: files('shell_chord', 2),
 };
 
 export function sfxBankUrl(file: string): string {

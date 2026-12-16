@@ -15,6 +15,7 @@ import { buildChampionMesh } from '../src/render/champion_shapes';
 import { buildCreatureMesh } from '../src/render/creature_shapes';
 import { fogDimBody, fogDimUniforms } from '../src/render/fog_dim';
 import { attachGhosts, ghostMaterial } from '../src/render/planet_ghost';
+import { buildWardenMesh } from '../src/render/warden_shape';
 import { WARM_BODIES } from '../src/render/warm_samples';
 import { REVEALED_KINDS } from '../src/sim/revealed';
 import type { Unit, UnitKind } from '../src/sim/unit';
@@ -25,6 +26,7 @@ function built(u: Unit, planet: boolean): THREE.Group {
   const holder = new THREE.Group();
   if (u.kind === 'champion') holder.add(buildChampionMesh(u.championId, 0x4a7dd6, u.skin));
   else if (u.kind === 'creature') buildCreatureMesh(u, holder);
+  else if (u.kind === 'warden') buildWardenMesh(holder);
   else if (u.kind === 'camp') buildCampMesh(u, holder);
   const ghostMat = ghostMaterial(0xff4a3a);
   dressBody(holder, bodyDress(u.kind, { authored: false, planet }), (body) =>
@@ -92,7 +94,7 @@ describe("a body's dress", () => {
 
 describe('a warm-up sample and the live body it stands for', () => {
   const samples: Partial<Unit>[] = [
-    ...WARM_BODIES.filter((b) => b.kind !== 'warden').map((b) => b as Partial<Unit>),
+    ...WARM_BODIES.map((b) => b as Partial<Unit>),
     ...['korrath', 'sylra', 'elowen', 'torv'].map(
       (id) => ({ kind: 'champion', championId: id, skin: 0 }) as Partial<Unit>,
     ),

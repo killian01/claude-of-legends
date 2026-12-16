@@ -68,6 +68,15 @@ class Plant:
             a, b, c, d = lower[i-1], lower[i], upper[i-1], upper[i]
             self.faces.extend([(root, b, a), (a, b, c), (c, b, d), (c, d, peak)])
 
+    def twig(self, origin, tip, width, colour):
+        a,b = len(self.vertices), len(self.vertices)+4
+        for h, center in enumerate((origin, tip)):
+            for k in range(4):
+                self.node(center + radial(k*TAU/4) * width*(1-.48*h), colour*(.65+.35*h))
+        for i in range(4):
+            j = (i+1)%4
+            self.faces.append((a+i,a+j,b+j,b+i))
+
     def mesh(self, name):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.vertices, [], self.faces)
@@ -90,10 +99,23 @@ def model(kind):
         for i in range(3):
             a = i * TAU / 3 + 0.4
             plant.crown(radial(a) * 0.47, 0.48, rng.uniform(0.52, 0.9), low, high * 0.78)
+        # Broad horizontal laurels and an upright spiral of new growth
+        # on the myrtle, with stems inside the lower crowns.
         for i in range(16):
             a = i * 2.4
-            plant.leaf(radial(a) * 0.18 + UP * rng.uniform(0.29, 0.61), a, rng.uniform(0.32, 0.72), rng.uniform(0.36, 0.62),
-                       0.105, high * 0.8, high * 1.46)
+            base = radial(a) * .22 + UP * rng.uniform(.26,.65)
+            reach, height = rng.uniform(.39,.77), rng.uniform(.26,.63)
+            plant.leaf(base, a, reach, height, .143, high*.75, high*1.6)
+            if i%2 == 0:
+                axis = radial(a) * (.28 if sea else .56)
+                end = axis+UP*(1.15+.19*math.sin(i) if sea else .74+.16*math.sin(i))
+                plant.twig(axis*.38+UP*.34, end, .034, low)
+                for k in range(3):
+                    plant.leaf(end-UP*.097*k, a+(k-1)*1.13, .29 if sea else .42,
+                               .326-.093*k, .106, high, rgb('93e2b4' if sea else 'd2da6d'))
+                if sea:
+                    for side in (-1,1):
+                        plant.leaf(end, a+side*.8, .092,.256,.048,rgb('b27ab2'),rgb('f4bae5'))
     elif kind == 'fern':
         for i in range(14):
             a = 2.4 * i
@@ -107,20 +129,27 @@ def model(kind):
         if kind == 'bloom':
             for j in range(4):
                 pos = radial(j * 2.4) * 0.34 + UP * rng.uniform(0.57, 0.76)
+                plant.twig(radial(j * 2.4) * .16, pos, .021, rgb('79974a'))
                 centre = plant.node(pos, rgb('ffaa38'))
                 for i in range(5):
                     a = TAU * i / 5 + j
                     def petal(point):
                         return plant.node(point, rgb('fff2ab' if j == 0 else '94e5f7'))
-                    l = petal(pos + radial(a - 0.46) * 0.125 + UP * 0.04)
+                    left = petal(pos + radial(a - 0.46) * 0.125 + UP * 0.04)
                     r = petal(pos + radial(a + 0.46) * 0.125 + UP * 0.04)
                     p = petal(pos + radial(a) * 0.21 + UP * 0.08)
-                    plant.faces.extend([(centre, l, r), (l, p, r)])
+                    plant.faces.extend([(centre, left, r), (left, p, r)])
     return plant.mesh(kind)
 
 
+# Reuse existing small planting sites near each portal. No new obstacles.
+layout = json.loads(Path("public/map/star-orchard/gameplay.json").read_text())
+gates = [p["to"] for p in layout["connectionPortals"]]
 groups, models = {}, {}
 for kind, x, z, radius, angle in json.loads((WORK / 'planting.json').read_text()):
+    if kind in ('grass','fern') and any(math.hypot(x-p['x'],z-p['z'])<4.5 for p in gates):
+        kind = 'bloom'
+        radius = max(radius, .8)
     if kind not in models:
         models[kind] = model(kind)
     # One instanced draw per species. The renderer compacts the visible rows.

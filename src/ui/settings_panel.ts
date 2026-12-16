@@ -10,7 +10,7 @@ import { UI_SCALE_CHOICES, type UiScaleSetting } from '../game/ui_scale';
 const CSS = `
 .set-panel { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; text-align: left; }
 .set-row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #c9d8ae; }
-.set-row label { width: 110px; flex: none; }
+.set-row :is(label, .set-name) { width: 110px; flex: none; }
 .set-row input[type='range'] { flex: 1; accent-color: #c9a84a; }
 .set-row .set-val { width: 40px; text-align: right; color: #93a87c; font-variant-numeric: tabular-nums; }
 .set-row input[type='checkbox'] { width: 16px; height: 16px; accent-color: #c9a84a; }
@@ -57,16 +57,14 @@ export function buildSettingsPanel(): HTMLElement {
   panel.className = 'set-panel';
   panel.appendChild(sliderRow('Sound effects', s.sfx, (v) => updateSettings({ sfx: v })));
   panel.appendChild(sliderRow('Music', s.music, (v) => updateSettings({ music: v })));
-  const row = document.createElement('div');
-  row.className = 'set-row';
-  const lab = document.createElement('label');
-  lab.textContent = 'Announcer';
-  const box = document.createElement('input');
-  box.type = 'checkbox';
-  box.checked = s.announcer;
-  box.addEventListener('change', () => updateSettings({ announcer: box.checked }));
-  row.append(lab, box);
-  panel.appendChild(row);
+  panel.appendChild(
+    toggleRow('Announcer', s.announcer, (announcer) => updateSettings({ announcer })),
+  );
+  const effects = toggleRow('Reduced effects', s.reducedEffects, (reducedEffects) =>
+    updateSettings({ reducedEffects }),
+  );
+  effects.title = 'Fewer flashes and particles, no camera shake. Danger zones stay visible.';
+  panel.appendChild(effects);
   panel.appendChild(scaleRow(s.uiScale));
   // Only a touchscreen has a way to play by thumb, or a phone to hold
   // upright; a mouse never sees the rows.
@@ -81,38 +79,34 @@ export function buildSettingsPanel(): HTMLElement {
   return panel;
 }
 
+function toggleRow(name: string, value: boolean, update: (value: boolean) => void) {
+  const row = document.createElement('label');
+  row.className = 'set-row';
+  const caption = document.createElement('span');
+  caption.className = 'set-name';
+  caption.textContent = name;
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.checked = value;
+  box.addEventListener('change', () => update(box.checked));
+  row.append(caption, box);
+  return row;
+}
+
 // The first steps (ui/first_steps.ts, and the battle royale's,
 // ui/royale_steps.ts): hidden from the match with its own button, brought
 // back here, both lists from their first step, for a match that starts
 // after.
 function stepsRow(on: boolean): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'set-row';
-  const lab = document.createElement('label');
-  lab.textContent = 'First steps guide';
-  const box = document.createElement('input');
-  box.type = 'checkbox';
-  box.checked = on;
-  box.addEventListener('change', () =>
+  return toggleRow('First steps guide', on, (enabled) =>
     updateSettings(
-      box.checked ? { stepsOff: false, stepsDone: [], royaleStepsDone: [] } : { stepsOff: true },
+      enabled ? { stepsOff: false, stepsDone: [], royaleStepsDone: [] } : { stepsOff: true },
     ),
   );
-  row.append(lab, box);
-  return row;
 }
 
 function leftClickRow(on: boolean): HTMLElement {
-  const row = document.createElement('div');
-  row.className = 'set-row';
-  const lab = document.createElement('label');
-  lab.textContent = 'Left click moves';
-  const box = document.createElement('input');
-  box.type = 'checkbox';
-  box.checked = on;
-  box.addEventListener('change', () => updateSettings({ leftClickMoves: box.checked }));
-  row.append(lab, box);
-  return row;
+  return toggleRow('Left click moves', on, (leftClickMoves) => updateSettings({ leftClickMoves }));
 }
 
 // A phone held upright that the browser will not turn (game/rotated_view.ts):

@@ -66,7 +66,7 @@
     button { font-size: 12px; padding-inline: 5px }
   }
 
-  [hidden] {display:none!important}
+  [hidden] {display:none}
   select {padding: 8px; border-radius: 8px; border: 1px solid #8e744b; color: #ffe4a9;
     background:#102135; font: 500 14px system-ui; cursor:pointer}
   select:focus-visible {outline: 2px solid #87d9ff}
@@ -108,6 +108,9 @@
         <option value="match">En jeu</option>
       </optgroup>
       <optgroup label="5 contre 5">
+        <option value="range">Entraînement et sorts</option>
+        <option value="wave">Unités et sorts</option>
+        <option value="north">Voies et objectifs</option>
         <option value="crossing">Ponts et place</option>
         <option value="cypress">Forêt et dalles</option>
         <option value="team">Départs</option>
@@ -144,6 +147,28 @@
       <button type="button" data-scene="match">Sur l’île</button>
       <button type="button" data-scene="handheld">Téléphone</button>
       <button type="button" data-scene="dusk">Crépuscule</button>
+    </nav>
+    <nav data-start="range" aria-label="Entraînement et sorts" hidden>
+      <button type="button" data-scene="range">Cibles</button>
+      <button type="button" data-scene="quake">Korrath</button>
+      <button type="button" data-scene="horizon">Vesk</button>
+      <button type="button" data-scene="brambles">Ronces</button>
+      <button type="button" data-scene="pollen">Pollen</button>
+      <button type="button" data-scene="whiteout">Elowen</button>
+      <button type="button" data-scene="calm">Effets réduits</button>
+    </nav>
+    <nav data-start="wave" aria-label="Unités et sorts" hidden>
+      <button type="button" data-scene="wave">Sbires</button>
+      <button type="button" data-scene="camps">Monstres</button>
+      <button type="button" data-scene="warden">Warden</button>
+      <button type="button" data-scene="embers">Dain et Ysmer</button>
+    </nav>
+    <nav data-start="north" aria-label="Voies et objectifs" hidden>
+      <button type="button" data-scene="north">Haut</button>
+      <button type="button" data-scene="axis">Milieu</button>
+      <button type="button" data-scene="south">Bas</button>
+      <button type="button" data-scene="entrance">Jungle</button>
+      <button type="button" data-scene="arena">Arène</button>
     </nav>
     <nav data-start="crossing" aria-label="Ponts et place">
       <button type="button" data-scene="crossing">Pont</button>
@@ -202,12 +227,29 @@
   <footer>
     <p id="caption" aria-live="polite"></p>
     <p id="tip"></p>
+    <a id="movement" href="orchard-cast.webm" target="_blank" rel="noopener" hidden>Voir les unités en mouvement · 12 s ↗</a>
     <a id="tour" href="../../../planet.html" target="_blank" rel="noopener" hidden>Explorer l’île en 3D ↗</a>
     <a href="objets.csv" download>Inventaire des 260 objets · CSV</a>
   </footer>
 </main>
 <script>
   const descriptions = {
+    range: 'Le poteau en bois à gauche fléchit sous les coups. La cible blindée à droite rebondit plus vite. Les deux socles restent fixes.',
+    quake: 'Les chevrons tracent le saut de Korrath. Le cercle central projette les adversaires en l’air. La couronne extérieure les ralentit.',
+    horizon: 'Les chevrons indiquent le sens du tir de Vesk, même si le tireur sort du champ. Les deux lignes délimitent sa largeur.',
+    brambles: 'Un fin contour sombre sépare les ronces ennemies de Sylra des dorures de la place.',
+    pollen: 'Deux filets de pollen rendent l’épine de Sylra visible sur le feuillage. Les effets sont réduits dans les deux vues.',
+    whiteout: 'Les pointes indiquent que la tempête d’Elowen repousse vers le centre les adversaires qui tentent de sortir à pied.',
+    calm: 'Même éruption de Sylra avant et après activation de « Reduced effects ». Le flash central disparaît, les racines et l’onde au sol restent visibles.',
+    wave: 'De gauche à droite, les sbires de mêlée, les lanceurs, les unités de siège et les avant-gardes des deux équipes.',
+    camps: 'Le Brackenling porte une crête de fougère, le Spinecrest des épines turquoise et le Barkmaw une cuirasse d’écorce.',
+    warden: 'La carapace, le masque et les quatre pattes du Warden bougent séparément. La vue précédente montre le prototype local.',
+    embers: 'Après le saut, la garde entoure Dain et les braises suivent ses mains. Au centre, la lanterne d’Ysmer marque son point de retour.',
+    north: 'Des feuilles sur fond vert ornent les deux bords de la voie du haut.',
+    axis: 'Une étoile sur fond indigo reprend le motif de la place centrale le long de la voie du milieu.',
+    south: 'Les croissants sur fond cuivré signalent la voie du bas.',
+    entrance: 'Des fleurs claires bordent les marches entre la voie et la jungle. Les strates des roches ressortent parmi les feuillages.',
+    arena: 'Les losanges prennent la couleur du boss visible. Ici, l’aspect Marée est simulé pour observer le sol dégagé.',
     orbit: 'La flèche du sanctuaire marque le nord. Les deux ponts rejoignent l’île des lacs.',
     blue: 'L’eau s’éclaircit près des berges et laisse voir le sable. La chaussée suit la rive.',
     viaduct: 'Le tablier pavé suit la voûte. Chaque poteau s’élève selon la verticale locale de la planète.',
@@ -278,6 +320,7 @@
     document.querySelector('#mapName').textContent = map;
     document.title = map + ' · ' + nav.getAttribute('aria-label') + ' · ' + active.textContent;
     document.querySelector('footer a[download]').hidden = planet;
+    document.querySelector('#movement').hidden = nav.dataset.start !== 'wave';
     const tour = document.querySelector('#tour');
     // Only the game's development server supplies the interactive demo.
     tour.hidden = !planet || !document.querySelector('script[src$="/@vite/client"]');

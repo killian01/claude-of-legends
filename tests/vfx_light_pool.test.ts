@@ -37,6 +37,26 @@ describe('the pooled lights', () => {
     expect(fx.pooledLights().some((l) => l.intensity > 0)).toBe(true);
   });
 
+  it('turn off immediately in reduced mode and resume on the next normal pulse', () => {
+    const fx = new VfxSystem(new THREE.Scene());
+    const dir = new THREE.Vector3(0, -1, 0);
+    fx.lightPulse(1, 2, 0xffffff, 4, 300);
+    fx.update(performance.now() + 30, 16, dir);
+    expect(fx.pooledLights().some((l) => l.intensity > 0)).toBe(true);
+    fx.setReducedEffects(true);
+    expect(fx.pooledLights().every((l) => l.intensity === 0)).toBe(true);
+    fx.lightPulse(1, 2, 0xffffff, 4, 300);
+    fx.glowFlash(1, 1, 1, 4, 0xffffff);
+    fx.sparkBurst(1, 1, 1, 0xffffff, 12, 4);
+    fx.update(performance.now() + 48, 16, dir);
+    expect(fx.pooledLights().every((l) => l.intensity === 0)).toBe(true);
+    expect(fx.particles.points.geometry.drawRange.count).toBe(4);
+    fx.setReducedEffects(false);
+    fx.lightPulse(1, 2, 0xffffff, 4, 300);
+    fx.update(performance.now() + 64, 16, dir);
+    expect(fx.pooledLights().some((l) => l.intensity > 0)).toBe(true);
+  });
+
   it('are none on a lean context, and a pulse lights nothing', () => {
     const scene = new THREE.Scene();
     const fx = new VfxSystem(scene, undefined, 0);

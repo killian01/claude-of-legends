@@ -260,6 +260,10 @@ export class ChartWorld implements IWorld {
     return this.base.isVisible(team, unitId);
   }
 
+  wasKilled(unitId: number): boolean {
+    return !this.base.units.has(unitId) && (this.base.wasKilled?.(unitId) ?? true);
+  }
+
   // The base world's own zone: the charted copy stands on the window's
   // plane, the rule measures on the ground the match stands on.
   zoneSeen(team: TeamId, z: Readonly<Zone>): boolean {

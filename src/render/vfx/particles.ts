@@ -112,6 +112,17 @@ void main() {
 const tmpColor = new THREE.Color();
 
 export class ParticleCloud {
+  private reduced = false;
+  private sequence = 0;
+  setReduced(on: boolean) {
+    if (this.reduced === on) return;
+    this.reduced = on;
+    this.sequence = 0;
+    if (on) {
+      this.count = 0;
+      this.geometry.setDrawRange(0, 0);
+    }
+  }
   readonly points: THREE.Points;
   private readonly slots: Slot[] = [];
   private count = 0;
@@ -195,6 +206,7 @@ export class ParticleCloud {
   }
 
   spawn(p: ParticleSpawn): void {
+    if (this.reduced && this.sequence++ % 3 !== 0) return;
     if (this.count >= CAP) return;
     const s = this.slots[this.count++]!;
     const at = framed(this.frame, p.x, p.z);
@@ -216,8 +228,9 @@ export class ParticleCloud {
     s.r1 = tmpColor.r;
     s.g1 = tmpColor.g;
     s.b1 = tmpColor.b;
-    s.alpha0 = p.alpha0 ?? 1;
-    s.alpha1 = p.alpha1 ?? 0;
+    const opacity = this.reduced ? 0.55 : 1;
+    s.alpha0 = (p.alpha0 ?? 1) * opacity;
+    s.alpha1 = (p.alpha1 ?? 0) * opacity;
     s.sprite = p.sprite ?? SPRITE.glow;
     s.rot = p.rot ?? 0;
     s.rotVel = p.rotVel ?? 0;

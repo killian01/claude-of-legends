@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ELOWEN } from '../../sim/content/champions/elowen';
 import { CHAMPION_VISUALS } from '../champions/manifest';
-import { flatDisc, flatRing } from './shapes';
+import { flatDisc, zoneBorder } from './shapes';
 import { ramp } from './sylra_fx';
 import type { VfxSystem } from './system';
 
@@ -339,6 +339,8 @@ interface ZoneState {
   opened: boolean;
 }
 const zones = new WeakMap<THREE.Object3D, ZoneState>();
+// Revealing mist already in progress must not replay its opening flash.
+const OPENING_MS = 120;
 
 // The zone holder: the readable boundary every zone gets (a rim tinted by
 // whose it is over a faint fill), then the file's parts as soon as it
@@ -355,7 +357,7 @@ function buildZone(
   const holder = new THREE.Group();
   holder.name = name;
   holder.add(flatDisc(radius, MIST.body, 0.1, 0.08));
-  holder.add(flatRing(radius - 0.3, radius, hostile ? MIST.light : MIST.body, 0.5, 0.1));
+  holder.add(zoneBorder(radius, hostile, 0x68ddff, name === 'Elowen_Whiteout'));
   zones.set(holder, { template, sourceRadius, durationMs, radius, opened: false });
   void preloadElowenEffects();
   attachZone(holder);
@@ -397,7 +399,7 @@ export function veilTick(
   ageMs: number,
 ): void {
   const state = zoneTick(holder, ageMs);
-  if (state && !state.opened) {
+  if (state && !state.opened && ageMs < OPENING_MS) {
     state.opened = true;
     fx.glowFlash(x, 0.9, z, radius * 1.1, MIST.light, 0.35);
     fx.lightPulse(x, z, MIST.body, 8, 600);
@@ -428,7 +430,7 @@ export function whiteoutTick(
   ageMs: number,
 ): void {
   const state = zoneTick(holder, ageMs);
-  if (state && !state.opened) {
+  if (state && !state.opened && ageMs < OPENING_MS) {
     state.opened = true;
     fx.glowFlash(x, 1, z, radius * 1.2, MIST.light, 0.4);
     fx.lightPulse(x, z, MIST.body, 14, 700);

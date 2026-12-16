@@ -53,6 +53,26 @@ export class VfxSystem {
   chartCarry: ((epoch: number) => ChartRemap | null) | null = null;
   private readonly frame: SpawnFrame = { map: null };
   private firing: number | null = null;
+  private reduced = false;
+
+  get reducedEffects() {
+    return this.reduced;
+  }
+
+  // Only decorative layers change. Keep warnings, zone borders,
+  // projectiles and the beat queue on the same timeline.
+  setReducedEffects(on: boolean) {
+    if (on === this.reduced) return;
+    this.reduced = on;
+    this.particles.setReduced(on);
+    this.debris.reduced = on;
+    if (on) {
+      for (const s of this.lights) {
+        s.active = false;
+        s.light.intensity = 0;
+      }
+    }
+  }
 
   // `lightPool`: how many pooled lights, none on a lean context
   // (game/quality_memory.ts), where a pulse then lights nothing.
@@ -113,7 +133,7 @@ export class VfxSystem {
   }
 
   lightPulse(x: number, z: number, color: number, intensity: number, durationMs: number): void {
-    if (this.lights.length === 0) return;
+    if (this.reduced || this.lights.length === 0) return;
     let slot = this.lights.find((s) => !s.active);
     // Steal the dimmest pulse so the biggest moment always shows.
     if (!slot) slot = this.lights.reduce((a, b) => (a.peak <= b.peak ? a : b));
@@ -205,6 +225,7 @@ export class VfxSystem {
 
   // One big soft flash; the white-hot center of any explosion.
   glowFlash(x: number, y: number, z: number, size: number, color: number, lifeS = 0.3): void {
+    if (this.reduced) return;
     this.particles.spawn({
       x,
       y,

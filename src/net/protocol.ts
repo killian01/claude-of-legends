@@ -161,6 +161,8 @@ export type ClientMsg =
 // Lite fields ride every snapshot; the optional identity block only on the
 // first snapshot after the unit (re)enters this client's vision.
 export interface SnapUnit {
+  // Dain only, while a visible guard or charged attack is active.
+  fire?: import('./ember').EmberTimes;
   i: number;
   x: number;
   z: number;

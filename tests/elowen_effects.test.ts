@@ -359,6 +359,19 @@ describe('the catalog hooks', () => {
     }
   });
 
+  it('does not replay the opening when a shrouded zone comes into view', () => {
+    const { fx, calls } = recorder();
+    const palette = { main: 0, glow: 0 };
+    for (const key of ['elowen_W', 'elowen_R']) {
+      const effect = SPELL_VFX[key]!;
+      const holder = effect.zone!(3.5, palette, true);
+      effect.zoneTick!(fx, holder, 0, 0, 3.5, 800, palette, 16);
+    }
+    expect(calls.flashes).toBe(0);
+    expect(calls.pulses).toBe(0);
+    expect(calls.shakes).toBe(0);
+  });
+
   it('builds the wisp through the projectile hook, its impact a flash and a light', () => {
     const wisp = SPELL_VFX.elowen_A!.projectile!(0.3, { main: 0, glow: 0 });
     expect(wisp.name).toBe('Elowen_AttackWisp');

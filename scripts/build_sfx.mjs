@@ -1675,6 +1675,61 @@ const RECIPES = [
       ],
     ],
   },
+  // The shield closes with a low thud. Save the sharp crack for a break.
+  {
+    id: 'cinder_land',
+    len: 0.53,
+    reverb: 0.1,
+    trim: -3,
+    variants: [1, 2].map((n) => [
+      B(`cast_stomp_${n}.ogg`, { dur: 0.24, lp: 450, fade: 0.11 }),
+      B(`cast_ember_${n}.ogg`, { start: 0.1, dur: 0.39, delay: 21, hp: 780, fade: 0.21 }),
+    ]),
+  },
+  {
+    id: 'cinder_break',
+    len: 0.69,
+    reverb: 0.13,
+    trim: -1,
+    variants: [1, 2].map((n) => [
+      B(`cast_shatter_${n}.ogg`, { dur: 0.26, pitch: 0.78, fade: 0.13 }),
+      B(`cast_explosion_${n}.ogg`, { dur: 0.48, lp: 1200, delay: 15, fade: 0.24 }),
+      B(`cast_fire_${n}.ogg`, { start: 0.2, dur: 0.46, hp: 860, gain: -5, delay: 50, fade: 0.3 }),
+    ]),
+  },
+  // A dull woody knock for the camps, a deeper footfall with a short
+  // crystal overtone for the Warden. The full chord belongs to its Boon.
+  {
+    id: 'grove_impact',
+    len: 0.33,
+    reverb: 0.04,
+    trim: -6,
+    variants: [1, 2, 3].map((n) => [
+      B(`blunt_${n}.ogg`, { dur: 0.24, pitch: 1.12, lp: 2300, fade: 0.1 }),
+      B(`cast_growth_${n === 3 ? 1 : n}.ogg`, { dur: 0.19, hp: 810, gain: -7, fade: 0.11 }),
+    ]),
+  },
+  {
+    id: 'jade_step',
+    len: 0.51,
+    reverb: 0.09,
+    trim: -3,
+    variants: [1, 2].map((n) => [
+      B(`cast_crush_${n}.ogg`, { dur: 0.31, pitch: 0.8, lp: 660, fade: 0.16 }),
+      B(`cast_chime_${n}.ogg`, { delay: 38, dur: 0.32, pitch: 0.79, gain: -9, fade: 0.17 }),
+    ]),
+  },
+  {
+    id: 'shell_chord',
+    len: 1.26,
+    reverb: 0.25,
+    trim: -1,
+    variants: [1, 2].map((n) => [
+      B(`cast_blessing_${n}.ogg`, { dur: 1.04, fade: 0.45 }),
+      B(`cast_chime_${n}.ogg`, { dur: 0.6, pitch: 0.89, gain: -4, fade: 0.24 }),
+      B(`cast_chime_${n}.ogg`, { dur: 0.74, delay: 126, pitch: 1.335, gain: -5, fade: 0.38 }),
+    ]),
+  },
 ];
 
 // ---------------------------------------------------------------- ffmpeg

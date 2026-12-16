@@ -149,8 +149,12 @@ const lake = /* glsl */ `
   ripple*=1.-smoothstep(.085,.62,length(fwidth(P)));
   float crest=1.-smoothstep(.012,.052,abs(depth-.076+a*.06));
   float edge=smoothstep(.04,.31,.22-b)*crest;
+  float approach=column+.031*a+.027*b;
+  float lace=1.-smoothstep(.012,.065,abs(approach-.121+.022*sin(colTime*1.63+5.*b)));
+  edge+=lace*smoothstep(-.25,.25,c+a*.6)*.86;
+  water=mix(water,vec3(.31,.62,.443)*(.97+.23*c),.57*(1.-smoothstep(.025,.165,approach)));
   diffuseColor.rgb=water*(.87+.34*a+.21*b)+vec3(.15,.43,.365)*(edge+.32*ripple);
-  diffuseColor.a=(.56+.41*smoothstep(.02,.56,depth))*smoothstep(-.01,.082,column+.009*b);
+  diffuseColor.a=(.56+.41*smoothstep(.02,.56,depth))*smoothstep(-.024,.114,column+.012*b+.019*a);
 `;
 
 const bridge = /* glsl */ `
@@ -193,6 +197,15 @@ const growth = /* glsl */ `
   diffuseColor.rgb+=bud*vec3(.054,.058,.002);
 `;
 
+// Hideable foliage has pale tips above a deep blue-green skirt. Leave
+// the terrain, decorative hedges and their vision rules untouched.
+const cover = /* glsl */ `
+  float flecks=smoothstep(.08,.27,shade+.38*seedWash(seed*2.48));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.19,.107)*(.91+.42*shade),.72);
+`;
+const tips = /* glsl */ `
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.671,.12)+flecks*vec3(.32,.23,.08),.86);
+`;
 const finish: Record<string, string> = {
   Gold: 'outgoingLight += vec3(.23,.105,.018);',
   GoldLight: 'outgoingLight += vec3(.41,.21,.046);',
@@ -216,6 +229,7 @@ export function finishPlanet(model: THREE.Group): void {
     const water = mask && m.name === 'Water';
     const deck = m.name === 'Flagstone';
     const crown = leaves.has(m.name);
+    const brush = m.name === 'BushLeaf' ? cover : m.name === 'BushTop' ? cover + tips : '';
     const textured = crown || masonry.has(m.name);
     const extra = Object.hasOwn(finish, m.name) ? finish[m.name] : undefined;
     if (!land && !water && !deck && !extra && !textured) return;
@@ -240,7 +254,7 @@ export function finishPlanet(model: THREE.Group): void {
           noise +
           shader.fragmentShader.replace(
             '#include <color_fragment>',
-            `#include <color_fragment>\n{${patina}${crown ? growth : ''}}`,
+            `#include <color_fragment>\n{${patina}${crown ? growth : ''}${brush}}`,
           );
       if (extra)
         shader.fragmentShader = shader.fragmentShader.replace(

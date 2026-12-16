@@ -5,6 +5,7 @@
 // target, lifetime and number; these read the zone's radius and age.
 
 import * as THREE from 'three';
+import { ornament } from '../figures/spellwork';
 import { basicMat, flatDisc, flatRing } from './shapes';
 import { SPRITE } from './sprites';
 import type { VfxSystem } from './system';
@@ -23,7 +24,10 @@ export function buildWick(radius: number): THREE.Object3D {
   const holder = new THREE.Group();
   holder.userData.stretch = false;
   const r = Math.max(0.18, radius * 0.45);
-  holder.add(new THREE.Mesh(new THREE.SphereGeometry(r * 0.55, 8, 6), basicMat(0xfff6e0, 1)));
+  const wick = ornament('wick');
+  wick.rotation.x = Math.PI / 2;
+  wick.scale.setScalar(r / 0.22);
+  holder.add(wick);
   holder.add(new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), basicMat(LAMP.main, 0.45, true)));
   return holder;
 }
@@ -59,18 +63,13 @@ export function buildHungLantern(radius: number, hostile: boolean): THREE.Object
   const holder = new THREE.Group();
   holder.add(flatDisc(radius, LAMP.main, 0.12, 0.06));
   holder.add(flatRing(radius - 0.12, radius, hostile ? 0xff6a4a : LAMP.glow, 0.6, 0.07));
-  const iron = new THREE.MeshLambertMaterial({ color: LAMP.iron, flatShading: true });
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.7, 5), iron);
-  post.position.y = 0.85;
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.05), iron);
-  arm.position.set(0.22, 1.68, 0);
-  const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.36, 6, 1, true), iron);
-  cage.position.set(0.42, 1.42, 0);
+  const lantern = ornament('lantern');
+  holder.add(lantern);
   const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), basicMat(LAMP.glow, 1));
-  flame.position.copy(cage.position);
+  flame.position.set(0, 1.724, 0);
   const halo = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), basicMat(LAMP.main, 0.3, true));
-  halo.position.copy(cage.position);
-  holder.add(post, arm, cage, flame, halo);
+  halo.position.copy(flame.position);
+  holder.add(flame, halo);
   holder.userData.flame = flame;
   holder.userData.halo = halo;
   return holder;
@@ -117,9 +116,12 @@ export function buildSpark(radius: number): THREE.Object3D {
   holder.userData.stretch = false;
   const r = Math.max(0.12, radius * 0.3);
   const spin = new THREE.Group();
-  const warm = new THREE.Mesh(new THREE.OctahedronGeometry(r), basicMat(SPARK.warm, 1));
+  const warm = ornament('sun');
+  const cool = ornament('moon');
+  warm.scale.setScalar(r / 0.146);
+  cool.scale.copy(warm.scale);
+  cool.rotation.z = Math.PI;
   warm.position.x = r * 1.4;
-  const cool = new THREE.Mesh(new THREE.OctahedronGeometry(r), basicMat(SPARK.cool, 1));
   cool.position.x = -r * 1.4;
   spin.add(warm, cool);
   holder.add(spin);
@@ -130,10 +132,16 @@ export function buildSpark(radius: number): THREE.Object3D {
   return holder;
 }
 
-export function sparkTick(fx: VfxSystem, x: number, z: number, holder: THREE.Object3D): void {
+export function sparkTick(
+  fx: VfxSystem,
+  x: number,
+  z: number,
+  holder: THREE.Object3D,
+  dtMs = 1000 / 60,
+): void {
   const spin = holder.userData.spin as THREE.Object3D | undefined;
-  if (spin) spin.rotation.y += 0.45;
-  if (Math.random() < 0.5) return;
+  if (spin) spin.rotation.y += 0.017 * dtMs;
+  if (Math.random() > dtMs / 36) return;
   fx.particles.spawn({
     x,
     y: 1.0,

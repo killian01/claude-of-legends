@@ -90,7 +90,8 @@ function pyrefang(holder: THREE.Group, accent: number): CreatureFigure {
   }
   holder.add(beaconOf(accent));
   holder.scale.setScalar(1.05);
-  return { holder, barY: 9, body: figure };
+  // Leave the neck and its lit spine clear at the play camera angle.
+  return { holder, barY: 11.5, body: figure };
 }
 
 // The bar and the beacon ride over the Voidmaul's rigged model, which

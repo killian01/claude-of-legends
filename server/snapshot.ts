@@ -3,6 +3,7 @@
 // go out once per unit per client, tracked by the caller-owned `known` set;
 // a unit leaving vision lands in `gone` and is re-sent full when it returns.
 
+import { emberTimes } from '../src/net/ember';
 import type {
   SelfSnap,
   ServerMsg,
@@ -105,6 +106,8 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
   if (u.pos.y !== undefined) snap.y = round2(u.pos.y);
   if (u.kind === 'champion') snap.l = u.level;
   if (u.dead) snap.d = 1;
+  const fire = emberTimes(u, time);
+  if (fire) snap.fire = fire;
   const cc = ccChips(u, time);
   if (cc.length > 0) snap.st = cc;
   // Windup telegraph: while a champion charges a cast, everyone who can

@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CHAMPION_VISUALS } from '../champions/manifest';
-import { flatDisc, flatRing } from './shapes';
+import { ornament } from '../figures/spellwork';
+import { flatDisc, flatRing, zoneBorder } from './shapes';
 import type { VfxSystem } from './system';
 
 const SAP = 0x39c768;
@@ -101,7 +102,7 @@ export function buildBrambleField(radius: number, hostile: boolean): THREE.Group
   const root = new THREE.Group();
   root.name = 'Sylra_BrambleField';
   // The gameplay boundary remains readable even during the opening gesture.
-  root.add(flatRing(radius - 0.055, radius + 0.035, hostile ? 0xff794e : SAP, 0.55, 0.015));
+  root.add(zoneBorder(radius, hostile, SAP));
   root.add(flatDisc(radius, 0x123c1e, 0.18, 0.005));
   fields.set(root, { parts: [], loaded: false, lastPulse: -1, hostile });
   void preloadSylraEffects();
@@ -251,6 +252,8 @@ export function buildThornBolt(): THREE.Group {
   const root = new THREE.Group();
   root.name = 'Sylra_ThornBolt';
   root.userData.stretch = false;
+  // An unlit trace stays visible against dark foliage with sparks reduced.
+  root.add(ornament('pollen'));
   const bolt = boltTemplate ? cloneKind(boltTemplate, 'bolt') : undefined;
   if (bolt) {
     bolt.scale.setScalar(CHARACTER_SCALE);
