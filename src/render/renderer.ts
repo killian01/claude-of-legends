@@ -889,7 +889,12 @@ export class Renderer {
       this.picture.dispose();
       notice.dispose();
     });
-    this.dial.attach({ gl: this.gl, scene: this.scene, onRatio: fitParticles });
+    this.dial.attach({
+      gl: this.gl,
+      scene: this.scene,
+      onRatio: fitParticles,
+      onNear: (near) => this.planet?.culler.setNearOnly(near),
+    });
     this.onSimTick();
     // First sync has no history: snap prev onto curr so nothing lerps from 0,0.
     for (const t of this.tracked.values()) t.prev = { ...t.curr };
