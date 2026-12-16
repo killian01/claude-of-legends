@@ -10,6 +10,7 @@ import { decodeTerrainNav, type TerrainNavData } from '../terrain_nav';
 import type { TeamId, Vec2 } from '../types';
 import { CAMP_ROUND, type CampKind } from './camps';
 import type { CampSpot, GameMap, LaneId, RingSite, TowerSpot, WardenPit } from './map';
+import { openOrchardCourts } from './orchard_courts';
 
 // The playable square the export is placed in, in meters. The navigation
 // grid covers a little more than the square on every side.
@@ -100,9 +101,12 @@ export function assembleStarOrchard(
   manifest: StarOrchardManifest,
   navigation: ArrayBuffer,
 ): StarOrchard {
+  const map = starOrchardMap(layout, manifest);
+  const grid = decodeTerrainNav(manifest, navigation);
+  openOrchardCourts(map, grid);
   return {
-    map: starOrchardMap(layout, manifest),
-    navigation: decodeTerrainNav(manifest, navigation),
+    map,
+    navigation: grid,
     revision: manifest.revision,
     sourceSha256: manifest.sourceSha256 ?? '',
     model: manifest.model,

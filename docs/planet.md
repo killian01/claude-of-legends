@@ -13,8 +13,8 @@ conventions the sim, the generator and the model share.
 |---|---|
 | `public/map/planet/layout.json` | The gameplay record: regions and their hearts, the poles, the crossroads, pads, caches, camps, creature arenas, bushes, sight blockers, the water level, the navigation header. |
 | `public/map/planet/navigation.bin` | The walkability grid: 6 x 320 x 320 cells, little-endian int16 ground height in millimeters per cell in index order, -32768 for a blocked cell (1.2 MB). |
-| `public/map/planet/planet.glb` | The model: terrain with a baked ground texture per face, water, every prop, GPU-instanced, WebP and meshopt (about 4.2 MB). |
-| `public/map/planet/planet-light.glb` | The same scene with textures capped at 384 px, for phones (about 3.0 MB). |
+| `public/map/planet/planet.glb` | The model: terrain with a baked ground texture per face, water, every prop, GPU-instanced, WebP and meshopt (about 5.46 MB). |
+| `public/map/planet/planet-light.glb` | The same scene with textures capped at 384 px, for phones (about 4.27 MB). |
 | `art_src/planet/scene.json` | What Blender dresses: every prop, wall, mass, cliff rim, ramp, bridge, gate, shrine, pad, cache, camp, arena and bush, plus the terrain heights and the ground paint. `art_src/` is gitignored: the generator rewrites it, byte for byte, on every run. |
 
 The sim reads `layout.json` and `navigation.bin` only:
@@ -25,7 +25,13 @@ The sim reads `layout.json` and `navigation.bin` only:
   pure assembler from the parsed JSON (no I/O) that puts every point back on
   the sphere exactly.
 
-No host loads the planet yet; wiring it into a match is the next step.
+The renderer loads the full or light model through `loadPlanetTerrain` in
+`src/render/planet_terrain.ts`. On the local Vite server, open
+`/planet.html?royale=1&drop=0&at=0,0,80&seed=3` for the demo on the lake
+island. Use `&light=1` for the phone model or `&dusk=near` for the Dusk.
+The demo uses the game renderer and HUD with a simulated world.
+The [fixed-camera comparison](design/star-orchard/index.html#orbit)
+also works without a running game server.
 
 ## Conventions (a contract between the sim and the generator)
 
@@ -129,44 +135,80 @@ blockers.
 
 ## The model
 
-`scripts/planet/build_planet.py` runs in Blender 4.2 LTS, headless:
+Run `scripts/planet/build_planet.py` with Blender 4.2 LTS in background mode.
 
 ```sh
-/opt/blender/blender-4.2.23-linux-x64/blender -b --factory-startup \
-  --python scripts/planet/build_planet.py -- \
-  [--previews /tmp/planet-work/previews] [--samples 12] [--views all|globe|views|<name>] \
-  [--bake-size 2048] [--no-export]
+blender -b --factory-startup --python-exit-code 1 --python scripts/planet/build_planet.py -- --bake-size 2048 --save-scene
 ```
 
-It reads `scene.json` and `navigation.bin` and:
+The build reads `scene.json` and `navigation.bin` and runs the following steps.
 
-- builds the terrain as one cube-sphere mesh (160 quads per face edge,
-  displaced by the generator's heights; steep faces flat shaded), with the
-  six faces' seams welded;
-- bakes one ground texture per face (2048 px) from region colors, the
-  Star Orchard's limestone, slate, moss and schist textures (cropped from the
-  shipped `map.glb`), and the generator's paint (paths, paving, shore, bare
-  rock, forest floor, camp floors);
-- adds the water caps, every prop as a linked duplicate of one mesh per kind,
-  halls, hedges, bridges, ramp balustrades and cliff slabs;
-- exports, then runs `gltf-transform` (`instance`, `webp`, `meshopt`, and
-  `resize` to 384 px for the light model) into `public/map/planet/`;
-- with `--previews`, renders the globe from four sides and five in-game
-  views (18 m above the ground, looking down at 55 degrees, 50 degree field
-  of view) with Cycles.
+1. Build one cube-sphere with 160 quads along each face edge and weld
+   the six faces by cube coordinates.
+2. Bake one ground texture per face from region colors, limestone, slate,
+   moss and schist textures from the shipped Star Orchard `map.glb`, and
+   the generator's paths, paving, shore, bare rock, forest and camp floors.
+3. Refine steep quads at the walkable cell centres. The added vertices
+   stay inside each quad. The original edges still match their neighbours.
+4. Clear decorative plants and pebbles from foundations, add water and
+   link repeated props to shared meshes. The layout retains all blocking
+   trees and playable bushes.
+5. Export the two models into `public/map/planet/` with `gltf-transform`.
+   They use GPU instancing, WebP textures and meshopt compression.
+   The light model caps textures at 384 pixels.
 
-Cycles runs on three fixed threads (`RENDER_THREADS`) and the previews
-default to 12 samples at 960 x 540: the build box also serves the game.
-Scratch files go to `$PLANET_WORK` (default `/tmp/planet-work`): the texture
-crops and the baked ground are cached there by the scene's hash, so a rerun
-with an unchanged scene skips the bake. A full build takes about one minute
-without previews, eight to ten with them. The script prints how far the
-mesh's ground sits from the grid's heights on walkable cells, bridge decks
-left out (mean 3 mm, worst sample about 1 m, next to steep ground where a
-mesh quad, twice a cell's size, spans the slope).
+Use `--previews /tmp/planet-work/previews` for four views of the globe and
+five play camera views in Cycles. The camera sits 18 m above the ground at
+a 55 degree pitch with a 50 degree field of view. Select a subset with
+`--views globe`, `--views views` or `--views <name>`. Previews default to
+12 samples at 960 x 540 on three threads. Use `--samples N` to change the
+sample count and `--no-export` to skip the GLBs.
 
-Axes: Blender is z up, so a sim point (x, y, z) is Blender (x, -z, y), and
-the glTF exporter's +Y up gives the sim's axes back.
+The build caches the texture crops and baked ground in `$PLANET_WORK`
+(default `/tmp/planet-work`). A full build takes about one minute without
+previews. Pass `--save-scene` to pack the six ground images into
+`art_src/planet/Wanderseed.blend`. Set `PLANET_OUT` to a staging directory
+to inspect a new pair of exports before installing them.
+
+### Relief, bridges and surface detail
+
+`scripts/planet/relief.py` casts a ray through every walkable cell centre
+except cells on a bridge deck, where the terrain is the lake bed. Each
+outlying quad is split into five panels and checked again. For the shipped
+seed this refines 1,104 of the original 153,600 quads. At the 457,163
+tested points the compressed terrain differs from the grid by 3.1 mm on
+average and 6.6 cm at most. The navigation and gameplay records stay fixed.
+
+`stonework.py` draws four arched bridges and eleven ramp balustrades in
+the local radial frame. The build checks both ends of each upper rail and
+each sill against their posts, 408 contacts in all. It also checks closed
+stonework for open edges and zero-area faces. `botany.py` builds the
+linked crowns, trunks and water lilies.
+
+The web renderer uses the terrain's vertex colors as masks. Red carries
+paving. Green encodes sand above the midpoint and trails below it. Blue
+carries cover and contact shade. On water, red gives signed depth, with
+0.25 at the shore. In `src/render/planet_surfaces.ts`, the shared planetary
+coordinates keep slab joints, inlays and ripples in place as the chart
+rotates. The Blender scene shows the base materials. The final paving,
+reflections, Dusk and fog are visible in the game.
+
+### Moving caches
+
+The two pieces share their meshes across all drops, with a different
+instance tint for each kind. The lid pivots at the rear edge when a cache
+opens. The static plinth remains on the terrain. To rebuild both pieces
+and save the editable scene, run the following from the repository root.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python scripts/planet/build_cache.py -- --save-scene
+pnpm exec biome format --write src/render/planet_cache.json
+```
+
+The two objects are saved in `art_src/planet/Cache.blend`. The client loads
+the local triangle data from `src/render/planet_cache.json` in millimetres.
+Blender is Z up. A simulation point (x, y, z) becomes (x, -z, y) in Blender.
+The glTF and cache exporters restore the Y-up simulation axes.
 
 ## The path search
 

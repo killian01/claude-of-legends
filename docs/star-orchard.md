@@ -34,6 +34,11 @@ under `/map-exports/` for the exploration pages that compare revisions.
   (`FountainSpot.pads`, read by `src/sim/fountain.ts`), so the whole terrace
   heals and sells, to a champion and a bot alike, from the first second.
   The burn on enemies stays on the fountain's own pad.
+- At assembly, `src/sim/content/orchard_courts.ts` expands both courts to
+  17.8 m in radius, moves the four guardians to 12.54 m from their Sanctum
+  and updates the decoded navigation cells facing the lanes. The renderer
+  uses the same radius and tower positions. These adjustments apply before
+  computing the replay fingerprint. Ship the client and server together.
 - `src/sim/terrain_nav.ts` is the walkability grid: the exported cells in
   sim orientation, exact cell traversal for movement, the ground height for
   the presentation. `Sim` takes it with the map (`SimOptions`) and, with

@@ -25,6 +25,7 @@ import {
   type PlanetLayout,
   parseLayout,
 } from './planet_ground';
+import { finishPlanet } from './planet_surfaces';
 import type { RenderTerrain } from './terrain';
 
 export interface PlanetGround {
@@ -455,6 +456,7 @@ function groundOf(
   blocked: (p: Vec3) => boolean = () => false,
 ): PlanetGround {
   duskTree(model);
+  if (!placeholder) finishPlanet(model);
   return {
     radius: PLANET_RADIUS,
     model,

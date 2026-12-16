@@ -950,6 +950,7 @@ export class PlanetStage {
     this.root.updateMatrixWorld(true);
     DUSK_UNIFORMS.colPlanetInv.value.copy(this.root.matrixWorld).invert();
     this.culler.update(this.camera, this.root.matrixWorld, this.view.chart.up);
+    this.marks.setCacheTiles(this.culler.anchorTiles);
     DUSK_UNIFORMS.colFadeEye.value.copy(this.camera.position);
     if (this.dropping || this.returning || this.diveFrom) DUSK_UNIFORMS.colFadeN.value = 0;
     BEND_UNIFORMS.colBendO.value.set(this.half, 0, this.half);

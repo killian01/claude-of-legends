@@ -10,11 +10,23 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GameMap } from '../sim/content/map';
+import { COURT_RADIUS } from '../sim/content/orchard_courts';
 import { STAR_ORCHARD_TOWERS } from '../sim/content/star_orchard';
 import type { TerrainNavGrid } from '../sim/terrain_nav';
 import type { TeamId } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import { prepareFoliage } from './foliage';
+import { dressGarden, loadGarden } from './orchard/garden';
+import { crystalBounce, finishDetails, refineOrchard } from './orchard/light';
+import { keepFittings, raisedTrim } from './orchard/paving';
+import {
+  finishRailings,
+  loadRailings,
+  recessMidFooting,
+  replacedRailing,
+} from './orchard/railings';
+import { fitCourt, replacedCedar } from './orchard/surfaces';
+import { plantVisibility } from './orchard/visibility';
 import type { RenderTerrain } from './terrain';
 import { bitmapDecoder, sourceSpans, TerrainImages } from './terrain_images';
 
@@ -99,13 +111,21 @@ function floatAttribute(attribute: Attribute, itemSize: number): THREE.Float32Bu
 // nests nothing the renderer needs to keep), and only the attributes the
 // materials read survive the merge: position, normal, the uv channel the
 // color map reads, and a vertex color (white where the export has none).
-function batchByMaterial(source: THREE.Group): THREE.Group {
+function batchByMaterial(
+  source: THREE.Group,
+  replaceRails: boolean,
+  paving: boolean,
+  cedars: boolean,
+): THREE.Group {
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
   source.updateMatrixWorld(true);
   source.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     if (Array.isArray(object.material)) throw new Error('multi-material terrain mesh');
     const material = object.material as THREE.MeshStandardMaterial;
+    if (cedars && replacedCedar(material.name)) return;
+    if (paving && raisedTrim(material.name)) return;
+    if (replaceRails && replacedRailing(material.name)) return;
     const src = object.geometry as THREE.BufferGeometry;
     const count = src.getAttribute('position').count;
     const flat = new THREE.BufferGeometry();
@@ -126,6 +146,12 @@ function batchByMaterial(source: THREE.Group): THREE.Group {
         : new THREE.Float32BufferAttribute(new Float32Array(count * 3).fill(1), 3),
     );
     flat.applyMatrix4(object.matrixWorld);
+    if (replaceRails && /web_floor_03 .*\| FortressFace$/.test(material.name))
+      recessMidFooting(flat);
+    // Resize just the outer platform in the render copy. The middle
+    // disc, upper spawn terrace and stair sockets keep their own radii.
+    fitCourt(material.name, flat, COURT_RADIUS);
+    if (paving) keepFittings(material.name, flat);
     if (!normal) flat.computeVertexNormals();
     const geometry = flat.index ? flat.toNonIndexed() : flat;
     if (geometry !== flat) flat.dispose();
@@ -209,13 +235,33 @@ export async function loadTerrain(
   map: GameMap,
 ): Promise<RenderTerrain> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const asset = await loader.parseAsync(model, '');
+  const preview =
+    import.meta.env.DEV && typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : null;
+  const previous = preview?.get('orchard') === 'light';
+  const [asset, garden, rails] = await Promise.all([
+    loader.parseAsync(model, ''),
+    previous ? null : loadGarden().catch(() => null),
+    previous || preview?.get('rails') === 'legacy' ? null : loadRailings(loader).catch(() => null),
+  ]);
   const towers: THREE.Object3D[] = [];
   asset.scene.traverse((object) => {
     if (object.userData.role === TOWER_ROLE) towers.push(object);
   });
   if (towers.length !== STAR_ORCHARD_TOWERS) {
     throw new Error(`terrain model holds ${towers.length} towers, expected ${STAR_ORCHARD_TOWERS}`);
+  }
+  // Bind the four courtyard models to the slots used by the simulation.
+  // Never rely on the order of the nodes in either compression variant.
+  for (const site of map.towers) {
+    if (site.lane !== 'sanctum') continue;
+    const source = towers.find(
+      (o) => Math.hypot(o.position.x - site.x, -o.position.z - site.z) < 3.25,
+    );
+    if (!source) throw new Error('Missing courtyard tower');
+    source.position.x = site.x;
+    source.position.z = -site.z;
   }
   for (const tower of towers) {
     tower.removeFromParent();
@@ -225,7 +271,18 @@ export async function loadTerrain(
       }
     });
   }
-  const root = batchByMaterial(asset.scene);
+  const paving = garden !== null && preview?.get('paving') !== 'legacy';
+  const root = batchByMaterial(asset.scene, rails !== null, paving, !!garden?.cedars);
+  refineOrchard(root);
+  for (const tower of towers) refineOrchard(tower);
+  if (garden) {
+    finishDetails(root);
+    crystalBounce(root);
+    for (const tower of towers) crystalBounce(tower);
+    dressGarden(root, garden, paving);
+    if (rails) finishRailings(rails, garden.atlas);
+  }
+  if (rails) root.add(rails);
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
@@ -255,12 +312,17 @@ export async function loadTerrain(
   );
   return {
     root,
+    prepareView: garden ? plantVisibility(garden.plants) : undefined,
     minimap: paintMinimap(nav, map),
     heightAt: (x, z) => nav.heightAt(x, z),
     releaseImages: (upload) => images.release(upload),
     restoreImages: () => images.restore(),
     dispose: () => {
       images.dispose();
+      garden?.atlas.dispose();
+      garden?.plants.traverse((part) => {
+        if (part instanceof THREE.InstancedMesh) part.dispose();
+      });
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       const bitmaps = new Set<ImageBitmap>();

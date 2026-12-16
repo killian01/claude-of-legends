@@ -20,11 +20,13 @@ import { SEEDFALL_IMPACT_M } from '../sim/content/royale_events';
 import type { Vec3 } from '../sim/geo';
 import { BURR_COLOR } from '../ui/royale_burr';
 import { huntedPillars } from '../ui/royale_hunted';
+import { CACHE_HINGE, cacheGeometry } from './planet_cache';
 import { PlanetGoals } from './planet_goals';
 import { PlanetGrace } from './planet_grace';
 import { PlanetGraftAura } from './planet_graft_aura';
 import { type Pillar, PlanetPillars } from './planet_pillars';
 import type { PlanetGround } from './planet_terrain';
+import { tileOf } from './planet_tiles';
 import { onRoyaleCue, type RoyaleCue } from './royale_cues';
 
 const MAX_CACHES = 320;
@@ -154,6 +156,7 @@ export class PlanetMarks {
   // The wait's globe: where the own Burr's carrier stands (thorn red).
   private readonly burrDot: THREE.Points;
   private readonly burrMat: THREE.PointsMaterial;
+  private cacheTiles: Readonly<Uint8Array> | null = null;
   private shownCaches: readonly SnapCache[] | null = null;
   private readonly pillars: PlanetPillars;
   private readonly grace: PlanetGrace;
@@ -167,7 +170,7 @@ export class PlanetMarks {
   private readonly bursts: Burst[] = [];
   private readonly cracks: Crack[] = [];
   private readonly burstColumnGeo: THREE.CylinderGeometry;
-  private readonly burstLidGeo: THREE.BoxGeometry;
+  private readonly burstLidGeo: THREE.BufferGeometry;
   private readonly crackGeo: THREE.RingGeometry;
   private readonly dustGeo: THREE.RingGeometry;
   private readonly flashes: Flash[] = [];
@@ -208,9 +211,8 @@ export class PlanetMarks {
     this.owned.push(this.column);
     this.burstColumnGeo = new THREE.CylinderGeometry(0.7, 0.35, 1, 12, 1, true);
     this.burstColumnGeo.translate(0, 0.5, 0);
-    this.burstLidGeo = new THREE.BoxGeometry(1.18, 0.24, 0.8);
-    // Hinged at its back edge.
-    this.burstLidGeo.translate(0, 0.12, 0.4);
+    const lid = cacheGeometry('Lid');
+    this.burstLidGeo = lid.clone().translate(-CACHE_HINGE.x, -CACHE_HINGE.y, -CACHE_HINGE.z);
     this.crackGeo = new THREE.RingGeometry(0.8, 1, 40);
     this.crackGeo.rotateX(-Math.PI / 2);
     this.dustGeo = new THREE.RingGeometry(0.45, 1, 48);
@@ -219,12 +221,9 @@ export class PlanetMarks {
     this.stopCues = onRoyaleCue((cue) => this.onCue(cue));
 
     // Caches: a chest body and its lid, instanced; a glow per cache.
-    const body = new THREE.BoxGeometry(1.1, 0.62, 0.72);
-    body.translate(0, 0.31, 0);
-    const lid = new THREE.BoxGeometry(1.18, 0.24, 0.8);
-    lid.translate(0, 0.72, 0);
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2a1a08 });
-    const lidMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x604010 });
+    const body = cacheGeometry('Chest');
+    const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x160f08 });
+    const lidMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x241709 });
     this.chests = new THREE.InstancedMesh(body, bodyMat, MAX_CACHES);
     this.lids = new THREE.InstancedMesh(lid, lidMat, MAX_CACHES);
     for (const m of [this.chests, this.lids]) {
@@ -455,6 +454,14 @@ export class PlanetMarks {
     return { x: out.x, y: out.y, z: out.z };
   }
 
+  // Keep the full snapshot for the minimap and events. Only submit the
+  // two meshes and glow on tiles that could also show their plinths.
+  setCacheTiles(tiles: Readonly<Uint8Array>): void {
+    if (tiles === this.cacheTiles) return;
+    this.cacheTiles = tiles;
+    if (this.shownCaches) this.placeCaches(this.shownCaches);
+  }
+
   private placeCaches(caches: readonly SnapCache[]): void {
     const colors = this.cacheGlow.geometry.getAttribute('color') as THREE.BufferAttribute;
     const positions = this.cacheGlow.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -468,6 +475,7 @@ export class PlanetMarks {
       if (this.hidden.has(id)) continue;
       const look = cacheLook(kind);
       const p = { x, y, z };
+      if (this.cacheTiles && !this.cacheTiles[tileOf(p)]) continue;
       const m = this.standing(p, 0, look.scale);
       this.chests.setMatrixAt(n, m);
       this.lids.setMatrixAt(n, m);
@@ -524,11 +532,12 @@ export class PlanetMarks {
 
     const lidMat = new THREE.MeshLambertMaterial({
       color: look.lid,
-      emissive: rich ? 0x806020 : 0x604010,
+      vertexColors: true,
+      emissive: rich ? 0x493017 : 0x241709,
       transparent: true,
     });
     const lid = new THREE.Mesh(this.burstLidGeo, lidMat);
-    lid.position.copy(this.point(p, 0.6 * look.scale));
+    lid.position.copy(CACHE_HINGE).multiplyScalar(look.scale).applyQuaternion(q).add(base);
     lid.quaternion.copy(q);
     lid.scale.setScalar(look.scale);
     this.group.add(lid);

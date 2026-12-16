@@ -7,6 +7,8 @@ export type GroundHeight = (worldX: number, worldZ: number) => number;
 export interface RenderTerrain {
   highDetail?: boolean;
   root: THREE.Group;
+  // Called after the scene and camera world matrices have been updated.
+  prepareView?(camera: THREE.Camera): void;
   minimap: HTMLCanvasElement;
   heightAt(worldX: number, worldZ: number): number;
   structure(unit: Readonly<Unit>): { holder: THREE.Group; barY: number } | null;

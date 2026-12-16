@@ -400,6 +400,12 @@ export class PlanetCuller {
     return this.nearOnly;
   }
 
+  // Shared by the moving drops and the static plinths. Each rebuild
+  // replaces this array, so consumers can skip work while the view holds.
+  get anchorTiles(): Readonly<Uint8Array> {
+    return this.shown;
+  }
+
   // How many tiles are drawn now, of how many.
   get shownTiles(): number {
     let n = 0;

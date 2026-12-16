@@ -9,6 +9,7 @@ import { attachBot } from '../src/sim/content/bots';
 import { houseSeats } from '../src/sim/content/bots/house';
 import { GAME_MAP } from '../src/sim/content/map';
 import {
+  assembleStarOrchard,
   STAR_ORCHARD_TOWERS,
   type StarOrchardLayout,
   type StarOrchardManifest,
@@ -37,8 +38,8 @@ const navigation = binary.buffer.slice(
 // A match the way the test mode builds one: the pick on team 0, the fill
 // as house bots on both sides, strict navigation on the exported grid.
 function match(team: TeamId = 0, seed = 42) {
-  const map = starOrchardMap(layout, manifest);
-  const nav = new TerrainNavGrid(decodeTerrainNav(manifest, navigation));
+  const { map, navigation: grid } = assembleStarOrchard(layout, manifest, navigation);
+  const nav = new TerrainNavGrid(grid);
   const sim = new Sim(seed, { map, nav, strictNavigation: true });
   const rng = new Rng(seed);
   const self = sim.addChampion(team, undefined, 'sylra');
@@ -165,6 +166,69 @@ describe('the Star Orchard export', () => {
     for (const ring of map.rings ?? []) expect(ring.leash).toBeGreaterThan(ring.r + 4);
     expect(map.laneWidth).toBe(11.5);
     for (const lane of Object.values(map.lanes)) expect(lane.length).toBeGreaterThan(1);
+  });
+
+  it('opens both courtyard approaches and moves the blockers with the guardians', () => {
+    const old = decodeTerrainNav(manifest, navigation);
+    const { map, navigation: grid } = assembleStarOrchard(layout, manifest, navigation);
+    const nav = new TerrainNavGrid(grid);
+    expect(grid.heights).not.toBe(old.heights);
+    const approach = [0, 0];
+    for (const home of map.sanctums) {
+      const guards = map.towers.filter((t) => t.team === home.team && t.lane === 'sanctum');
+      const sign = home.team === 0 ? 1 : -1;
+      expect(guards).toHaveLength(2);
+      for (const tower of guards) {
+        expect(Math.hypot(home.x - tower.x, home.z - tower.z)).toBeCloseTo(12.54, 1);
+        expect(nav.isWalkableAt(tower.x, tower.z)).toBe(false);
+        const opposite = map.sanctums.find((t) => t.team !== home.team)!;
+        expect(
+          map.towers.some(
+            (t) =>
+              t.team === opposite.team &&
+              t.lane === 'sanctum' &&
+              Math.abs(t.x - opposite.x + tower.x - home.x) < 0.001 &&
+              Math.abs(t.z - opposite.z + tower.z - home.z) < 0.001,
+          ),
+        ).toBe(true);
+      }
+      for (const p of layout.towers.filter((t) => t.lane === 'sanctum' && t.team === home.team)) {
+        expect(nav.isWalkableAt(p.x, p.z)).toBe(true);
+      }
+      for (let j = 0; j < grid.cells; j++)
+        for (let i = 0; i < grid.cells; i++) {
+          const at = j * grid.cells + i;
+          if (grid.heights[at] === old.heights[at]) continue;
+          const p = nav.cellToWorld(i, j);
+          const r = Math.hypot(p.x - home.x, p.z - home.z);
+          if (r > 60) continue;
+          expect(r).toBeLessThan(17.401);
+          if (
+            r > 16 &&
+            old.heights[at] === grid.blockedValue &&
+            grid.heights[at] !== grid.blockedValue
+          )
+            approach[home.team]!++;
+        }
+      const exits = Object.values(map.lanes).map(
+        (lane) => lane[lane.length === 3 ? 1 : home.team === 0 ? 2 : lane.length - 3]!,
+      );
+      for (const slot of map.spawns!.filter((s) => s.team === home.team)) {
+        expect(nav.heightAt(slot.x, slot.z)).toBeCloseTo(3.82, 2);
+        for (const target of exits) {
+          const route = findPath(nav, slot, target);
+          expect(route.length).toBeGreaterThan(0);
+          expect(Math.hypot(route.at(-1)!.x - target.x, route.at(-1)!.z - target.z)).toBeLessThan(
+            4,
+          );
+        }
+      }
+      expect(nav.isWalkableAt(home.x + sign * 7.8, home.z + sign * 7.1)).toBe(true);
+    }
+    expect(Math.min(...approach)).toBeGreaterThan(20);
+    expect(assembleStarOrchard(layout, manifest, navigation).navigation.heights).toEqual(
+      grid.heights,
+    );
   });
 
   it('leaves the launch map to every match that does not ask for it', () => {

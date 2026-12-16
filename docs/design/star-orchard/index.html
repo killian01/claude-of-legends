@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Star Orchard · Ponts, forêt et départs</title>
+<style>
+  * { box-sizing: border-box }
+  html { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #070e17; color: #e6edfa }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 18px;
+    background: radial-gradient(ellipse at top, #10243a, transparent 76%) }
+  main { width: min(100%, 1500px); min-width: 0 }
+  header, footer, nav, fieldset, h1 { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+  header, footer { justify-content: space-between }
+  h1 { font: 500 26px Georgia, serif; color: #f3deb1; margin: 0; letter-spacing: .03em }
+  svg { width: 32px; height: 32px }
+  nav, fieldset { margin: 0; gap: 4px; padding: 3px; border: 1px solid #304257; border-radius: 9px; background: #091420 }
+  button { font: inherit; font-size: 14px; cursor: pointer; color: #b6c8df; border: 1px solid transparent;
+    border-radius: 6px; background: none; padding: 7px 14px }
+  button:hover { color: white; background: #152840 }
+  button[aria-pressed=true] { background: #1b3044; color: #ffe4a9; border-color: #9f8658 }
+  button:focus-visible, figure:has(input:focus-visible) { outline: 2px solid #87d9ff; outline-offset: 3px }
+  figure { position: relative; margin: 16px auto; width: min(100%, max(58vw, (100svh - 160px) * 16 / 9));
+    aspect-ratio: 16/9; overflow: hidden; box-shadow: 0 0 0 1px #776548, 0 12px 30px #0006; background: #06121e }
+  figure.mobile { aspect-ratio: 844/390; width: min(100%, max(58vw, (100svh - 160px) * 844 / 390)) }
+  img, input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; user-select: none }
+  #before { clip-path: inset(0 calc(100% - var(--cut)) 0 0) }
+  input { opacity: 0; cursor: ew-resize; touch-action: pan-y }
+  #line { position: absolute; left: var(--cut); width: 2px; height: 100%; transform: translateX(-50%);
+    background: #ffe2a6; box-shadow: 0 0 4px #000; pointer-events: none }
+  #line::before { content: '‹  ›'; white-space: pre; position: absolute; left: 50%; top: 72%; transform: translate(-50%, -50%);
+    background: #081522; color: #ffe2a6; border: 1px solid; border-radius: 50%; width: 36px;
+    font: 22px/36px Georgia, serif; text-align: center; box-shadow: 0 2px 6px #0008 }
+  footer { font-size: 14px; color: #b7c7da }
+  footer p { margin: 0 }
+  #tip { font-size: 13px; color: #e6cb99 }
+  nav { position:relative; flex-wrap:nowrap; overflow-x:auto; min-width:0; max-width:100%; scrollbar-width:thin }
+  button { flex-shrink:0; padding-inline:11px }
+  footer a { color:#e8c788; font-size:13px; text-underline-offset:3px }
+  @media(max-width: 1160px) {
+    body { padding: 10px }
+    h1 {display:none}
+    nav {max-width:calc(100% - 285px)}
+  }
+  @media(max-width: 1000px) {
+    body { padding: 10px }
+    h1 { display:flex; width: 100%; font-size: 22px; justify-content: center }
+    header, footer { justify-content: center; text-align: center; gap: 8px }
+    button { font-size: 13px; padding: 7px 9px }
+    nav { max-width:100% }
+    #caption { width:100% }
+    nav button { scroll-margin-inline:5px }
+    figure, figure.mobile { width: 100%; margin-block: 12px }
+  }
+  @media(orientation:portrait) { nav {flex-wrap:wrap; justify-content:center} }
+  @media(orientation:landscape) and (max-height:510px) {
+    h1, footer { display: none }
+    nav { max-width:calc(100% - 250px) }
+    header { flex-wrap: nowrap; justify-content: space-between }
+    body { padding-block: 4px }
+    figure { width: min(100%, (100svh - 78px) * 16 / 9); margin: 8px auto 0 }
+    figure.mobile { width: min(100%, (100svh - 78px) * 844 / 390) }
+  }
+  @media(orientation:landscape) and (max-height:510px) and (max-width:620px) {
+    nav, fieldset, header { gap: 1px }
+    button { font-size: 12px; padding-inline: 5px }
+  }
+
+  [hidden] {display:none!important}
+  select {padding: 8px; border-radius: 8px; border: 1px solid #8e744b; color: #ffe4a9;
+    background:#102135; font: 500 14px system-ui; cursor:pointer}
+  select:focus-visible {outline: 2px solid #87d9ff}
+  @media(min-width:1001px) {
+    header {flex-wrap:nowrap}
+    nav {flex-shrink:1; min-width:0}
+    h1, fieldset, select {flex-shrink:0}
+  }
+  @media(max-width:1330px) and (min-width:1001px) {h1 {display:none}}
+  @media(max-width:1000px) {
+    h1 {display:none}
+    nav {order:1}
+    fieldset,select {flex-shrink:0}
+  }
+  @media(orientation:portrait) and (max-width:620px) {
+    nav {width:100%}
+    header {gap:6px}
+    select {font-size:13px; padding: 8px 4px}
+    button {padding:6px}
+  }
+  @media(orientation:landscape) and (max-height:510px) {
+    nav {order:0;flex-shrink:1}
+    select {font-size:12px;padding:7px 3px}
+  }
+</style>
+<main>
+  <header>
+    <h1>
+      <svg viewBox="0 0 40 40" fill="none" stroke="#e2bb72" aria-hidden="true">
+        <circle cx="20" cy="20" r="14"/><circle cx="20" cy="20" r="11" opacity=".55"/>
+        <path d="M20 0 23 17 40 20 23 23 20 40 17 23 0 20 17 17Z" fill="#e2bb72" stroke="none"/>
+      </svg><span id="mapName">Star Orchard</span>
+    </h1>
+    <select aria-label="Série">
+      <optgroup label="Battle Royale">
+        <option value="orbit">Planète et lacs</option>
+        <option value="sunspire">Sanctuaire</option>
+        <option value="oldcity">Régions</option>
+        <option value="match">En jeu</option>
+      </optgroup>
+      <optgroup label="5 contre 5">
+        <option value="crossing">Ponts et place</option>
+        <option value="cypress">Forêt et dalles</option>
+        <option value="team">Départs</option>
+      </optgroup>
+      <optgroup label="Archives 5 contre 5">
+        <option value="rim">Pavage</option>
+        <option value="span">Barrières</option>
+        <option value="steps">Carte initiale</option>
+      </optgroup>
+    </select>
+    <nav data-start="orbit" aria-label="Planète et lacs" data-planet hidden>
+      <button type="button" data-scene="orbit">Planète</button>
+      <button type="button" data-scene="blue">Lacs</button>
+      <button type="button" data-scene="viaduct">Grand pont</button>
+      <button type="button" data-scene="oasis">Passerelle</button>
+      <button type="button" data-scene="delta">Rives</button>
+    </nav>
+    <nav data-start="sunspire" aria-label="Sanctuaire" data-planet hidden>
+      <button type="button" data-scene="sunspire">Flèche</button>
+      <button type="button" data-scene="sanctum">Parvis</button>
+      <button type="button" data-scene="portico">Porte</button>
+      <button type="button" data-scene="chapel">Chapelle</button>
+      <button type="button" data-scene="beacon">Balise</button>
+    </nav>
+    <nav data-start="oldcity" aria-label="Régions" data-planet hidden>
+      <button type="button" data-scene="oldcity">Halles</button>
+      <button type="button" data-scene="ruins">Ruines</button>
+      <button type="button" data-scene="orchard">Bosquet</button>
+      <button type="button" data-scene="grass">Lande</button>
+      <button type="button" data-scene="fell">Rampe</button>
+      <button type="button" data-scene="cliffs">Falaises</button>
+    </nav>
+    <nav data-start="match" aria-label="En jeu" data-planet hidden>
+      <button type="button" data-scene="match">Sur l’île</button>
+      <button type="button" data-scene="handheld">Téléphone</button>
+      <button type="button" data-scene="dusk">Crépuscule</button>
+    </nav>
+    <nav data-start="crossing" aria-label="Ponts et place">
+      <button type="button" data-scene="crossing">Pont</button>
+      <button type="button" data-scene="ends">Rive</button>
+      <button type="button" data-scene="pillar">Piliers</button>
+      <button type="button" data-scene="fork">Jonction</button>
+      <button type="button" data-scene="center">Ensemble</button>
+    </nav>
+    <nav data-start="cypress" aria-label="Forêt et dalles" hidden>
+      <button type="button" data-scene="cypress">Cèdres</button>
+      <button type="button" data-scene="woodland">Sous-bois</button>
+      <button type="button" data-scene="paving">Dalles</button>
+      <button type="button" data-scene="causeway">Chaussée</button>
+    </nav>
+    <nav data-start="team" aria-label="Départs" hidden>
+      <button type="button" data-scene="team">Équipe bleue</button>
+      <button type="button" data-scene="team2">Équipe rouge</button>
+    </nav>
+    <nav data-start="rim" aria-label="Pavage" hidden>
+      <button type="button" data-scene="rim">Dalles</button>
+      <button type="button" data-scene="sun">Place centrale</button>
+      <button type="button" data-scene="hub">Étoile</button>
+      <button type="button" data-scene="lane">Chaussée</button>
+      <button type="button" data-scene="bend">Virage</button>
+    </nav>
+    <nav data-start="span" aria-label="Barrières" hidden>
+      <button type="button" data-scene="span">Pont</button>
+      <button type="button" data-scene="road">Voie</button>
+      <button type="button" data-scene="court">Arène</button>
+      <button type="button" data-scene="stair">Escalier</button>
+      <button type="button" data-scene="wall">Rempart</button>
+      <button type="button" data-scene="gate">Ruines</button>
+      <button type="button" data-scene="far">En jeu</button>
+    </nav>
+    <nav data-start="steps" aria-label="Carte initiale" hidden>
+      <button type="button" data-scene="steps">Lisière</button>
+      <button type="button" data-scene="fruit">Verger</button>
+      <button type="button" data-scene="forest">Camp</button>
+      <button type="button" data-scene="pit">Arène</button>
+      <button type="button" data-scene="base">Sanctum</button>
+      <button type="button" data-scene="mid">Voie centrale</button>
+      <button type="button" data-scene="mobile">Mobile</button>
+    </nav>
+    <fieldset aria-label="Rendu">
+      <button type="button" data-mode="before">Avant</button>
+      <button type="button" data-mode="split">Comparer</button>
+      <button type="button" data-mode="after">Après</button>
+    </fieldset>
+  </header>
+  <figure style="--cut:0%">
+    <img id="after" src="crossing-after.webp" alt="Nouvelle carte">
+    <img id="before" src="crossing-before.webp" alt="Version précédente">
+    <div id="line" hidden></div>
+    <input type="range" min="0" max="100" value="50" aria-label="Part de la version précédente à gauche" hidden>
+  </figure>
+  <footer>
+    <p id="caption" aria-live="polite"></p>
+    <p id="tip"></p>
+    <a id="tour" href="../../../planet.html" target="_blank" rel="noopener" hidden>Explorer l’île en 3D ↗</a>
+    <a href="objets.csv" download>Inventaire des 260 objets · CSV</a>
+  </footer>
+</main>
+<script>
+  const descriptions = {
+    orbit: 'La flèche du sanctuaire marque le nord. Les deux ponts rejoignent l’île des lacs.',
+    blue: 'L’eau s’éclaircit près des berges et laisse voir le sable. La chaussée suit la rive.',
+    viaduct: 'Le tablier pavé suit la voûte. Chaque poteau s’élève selon la verticale locale de la planète.',
+    oasis: 'La balustrade suit la courbe du pont jusque sur les deux berges.',
+    delta: 'Nénuphars, roseaux et reflets dans les petits lacs, au bord de la route circulaire.',
+    sunspire: 'Une flèche d’ardoise et de laiton surplombe la cour pavée du sanctuaire.',
+    sanctum: 'Les joints concentriques et la rose des vents épousent la courbure du sol.',
+    portico: 'Une arche biseautée relie les piliers au passage entre deux régions.',
+    chapel: 'Une rose des vents est taillée dans le dallage entre les quatre colonnes du toit en ardoise.',
+    beacon: 'Aux huit carrefours, un cristal turquoise signale le passage entre trois régions.',
+    oldcity: 'Les quatre halles ont des baies en retrait, des colonnes d’angle et des toits à pans.',
+    ruins: 'Les colonnes intactes ou brisées entourent la piste de l’arène.',
+    orchard: 'Le cyprès ancien se distingue par ses fruits lumineux et ses branches basses.',
+    grass: 'Les sentiers convergent vers le cercle d’ardoise du monolithe.',
+    fell: 'Le chemin épouse la pente entre deux garde-corps. Les appuis suivent le relief.',
+    cliffs: 'Les dalles d’ardoise relient l’arène aux trois rampes. La mousse recouvre la crête des rochers.',
+    match: 'Vue de la démo avec les coffres, les personnages et le champ de vision.',
+    handheld: 'Vue tactile simulée sur le pont, avec les textures légères et les ombres de contact.',
+    dusk: 'Dans le bosquet, la nuit progresse derrière les arbres. Le feuillage s’efface près des personnages.',
+    crossing: 'La voûte relie les deux rives sous le tablier. Son liseré suit la courbe de la pierre.',
+    ends: 'Le dernier poteau de la rambarde prolonge le pilier au bord de la forêt.',
+    pillar: 'Le pied, le fût et la lanterne partagent le même axe sur les quatre piliers de la place.',
+    fork: 'Les deux extrémités du pont suivent la courbure de la place.',
+    center: 'Vue de la place, de ses quatre lanternes et des accès aux voies.',
+    cypress: 'Six silhouettes de cèdres remplacent les 458 arbres effilés du verger.',
+    woodland: 'Les branches se déploient à différentes hauteurs autour du sentier.',
+    paving: 'Les joints suivent chaque anneau de la place. La lumière accroche le bord usé des pierres.',
+    causeway: 'Les dalles sont posées en quinconce entre les deux filets dorés.',
+    team: 'Le diamètre passe de 32 à 35,6 m. Les deux tours de garde s’écartent du sanctuaire de 2,7 m.',
+    team2: 'Le même espace est dégagé devant le sanctuaire adverse. Les cinq départs restent sur le palier.',
+    rim: 'Les filets dorés épousent la pierre jusqu’aux losanges, sans barre en relief.',
+    sun: 'Autour de l’étoile, douze losanges relient les deux courbes du pavage.',
+    hub: 'Les points de la boussole et les anneaux partagent le grain du disque bleu.',
+    lane: 'Un double filet de laiton suit le bord des dalles.',
+    bend: 'La bordure tourne avec les pavés et rejoint le départ de l’escalier.',
+    span: 'Deux arches voisines reposent sur le même poteau.',
+    road: 'La flèche centrale sert d’appui aux deux arches de la rambarde.',
+    court: 'La main courante suit le rayon de la terrasse.',
+    stair: 'La rampe et le parapet partagent le poteau du palier.',
+    wall: 'Les arches et les médaillons reprennent le motif de la place.',
+    gate: 'L’arche repose sur deux piliers effilés au bord du sentier.',
+    far: 'Vue à distance de jeu, sans le brouillard ni l’interface.',
+    steps: 'Les chemins se détachent de la mousse, entre les rochers et les fougères.',
+    fruit: 'Le feuillage clair de l’arbre étoilé se détache entre les arches.',
+    forest: 'Le sous-bois encadre le camp. Le passage entre les ruines reste dégagé.',
+    pit: 'Un astrolabe souligne le centre. Le ciel reste dégagé au-delà des remparts.',
+    base: 'La lumière du saphir se reflète dans les dorures du Sanctum.',
+    mid: 'Les lisières et les falaises encadrent la place centrale.',
+    mobile: 'Les joints de pierre suivent les voies sur la version mobile.',
+  };
+  const figure = document.querySelector('figure');
+  const range = document.querySelector('input');
+  const line = document.querySelector('#line');
+  const before = document.querySelector('#before');
+  const after = document.querySelector('#after');
+  const scenes = document.querySelectorAll('[data-scene]');
+  const modes = document.querySelectorAll('[data-mode]');
+  const series = document.querySelector('select');
+  const groups = document.querySelectorAll('nav');
+  function scene(name) {
+    for (const button of scenes) button.setAttribute('aria-pressed', button.dataset.scene === name);
+    const active = document.querySelector('[data-scene][aria-pressed=true]');
+    const nav = active.parentElement;
+    for (const group of groups) group.hidden = group !== nav;
+    series.value = nav.dataset.start;
+    const planet = nav.hasAttribute('data-planet');
+    const map = planet ? 'Wanderseed' : 'Star Orchard';
+    document.querySelector('#mapName').textContent = map;
+    document.title = map + ' · ' + nav.getAttribute('aria-label') + ' · ' + active.textContent;
+    document.querySelector('footer a[download]').hidden = planet;
+    const tour = document.querySelector('#tour');
+    // Only the game's development server supplies the interactive demo.
+    tour.hidden = !planet || !document.querySelector('script[src$="/@vite/client"]');
+    const entry = name === 'dusk' || name === 'orchard' ? ['le bosquet', '-80,6,1&dusk=near'] :
+      name === 'handheld' || name === 'viaduct' ? ['le pont', '0,18,77' + (name === 'handheld' ? '&light=1' : '')] :
+      name === 'sunspire' || name === 'sanctum' ? ['le parvis', '17.4,77.75,-7.2'] :
+      ['l’île', '0,0,80'];
+    tour.href = '../../../planet.html?royale=1&drop=0&seed=3&near=2&at=' + entry[1];
+    tour.textContent = 'Explorer ' + entry[0] + ' en 3D ↗';
+    if (active.offsetLeft + active.offsetWidth > nav.scrollLeft + nav.clientWidth ||
+        active.offsetLeft < nav.scrollLeft) {
+      nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+    }
+    figure.classList.toggle('mobile', name === 'mobile' || name === 'handheld');
+    before.src = `${name}-before.webp`;
+    after.src = `${name}-after.webp`;
+    before.alt = map + ' · ' + active.textContent + ' avant les changements';
+    after.alt = map + ' · ' + active.textContent + ' après les changements';
+    document.querySelector('#caption').textContent = descriptions[name];
+  }
+  let mode;
+  function show(next) {
+    mode = next;
+    for (const button of modes) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+    range.hidden = line.hidden = mode !== 'split';
+    const cut = mode === 'split' ? range.value : mode === 'before' ? 100 : 0;
+    figure.style.setProperty('--cut', `${cut}%`);
+    document.querySelector('#tip').textContent = mode === 'split'
+      ? 'Avant à gauche, après à droite. Faites glisser le trait.'
+      : 'Espace pour alterner entre les deux rendus';
+  }
+  for (const button of scenes) button.onclick = (event) => {
+    location.hash = button.dataset.scene;
+    if (event.detail) button.blur();
+  };
+  for (const button of modes) button.onclick = (event) => {
+    if (button.dataset.mode === 'split') range.value = 50;
+    show(button.dataset.mode);
+    if (!range.hidden) range.focus({preventScroll: true});
+    else if (event.detail) button.blur();
+  };
+  range.oninput = () => show('split');
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'Space' || event.target.matches('select,button:focus-visible')) return;
+    event.preventDefault();
+    if (!event.repeat) show(mode === 'before' ? 'after' : 'before');
+  });
+  series.onchange = () => {
+    location.hash = series.value;
+    series.blur();
+  };
+  function fromHash() {
+    const name = location.hash.slice(1);
+    const initial = new URLSearchParams(location.search).get('vue') === 'planete' ? 'orbit' : 'crossing';
+    scene(Object.hasOwn(descriptions, name) ? name : initial);
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+  show('after');
+</script>
+</html>

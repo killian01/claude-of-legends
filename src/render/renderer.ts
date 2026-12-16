@@ -1873,6 +1873,8 @@ export class Renderer {
   // painted structures come parsed from the export.
   private buildMap(): void {
     this.scene.add(this.terrain.root);
+    const prepareView = this.terrain.prepareView;
+    if (prepareView) this.scene.onBeforeRender = (_gl, _scene, camera) => prepareView(camera);
     if (this.fogDim) fogDimTree(this.terrain.root, this.fogDim);
     if (this.planet) this.scene.add(this.planet.sky.group);
     else {

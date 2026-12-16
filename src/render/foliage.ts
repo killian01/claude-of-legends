@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const LEAVES =
-  /nuances du bosquet|nervures du sous-bois|^(Cypress(Light)?|Olive|Grass|TallGrass|Fern|Reed|BushLeaf|BushTop)$/;
+  /nuances du bosquet|nervures du sous-bois|^(Cedar|Cypress(Light)?|Olive|Grass|TallGrass|Fern|Reed|BushLeaf|BushTop)$/;
 
 export function prepareFoliage(geometry: THREE.BufferGeometry, name: string): void {
   if (!LEAVES.test(name) || geometry.hasAttribute('leafHeight')) return;
@@ -23,6 +23,22 @@ export function prepareFoliage(geometry: THREE.BufferGeometry, name: string): vo
 }
 
 const VERTEX = `
+  #ifdef USE_INSTANCING
+  // Sample a travelling front at the tree, not at each individual leaf.
+  // The wind belongs to the world, even for rotated and scaled instances.
+  vec3 trunk = instanceMatrix[3].xyz;
+  float phase = dot(trunk.xz, vec2(.37, -.18)) + leafTime*1.41;
+  float gust = sin(phase) + .28*sin(phase*2.7 + position.x*.76 + position.z*.4);
+  vec3 breeze = vec3(.071, 0., -.037);
+  #ifdef LEAF_PLANET
+    vec3 radial = normalize(trunk);
+    breeze -= radial * dot(radial, breeze);
+  #endif
+  mat3 basis = mat3(instanceMatrix);
+  vec3 scales = vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+  transformed += (breeze * basis) / max(scales,vec3(.001)) * gust * leafHeight * leafHeight;
+  leafTint = mix(vec3(.86,.91,.96),vec3(1.09,1.05,1.),leafHeight);
+  #else
   float patchTone = sin(dot(position, vec3(0.42, 0.21, 0.32)));
   float gust = sin(leafTime * 1.65 + dot(position, vec3(0.53, 0.26, -0.31)) + patchTone);
   vec3 breeze = vec3(0.105, 0.0, -0.055);
@@ -33,6 +49,7 @@ const VERTEX = `
   transformed += breeze * gust * leafHeight * leafHeight;
   leafTint = mix(vec3(0.62, 0.74, 0.87), vec3(1.86, 1.52, 1.09), leafHeight);
   leafTint *= 1.0 + vec3(0.29, 0.13, -0.08) * patchTone;
+  #endif
 `;
 
 export class Foliage {

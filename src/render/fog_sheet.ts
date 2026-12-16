@@ -77,6 +77,31 @@ export function fogSheetData(
 
 export function fogSheetGeometry(size: number, heightAt: HeightAt): THREE.BufferGeometry {
   const { positions, uvs, indices } = fogSheetData(size, heightAt);
+  // The Orchard's walkable surfaces start at 8 cm. At their edge a
+  // sudden drop to the void can fold the translucent sheet over itself.
+  // Limit the slope over empty cells alone, along both grid axes.
+  const row = FOG_SEGMENTS + 1;
+  const empty = Math.fround(FOG_LIFT);
+  const fall = ((size + 2 * FOG_MARGIN) / FOG_SEGMENTS) * 0.43;
+  const voidCells = Uint8Array.from({ length: row * row }, (_, i) =>
+    Number(positions[3 * i + 1] === empty),
+  );
+  for (const [outer, step] of [
+    [row, 1],
+    [1, row],
+  ] as const) {
+    for (let i = 0; i < row; i++) {
+      for (const direction of [-1, 1]) {
+        const first = i * outer + (direction === 1 ? 0 : (row - 1) * step);
+        for (let j = 1; j < row; j++) {
+          const index = first + j * step * direction;
+          if (!voidCells[index]) continue;
+          const y = index * 3 + 1;
+          positions[y] = Math.max(positions[y]!, positions[y - 3 * step * direction]! - fall);
+        }
+      }
+    }
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));

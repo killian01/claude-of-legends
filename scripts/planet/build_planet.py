@@ -5,7 +5,7 @@
 # displaced by the generator's own heights, so the model matches the grid.
 #
 #   blender -b --factory-startup --python scripts/planet/build_planet.py -- \
-#     [--previews DIR] [--no-export] [--samples N] [--bake-size PX]
+#     [--previews DIR] [--no-export] [--save-scene] [--samples N] [--bake-size PX]
 #
 # Builds the cube-sphere terrain (one mesh, six faces, a baked ground
 # texture per face), the water caps, the props (one mesh per kind, linked
@@ -33,6 +33,12 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.kdtree import KDTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stonework
+import botany
+import relief
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SCENE_JSON = os.path.join(ROOT, 'art_src', 'planet', 'scene.json')
@@ -51,7 +57,7 @@ FACES = [
     ((0, 0, 1), (1, 0, 0), (0, 1, 0)),
     ((0, 0, -1), (-1, 0, 0), (0, 1, 0)),
 ]
-BAKE_VERSION = 5
+BAKE_VERSION = 6
 
 
 def args():
@@ -302,7 +308,7 @@ def build_terrain(scene, heights, materials):
     # One surface: weld the face seams so the shading runs across them.
     bm = bmesh.new()
     bm.from_mesh(me)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-3)
+    relief.weld(bm, M)
     bm.to_mesh(me)
     bm.free()
     # Gentle ground shades smooth; rock walls and steep faces stay faceted.
@@ -467,7 +473,7 @@ def ground_material(f, paint_img_a, paint_img_b, tex):
     pos = geo.outputs['Position']
     pa = G.separate(G.image(paint_img_a, uv, ext='EXTEND').outputs['Color'])
     pb = G.separate(G.image(paint_img_b, uv, ext='EXTEND').outputs['Color'])
-    path, paving, shore, rock = pa[0], pa[1], pa[2], pa[3] if False else None
+    path, paving, shore = pa[0], pa[1], pa[2]
     # The fourth paint channel rides in paintA's alpha.
     ia = G.image(paint_img_a, uv, ext='EXTEND')
     rock = ia.outputs['Alpha']
@@ -612,6 +618,150 @@ def bake_ground(scene, heights, paint, digest, tex, size):
 # ---- water -----------------------------------------------------------------------
 
 
+def paint_attribute(me, name, rgb):
+    data = np.column_stack((rgb, np.ones(len(rgb)))).astype(np.float32)
+    attr = me.color_attributes.new(name, 'FLOAT_COLOR', 'POINT')
+    attr.data.foreach_set('color', data.ravel())
+    me.color_attributes.active_color = attr
+    me.color_attributes.render_color_index = me.color_attributes.find(name)
+
+
+def clear_foundations(scene):
+    """Clear decorative scatter inside the architecture before baking shade.
+    The layout owns the blocking trees and every gameplay bush."""
+    bounds = []
+
+    def reserve(at, forward, x, y):
+        bounds.append((placement(at, 0, forward).inverted(), x, y))
+
+    for p in scene['shrines']:
+        reserve(p['at'], p['forward'], 4.5, 4.5)
+    for p in scene['masses']:
+        if p['kind'] == 'hall':
+            box = p['box']
+            reserve(p['center'], box['forward'], box['b'] + .59, box['a'] + .59)
+    for p in scene['walls']:
+        reserve(p['at'], p['forward'], p['thickness'] * .57, p['length'] * .5)
+    for p in scene['gates']:
+        reserve(p['at'], p['forward'], .85, p['span'] * .5 + .81)
+    widths = {'undergrowth': .99, 'round_tree': 1.66, 'cypress': 1.09,
+              'grass': .15, 'flowers': .2, 'fern': .35, 'pebbles': .49}
+
+    def keep(p):
+        if p.get('blocks') or p['kind'] not in widths:
+            return True
+        pos = bl(p['at'])
+        spread = widths[p['kind']] * p.get('scale', 1)
+        for inverse, width, length in bounds:
+            x, y, z = inverse @ pos
+            if abs(z) > 5:
+                continue
+            if max(0, abs(x)-width)**2 + max(0, abs(y)-length)**2 < spread**2:
+                return False
+        return True
+
+    props = [p for p in scene['props'] if keep(p)]
+    log('Decorative plants and pebbles cleared from foundations', len(scene['props'])-len(props))
+    return {**scene, 'props': props}
+
+
+def contact_shade(me, scene):
+    """Project foot shadows using spherical distance, even across cube seams."""
+    radius = scene['radius']
+    tree = KDTree(len(me.vertices))
+    for v in me.vertices:
+        tree.insert(v.co.normalized() * radius, v.index)
+    tree.balance()
+    shade = np.zeros(len(me.vertices), dtype=np.float32)
+
+    def anchor(pos, size, weight=1.0):
+        reach = size + 1.15
+        for _, i, d in tree.find_range(pos.normalized() * radius, reach):
+            t = max(0, d - 0.55 * size) / (reach - 0.55 * size)
+            shade[i] = max(shade[i], weight * (1.0 - t * t) ** 2)
+
+    sizes = {'cypress': 1.0, 'cypress_fruit': 1.0, 'round_tree': 1.35,
+             'elder_cypress': 3.3, 'undergrowth': .72, 'spire': 4.35,
+             'monolith': 4.1, 'beacon': 1.9, 'statue': 1.25, 'rock': .85}
+    for p in scene['props']:
+        kind = p['kind']
+        size = sizes.get(kind, 0) * p.get('scale', 1)
+        if size or p.get('blocks'):
+            anchor(bl(p['at']), max(p.get('r', 0), size), .55 if kind == 'undergrowth' else 1)
+    for p in scene['bushes']:
+        anchor(bl(p['at']), p['r'], .8)
+    for p in scene['caches']:
+        anchor(bl(p['at']), .65, .76)
+    for mass in scene['masses']:
+        if mass['kind'] == 'hall':
+            box = mass['box']
+            frame = placement(mass['center'], 0, box['forward'])
+            for sign in (-1, 1):
+                for t in np.linspace(-1, 1, 12):
+                    anchor(frame @ Vector((box['b'] * sign, box['a'] * t, 0)), .72)
+                    anchor(frame @ Vector((box['b'] * t, box['a'] * sign, 0)), .72)
+        elif mass['kind'] == 'hedge':
+            for pt in mass['outline'][::2]:
+                anchor(bl(pt), .72, .7)
+    for p in scene['walls']:
+        steps = math.ceil(p['length'])
+        for j in range(steps + 1):
+            anchor(bl(p['at']) + bl(p['forward']) * (p['length'] * (j / steps - .5)), p['thickness'] * .59)
+    for gate in scene['gates']:
+        for sign in (-1, 1):
+            anchor(bl(gate['at']) + bl(gate['forward']) * (gate['span'] * .5 * sign), .74)
+    return shade
+
+
+def surface_masks(terrain, scene, paint):
+    # Store navigation-grade path and shore masks on the welded vertices.
+    # Their precision is independent of the light export's image size.
+    me = terrain.data
+    xyz = np.empty(len(me.vertices)*3, dtype=np.float32)
+    me.vertices.foreach_get('co', xyz)
+    xyz = xyz.reshape(-1,3)[:, [0,2,1]]
+    xyz[:,2] *= -1
+    rgb = np.zeros_like(xyz)
+    n = paint.shape[1]
+    dominant = abs(xyz).argmax(axis=1)
+    for f, frame in enumerate(FACES):
+        normal, u, v = map(np.array, frame)
+        take = (dominant == f//2) & (xyz[:,f//2] * normal[f//2] > 0)
+        points = xyz[take]
+        xy = (points @ np.stack([u,v], axis=1)) / (points @ normal)[:,None]
+        # Coarse corners sit between four cells. Refined vertices land
+        # on cell centres and take the exact mask from that cell.
+        uv = (xy+1)*n*.5-.5
+        i,j = np.floor(uv).astype(np.int32).T
+        a,b = (uv - np.floor(uv)).T
+        field = sum(paint[f,np.clip(j+dj,0,n-1),np.clip(i+di,0,n-1)] *
+                    ((a if di else 1-a)*(b if dj else 1-b))[:,None]
+                    for di,dj in [(0,0),(1,0),(0,1),(1,1)])
+        rgb[take,0] = np.maximum(field[:,1],field[:,0] if f==4 else 0.)
+        # Signed distance in green. Trails and sand occupy opposite halves.
+        trail = field[:,0] if f != 4 else 0.
+        rgb[take,1] = .5 + .5 * (field[:,2] - trail)
+        rgb[take,2] = np.clip(field[:,4]*.83+field[:,3]*.33,0,1)
+    # Paint the ramps into the actual terrain. A second mesh here would
+    # either float between elevation samples or fight the ground for depth.
+    points = xyz * (scene['radius'] / np.linalg.norm(xyz, axis=1))[:,None]
+    for ramp in scene['ramps']:
+        a, b = [unit(ramp[k]) * scene['radius'] for k in ('a', 'b')]
+        length = np.linalg.norm(b - a)
+        along = (b - a) / length
+        mid = (a + b) * .5
+        side = np.cross(mid / np.linalg.norm(mid), along)
+        sub = np.sum((points - mid)**2, axis=1) < (length*.5 + ramp['width'])**2
+        offset = points[sub] - mid
+        edge = np.maximum(np.abs(offset @ side) - ramp['width']*.5,
+                          np.abs(offset @ along) - length*.5)
+        rgb[sub,0] = np.maximum(rgb[sub,0], np.clip(.52 - edge, 0, 1))
+    rgb[:,2] = np.maximum(rgb[:,2] * .64, contact_shade(me, scene))
+    for layer in ('regionA', 'regionB'):
+        me.color_attributes.remove(me.color_attributes[layer])
+    paint_attribute(me, 'PavingShoreCover', rgb)
+
+
 def build_water(scene, heights):
     R = scene['radius']
     level = scene['waterLevel']
@@ -619,6 +769,7 @@ def build_water(scene, heights):
     verts = []
     faces = []
     index = {}
+    depth = []
     for f in range(6):
         h = heights[f]
         wet = (h[:-1, :-1] < level) | (h[1:, :-1] < level) | (h[:-1, 1:] < level) | (h[1:, 1:] < level)
@@ -633,6 +784,8 @@ def build_water(scene, heights):
                 if k not in index:
                     p = d[bb, aa]
                     index[k] = len(verts)
+                    # Keep dry samples signed until interpolation at the shoreline.
+                    depth.append((np.clip(.25+(level-h[bb,aa])*.375,0,1),0.,0.))
                     verts.append((p[0], -p[2], p[1]))
                 quad.append(index[k])
             faces.append(quad)
@@ -640,6 +793,7 @@ def build_water(scene, heights):
     me.from_pydata(verts, [], faces)
     for poly in me.polygons:
         poly.use_smooth = True
+    paint_attribute(me, 'WaterDepth', depth)
     mat = bpy.data.materials.new('Water')
     G = Nodes(mat)
     out = G.new('ShaderNodeOutputMaterial')
@@ -664,7 +818,11 @@ PALETTE = {
     'SlateDark': ('#26364d', 0.0, 0.8),
     'Limestone': ('#d9ccad', 0.0, 0.85),
     'LimestoneDark': ('#b3a584', 0.0, 0.9),
-    'Gold': ('#d4a640', 0.85, 0.35),
+    'Gold': ('#e1a953', 0.28, 0.38),
+    'GoldLight': ('#ffde88', 0.19, 0.33),
+    'RoofEdge': ('#5682a3', 0.14, 0.54),
+    'Enamel': ('#139a9d', 0.08, 0.26),
+    'Flagstone': ('#dbd3bc', 0.0, 0.72),
     'Bronze': ('#8c5a2e', 0.6, 0.45),
     'Obsidian': ('#171a26', 0.2, 0.3),
     'Bark': ('#5b4331', 0.0, 0.9),
@@ -689,11 +847,11 @@ PALETTE = {
     'Hedge': ('#2e5a2b', 0.0, 0.9),
 }
 GLOW = {
-    'Amber': ('#ffb347', 6.0),
-    'Crystal': ('#7fd8ff', 8.0),
-    'PadGlow': ('#5fc8ff', 5.0),
+    'Amber': ('#ffb347', 1.68),
+    'Crystal': ('#51e4ff', 1.38),
+    'PadGlow': ('#39a7d2', 0.86),
     'Rune': ('#58b8ff', 4.0),
-    'Fruit': ('#78c8ff', 3.0),
+    'Fruit': ('#47d6d3', 0.79),
 }
 _mats = {}
 
@@ -819,13 +977,19 @@ class Mesh:
         return faces
 
     def blade(self, base, top_offset, width, mat):
-        b0 = self.bm.verts.new((base[0] - width, base[1], base[2]))
-        b1 = self.bm.verts.new((base[0] + width, base[1], base[2]))
-        t = self.bm.verts.new((base[0] + top_offset[0], base[1] + top_offset[1], base[2] + top_offset[2]))
-        f = self.bm.faces.new((b0, b1, t))
-        self._faces([f], mat)
+        b, d = Vector(base), Vector(top_offset)
+        across = Vector((-d.y, d.x, 0)).normalized() * width
+        bend = Vector((d.x * .31, d.y * .31, d.z * .63))
+        spine = [b - across, b + across, b + bend + across * .76, b + d, b + bend - across * .76]
+        v = [self.bm.verts.new(p) for p in spine]
+        self._faces([self.bm.faces.new((v[0], v[1], v[2], v[4])),
+                     self.bm.faces.new((v[2], v[3], v[4]))], mat)
+        return b + d
 
-    def finish(self, smooth=False):
+    def finish(self, smooth=False, closed=False):
+        if closed:
+            assert all(e.is_manifold for e in self.bm.edges), ('open edge', self.name)
+            assert all(f.calc_area() > 1e-9 for f in self.bm.faces), ('empty face', self.name)
         me = bpy.data.meshes.new(self.name)
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         self.bm.to_mesh(me)
@@ -838,59 +1002,6 @@ class Mesh:
         return me
 
 
-def rock_mesh(name, seed, tall=1.0, mat='Rock', top='RockLight'):
-    m = Mesh(name)
-    rng = np.random.default_rng(seed)
-    prof = [(0.92, -0.25), (1.0, 0.15), (0.85, 0.55 * tall), (0.55, 0.85 * tall), (0.0, 1.0 * tall)]
-    m.lathe(prof, 7, mat, jitter=0.18, seed=seed)
-    if rng.uniform() < 2:
-        m.lathe([(0.5, 0.8 * tall), (0.32, 0.95 * tall), (0.0, 1.03 * tall)], 6, top, center=(0.15, -0.1, 0), jitter=0.2, seed=seed + 1)
-    return m.finish()
-
-
-def cypress_mesh(name, seed, fruit=False, leaf='Cypress'):
-    m = Mesh(name)
-    rng = np.random.default_rng(seed)
-    m.lathe([(0.2, 0.0), (0.14, 1.3)], 6, 'Bark')
-    w = rng.uniform(0.85, 1.1)
-    prof = [(0.0, 0.8), (0.75 * w, 1.4), (0.95 * w, 2.4), (0.9 * w, 3.8), (0.7 * w, 5.2), (0.42 * w, 6.4), (0.0, 7.5)]
-    m.lathe(prof, 8, leaf, twist=0.35, jitter=0.12, seed=seed)
-    if fruit:
-        for k in range(7):
-            a = rng.uniform(0, 2 * math.pi)
-            z = rng.uniform(1.6, 5.4)
-            rr = 0.85 * w * (1 - (z - 1.4) / 7.0) + 0.05
-            m.blob((rr * math.cos(a), rr * math.sin(a), z), (0.13, 0.13, 0.2), 'Fruit', subdiv=1)
-    return m.finish()
-
-
-def round_tree_mesh(name, seed):
-    m = Mesh(name)
-    rng = np.random.default_rng(seed)
-    m.lathe([(0.25, 0.0), (0.16, 2.2), (0.0, 2.6)], 6, 'Bark')
-    for k in range(4):
-        a = rng.uniform(0, 2 * math.pi)
-        d = 0.0 if k == 0 else rng.uniform(0.6, 1.0)
-        m.blob((d * math.cos(a), d * math.sin(a), 3.4 + rng.uniform(-0.2, 0.6)), (1.25, 1.25, 1.0), 'Olive', subdiv=1, jitter=0.12, seed=seed + k)
-    return m.finish()
-
-
-def bush_mesh(name, seed):
-    m = Mesh(name)
-    rng = np.random.default_rng(seed)
-    m.blob((0, 0, 0.35), (0.95, 0.95, 0.75), 'BushLeaf', subdiv=2, jitter=0.08, seed=seed)
-    for k in range(6):
-        a = 2 * math.pi * k / 6 + rng.uniform(-0.3, 0.3)
-        m.blob((0.62 * math.cos(a), 0.62 * math.sin(a), 0.3), (0.45, 0.45, 0.5), 'BushLeaf', subdiv=1, jitter=0.1, seed=seed + k)
-    m.blob((0, 0, 0.62), (0.6, 0.6, 0.45), 'BushTop', subdiv=1, jitter=0.1, seed=seed + 9)
-    for k in range(9):
-        a = rng.uniform(0, 2 * math.pi)
-        d = rng.uniform(0.2, 0.85)
-        z = 0.9 - 0.5 * d * d + 0.05
-        m.blob((d * math.cos(a), d * math.sin(a), z), (0.07, 0.07, 0.07), 'FlowerGold' if k % 2 else 'FlowerWhite', subdiv=1)
-    return m.finish()
-
-
 def tuft_mesh(name, seed, mat, blades=6, height=0.5, spread=0.25, width=0.05, heads=None):
     m = Mesh(name)
     rng = np.random.default_rng(seed)
@@ -899,80 +1010,14 @@ def tuft_mesh(name, seed, mat, blades=6, height=0.5, spread=0.25, width=0.05, he
         d = rng.uniform(0, spread * 0.4)
         base = (d * math.cos(a), d * math.sin(a), -0.02)
         top = (spread * math.cos(a), spread * math.sin(a), height * rng.uniform(0.7, 1.1))
-        m.blade(base, top, width, mat)
-        if heads:
-            m.blob((base[0] + top[0], base[1] + top[1], top[2]), (0.06, 0.06, 0.06), heads, subdiv=1)
-    return m.finish()
-
-
-def pillar_mesh(name, broken=False, seed=0, stone='Limestone'):
-    m = Mesh(name)
-    m.lathe([(1.25, 0.0), (1.25, 0.18), (1.05, 0.3)], 8, stone)
-    top = 0.55 if broken else 0.9
-    m.lathe([(0.82, 0.3), (0.78, top)], 8, stone, jitter=0.03 if not broken else 0.12, seed=seed)
-    if not broken:
-        m.lathe([(0.84, 0.9), (0.84, 0.94)], 8, 'Gold')
-        m.lathe([(1.15, 0.94), (1.15, 1.0)], 8, stone)
-    return m.finish()
-
-
-def wall_mesh(name, low=False):
-    m = Mesh(name)
-    m.box(-0.5, 0.5, -0.5, 0.5, -0.25, 0.94, 'Slate' if not low else 'LimestoneDark')
-    m.box(-0.58, 0.58, -0.5, 0.5, 0.94, 1.0, 'Gold' if not low else 'Limestone')
-    return m.finish()
-
-
-def spire_mesh():
-    m = Mesh('spire')
-    m.lathe([(5.6, -0.4), (5.6, 0.25), (4.9, 0.25), (4.9, 0.5), (4.25, 0.5), (4.25, 0.8)], 16, 'Limestone')
-    m.lathe([(3.4, 0.8), (3.2, 4.0)], 8, 'SlateDark')
-    m.lathe([(3.35, 4.0), (3.35, 4.5)], 8, 'Gold')
-    m.lathe([(2.9, 4.5), (1.4, 27.0)], 8, 'Slate', twist=0.0)
-    for z in (10.0, 16.0, 22.0):
-        r = 2.9 - (2.9 - 1.4) * (z - 4.5) / 22.5
-        m.lathe([(r + 0.12, z), (r + 0.12, z + 0.45)], 8, 'Gold')
-    m.lathe([(1.5, 27.0), (0.0, 29.0)], 8, 'Gold')
-    m.lathe([(0.0, 29.6), (1.25, 31.6), (0.0, 34.6)], 6, 'Crystal')
-    m.lathe([(2.2, 31.3), (2.2, 31.6), (1.95, 31.6), (1.95, 31.3)], 24, 'Gold', cap=False)
-    for k in range(4):
-        a = math.pi / 4 + k * math.pi / 2
-        c, s = math.cos(a), math.sin(a)
-        verts = [(3.0, 0.8), (5.0, 0.8), (3.0, 9.0)]
-        bmv = []
-        for (r, z) in verts:
-            for t in (-0.22, 0.22):
-                bmv.append(m.bm.verts.new((r * c - t * s, r * s + t * c, z)))
-        fs = [
-            m.bm.faces.new((bmv[0], bmv[2], bmv[4])),
-            m.bm.faces.new((bmv[1], bmv[5], bmv[3])),
-            m.bm.faces.new((bmv[0], bmv[1], bmv[3], bmv[2])),
-            m.bm.faces.new((bmv[2], bmv[3], bmv[5], bmv[4])),
-            m.bm.faces.new((bmv[4], bmv[5], bmv[1], bmv[0])),
-        ]
-        m._faces(fs, 'Gold')
-    return m.finish()
-
-
-def monolith_mesh():
-    m = Mesh('monolith')
-    m.lathe([(4.4, -0.5), (4.4, 0.4), (3.9, 0.7)], 12, 'SlateDark')
-    for (x, y, h, r, tw) in ((0.6, 0.4, 15.0, 1.7, 0.1), (-1.6, -0.9, 10.5, 1.3, 0.3), (1.1, -1.9, 8.0, 1.1, 0.5)):
-        m.lathe([(r, 0.6), (r * 0.82, h * 0.85), (0.0, h)], 6, 'Obsidian', center=(x, y, 0), twist=tw)
-        m.lathe([(r * 0.95, h * 0.3), (r * 0.93, h * 0.33)], 6, 'Rune', center=(x, y, 0), cap=False)
-        m.lathe([(r * 0.88, h * 0.6), (r * 0.86, h * 0.62)], 6, 'Rune', center=(x, y, 0), cap=False)
-    return m.finish()
-
-
-def beacon_mesh():
-    m = Mesh('beacon')
-    m.lathe([(1.6, -0.4), (1.6, 0.4), (1.3, 0.6)], 4, 'Limestone')
-    m.lathe([(1.1, 0.6), (0.6, 12.5)], 4, 'Slate')
-    m.lathe([(0.75, 4.0), (0.75, 4.3)], 4, 'Gold')
-    m.lathe([(0.66, 9.0), (0.66, 9.3)], 4, 'Gold')
-    m.lathe([(0.8, 12.5), (0.8, 12.8), (0.0, 13.1)], 4, 'Gold')
-    m.lathe([(0.0, 13.3), (0.6, 14.4), (0.0, 16.2)], 4, 'Crystal')
-    m.lathe([(1.25, 13.9), (1.25, 14.1), (1.1, 14.1), (1.1, 13.9)], 16, 'Amber', cap=False)
+        tip = m.blade(base, top, width, mat)
+        if heads == 'Bark':
+            m.lathe([(.033, -.09), (.045, .045), (.022, .152)], 4, heads, center=tip, cap=True)
+        elif heads:
+            core = m.bm.verts.new(tip)
+            petals = [m.bm.verts.new(tip + botany.radial(a + i * math.pi / 5) * (.095 if i % 2 else .044)
+                                     + Vector((0, 0, .057 if i % 2 else .025))) for i in range(10)]
+            m._faces([m.bm.faces.new((core, petals[i-1], petals[i])) for i in range(10)], heads)
     return m.finish()
 
 
@@ -986,33 +1031,6 @@ def pad_mesh():
         bv = [m.bm.verts.new((x, yy, 0.14)) for (x, yy) in vs]
         f = m.bm.faces.new(bv)
         m._faces([f], 'Amber')
-    return m.finish()
-
-
-def gate_mesh():
-    m = Mesh('gate_arch')
-    for side in (-1, 1):
-        y = side * 3.9
-        m.box(-0.8, 0.8, y - 0.8, y + 0.8, -0.3, 0.6, 'Limestone')
-        m.box(-0.6, 0.6, y - 0.6, y + 0.6, 0.6, 6.0, 'Slate')
-        m.box(-0.7, 0.7, y - 0.7, y + 0.7, 6.0, 6.4, 'Gold')
-    m.box(-0.65, 0.65, -4.6, 4.6, 6.4, 7.3, 'Slate')
-    m.box(-0.7, 0.7, -4.7, 4.7, 7.3, 7.5, 'Gold')
-    m.lathe([(0.0, 7.5), (0.5, 7.9), (0.0, 8.7)], 4, 'Crystal')
-    return m.finish()
-
-
-def shrine_mesh():
-    m = Mesh('shrine')
-    m.box(-4.4, 4.4, -4.4, 4.4, -0.4, 0.2, 'Limestone')
-    for (x, y) in ((-3.4, 3.4), (3.4, 3.4), (-3.4, -3.4), (3.4, -3.4)):
-        m.lathe([(0.65, 0.2), (0.55, 5.0)], 8, 'Limestone', center=(x, y, 0))
-        m.lathe([(0.75, 5.0), (0.75, 5.3)], 8, 'Gold', center=(x, y, 0))
-    m.box(-3.8, 3.8, -3.85, -2.95, 0.2, 4.6, 'Slate')
-    m.box(-4.3, 4.3, -4.3, 4.3, 5.3, 5.8, 'SlateDark')
-    m.lathe([(4.2, 5.8), (0.0, 8.2)], 4, 'Slate', twist=0.0)
-    m.lathe([(0.0, 8.2), (0.35, 8.6), (0.0, 9.4)], 4, 'Gold')
-    m.lathe([(0.0, 0.2), (0.6, 0.9), (0.0, 1.8)], 4, 'Amber', center=(0, -1.6, 0))
     return m.finish()
 
 
@@ -1041,58 +1059,10 @@ def brazier_mesh():
     return m.finish()
 
 
-def banner_mesh():
-    m = Mesh('banner')
-    m.lathe([(0.07, 0.0), (0.06, 4.2)], 6, 'Bronze')
-    m.lathe([(0.12, 4.2), (0.0, 4.45)], 6, 'Gold')
-    m.box(-0.03, 0.03, 0.06, 0.95, 1.6, 3.9, 'Banner')
-    m.box(-0.04, 0.04, 0.3, 0.7, 2.6, 3.3, 'Gold')
-    return m.finish()
-
-
-def menhir_mesh(seed):
-    m = Mesh(f'menhir_{seed}')
-    m.lathe([(0.8, -0.3), (0.75, 0.6), (0.55, 3.8), (0.0, 4.6)], 5, 'SlateDark', jitter=0.12, seed=seed, scale_xy=(1, 0.6))
-    m.lathe([(0.7, 1.8), (0.68, 2.0)], 5, 'Rune', scale_xy=(1.02, 0.63), cap=False)
-    return m.finish()
-
-
-def plinth_mesh(golden):
-    m = Mesh('cache_plinth_gold' if golden else 'cache_plinth')
-    m.lathe([(0.75, -0.2), (0.75, 0.08), (0.6, 0.14)], 8, 'Limestone')
-    m.lathe([(0.45, 0.14), (0.45, 0.17)], 8, 'Gold' if golden else 'LimestoneDark')
-    if golden:
-        m.lathe([(0.0, 0.2), (0.18, 0.45), (0.0, 0.75)], 4, 'Amber')
-    return m.finish()
-
-
 def camp_ring_mesh():
     m = Mesh('camp_ring')
-    for k in range(12):
-        a = 2 * math.pi * k / 12
-        m.blob((7.2 * math.cos(a), 7.2 * math.sin(a), 0.05), (0.45, 0.35, 0.3), 'Rock', subdiv=1, jitter=0.2, seed=k)
     m.lathe([(0.0, -0.1), (0.5, 0.2), (0.4, 0.45), (0.0, 0.5)], 6, 'Rock')
     m.lathe([(0.0, 0.4), (0.3, 0.7), (0.0, 1.2)], 4, 'Amber')
-    return m.finish()
-
-
-def ring_mesh(name, inner, outer, mat):
-    m = Mesh(name)
-    m.lathe([(outer, 0.02), (inner, 0.03)], 48, mat, cap=False)
-    return m.finish()
-
-
-def cliff_rock_mesh(seed):
-    m = Mesh(f'cliff_rock_{seed}')
-    m.lathe([(1.0, -0.2), (1.05, 0.5), (0.85, 0.92), (0.0, 1.05)], 6, 'Rock', jitter=0.22, seed=seed, scale_xy=(1.3, 0.75))
-    m.lathe([(0.7, 0.85), (0.0, 1.08)], 6, 'Moss', jitter=0.2, seed=seed + 1, scale_xy=(1.2, 0.7))
-    return m.finish()
-
-
-def lily_mesh():
-    m = Mesh('lily')
-    m.lathe([(0.0, 0.0), (0.55, 0.0)], 10, 'Lily', cap=False)
-    m.blob((0.15, 0.1, 0.05), (0.09, 0.09, 0.07), 'FlowerWhite', subdiv=1)
     return m.finish()
 
 
@@ -1134,19 +1104,19 @@ class Library:
 
     def build(self, kind, v):
         if kind in ('cypress',):
-            return cypress_mesh(f'cypress_{v}', 11 + v, leaf='Cypress' if v != 2 else 'CypressLight')
+            return botany.cypress(Mesh(f'cypress_{v}'), 11 + v, False, 'Cypress' if v != 2 else 'CypressLight')
         if kind == 'cypress_fruit':
-            return cypress_mesh(f'cypress_fruit_{v}', 21 + v, fruit=True)
+            return botany.cypress(Mesh(f'cypress_fruit_{v}'), 21 + v, True, 'Cypress')
         if kind == 'elder_cypress':
-            return cypress_mesh('elder_cypress', 31, fruit=True, leaf='CypressLight')
+            return botany.cypress(Mesh('elder_cypress'), 31, True, 'CypressLight')
         if kind == 'round_tree':
-            return round_tree_mesh(f'round_tree_{v}', 41 + v)
+            return botany.orchard_tree(Mesh(f'round_tree_{v}'), 41 + v)
         if kind in ('rock', 'boulder', 'border_rock', 'rubble_stone'):
             tall = {'rock': 1.0, 'boulder': 0.9, 'border_rock': 1.3, 'rubble_stone': 0.7}[kind]
             mat = 'LimestoneDark' if kind == 'rubble_stone' else 'Rock'
-            return rock_mesh(f'{kind}_{v}', 51 + v * 7 + len(kind), tall, mat)
+            return stonework.outcrop(Mesh(f'{kind}_{v}'), 51 + v * 7 + len(kind), tall, mat)
         if kind == 'bush':
-            return bush_mesh(f'bush_{v}', 61 + v)
+            return botany.bush(Mesh(f'bush_{v}'), 61 + v)
         if kind == 'grass':
             return tuft_mesh(f'grass_{v}', 71 + v, 'Grass', blades=7, height=0.45, spread=0.22)
         if kind == 'tallgrass':
@@ -1159,33 +1129,33 @@ class Library:
         if kind == 'reeds':
             return tuft_mesh(f'reeds_{v}', 111 + v, 'Reed', blades=9, height=1.3, spread=0.15, width=0.03, heads='Bark')
         if kind == 'lily':
-            return lily_mesh()
+            return botany.lily(Mesh('lily'))
         if kind == 'pebbles':
             return pebbles_mesh(121 + v)
         if kind == 'undergrowth':
             return undergrowth_mesh(131 + v)
         if kind == 'pillar':
-            return pillar_mesh(f'pillar_{v}', stone='Limestone' if v != 1 else 'LimestoneDark')
+            return stonework.pillar(Mesh(f'pillar_{v}'),False,v,'Limestone' if v != 1 else 'LimestoneDark')
         if kind == 'pillar_broken':
-            return pillar_mesh(f'pillar_broken_{v}', broken=True, seed=v)
+            return stonework.pillar(Mesh(f'pillar_broken_{v}'),True,v,'Limestone')
         if kind == 'menhir':
-            return menhir_mesh(141 + v)
+            return stonework.marker(Mesh('menhir'), False)
         if kind == 'wall':
-            return wall_mesh('wall')
+            return stonework.wall(Mesh('wall'),False)
         if kind == 'wall_low':
-            return wall_mesh('wall_low', low=True)
+            return stonework.wall(Mesh('wall_low'),True)
         if kind == 'spire':
-            return spire_mesh()
+            return stonework.spire(Mesh('spire'))
         if kind == 'monolith':
-            return monolith_mesh()
+            return stonework.marker(Mesh('monolith'),True)
         if kind == 'beacon':
-            return beacon_mesh()
+            return stonework.beacon(Mesh('beacon'))
         if kind == 'pad':
             return pad_mesh()
         if kind == 'gate_arch':
-            return gate_mesh()
+            return stonework.gate(Mesh('gate_arch'))
         if kind == 'shrine':
-            return shrine_mesh()
+            return stonework.shrine(Mesh('shrine'))
         if kind == 'tower_ruin':
             return tower_mesh()
         if kind == 'statue':
@@ -1193,17 +1163,15 @@ class Library:
         if kind == 'brazier':
             return brazier_mesh()
         if kind == 'banner':
-            return banner_mesh()
+            return stonework.banner(Mesh('banner'))
         if kind == 'cache_plinth':
-            return plinth_mesh(False)
+            return stonework.cache(Mesh('cache_plinth'), False)
         if kind == 'cache_plinth_gold':
-            return plinth_mesh(True)
+            return stonework.cache(Mesh('cache_plinth_gold'), True)
         if kind == 'camp_ring':
             return camp_ring_mesh()
-        if kind == 'arena_ring':
-            return ring_mesh('arena_ring', 0.97, 1.0, 'Gold')
         if kind == 'cliff_rock':
-            return cliff_rock_mesh(151 + v)
+            return stonework.outcrop(Mesh(f'cliff_rock_{v}'), 151 + v, 1, 'Rock', cliff=True)
         raise KeyError(kind)
 
 
@@ -1238,7 +1206,7 @@ def S(x, y, z):
 TREE_HEIGHT = 7.5
 
 
-def place_props(scene, lib, tex):
+def place_props(scene, lib, heights):
     P = Placer(lib)
     level = scene['waterLevel']
     for p in scene['props']:
@@ -1265,7 +1233,7 @@ def place_props(scene, lib, tex):
                 P.put(k, v, base @ S(s, s, s * 0.8))
         elif k in ('pillar', 'pillar_broken'):
             r = p['r']
-            P.put(k, v, base @ S(r / 0.82, r / 0.82, p['height'] / (1.0 if k == 'pillar' else 0.55 / 0.55)))
+            P.put(k, v, base @ S(r / 0.82, r / 0.82, p['height']))
         elif k in ('spire', 'monolith', 'beacon', 'tower_ruin', 'statue', 'brazier'):
             P.put(k, 0, base)
         elif k == 'lily':
@@ -1288,10 +1256,15 @@ def place_props(scene, lib, tex):
     for c in scene['caches']:
         P.put('cache_plinth_gold' if c['golden'] else 'cache_plinth', 0, placement(c['at'], c['h']))
     for c in scene['camps']:
-        P.put('camp_ring', 0, placement(c['at'], c['h']))
-    for a in scene['arenas']:
-        P.put('arena_ring', 0, placement(a['at'], a['h'] + 0.02) @ S(a['r'], a['r'], 1))
-        P.put('arena_ring', 0, placement(a['at'], a['h'] + 0.02) @ S(a['r'] * 0.55, a['r'] * 0.55, 1))
+        center = placement(c['at'], c['h'])
+        P.put('camp_ring', 0, center)
+        for k in range(12):
+            q = (center @ (botany.radial(math.tau * k / 12) * 7.2)).normalized()
+            direction = (q.x, q.z, -q.y)
+            point = tuple(a * scene['radius'] for a in direction)
+            base = placement(point, sample_height(heights, scene, direction) - .035, yaw=k * 2.4)
+            P.put('rock', k, base @ S(.46, .344, .315))
+    # The arena circles are in the paving shader, on the sphere itself.
     for b in scene['bushes']:
         r = b['r']
         P.put('bush', b.get('variant', 0), placement(b['at'], b['h'] - 0.1, None, yaw=r * 7.0) @ S(r, r, 1.0 + 0.12 * r))
@@ -1304,7 +1277,6 @@ def place_props(scene, lib, tex):
 
 def sample_height(heights, scene, d):
     """Bilinear ground height of the render terrain at sim direction d."""
-    R = scene['radius']
     M = scene['terrain']['meshCellsPerFace']
     x, y, z = d
     ax, ay, az = abs(x), abs(y), abs(z)
@@ -1345,22 +1317,17 @@ def to_bl_point(d, radius):
     return Vector((d[0] * radius, -d[2] * radius, d[1] * radius))
 
 
-def build_unique(scene, heights, tex):
+def build_unique(scene, heights):
     R = scene['radius']
     objs = []
-    # Halls: solid buildings with the Star Orchard's painted facades.
+    # Keep the original solid footprints, with recessed bays on every side.
     for m in scene['masses']:
         if m['kind'] != 'hall':
             continue
         b = m['box']
         mesh = Mesh('hall')
         a, w, hh = b['a'], b['b'], m['height']
-        mesh.box(-w, w, -a, a, -1.2, hh, 'Facade', uv_scale=(3.0, hh + 1.2))
-        mesh.box(-w - 0.25, w + 0.25, -a - 0.25, a + 0.25, hh, hh + 0.4, 'Gold')
-        mesh.box(-w + 0.4, w - 0.4, -a + 0.4, a - 0.4, hh + 0.4, hh + 0.9, 'SlateDark')
-        mesh.box(-w * 0.5, w * 0.5, -a * 0.6, a * 0.6, hh + 0.9, hh + 2.6, 'Slate')
-        me = mesh.finish()
-        me.materials[mesh.slots.index('Facade')] = material('Facade', tex)
+        me = stonework.hall(mesh, w, a, hh)
         o = bpy.data.objects.new('hall', me)
         o.matrix_world = placement(m['center'], m['h'], b['forward'])
         bpy.context.scene.collection.objects.link(o)
@@ -1388,96 +1355,24 @@ def build_unique(scene, heights, tex):
         o = bpy.data.objects.new('hedge', me)
         bpy.context.scene.collection.objects.link(o)
         objs.append(o)
-    # Bridges: a deck from shore to shore, railings with gold posts.
-    for b in scene['bridges']:
-        A, B = unit(b['a']), unit(b['b'])
-        steps = max(4, int(b['length'] / 0.8))
-        bm = bmesh.new()
-        width = b['width'] / 2 + 0.35
-        side_prev = None
-        rows = []
-        for k in range(steps + 1):
-            t = k / steps
-            d = slerp_np(A, B, t)
-            h = b['h0'] + (b['h1'] - b['h0']) * t + b['arch'] * 4 * t * (1 - t)
-            ahead = slerp_np(A, B, min(1, t + 0.01)) - slerp_np(A, B, max(0, t - 0.01))
-            side = np.cross(d, ahead)
-            side /= np.linalg.norm(side)
-            pts = []
-            for (off, dz) in ((-width, 0.12), (width, 0.12), (width, -0.45), (-width, -0.45)):
-                q = d + side * (off / R)
-                q /= np.linalg.norm(q)
-                pts.append(bm.verts.new(to_bl_point(q, R + h + dz)))
-            rows.append((pts, d, side, h))
-        for (p0, *_), (p1, *_) in zip(rows, rows[1:]):
-            for i in range(4):
-                j = (i + 1) % 4
-                bm.faces.new((p0[i], p1[i], p1[j], p0[j]))
-        bm.faces.new(rows[0][0][::-1])
-        bm.faces.new(rows[-1][0])
-        me = bpy.data.meshes.new('bridge')
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bm.to_mesh(me)
-        bm.free()
-        me.materials.append(material('LimestoneDark'))
-        o = bpy.data.objects.new('bridge', me)
-        bpy.context.scene.collection.objects.link(o)
-        objs.append(o)
-        # Railings.
-        rail = Mesh('bridge_rail')
-        for k, (pts, d, side, h) in enumerate(rows):
-            for sgn in (-1, 1):
-                q = d + side * (sgn * (width - 0.12) / R)
-                q /= np.linalg.norm(q)
-                base = to_bl_point(q, R + h + 0.1)
-                if k % 3 == 0:
-                    rail.lathe([(0.11, 0.0), (0.11, 1.0), (0.0, 1.15)], 4, 'Gold', center=tuple(base))
-        for sgn in (-1, 1):
-            for (pa, da, sa, ha), (pb, db, sb, hb) in zip(rows, rows[1:]):
-                qa = da + sa * (sgn * (width - 0.12) / R)
-                qb = db + sb * (sgn * (width - 0.12) / R)
-                qa /= np.linalg.norm(qa)
-                qb /= np.linalg.norm(qb)
-                va = [rail.bm.verts.new(to_bl_point(qa, R + ha + z)) for z in (0.8, 0.95)]
-                vb = [rail.bm.verts.new(to_bl_point(qb, R + hb + z)) for z in (0.8, 0.95)]
-                f = rail.bm.faces.new((va[0], vb[0], vb[1], va[1]))
-                rail._faces([f], 'Slate')
-        me = rail.finish()
-        o = bpy.data.objects.new('bridge_rail', me)
-        bpy.context.scene.collection.objects.link(o)
-        objs.append(o)
-    # Ramps: a balustrade of stone posts with gold caps along both sides,
-    # stepping up from foot to head.
-    for r in scene['ramps']:
-        A, B = unit(r['a']), unit(r['b'])
-        L = R * math.acos(max(-1, min(1, float(A @ B))))
-        steps = max(3, int(L / 1.3))
-        posts = Mesh('ramp_posts')
-        side = np.cross(slerp_np(A, B, 0.5), B - A)
-        side /= np.linalg.norm(side)
-        for k in range(steps + 1):
-            t = k / steps
-            d = slerp_np(A, B, t)
-            hr = r['bottom'] + (r['top'] - r['bottom']) * t
-            for sgn in (-1, 1):
-                q = d + side * (sgn * (r['width'] / 2 + 0.25) / R)
-                q /= np.linalg.norm(q)
-                lo = min(hr, sample_height(heights, scene, q)) - 0.3
-                base = to_bl_point(q, R + lo)
-                up = base.normalized()
-                h = hr + 0.75 - lo
-                n0 = len(posts.bm.verts)
-                posts.lathe([(0.3, 0.0), (0.3, h), (0.36, h), (0.36, h + 0.18), (0.0, h + 0.3)], 4, 'Limestone', center=(0, 0, 0))
-                # Stand the post on the sphere's normal at its foot.
-                posts.bm.verts.ensure_lookup_table()
-                vs = [posts.bm.verts[i] for i in range(n0, len(posts.bm.verts))]
-                rot = up.to_track_quat('Z', 'Y').to_matrix()
-                for v in vs:
-                    v.co = base + rot @ v.co
-        me = posts.finish()
-        o = bpy.data.objects.new('ramp_posts', me)
-        bpy.context.scene.collection.objects.link(o)
-        objs.append(o)
+    # All cross sections, bearings and finials share a great-circle frame.
+    checks = bearings = 0
+
+    def ground(n):
+        return sample_height(heights, scene, (n.x, n.z, -n.y))
+
+    for name in ('bridges', 'ramps'):
+        for index, span in enumerate(scene[name]):
+            a, b = [bl(span[k]).normalized() for k in ('a', 'b')]
+            key = f'{name[:-1]}_{index}'
+            me, posts, ends = stonework.crossing(Mesh(key), R, a, b, span, ground)
+            bearings += posts
+            checks += ends
+            obj = bpy.data.objects.new(key, me)
+            bpy.context.scene.collection.objects.link(obj)
+            objs.append(obj)
+    log('Crossings', len(scene['bridges']), 'bridges', len(scene['ramps']), 'ramps',
+        bearings, 'bearings', checks, 'contacts')
     return objs
 
 
@@ -1628,7 +1523,7 @@ def export_glb(path):
         use_selection=True,
         export_cameras=False,
         export_lights=False,
-        export_vertex_color='NONE',
+        export_vertex_color='ACTIVE',
         export_image_format='WEBP',
         export_materials='EXPORT',
         export_apply=False,
@@ -1639,7 +1534,8 @@ def gltf_transform(*argv):
     import subprocess
     env = dict(os.environ)
     env['PATH'] = '/opt/node22/bin:' + env.get('PATH', '')
-    cmd = ['pnpm', 'dlx', '@gltf-transform/cli', *argv]
+    exe = env.get('GLTF_TRANSFORM')
+    cmd = [exe, *argv] if exe else ['pnpm', 'dlx', '@gltf-transform/cli@4.5.1', *argv]
     r = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f'gltf-transform {argv[0]} failed: {r.stderr[-2000:]}')
@@ -1662,60 +1558,35 @@ def compress(raw, out_full, out_light):
         os.remove(f)
 
 
-def nav_check(scene, heights, nav):
-    """How far the mesh's ground sits from the grid's heights where
-    champions walk (the renderer lifts them by the grid). Bridge decks are
-    left out: there the grid carries the deck, the mesh the lake bed."""
-    R = scene['radius']
-    decks = [(slerp_np(unit(b['a']), unit(b['b']), 0.5), b['length'] / 2 + 1.5) for b in scene['bridges']]
-    n = nav.shape[1]
-    rng = np.random.default_rng(1)
-    worst = 0.0
-    total = 0.0
-    count = 0
-    for _ in range(20000):
-        f = int(rng.integers(6))
-        i = int(rng.integers(n))
-        j = int(rng.integers(n))
-        h = nav[f, j, i]
-        if h == -32768:
-            continue
-        N, U, V = (np.array(a, dtype=np.float64) for a in FACES[f])
-        u = (2 * i + 1) / n - 1
-        v = (2 * j + 1) / n - 1
-        d = N + u * U + v * V
-        d /= np.linalg.norm(d)
-        if any(R * math.acos(max(-1.0, min(1.0, float(m @ d)))) < reach for (m, reach) in decks):
-            continue
-        diff = abs(sample_height(heights, scene, d) - h * 0.001)
-        worst = max(worst, diff)
-        total += diff
-        count += 1
-    return total / max(1, count), worst
-
-
 def main():
     opts = args()
     t_start = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene, heights, paint, nav, digest = load_scene()
     log('scene', digest, 'props', len(scene['props']))
+    scene = clear_foundations(scene)
     tex = tile_textures()
-    bake_ground(scene, heights, paint, digest, tex, opts['bake'])
+    terrain = bake_ground(scene, heights, paint, digest, tex, opts['bake'])
+    relief.fit(terrain, scene, nav, FACES, log)
+    surface_masks(terrain, scene, paint)
     build_water(scene, heights)
-    mean, worst = nav_check(scene, heights, nav)
-    log(f'ground vs grid heights on walkable cells: mean {mean:.3f} m, worst {worst:.3f} m')
     lib = Library()
-    P = place_props(scene, lib, tex)
+    P = place_props(scene, lib, heights)
     place_cliff_rocks(scene, heights, P)
-    build_unique(scene, heights, tex)
+    build_unique(scene, heights)
     log(f'model built at {time.time() - t_start:.1f} s, {len(lib.meshes)} prop meshes, {P.count} placements')
+    if '--save-scene' in sys.argv:
+        bpy.context.preferences.filepaths.save_version = 0
+        bpy.ops.file.pack_all()
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(SCENE_JSON), 'Wanderseed.blend'), compress=True)
     if opts['export']:
         raw = os.path.join(BUILD_DIR, 'planet-raw.glb')
         export_glb(raw)
         log(f'exported raw {os.path.getsize(raw) / 1e6:.1f} MB at {time.time() - t_start:.1f} s')
-        full = os.path.join(OUT_DIR, 'planet.glb')
-        light = os.path.join(OUT_DIR, 'planet-light.glb')
+        out_dir = os.environ.get('PLANET_OUT', OUT_DIR)
+        os.makedirs(out_dir, exist_ok=True)
+        full = os.path.join(out_dir, 'planet.glb')
+        light = os.path.join(out_dir, 'planet-light.glb')
         compress(raw, full, light)
         log(f'planet.glb {os.path.getsize(full) / 1e6:.2f} MB, planet-light.glb {os.path.getsize(light) / 1e6:.2f} MB at {time.time() - t_start:.1f} s')
     if opts['previews']:

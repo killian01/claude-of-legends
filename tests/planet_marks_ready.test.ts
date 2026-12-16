@@ -115,3 +115,70 @@ describe('the planet marks before the first frame', () => {
     expect(m.group.children.filter((o) => impact.includes(o))).toHaveLength(0);
   });
 });
+
+describe('the Blender chests', () => {
+  it('draws chests and glows on visible tiles, remembering openings across turns', async () => {
+    const { tileOf, TILE_K } = await import('../src/render/planet_tiles');
+    const m = await marks();
+    m.update(
+      0,
+      [
+        [1, 0, 80, 0, 0],
+        [2, 80, 0, 0, 1],
+      ],
+      null,
+      false,
+    );
+    const chest = m.group.children.find(
+      (o) => o instanceof THREE.InstancedMesh && o.castShadow,
+    ) as THREE.InstancedMesh;
+    const glow = m.group.children.find(
+      (o) => o instanceof THREE.Points && o.geometry.drawRange.count === 2,
+    ) as THREE.Points;
+    expect(chest.count).toBe(2);
+    const visible = new Uint8Array(6 * TILE_K * TILE_K);
+    visible[tileOf({ x: 0, y: 80, z: 0 })] = 1;
+    m.setCacheTiles(visible);
+    expect(chest.count).toBe(1);
+    expect(glow.geometry.drawRange.count).toBe(1);
+    const version = chest.instanceMatrix.version;
+    m.setCacheTiles(visible);
+    expect(chest.instanceMatrix.version).toBe(version);
+    m.openNow(1);
+    expect(chest.count).toBe(0);
+    m.setCacheTiles(visible.slice().fill(1));
+    expect(chest.count).toBe(1);
+    expect(glow.geometry.drawRange.count).toBe(1);
+    m.dispose();
+  });
+
+  it('begins the lid swing on exactly the closed mesh at an arbitrary latitude', async () => {
+    const m = await marks();
+    m.update(0, [[91, 48, 0, 64, 1]], null, false);
+    const closed = m.group.children.filter(
+      (o) => o instanceof THREE.InstancedMesh && o.castShadow,
+    )[1] as THREE.InstancedMesh;
+    const transform = new THREE.Matrix4();
+    closed.getMatrixAt(0, transform);
+    const before = new Set(m.group.children);
+    m.openNow(91);
+    const lid = m.group.children.find(
+      (o) =>
+        !before.has(o) &&
+        o instanceof THREE.Mesh &&
+        o.material instanceof THREE.MeshLambertMaterial,
+    ) as THREE.Mesh;
+    lid.updateMatrix();
+    const a = closed.geometry.getAttribute('position');
+    const b = lid.geometry.getAttribute('position');
+    expect(b.count).toBe(a.count);
+    let drift = 0;
+    for (let i = 0; i < a.count; i++) {
+      const left = new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(transform);
+      const right = new THREE.Vector3().fromBufferAttribute(b, i).applyMatrix4(lid.matrix);
+      drift = Math.max(drift, left.distanceTo(right));
+    }
+    expect(drift).toBeLessThan(0.00001);
+    m.dispose();
+  });
+});

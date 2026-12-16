@@ -117,7 +117,11 @@ varying vec3 vColFogAt;
 `;
 
 const VERTEX_BODY = /* glsl */ `
-vColFogAt = ( colFogFromWorld * modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+vec4 colPosition = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  colPosition = instanceMatrix * colPosition;
+#endif
+vColFogAt = ( colFogFromWorld * modelMatrix * colPosition ).xyz;
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
