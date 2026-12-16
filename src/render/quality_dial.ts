@@ -14,6 +14,12 @@
 // has nobody to draw for and is stopped too. Leaving the sun's castShadow
 // off instead would buy a little more and relink every lit program, a
 // second's stall on a weak GPU.
+//
+// On the planet one rung more stands under the floor: the props drawn only
+// near the focus and the small things left out (planet_tiles.ts), a third
+// of the planet's triangles in view for a thin band under the horizon. A
+// page drawing a few frames a second in software spends them on triangles,
+// where its pixels and shadows no longer buy anything.
 
 import type * as THREE from 'three';
 import { reportQuality } from '../game/drawn_quality';
@@ -33,10 +39,12 @@ import {
 } from '../game/quality_memory';
 import type { DrawnQualityWire } from '../net/protocol';
 
-// One rung: the canvas's pixels per CSS pixel, and the ground's shadows.
+// One rung: the canvas's pixels per CSS pixel, the ground's shadows, and
+// on the planet's last rung its far props left out.
 export interface Rung {
   ratio: number;
   shadows: boolean;
+  near?: true;
 }
 
 // The ratios below the device's own, a step at least this much finer than
@@ -47,14 +55,17 @@ const STEP_MIN = 0.92;
 export const DESK_RATIO_FLOOR = 0.75;
 export const PHONE_RATIO_FLOOR = 1;
 
-// The rungs from `top` down to `floor`, and the floor without shadows.
-export function ladderRungs(top: number, floor: number): Rung[] {
+// The rungs from `top` down to `floor`, the floor without shadows, and on
+// the planet that floor drawing its props near the focus only.
+export function ladderRungs(top: number, floor: number, planet = false): Rung[] {
   const rungs: Rung[] = [{ ratio: top, shadows: true }];
   for (const ratio of RATIO_STEPS) {
     if (ratio < floor) break;
     if (ratio <= rungs[rungs.length - 1]!.ratio * STEP_MIN) rungs.push({ ratio, shadows: true });
   }
-  rungs.push({ ratio: rungs[rungs.length - 1]!.ratio, shadows: false });
+  const last = rungs[rungs.length - 1]!.ratio;
+  rungs.push({ ratio: last, shadows: false });
+  if (planet) rungs.push({ ratio: last, shadows: false, near: true });
   return rungs;
 }
 
@@ -64,11 +75,15 @@ export function ladderRungs(top: number, floor: number): Rung[] {
 // is kept on the gain its rungs buy (quality_ladder.ts).
 const PIXEL_SHARE = 5 / 6;
 const SHADOWLESS_COST = 0.9;
+// The planet's far props left out: about 0.85 of the shadowless floor.
+export const NEAR_COST = 0.85;
 export function rungCosts(rungs: readonly Rung[]): number[] {
   const top = rungs[0]!.ratio;
   return rungs.map(
     (r) =>
-      (1 - PIXEL_SHARE + PIXEL_SHARE * (r.ratio / top) ** 2) * (r.shadows ? 1 : SHADOWLESS_COST),
+      (1 - PIXEL_SHARE + PIXEL_SHARE * (r.ratio / top) ** 2) *
+      (r.shadows ? 1 : SHADOWLESS_COST) *
+      (r.near ? NEAR_COST : 1),
   );
 }
 
@@ -122,6 +137,8 @@ export interface DialHost {
   scene: THREE.Scene;
   // The canvas's ratio changed: the particles follow.
   onRatio(ratio: number): void;
+  // The planet's props drawn near the focus only (true), or all in view.
+  onNear?(near: boolean): void;
 }
 
 export class QualityDial {
@@ -138,6 +155,7 @@ export class QualityDial {
   private host: DialHost | null = null;
   private applied = -1;
   private shadowsOff = false;
+  private nearOnly = false;
   private sinceSweep = 0;
   private savedAt = Number.NEGATIVE_INFINITY;
   private savedHeld = false;
@@ -146,7 +164,11 @@ export class QualityDial {
   constructor(setup: DialSetup) {
     this.mode = setup.mode;
     this.top = setup.top;
-    this.rungs = ladderRungs(setup.top, setup.phone ? PHONE_RATIO_FLOOR : DESK_RATIO_FLOOR);
+    this.rungs = ladderRungs(
+      setup.top,
+      setup.phone ? PHONE_RATIO_FLOOR : DESK_RATIO_FLOOR,
+      setup.mode === 'royale',
+    );
     this.pinned = setup.pin === null ? null : setup.pin === 'low' ? this.rungs.length - 1 : 0;
     this.atStart = readQualityMemory();
     this.start =
@@ -243,6 +265,11 @@ export class QualityDial {
       receiveShadows(host.scene, !off);
       host.gl.shadowMap.autoUpdate = !off;
       host.gl.shadowMap.needsUpdate = !off;
+    }
+    const near = rung.near === true;
+    if (near !== this.nearOnly) {
+      this.nearOnly = near;
+      host.onNear?.(near);
     }
   }
 

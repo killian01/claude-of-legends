@@ -26,6 +26,16 @@ export const HORIZON_TOP_M = 3;
 // than this across, drawn only this near the focus, where they read.
 export const DETAIL_SIZE_M = 1.3;
 export const DETAIL_REACH_M = 38;
+// On a weak page's floor rung (quality_dial.ts) the props are drawn only
+// this near the focus too, and the small things not at all. From the play
+// camera the ground past it is the last few degrees under the horizon, a
+// thin band at the top of the screen, yet it holds a third of the planet's
+// triangles in view.
+export const PROP_REACH_M = 45;
+// Near only while the eye is this close over the ground (the play camera
+// stands under 70 m at its widest zoom): the globes of the drop and of a
+// Respawn wait look at a whole side of the planet, drawn in full.
+export const NEAR_EYE_M = 90;
 
 // The tile a direction falls in: face * k * k + j * k + i on the face's
 // gnomonic grid (planet_ground.ts).
@@ -101,7 +111,9 @@ export interface PlanetBatch {
   // A batch of small things, drawn near the focus only.
   detail: boolean;
   sorted: Uint32Array;
-  runs: { tile: number; start: number; count: number }[];
+  // A tile's triangles; a cache's plinth's and a pad's in runs of their
+  // own (anchor), drawn at any distance in view.
+  runs: { tile: number; start: number; count: number; anchor: boolean }[];
   index: THREE.BufferAttribute;
 }
 
@@ -111,6 +123,7 @@ interface Source {
   matrices: THREE.Matrix4[];
   // A small thing, drawn near the focus only.
   detail: boolean;
+  anchor: boolean;
 }
 
 function signatureDetail(sources: readonly Source[]): boolean {
@@ -168,6 +181,13 @@ export class PlanetCuller {
   readonly batches: PlanetBatch[] = [];
   private shown: Uint8Array;
   private near: Uint8Array;
+  // The tiles in view within PROP_REACH_M of the focus, and whether the
+  // props are drawn on those alone (a weak page's floor rung).
+  private within: Uint8Array;
+  private nearOnly = false;
+  // Whether the batches were last built near only.
+  private builtNear = false;
+  private readonly none: Uint8Array;
   private readonly frustum = new THREE.Frustum();
   private readonly inverse = new THREE.Matrix4();
   private readonly sphere = new THREE.Sphere();
@@ -181,6 +201,8 @@ export class PlanetCuller {
     this.tiles = tileGrid(k);
     this.shown = new Uint8Array(this.tiles.length);
     this.near = new Uint8Array(this.tiles.length);
+    this.within = new Uint8Array(this.tiles.length);
+    this.none = new Uint8Array(this.tiles.length);
     model.updateMatrixWorld(true);
     const toModel = model.matrixWorld.clone().invert();
     const groups = new Map<string, Source[]>();
@@ -212,7 +234,7 @@ export class PlanetCuller {
       const detail = mesh.userData.ground !== true && !anchor && size < DETAIL_SIZE_M;
       const key = signature(mesh, detail);
       const list = groups.get(key) ?? [];
-      list.push({ mesh, matrices, detail });
+      list.push({ mesh, matrices, detail, anchor });
       groups.set(key, list);
     }
     for (const sources of groups.values()) {
@@ -245,11 +267,14 @@ export class PlanetCuller {
     let iAt = 0;
     const outP = arrays.get('position')!;
     const outN = arrays.get('normal');
+    // The triangles of the caches' plinths and the pads, [start, end).
+    const anchors: [number, number][] = [];
     for (const s of sources) {
       const geo = s.mesh.geometry;
       const pos = geo.getAttribute('position');
       const nrm = geo.getAttribute('normal');
       const n = pos.count;
+      if (s.anchor) anchors.push([iAt / 3, 0]);
       for (const m of s.matrices) {
         NM.getNormalMatrix(m);
         for (let i = 0; i < n; i++) {
@@ -287,12 +312,12 @@ export class PlanetCuller {
         }
         vBase += n;
       }
+      if (s.anchor) anchors[anchors.length - 1]![1] = iAt / 3;
     }
     // Each triangle to the tile of its middle; each tile's reach and top
     // grown to hold every vertex given to it.
     const tris = indices / 3;
     const tileOfTri = new Int32Array(tris);
-    const counts = new Map<number, number>();
     for (let t = 0; t < tris; t++) {
       C.set(0, 0, 0);
       for (let c = 0; c < 3; c++) {
@@ -304,7 +329,6 @@ export class PlanetCuller {
       const r = C.length();
       const tile = r > 0 ? tileOf({ x: C.x / r, y: C.y / r, z: C.z / r }, this.k) : 0;
       tileOfTri[t] = tile;
-      counts.set(tile, (counts.get(tile) ?? 0) + 1);
       const b = this.tiles[tile]!;
       for (let c = 0; c < 3; c++) {
         const v = raw[t * 3 + c]! * 3;
@@ -316,18 +340,28 @@ export class PlanetCuller {
         b.angle = Math.max(b.angle, angleBetween(b.dir, { x: V.x, y: V.y, z: V.z }));
       }
     }
+    // A run per tile, and one more for its anchors' triangles: key
+    // 2 * tile, plus one for an anchor's.
+    const keyOfTri = new Int32Array(tris);
+    for (let t = 0; t < tris; t++) keyOfTri[t] = 2 * tileOfTri[t]!;
+    for (const [start, end] of anchors) {
+      for (let t = start; t < end; t++) keyOfTri[t] = 2 * tileOfTri[t]! + 1;
+    }
+    const keyCounts = new Map<number, number>();
+    for (let t = 0; t < tris; t++)
+      keyCounts.set(keyOfTri[t]!, (keyCounts.get(keyOfTri[t]!) ?? 0) + 1);
     const runs: PlanetBatch['runs'] = [];
-    const runOf = new Map<number, { tile: number; start: number; count: number }>();
+    const runOf = new Map<number, PlanetBatch['runs'][number]>();
     let at = 0;
-    for (const tile of [...counts.keys()].sort((a, b) => a - b)) {
-      const run = { tile, start: at, count: 0 };
+    for (const key of [...keyCounts.keys()].sort((a, b) => a - b)) {
+      const run = { tile: key >> 1, start: at, count: 0, anchor: (key & 1) === 1 };
       runs.push(run);
-      runOf.set(tile, run);
-      at += counts.get(tile)!;
+      runOf.set(key, run);
+      at += keyCounts.get(key)!;
     }
     const sorted = new Uint32Array(indices);
     for (let t = 0; t < tris; t++) {
-      const run = runOf.get(tileOfTri[t]!)!;
+      const run = runOf.get(keyOfTri[t]!)!;
       const o = (run.start + run.count) * 3;
       sorted[o] = raw[t * 3]!;
       sorted[o + 1] = raw[t * 3 + 1]!;
@@ -353,6 +387,19 @@ export class PlanetCuller {
     return { mesh, detail: signatureDetail(sources), sorted, runs, index };
   }
 
+  // The props drawn only near the focus and the small things not at all
+  // (true), or every prop in view (false); the batches rebuilt on the next
+  // update.
+  setNearOnly(on: boolean): void {
+    if (on === this.nearOnly) return;
+    this.nearOnly = on;
+    this.first = true;
+  }
+
+  get drawsNearOnly(): boolean {
+    return this.nearOnly;
+  }
+
   // How many tiles are drawn now, of how many.
   get shownTiles(): number {
     let n = 0;
@@ -371,26 +418,34 @@ export class PlanetCuller {
     this.frustum.setFromProjectionMatrix(PM);
     const next = new Uint8Array(this.tiles.length);
     const nearNext = new Uint8Array(this.tiles.length);
+    const withinNext = new Uint8Array(this.tiles.length);
     const reach = DETAIL_REACH_M / this.radius;
-    let changed = this.first;
+    const propReach = PROP_REACH_M / this.radius;
+    const nearNow = this.nearOnly && Math.hypot(eye.x, eye.y, eye.z) <= this.radius + NEAR_EYE_M;
+    let changed = this.first || nearNow !== this.builtNear;
     for (const [i, t] of this.tiles.entries()) {
       const show =
         overHorizon(t, eye, this.radius) &&
         this.frustum.intersectsSphere(worldSphere(t, this.radius, world, 3, this.sphere));
       next[i] = show ? 1 : 0;
-      nearNext[i] = show && angleBetween(focus, t.dir) - t.angle <= reach ? 1 : 0;
+      const from = show ? angleBetween(focus, t.dir) - t.angle : Number.POSITIVE_INFINITY;
+      nearNext[i] = from <= reach ? 1 : 0;
+      withinNext[i] = from <= propReach ? 1 : 0;
       if (next[i] !== this.shown[i] || nearNext[i] !== this.near[i]) changed = true;
+      if (nearNow && withinNext[i] !== this.within[i]) changed = true;
     }
     if (!changed) return;
     this.first = false;
     this.shown = next;
     this.near = nearNext;
+    this.within = withinNext;
+    this.builtNear = nearNow;
     for (const b of this.batches) {
       const out = b.index.array as Uint32Array;
-      const mask = b.detail ? this.near : this.shown;
+      const mask = this.maskFor(b, nearNow);
       let n = 0;
       for (const run of b.runs) {
-        if (!mask[run.tile]) continue;
+        if (!mask[run.tile] && !(run.anchor && this.shown[run.tile])) continue;
         out.set(b.sorted.subarray(run.start * 3, (run.start + run.count) * 3), n);
         n += run.count * 3;
       }
@@ -400,5 +455,14 @@ export class PlanetCuller {
       b.index.addUpdateRange(0, Math.max(1, n));
       b.index.needsUpdate = true;
     }
+  }
+
+  // The tiles a batch is drawn on: the ground wherever in view, the small
+  // things near the focus, the props everywhere in view or, near only,
+  // within their reach (the plinths' and pads' runs wherever in view).
+  private maskFor(b: PlanetBatch, near: boolean): Uint8Array {
+    if (b.mesh.userData.ground === true) return this.shown;
+    if (b.detail) return near ? this.none : this.near;
+    return near ? this.within : this.shown;
   }
 }

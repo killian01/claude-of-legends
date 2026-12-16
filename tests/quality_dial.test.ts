@@ -9,7 +9,14 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawnQuality } from '../src/game/drawn_quality';
 import { QUALITY_KEY } from '../src/game/quality_memory';
-import { QualityDial, receiveShadows, rungCosts } from '../src/render/quality_dial';
+import {
+  DESK_RATIO_FLOOR,
+  ladderRungs,
+  NEAR_COST,
+  QualityDial,
+  receiveShadows,
+  rungCosts,
+} from '../src/render/quality_dial';
 
 let store: Map<string, string>;
 
@@ -54,12 +61,14 @@ function attached(dial: QualityDial) {
   const scene = new THREE.Scene();
   scene.add(floor);
   const ratios: number[] = [];
+  const nears: boolean[] = [];
   dial.attach({
     gl: gl as unknown as THREE.WebGLRenderer,
     scene,
     onRatio: (r) => ratios.push(r),
+    onNear: (n) => nears.push(n),
   });
-  return { gl, floor, ratios };
+  return { gl, floor, ratios, nears };
 }
 
 // Frames on a 60 Hz screen whose GPU takes `msAtTop` at the ratio 1.25, as
@@ -287,5 +296,36 @@ describe('the dial', () => {
     const lowGl = attached(low).gl;
     play(low, lowGl, 5, 120);
     expect([lowGl.ratio, lowGl.shadowMap.autoUpdate]).toEqual([0.75, false]);
+  });
+});
+
+describe('the planet floor', () => {
+  it('stands one rung under the shadowless floor, on the planet only', () => {
+    const plain = ladderRungs(1.25, DESK_RATIO_FLOOR);
+    const planet = ladderRungs(1.25, DESK_RATIO_FLOOR, true);
+    expect(planet.slice(0, -1)).toEqual(plain);
+    expect(planet[planet.length - 1]).toEqual({ ratio: 0.75, shadows: false, near: true });
+    const costs = rungCosts(planet);
+    expect(costs[costs.length - 1]).toBeCloseTo(costs[costs.length - 2]! * NEAR_COST, 9);
+    expect(laptop(null, 'classic').rungs.some((r) => r.near)).toBe(false);
+    expect(laptop(null, 'royale').rungs).toEqual(planet);
+  });
+
+  it('tells the host when the far props go and come back', () => {
+    const low = laptop('low', 'royale');
+    expect(attached(low).nears).toEqual([true]);
+    expect(attached(laptop('full', 'royale')).nears).toEqual([]);
+    // A page far too slow on the planet goes straight to its floor.
+    const dial = laptop(null, 'royale');
+    const { gl, nears } = attached(dial);
+    play(dial, gl, 75, 6);
+    expect(dial.rung).toEqual({ ratio: 0.75, shadows: false, near: true });
+    expect(nears).toEqual([true]);
+    // A classic match never asks.
+    const classic = laptop(null, 'classic');
+    const c = attached(classic);
+    play(classic, c.gl, 75, 6);
+    expect(classic.rung).toEqual({ ratio: 0.75, shadows: false });
+    expect(c.nears).toEqual([]);
   });
 });
