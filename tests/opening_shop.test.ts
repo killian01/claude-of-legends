@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../src/sim/content/items';
 import {
+  barOverShop,
   closesAfterBuy,
   OPENING_SHOP_LINE,
   openingShop,
   openingShopLine,
+  shopHeightOverBar,
 } from '../src/ui/opening_shop';
 
 describe('openingShop', () => {
@@ -73,5 +75,28 @@ describe('closesAfterBuy', () => {
     const touch = openingShopLine(false, true);
     expect(touch).toMatch(/tap the \+/);
     expect(touch).not.toMatch(/click|Q, W/);
+  });
+});
+
+describe('barOverShop', () => {
+  it('lifts the spell bar over a desktop shop while a skill point waits', () => {
+    expect(barOverShop({ shopOpen: true, compact: false, points: 1 })).toBe(true);
+  });
+
+  it('keeps the bar under the shop with no point to spend, on a phone, or with the shop shut', () => {
+    expect(barOverShop({ shopOpen: true, compact: false, points: 0 })).toBe(false);
+    expect(barOverShop({ shopOpen: true, compact: true, points: 1 })).toBe(false);
+    expect(barOverShop({ shopOpen: false, compact: false, points: 1 })).toBe(false);
+  });
+});
+
+describe('shopHeightOverBar', () => {
+  it('ends the shop just over the spell bar', () => {
+    // 1280 by 720: the shop opens 29 px down, the bar's top stands at 522.
+    expect(shopHeightOverBar(29, 522)).toBe(483);
+  });
+
+  it('keeps a shop to read on a very short window', () => {
+    expect(shopHeightOverBar(12, 150)).toBe(240);
   });
 });

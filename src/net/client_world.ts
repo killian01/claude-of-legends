@@ -7,6 +7,7 @@
 import { normalizeJoinCode } from '../game/invite';
 import { ChampionRegistry } from '../sim/champion_registry';
 import { specForRank } from '../sim/combat/casting';
+import { flightRefused } from '../sim/combat/dash_line';
 import type { Status } from '../sim/combat/status';
 import type { ChampionDef } from '../sim/content/champions';
 import { ITEMS } from '../sim/content/items';
@@ -281,6 +282,9 @@ export class ClientWorld implements IWorld {
   private readonly predictor: SelfPredictor | null;
   // The predictor walks the planet's sphere, not the plane's grid.
   private readonly predictsOnSphere: boolean;
+  // The ground the server's sim walks, when the host handed it in: the
+  // flight check reads it (flightRefused).
+  private readonly walkGround: Ground | null;
 
   // The map the match is played on (ADR 0021): the mirror renders and
   // reasons on the record the server's sim runs, handed in by the host.
@@ -303,13 +307,19 @@ export class ClientWorld implements IWorld {
     this.predictsOnSphere = walk !== null && 'ground' in walk;
     // The Star Orchard's sim walks with strict navigation; the planet's
     // walks its paths as they are, and throws from its pads.
-    if (walk === null) this.predictor = null;
-    else if ('ground' in walk) {
+    if (walk === null) {
+      this.predictor = null;
+      this.walkGround = null;
+    } else if ('ground' in walk) {
       const pads = padSites(walk.pads);
+      this.walkGround = walk.ground;
       this.predictor = new SelfPredictor(walk.ground, target, {
         throws: (pos, dest) => padUnder(pads, pos, dest) !== null,
       });
-    } else this.predictor = new SelfPredictor(new PlaneGround(walk), target, { strict: true });
+    } else {
+      this.walkGround = new PlaneGround(walk);
+      this.predictor = new SelfPredictor(this.walkGround, target, { strict: true });
+    }
   }
 
   // Where the renderer draws a unit this frame when it is not where the
@@ -548,6 +558,19 @@ export class ClientWorld implements IWorld {
         : { t: 'cast', key, x: aim.x, y: aim.y, z: aim.z };
     this.send(n === undefined ? msg : { ...msg, n });
     return true;
+  }
+
+  // A cast aimed where its flight's line is blocked (IWorld), read on the
+  // ground the server's sim walks: the server refuses it, and the press is
+  // told why before it is sent. On the ground the server's sim walks only:
+  // outside a battle royale the plane's grid, in one the planet's.
+  flightRefused(_unitId: number, key: AbilityKey, aim: Vec2): boolean {
+    const self = this.units.get(this.selfUnitId);
+    const def = self?.champion?.abilities[key];
+    if (!self || !def || !this.walkGround) return false;
+    if ((this.royaleMatch !== null) !== this.predictsOnSphere) return false;
+    const spec = specForRank(def, Math.max(1, self.abilityRanks[key] ?? 0));
+    return flightRefused(this.walkGround, self.pos, spec, aim);
   }
 
   // The windup a cast sent now will plant the champion for, when the

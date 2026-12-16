@@ -40,7 +40,7 @@ import type { SeatLine } from '../ui/seat_lines';
 import { slotTap } from '../ui/slot_tap';
 import { buildThumbStickView } from '../ui/thumb_stick_view';
 import { buildTouchBar, drinkButton } from '../ui/touch_bar';
-import { unlearnedLine } from '../ui/unlearned_line';
+import { blockedFlightLine, unlearnedLine } from '../ui/unlearned_line';
 import { WALK_HINT_HOLD_MS, WalkHint, walkHintLine } from '../ui/walk_hint';
 import type { IWorld } from '../world_api';
 import type { AttackNote } from './attack_notes';
@@ -395,6 +395,13 @@ export function startPresentation(
         playSfx('deny');
         hud.toast(`Not enough mana: ${ab.name} costs ${ab.manaCost}.`);
         hud.flashMana();
+        return;
+      }
+      // A flight across a ledge or a wall is refused by the sim before
+      // anything is paid: say so rather than send a press that goes nowhere.
+      if (world.flightRefused?.(selfId, key, aim)) {
+        playSfx('deny');
+        hud.toast(blockedFlightLine(ab.name));
         return;
       }
       if (ab.spec.kind === 'zone' || ab.spec.kind === 'wall') {

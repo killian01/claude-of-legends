@@ -6,7 +6,7 @@
 
 import type { CastSoundId } from '../content/sounds';
 import { cos } from '../exact';
-import { away, basis, copy, delta, dirTo, dist, dot, norm, offset, onSphere, settle } from '../geo';
+import { away, basis, copy, delta, dirTo, dist, dot, norm } from '../geo';
 import { landingOn } from '../ground';
 import { raiseOathfield } from '../oathfield';
 import { passiveOf, runGraftCast } from '../passives';
@@ -19,9 +19,11 @@ import { plantTrap, type TrapSpec } from '../traps';
 import type { AbilityKey, Vec2 } from '../types';
 import { hostile, type Unit } from '../unit';
 import { raiseWall } from '../walls';
+import { aimOnGround, clampToRange } from './aim';
 import { allyDashAim } from './ally_dash';
 import { championNearAim } from './champion_target';
 import { type ChargeSpec, chargesOf, openStore, spendCharge } from './charges';
+import { flightLineOpen } from './dash_line';
 import { applyEffects, type EffectSpec, type Power } from './effects';
 import {
   addStatus,
@@ -189,22 +191,6 @@ export function specForRank(def: AbilityDef, rank: number): CastSpec {
     }
   }
   return spec;
-}
-
-// The aim on the caster's ground: on the sphere an aim is put back on the
-// caster's sphere, since a click or a bot's arithmetic can leave it a hair
-// off and a zone or a leap lands where the aim is.
-function aimOnGround(from: Vec2, aim: Vec2): Vec2 {
-  if (!onSphere(from) || !onSphere(aim) || norm(aim) <= 0) return aim;
-  return settle(aim, norm(from));
-}
-
-function clampToRange(from: Vec2, aim: Vec2, range: number): Vec2 {
-  const goal = aimOnGround(from, aim);
-  const d = dist(from, goal);
-  if (d <= range || d === 0) return copy(goal);
-  const dir = dirTo(from, goal);
-  return dir ? offset(from, dir, range) : copy(goal);
 }
 
 // The unit direction from the caster toward a point, east when the point
@@ -587,8 +573,7 @@ export function castAbility(
     const goal = spec.toAlly
       ? (allyDashAim(ctx, caster, aim, spec.range, spec.toAlly.searchRadius) ?? aim)
       : aim;
-    const at = clampToRange(caster.pos, goal, spec.range);
-    if (!ctx.ground.lineOfWalk(caster.pos, at)) return false;
+    if (!flightLineOpen(ctx.ground, caster.pos, goal, spec.range)) return false;
   }
 
   caster.cooldowns[key] = ctx.time + def.cooldown * (1 - RANK_CD_SCALE * (rank - 1));

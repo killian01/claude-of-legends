@@ -23,3 +23,10 @@ export function unlearnedLine(
     ? `${name} needs a skill point. Tap the gold + to learn it.`
     : `${name} needs a skill point: Alt+${key} or click the +.`;
 }
+
+// What the HUD says when a flight (a dash) is aimed where its straight line
+// is blocked: the sim refuses it before anything is paid, so the press costs
+// nothing, and the way out is to aim along open ground.
+export function blockedFlightLine(name: string): string {
+  return `${name} needs a clear line: a ledge or a wall is in the way. Aim along open ground.`;
+}

@@ -46,3 +46,19 @@ export function openingShopLine(learned: boolean, touch: boolean): string {
     ? `${OPENING_SHOP_LINE} Then tap the + on a spell to learn it.`
     : `${OPENING_SHOP_LINE} Then click the + on Q, W or E to learn your first spell.`;
 }
+
+// Whether the spell bar stands above the open shop, the shop drawn short
+// enough to end over it: while a skill point waits, the + it asks for is on
+// the spell bar, which a desktop shop otherwise covers (at 1280 by 720 it
+// reaches the bottom of the screen). A phone's shop fills the screen and
+// says to tap the + once it is closed.
+export function barOverShop(at: { shopOpen: boolean; compact: boolean; points: number }): boolean {
+  return at.shopOpen && !at.compact && at.points > 0;
+}
+
+// The tallest the shop may be drawn, in CSS pixels, to end `gap` above the
+// spell bar's top: its own top and the bar's top measured from the HUD's.
+// Never under `least`, so a very short window keeps a shop to read.
+export function shopHeightOverBar(shopTop: number, barTop: number, gap = 10, least = 240): number {
+  return Math.max(least, Math.floor(barTop - shopTop - gap));
+}

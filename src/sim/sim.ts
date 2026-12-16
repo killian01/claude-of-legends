@@ -11,8 +11,9 @@ import { initialCampStates, noteCampSightings, onCampSlain, stepCamps } from './
 import { ChampionRegistry } from './champion_registry';
 import { type CoachOrder, stepCoachOrder } from './coach';
 import { stepAutoAttacks } from './combat/auto_attack';
-import { castAbility, executeCast, stepWindups } from './combat/casting';
+import { castAbility, executeCast, specForRank, stepWindups } from './combat/casting';
 import { stepCharges } from './combat/charges';
+import { flightRefused } from './combat/dash_line';
 import { stepDots } from './combat/dots';
 import { stepShieldBursts } from './combat/shield_burst';
 import {
@@ -913,6 +914,16 @@ export class Sim {
       this.royaleMode?.noteAct(unitId, this.time);
     }
     return ok;
+  }
+
+  // A cast aimed where its flight's line is blocked (IWorld): the casting
+  // rule refuses it, and the host says why before the press is spent.
+  flightRefused(unitId: number, key: AbilityKey, aim: Vec2): boolean {
+    const u = this.units.get(unitId);
+    const def = u?.champion?.abilities[key];
+    if (!u || !def) return false;
+    const spec = specForRank(def, Math.max(1, effectiveRank(u, key)));
+    return flightRefused(this.ground, u.pos, spec, aim);
   }
 
   // Starts a champion past level 1 (a Forge test drive opens at the

@@ -116,7 +116,13 @@ import {
   stepGuide,
   stepLaneCard,
 } from './lane_guide';
-import { closesAfterBuy, openingShop, openingShopLine } from './opening_shop';
+import {
+  barOverShop,
+  closesAfterBuy,
+  openingShop,
+  openingShopLine,
+  shopHeightOverBar,
+} from './opening_shop';
 import { HIDE_ARM_S, type HideArm, pressHide, STEPS_HIDE_SURE } from './steps_hide';
 import { thumbClusterCss } from './thumb_cluster';
 
@@ -418,6 +424,10 @@ const CSS = `
   overflow: hidden;
 }
 .hud-shop.open { display: flex; }
+/* A skill point waits: its + on the spell bar shows above the shop, and the
+   shop ends over the bar (ui/opening_shop.ts barOverShop). */
+.hud.bar-over-shop .hud-bottom { z-index: 13; }
+.hud.bar-over-shop .hud-shop { max-height: var(--shop-over-bar, calc(88 * var(--vh, 1vh))); }
 /* Corner studs, the cheapest way to make a panel read as forged metal. */
 .hud-shop::before, .hud-shop::after {
   content: ''; position: absolute; top: 7px; width: 7px; height: 7px; border-radius: 50%;
@@ -1398,6 +1408,8 @@ export class Hud {
   // the first time it closes. A practice match holds its clock meanwhile
   // (game/practice_clock.ts); the shop opened again later does not.
   private openingShopUp = false;
+  // The bottom block (spell bar, items, the + of a waiting skill point).
+  private bottomEl: HTMLElement | null = null;
   // The controls hint and its fade clock (ui/hints_fade.ts): seconds of
   // uncovered screen, null hold on a mouse where it stays.
   private readonly hintsEl: HTMLElement;
@@ -1628,6 +1640,7 @@ export class Hud {
     };
 
     const bottom = el('div', 'hud-bottom');
+    this.bottomEl = bottom;
     // On a short desktop window it is drawn smaller (ui/short_window.ts).
     if (!coarsePointer) {
       const stopBar = followShortBar(root, bottom, () => getSettings().uiScale, stageHeight);
@@ -2573,6 +2586,22 @@ export class Hud {
     this.shop.classList.toggle('open', open);
     this.rootEl.classList.toggle('shop-open', open);
     if (!open) this.openingShopUp = false;
+  }
+
+  // While a skill point waits, the spell bar and its + stand above the open
+  // shop and the shop ends over the bar (ui/opening_shop.ts barOverShop).
+  private placeBarOverShop(points: number): void {
+    const on = barOverShop({
+      shopOpen: this.shop.classList.contains('open'),
+      compact: this.rootEl.classList.contains('compact'),
+      points,
+    });
+    this.rootEl.classList.toggle('bar-over-shop', on);
+    if (!on || !this.bottomEl) return;
+    const top = this.rootEl.getBoundingClientRect().top;
+    const shopTop = this.shop.getBoundingClientRect().top - top;
+    const barTop = this.bottomEl.getBoundingClientRect().top - top;
+    this.rootEl.style.setProperty('--shop-over-bar', `${shopHeightOverBar(shopTop, barTop)}px`);
   }
 
   toggleShop(): void {
@@ -3858,6 +3887,7 @@ export class Hud {
       }
     }
 
+    this.placeBarOverShop(u.skillPoints);
     if (this.shop.classList.contains('open')) {
       const shopOk = this.canShop();
       // The next item of the build a house bot of this champion follows
