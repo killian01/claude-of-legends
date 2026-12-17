@@ -724,10 +724,12 @@ const arenaDeps: ArenaDeps = {
     saveJsonAtomic(path.join(REPLAYS_DIR, `${id}.json`), record);
     pruneNumberedJson(REPLAYS_DIR, REPLAY_KEEP, heldReplayIds());
   },
+  // The append last: a full disk throws there, after the match is counted
+  // and paid (the Arena's runner logs it and plays on).
   recordMatch: (rec) => {
     matchLog.push(rec);
-    appendJsonl(MATCHES_FILE, rec);
     payLaurels(rec);
+    appendJsonl(MATCHES_FILE, rec);
   },
   roundMs: envNumber('ARENA_ROUND_MINUTES', 60) * 60_000,
   playNowPerDay: envNumber('ARENA_PLAY_NOW_PER_DAY', ARENA_PLAY_NOW_PER_DAY),

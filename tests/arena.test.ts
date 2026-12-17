@@ -268,6 +268,47 @@ describe('running the Arena', () => {
     expect((await playNow(deps, 2, 'bot_0000000000000001')).ok).toBe(false);
     expect((await playNow(deps, 1, 42)).ok).toBe(false);
   });
+
+  it('a match log that cannot be written costs one log line, not the match or the round', async () => {
+    const { deps, store, replays } = rig(cannedRunner(0));
+    const lines: string[] = [];
+    deps.log = (line) => lines.push(line);
+    deps.recordMatch = () => {
+      throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+    };
+    for (let n = 1; n <= 12; n++) store.insertBot(bot(n));
+    // The round plays every match it planned.
+    const round = await runArenaRound(deps);
+    expect(round.matches).toBeGreaterThan(1);
+    expect(replays).toHaveLength(round.matches);
+    expect(lines.filter((l) => /match log append failed: ENOSPC/.test(l))).toHaveLength(
+      round.matches,
+    );
+    // Play now answers with the match its owner spent an allowance on.
+    const mine = await playNow(deps, 1, botId(1));
+    expect(mine.ok).toBe(true);
+    if (mine.ok) expect(mine.replayId).toBeDefined();
+  });
+
+  it('one match that fails costs only itself: the round plays the rest', async () => {
+    const canned = cannedRunner(0);
+    let calls = 0;
+    const runner = {
+      run: async (req: FastMatchRequest) => {
+        calls += 1;
+        if (calls === 1) throw new Error('SQLITE_FULL: database or disk is full');
+        return canned.run(req);
+      },
+    };
+    const { deps, store, replays } = rig(runner);
+    const lines: string[] = [];
+    deps.log = (line) => lines.push(line);
+    for (let n = 1; n <= 12; n++) store.insertBot(bot(n));
+    const round = await runArenaRound(deps);
+    expect(round.matches).toBeGreaterThan(1);
+    expect(replays).toHaveLength(round.matches - 1);
+    expect(lines.some((l) => /arena round: a match failed: SQLITE_FULL/.test(l))).toBe(true);
+  });
 });
 
 describe('the runner', () => {

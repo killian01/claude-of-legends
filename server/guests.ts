@@ -27,6 +27,7 @@ import {
 import type { GuestClaim } from './accounts';
 import type { MatchPick } from './match';
 import { wholeBest } from './royale_ranking';
+import { SaveRun } from './save_run';
 import { loadJson, saveJsonAtomic } from './store';
 
 export interface Guest {
@@ -226,6 +227,7 @@ export class GuestStore {
   private nextId = -1;
   // Set when points or a last-seen moment moved that disk does not know.
   private dirty = false;
+  private readonly saves = new SaveRun('guest store');
   private readonly file: string | null;
   private readonly ttlMs: number;
   private readonly keptTtlMs: number;
@@ -286,18 +288,17 @@ export class GuestStore {
 
   private persist(): void {
     this.dirty = false;
-    if (this.file === null) return;
+    const file = this.file;
+    if (file === null) return;
     // A broken disk must not break the game: Guests keep playing from
-    // memory and the failure is loud in the log.
-    try {
-      const guests: StoredGuest[] = [];
-      for (const [digest, g] of this.byDigest) {
-        if (keptGuest(g)) guests.push({ ...g, digest });
-      }
-      saveJsonAtomic(this.file, { nextId: this.nextId, guests } satisfies StoredGuests);
-    } catch (err) {
-      console.error('guest store persist failed', err);
+    // memory, and what failed to reach disk stays dirty so the next flush
+    // (the timer's, the shutdown's) writes it once there is room.
+    const guests: StoredGuest[] = [];
+    for (const [digest, g] of this.byDigest) {
+      if (keptGuest(g)) guests.push({ ...g, digest });
     }
+    const state = { nextId: this.nextId, guests } satisfies StoredGuests;
+    this.dirty = !this.saves.save(() => saveJsonAtomic(file, state));
   }
 
   issue(now: number): { token: string; guest: Guest } {
