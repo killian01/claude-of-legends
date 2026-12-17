@@ -119,6 +119,15 @@ to black at its rims), so the game draws it additive with soft edges:
 The furrow glows on for 2.6 s, then is gone. `tests/dain_effects.test.ts` holds the
 file and its beats to the sim's dash.
 
+## The light rung
+
+On a page drawing a match a few frames a second, once the quality dial has stepped down
+to its shadowless rungs, the body is drawn on `dain_lite.glb`: the same mesh collapsed to
+7,000 triangles by `scripts/build_body_rungs.py`, on the same skeleton, with no clip and
+no image of its own (`src/render/champions/body_rung.ts` swaps only the geometry, so the
+clips, the texture and the material stay this file's). `tests/body_rungs.test.ts` holds it
+to the body: the same joints in the same order, the same attributes, the same bounds.
+
 ## What is still to come
 
 W and E still share the one cast and the shapes the pack body cast; a gesture and a

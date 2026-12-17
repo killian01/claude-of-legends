@@ -1,6 +1,6 @@
 # Every champion on a body of its own
 
-Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13, slice 3 (Dain's Emberfall) on 2026-12-14, slice 4's first part (Dain's Blazing Jab) on 2026-12-15.
+Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13, slice 3 (Dain's Emberfall) on 2026-12-14, slice 4's first part (Dain's Blazing Jab) on 2026-12-15. On 2026-12-17 the made bodies of one mesh (Ysmer, Dain, Korrath, Vesk) gained a light rung, and Ysmer's staff was rebuilt at a prop's weight.
 
 ## What it is
 
@@ -43,6 +43,12 @@ committed Blender script, one champion a slice.
 5. Manifest entry, weapon props on the new hand bone (the Armory's weapons carry over),
    `CREDITS.md`, `docs/<id>-model.md`, the id added to `OWN_BODIES` in
    `tests/champion_visuals.test.ts`, News.
+6. Its light rung: the id added to `scripts/build_body_rungs.py`, which collapses the
+   shipped body to half of its triangles or fewer on the same skeleton (`<id>_lite.glb`), the
+   manifest's `lite`, and the id in `tests/body_rungs.test.ts`. A page drawing a match a
+   few frames a second draws it once the quality dial has given up the shadows. A held
+   thing stays a prop's weight: a few thousand triangles in a few materials, the small
+   colours painted on its vertices (the lamplighter's staff: 2,046 triangles, four).
 
 Bots and the sim are untouched: a body is how a champion looks, never how it plays.
 

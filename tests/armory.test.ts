@@ -81,6 +81,20 @@ describe('the Armory', () => {
     }
   });
 
+  // A thing in the hand is a few pixels at a match's distance, drawn once per
+  // champion on screen: its triangles and its draws stay a prop's.
+  it("draws every file at a prop's cost: few triangles, few primitives", () => {
+    for (const file of ARMORY_FILES) {
+      const g = readGltf(url(file)) as Gltf & { accessors: { count: number }[] };
+      const prims = g.meshes.flatMap((m) => m.primitives) as { indices?: number }[];
+      // Every primitive indexed, so its count is its triangles.
+      for (const p of prims) expect(p.indices, file).toBeDefined();
+      const triangles = prims.reduce((n, p) => n + (g.accessors[p.indices!]?.count ?? 0) / 3, 0);
+      expect(prims.length, file).toBeLessThanOrEqual(5);
+      expect(triangles, file).toBeLessThanOrEqual(2500);
+    }
+  });
+
   it('carries the skin on every weapon, and the lantern its own light', () => {
     for (const file of ARMORY_FILES) {
       const g = readGltf(url(file));

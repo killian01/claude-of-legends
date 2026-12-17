@@ -139,6 +139,9 @@ export interface DialHost {
   onRatio(ratio: number): void;
   // The planet's props drawn near the focus only (true), or all in view.
   onNear?(near: boolean): void;
+  // The shadowless rungs reached (true) or left: the made bodies drawn on
+  // their light geometry (champions/body_rung.ts), or their full one.
+  onShadowless?(off: boolean): void;
 }
 
 export class QualityDial {
@@ -269,6 +272,7 @@ export class QualityDial {
       receiveShadows(host.scene, !off);
       host.gl.shadowMap.autoUpdate = !off;
       host.gl.shadowMap.needsUpdate = !off;
+      host.onShadowless?.(off);
     }
     const near = rung.near === true;
     if (near !== this.nearOnly) {

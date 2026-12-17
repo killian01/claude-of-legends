@@ -62,13 +62,15 @@ function attached(dial: QualityDial) {
   scene.add(floor);
   const ratios: number[] = [];
   const nears: boolean[] = [];
+  const shadowless: boolean[] = [];
   dial.attach({
     gl: gl as unknown as THREE.WebGLRenderer,
     scene,
     onRatio: (r) => ratios.push(r),
     onNear: (n) => nears.push(n),
+    onShadowless: (off) => shadowless.push(off),
   });
-  return { gl, floor, ratios, nears };
+  return { gl, floor, ratios, nears, shadowless };
 }
 
 // Frames on a 60 Hz screen whose GPU takes `msAtTop` at the ratio 1.25, as
@@ -118,6 +120,19 @@ describe('the shadows on the ground', () => {
 });
 
 describe('the dial', () => {
+  it('tells the renderer when it reaches the shadowless rungs, where the light bodies are drawn', () => {
+    // At the top, nothing to tell.
+    expect(attached(laptop()).shadowless).toEqual([]);
+    // Held low, from the first frame.
+    expect(attached(laptop('low')).shadowless).toEqual([true]);
+    // A weak GPU steps down onto them once, and stays.
+    const dial = laptop();
+    const { gl, shadowless } = attached(dial);
+    play(dial, gl, 75, 60);
+    expect(gl.shadowMap.autoUpdate).toBe(false);
+    expect(shadowless).toEqual([true]);
+  });
+
   it('draws a weak GPU far too slow straight on the floor, without shadows', () => {
     const dial = laptop();
     expect(dial.lean).toEqual({ antialias: true, effectLights: true });
