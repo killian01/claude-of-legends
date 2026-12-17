@@ -186,17 +186,24 @@ export async function runArenaMatch(
       ...(outcome.rated && delta !== undefined ? { ratingDelta: delta } : {}),
     });
   });
-  deps.recordMatch(
-    buildMatchRecord(
-      rows,
-      accountIdByUnit,
-      winner,
-      result.time,
-      now,
-      { rated: outcome.rated, deltas: deltasByAccount, ways, queue: 'arena' },
-      replayId,
-    ),
-  );
+  // The match has been played and rated: a log that cannot be written (a
+  // full disk) costs its line, never the answer to Play now or the rest of
+  // the round.
+  try {
+    deps.recordMatch(
+      buildMatchRecord(
+        rows,
+        accountIdByUnit,
+        winner,
+        result.time,
+        now,
+        { rated: outcome.rated, deltas: deltasByAccount, ways, queue: 'arena' },
+        replayId,
+      ),
+    );
+  } catch (err) {
+    deps.log?.(`arena match ${matchId}: match log append failed: ${(err as Error).message}`);
+  }
   deps.log?.(
     `arena match ${matchId}: team ${winner + 1} won after ${Math.round(result.time)} s ` +
       `(${plan.seats.length} bot seat(s))`,
@@ -265,7 +272,14 @@ export async function runArenaRound(deps: ArenaDeps): Promise<{ matches: number 
   const now = (deps.now ?? Date.now)();
   deps.store.setArenaLastRoundAt(now);
   const plans = planRound(deps.store.listDeposited(), poolOf(deps));
-  for (const plan of plans) await runArenaMatch(deps, plan);
+  // One match that fails (a store write on a full disk) costs only itself.
+  for (const plan of plans) {
+    try {
+      await runArenaMatch(deps, plan);
+    } catch (err) {
+      deps.log?.(`arena round: a match failed: ${(err as Error).message}`);
+    }
+  }
   if (plans.length > 0) deps.log?.(`arena round: ${plans.length} match(es)`);
   return { matches: plans.length };
 }

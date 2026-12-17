@@ -37,6 +37,7 @@ import { championPrice, dayIndex, matchLaurels, STARTER_COLLECTION } from './lau
 import { hashPassword, type PasswordHash, validatePassword, verifyPassword } from './password';
 import { BASE_RATING } from './rating';
 import { wholeBest } from './royale_ranking';
+import { SaveRun } from './save_run';
 import { loadJson, saveJsonAtomic } from './store';
 
 export interface AccountEmail {
@@ -223,6 +224,7 @@ export class AccountRegistry {
   // know about: they come a minion at a time, and this file is rewritten
   // whole.
   private dirty = false;
+  private readonly saves = new SaveRun('account registry');
 
   constructor(private readonly file: string) {
     const state = loadJson<StoredState>(file, { accounts: [], names: [] });
@@ -241,18 +243,14 @@ export class AccountRegistry {
   }
 
   private persist(): void {
-    this.dirty = false;
     // A broken disk must not break gameplay: identities keep working in
-    // memory and the failure is loud in the log.
-    try {
-      const state: StoredState = {
-        accounts: [...this.byId.values()],
-        names: [...this.nameOwner.entries()],
-      };
-      saveJsonAtomic(this.file, state);
-    } catch (err) {
-      console.error('account registry persist failed', err);
-    }
+    // memory, and what failed to reach disk stays dirty so the next flush
+    // (the timer's, the shutdown's) writes it once there is room.
+    const state: StoredState = {
+      accounts: [...this.byId.values()],
+      names: [...this.nameOwner.entries()],
+    };
+    this.dirty = !this.saves.save(() => saveJsonAtomic(this.file, state));
   }
 
   // Whether this name is free for `forAccountId` to take. A name the
