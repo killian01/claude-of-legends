@@ -92,8 +92,20 @@ manifest sets the grip in the middle of the fist (`pos`, from the build's summar
 height: the hand bone marks the wrist) and turns the staff on its long axis (`rot`) so the
 lantern hangs out at her side, clear of her face. The rest the game measures the staff's
 turns from is the idle's first frame, her stance, so the staff stands upright there and
-swings with her fist in the attack and the cast.
+swings with her fist in the attack and the cast. It is built at a prop's weight: 2,046
+triangles in four materials (the wood, iron, leather and cord one material whose colours
+ride on the vertices, the bark's grain and the grip's cord painted there; the accent, the
+glass and the flame each their own), where the first build drew 9,492 in nine.
 
 `tests/champion_visuals.test.ts` holds her and the other made bodies (Korrath, Vesk,
 Sylra, Elowen) on files of their own at a body's weight, with every clip the manifest
 plays.
+
+## The light rung
+
+On a page drawing a match a few frames a second, once the quality dial has stepped down
+to its shadowless rungs, the body is drawn on `ysmer_lite.glb`: the same mesh collapsed to
+7,000 triangles by `scripts/build_body_rungs.py`, on the same skeleton, with no clip and
+no image of its own (`src/render/champions/body_rung.ts` swaps only the geometry, so the
+clips, the texture and the material stay this file's). `tests/body_rungs.test.ts` holds it
+to the body: the same joints in the same order, the same attributes, the same bounds.

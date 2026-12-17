@@ -8,6 +8,7 @@ import {
   preloadChampionAssets,
   whenChampionTemplateReady,
 } from './assets';
+import { onBodyRung } from './body_rung';
 import { forgedChampionTemplate, forgedChampionTemplateNow } from './forged';
 import { ChampionVisual } from './visual';
 
@@ -38,6 +39,7 @@ export function createChampionVisualNow(
     skin,
     options,
   );
+  onBodyRung(rig, championId);
   return new ChampionVisual(template, root, rig, anchors);
 }
 
@@ -63,5 +65,6 @@ export async function createChampionVisual(
     skin,
     options,
   );
+  onBodyRung(rig, championId);
   return new ChampionVisual(template, root, rig, anchors);
 }

@@ -143,6 +143,10 @@ export interface ChampionVisualDef {
   // (render/status_veils.ts): a champion that hides often (Nisk's lurk).
   fades?: boolean;
   props?: readonly ChampionPropDef[];
+  // The same body at half its triangles or fewer, on the same skeleton
+  // (scripts/build_body_rungs.py): drawn on the dial's shadowless rungs
+  // (body_rung.ts). A made body of one skinned mesh only.
+  lite?: string;
 }
 
 // KayKit humanoid rigs share one clip vocabulary; spelling it once keeps the
@@ -183,6 +187,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // separate Meshy GLB props riding the hands (CREDITS.md).
   korrath: {
     url: '/models/champions/korrath.glb',
+    lite: '/models/champions/korrath_lite.glb',
     // The tallest silhouette on the roster: a rampart should dwarf even Torv.
     height: 3.6,
     barY: 4.4,
@@ -242,6 +247,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // face +Z, five clips trimmed to their beat, the run made a heavy stride).
   dain: {
     url: '/models/champions/dain.glb',
+    lite: '/models/champions/dain_lite.glb',
     // The file stands 0.975 source metre to the crown of his head; at the
     // made bodies' scale (about 4.2 world units a metre) he stands near 4.1,
     // broader than Sylra and Elowen beside him.
@@ -367,6 +373,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // Meshy-generated model with the rifle baked into the mesh (CREDITS.md).
   vesk: {
     url: '/models/champions/vesk.glb',
+    lite: '/models/champions/vesk_lite.glb',
     height: 2.2,
     // Above the stowed rifle's tip, so the bar never crosses the silhouette.
     barY: 3.6,
@@ -531,6 +538,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // Armory's, riding the right hand bone.
   ysmer: {
     url: '/models/champions/ysmer.glb',
+    lite: '/models/champions/ysmer_lite.glb',
     // The file stands 1.0 source metre to the hood; at the made bodies'
     // scale (Sylra, Elowen) she stands near 3.9, under Elowen's halo.
     height: 3.9,

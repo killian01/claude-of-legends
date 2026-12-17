@@ -329,36 +329,83 @@ def _wobble(k, seed):
     return math.sin(k * 1.7 + seed) * 0.6 + math.sin(k * 0.63 + seed * 2.3) * 0.4
 
 
+# The materials the lantern keeps as primitives of their own: the accent takes
+# the skin's colour, the glass glows, the flame is drawn unlit. Every other
+# part is one primitive in one 'painted' material, its colours carried by the
+# vertices: a prop of a few pixels at a match's distance costs four draws.
+OWN_PRIMITIVE = ('accent', 'glass', 'light')
+
+
+def painted_material():
+    mat = bpy.data.materials.get('painted')
+    if mat is not None:
+        return mat
+    mat = bpy.data.materials.new('painted')
+    mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    bsdf = nodes['Principled BSDF']
+    attr = nodes.new('ShaderNodeVertexColor')
+    attr.layer_name = 'Col'
+    mat.node_tree.links.new(attr.outputs['Color'], bsdf.inputs['Base Color'])
+    bsdf.inputs['Roughness'].default_value = 0.7
+    return mat
+
+
+def paint(ob, shade=None):
+    """Carries the part's colour on its vertices (shade(co) -> rgb, or its own
+    material's flat colour) and moves it onto the painted material."""
+    name = ob.data.materials[0].name
+    attr = ob.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    if name in OWN_PRIMITIVE:
+        # White: the loader multiplies the material's colour by the vertices'.
+        for item in attr.data:
+            item.color = (1.0, 1.0, 1.0, 1.0)
+        return ob
+    col = COLORS[name]
+    for i, vert in enumerate(ob.data.vertices):
+        rgb = shade(vert.co) if shade else col
+        attr.data[i].color = (*rgb, 1.0)
+    ob.data.materials.clear()
+    ob.data.materials.append(painted_material())
+    return ob
+
+
+def _mix(a, b, t):
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
 def build_ysmer_lantern():
     """A lamplighter's staff: a long shaft of dark, knotted wood shod in an
     iron spike, a leather grip bound in cord where her fist closes, iron and
     accent bands, a curled iron crook over her hood and an iron cage lantern
     hung from it on a chain, its panes and flame lit amber. The lantern hangs
-    ahead of the shaft (-Y here, +Z once exported)."""
+    ahead of the shaft (-Y here, +Z once exported). Built light: under two
+    thousand triangles in four primitives, the bark's grain and the grip's
+    cord painted on the vertices rather than modelled."""
     parts = []
-    # The shaft: a gently bent, uneven tube, thicker at the head.
-    rings = 80
+    # The shaft: a gently bent, uneven tube, thicker at the head, its bark's
+    # grain dark streaks that twist a little down its length.
+    rings = 28
     pts, radii = [], []
     for k in range(rings + 1):
         t = k / rings
         z = STAFF_FOOT + 0.12 + (STAFF_TOP - STAFF_FOOT - 0.12) * t
-        x = 0.02 * _wobble(k * 0.25, 1.0)
-        y = 0.02 * _wobble(k * 0.25, 4.0)
-        r = 0.05 + 0.014 * t + 0.006 * _wobble(k, 2.0)
+        x = 0.02 * _wobble(k * 0.7, 1.0)
+        y = 0.02 * _wobble(k * 0.7, 4.0)
+        r = 0.05 + 0.014 * t + 0.006 * _wobble(k * 2.8, 2.0)
         # Knots where branches were cut, and a swell at each.
         for kz, kr in ((-1.75, 0.018), (-1.1, 0.026), (-0.55, 0.016), (0.5, 0.02),
                        (0.92, 0.03), (1.4, 0.022)):
-            r += kr * max(0.0, 1 - abs(z - kz) / 0.11)
+            r += kr * max(0.0, 1 - abs(z - kz) / 0.16)
         pts.append((x, y, z))
         radii.append(r)
-    parts.append(tube('shaft', pts, 0.05, 'staff_wood', sides=14, radii=radii))
-    # Grain: dark ridges of bark that twist a little down the shaft.
-    for g in range(9):
-        strip = []
-        for k, (p, r) in enumerate(zip(pts[::2], radii[::2])):
-            a = 2 * math.pi * g / 9 + 0.3 + 0.012 * k + 0.08 * _wobble(k * 0.4, g)
-            strip.append((p[0] + math.cos(a) * (r - 0.002), p[1] + math.sin(a) * (r - 0.002), p[2]))
-        parts.append(tube(f'grain{g}', strip, 0.011, 'staff_grain', sides=4))
+
+    def grain(co):
+        a = math.atan2(co.y, co.x)
+        streak = 0.5 + 0.5 * math.sin(a * 4 + co.z * 2.2 + 0.6 * math.sin(co.z * 5.1))
+        return _mix(COLORS['staff_wood'], COLORS['staff_grain'], streak ** 2)
+
+    parts.append(paint(tube('shaft', pts, 0.05, 'staff_wood', sides=8, radii=radii), grain))
     # The knots themselves: cut branch stubs standing out of the wood.
     for i, (kz, ang, kl) in enumerate(((-1.1, 0.6, 0.07), (0.92, 2.6, 0.09), (-1.75, 4.2, 0.05),
                                        (1.4, 5.3, 0.06), (0.5, 1.9, 0.05))):
@@ -368,93 +415,100 @@ def build_ysmer_lantern():
         stub = [(px + math.cos(ang) * r * 0.4, py + math.sin(ang) * r * 0.4, pz - 0.03),
                 (px + math.cos(ang) * (r + kl * 0.6), py + math.sin(ang) * (r + kl * 0.6), pz + 0.01),
                 (px + math.cos(ang) * (r + kl), py + math.sin(ang) * (r + kl), pz + 0.04)]
-        parts.append(tube(f'knot{i}', stub, 0.026, 'staff_knot', sides=8,
-                          radii=[0.034, 0.026, 0.02]))
+        parts.append(paint(tube(f'knot{i}', stub, 0.026, 'staff_knot', sides=5,
+                                radii=[0.034, 0.026, 0.02])))
     # The iron shoe and its spike.
-    parts.append(cyl('shoe', 0.058, 0.05, STAFF_FOOT + 0.1, STAFF_FOOT + 0.2, 'iron', sides=14))
-    parts.append(cyl('spike', 0.012, 0.056, STAFF_FOOT, STAFF_FOOT + 0.1, 'iron', sides=14))
-    # The grip: leather over the shaft, a cord wound round it in a helix.
-    parts.append(cyl('grip', 0.066, 0.066, -0.2, 0.2, 'cord', sides=14))
-    helix = [
-        (0.071 * math.cos(k * 0.55), 0.071 * math.sin(k * 0.55), -0.19 + 0.38 * k / 60)
-        for k in range(61)
-    ]
-    parts.append(tube('cord', helix, 0.009, 'leather', sides=5))
+    parts.append(paint(cyl('shoe', 0.058, 0.05, STAFF_FOOT + 0.1, STAFF_FOOT + 0.2, 'iron',
+                           sides=8)))
+    parts.append(paint(cyl('spike', 0.012, 0.056, STAFF_FOOT, STAFF_FOOT + 0.1, 'iron', sides=8)))
+    # The grip: leather over the shaft, a cord wound round it, painted as a
+    # helix of pale cord over the dark leather.
+    grip = [(0, 0, -0.2 + 0.4 * k / 10) for k in range(11)]
+
+    def cord(co):
+        # Each ring of the grip a turn of the cord over the leather.
+        turn = round((co.z + 0.2) / 0.04) % 2
+        return _mix(COLORS['leather'], COLORS['cord'], 0.55 if turn else 0.15)
+
+    parts.append(paint(tube('grip', grip, 0.068, 'cord', sides=8), cord))
     for z in (-0.22, 0.22):
-        parts.append(cyl(f'grip_band{z}', 0.072, 0.072, z - 0.025, z + 0.025, 'iron', sides=14))
-    parts.append(cyl('band_mid', 0.068, 0.068, 0.9, 0.96, 'accent', sides=14))
+        parts.append(paint(cyl(f'grip_band{z}', 0.074, 0.074, z - 0.025, z + 0.025, 'iron',
+                               sides=8)))
+    parts.append(cyl('band_mid', 0.068, 0.068, 0.9, 0.96, 'accent', sides=8))
     head = STAFF_TOP
-    parts.append(cyl('collar', 0.07, 0.078, head - 0.16, head - 0.02, 'accent', sides=14))
-    parts.append(cyl('collar_rim', 0.084, 0.084, head - 0.03, head + 0.01, 'iron', sides=14))
+    parts.append(cyl('collar', 0.07, 0.078, head - 0.16, head - 0.02, 'accent', sides=8))
+    parts.append(paint(cyl('collar_rim', 0.084, 0.084, head - 0.03, head + 0.01, 'iron',
+                           sides=8)))
     # The crook: up out of the collar, over and forward, ending in a curl,
     # tapering as it goes.
     crook, cr = [], []
-    for k in range(25):
-        a = math.pi * k / 24
+    for k in range(11):
+        a = math.pi * k / 10
         crook.append((0, -0.26 + 0.26 * math.cos(a), head + 0.22 * math.sin(a)))
-        cr.append(0.036 - 0.01 * k / 24)
-    for k in range(1, 13):
-        a = math.pi * k / 12
-        rr = 0.07 * (1 - k / 18)
+        cr.append(0.036 - 0.01 * k / 10)
+    for k in range(1, 6):
+        a = math.pi * k / 5
+        rr = 0.07 * (1 - k / 7.5)
         crook.append((0, -0.52 + rr * (1 - math.cos(a)) * -0.5, head - rr * math.sin(a) * 0.9))
-        cr.append(0.026 - 0.012 * k / 12)
+        cr.append(0.026 - 0.012 * k / 5)
     crook = [(0, 0, head - 0.05)] + crook
     cr = [0.036] + cr
-    parts.append(tube('crook', crook, 0.03, 'iron', sides=10, radii=cr))
-    # The hook and a chain of four links.
+    parts.append(paint(tube('crook', crook, 0.03, 'iron', sides=6, radii=cr)))
+    # The hook and a chain of three links.
     hx, hy = 0.0, -0.5
-    for k in range(4):
-        z = head - 0.09 - k * 0.085
+    for k in range(3):
+        z = head - 0.1 - k * 0.11
+        ring = [2 * math.pi * i / 8 for i in range(9)]
         if k % 2:
-            pts_l = [(hx, hy + 0.034 * math.cos(a), z + 0.055 * math.sin(a))
-                     for a in [2 * math.pi * i / 12 for i in range(13)]]
+            pts_l = [(hx, hy + 0.036 * math.cos(a), z + 0.07 * math.sin(a)) for a in ring]
         else:
-            pts_l = [(hx + 0.034 * math.cos(a), hy, z + 0.055 * math.sin(a))
-                     for a in [2 * math.pi * i / 12 for i in range(13)]]
-        parts.append(tube(f'link{k}', pts_l, 0.014, 'iron', sides=6))
-    # The lantern: an eight-sided cage under a domed accent cap.
+            pts_l = [(hx + 0.036 * math.cos(a), hy, z + 0.07 * math.sin(a)) for a in ring]
+        parts.append(paint(tube(f'link{k}', pts_l, 0.014, 'iron', sides=4)))
+    # The lantern: an eight-sided cage under a domed cap.
     top = head - 0.62
     bottom = top - 0.42
     cx, cy = hx, hy
     sides = 8
-    dome = [(0.0, top + 0.2), (0.05, top + 0.19), (0.12, top + 0.14), (0.19, top + 0.07),
-            (0.22, top + 0.02), (0.22, top)]
+    dome = [(0.0, top + 0.2), (0.08, top + 0.17), (0.17, top + 0.09), (0.22, top + 0.02),
+            (0.22, top)]
     for i, ((r0, z0), (r1, z1)) in enumerate(zip(dome, dome[1:])):
-        parts.append(cyl(f'cap{i}', r0, r1, z0, z1, 'iron', sides=16, x=cx, y=cy))
-    parts.append(cyl('cap_rim', 0.235, 0.235, top - 0.03, top, 'iron', sides=16, x=cx, y=cy))
-    parts.append(tube('finial', [(cx, cy, top + 0.19), (cx, cy, top + 0.25)], 0.018, 'iron'))
-    parts.append(cyl('finial_ball', 0.03, 0.0, top + 0.25, top + 0.31, 'accent', sides=10,
+        parts.append(paint(cyl(f'cap{i}', r0, r1, z0, z1, 'iron', sides=sides, x=cx, y=cy)))
+    parts.append(paint(cyl('cap_rim', 0.235, 0.235, top - 0.03, top, 'iron', sides=sides,
+                           x=cx, y=cy)))
+    parts.append(cyl('finial_ball', 0.03, 0.0, top + 0.2, top + 0.31, 'accent', sides=6,
                      x=cx, y=cy))
-    parts.append(cyl('base_rim', 0.215, 0.215, bottom - 0.02, bottom + 0.01, 'iron', sides=16,
-                     x=cx, y=cy))
-    parts.append(cyl('base', 0.2, 0.1, bottom - 0.1, bottom - 0.02, 'iron', sides=16,
-                     x=cx, y=cy))
-    parts.append(cyl('drip', 0.05, 0.0, bottom - 0.2, bottom - 0.1, 'iron', sides=10,
-                     x=cx, y=cy))
+    parts.append(paint(cyl('base_rim', 0.215, 0.215, bottom - 0.02, bottom + 0.01, 'iron',
+                           sides=sides, x=cx, y=cy)))
+    parts.append(paint(cyl('base', 0.2, 0.1, bottom - 0.1, bottom - 0.02, 'iron', sides=sides,
+                           x=cx, y=cy)))
+    parts.append(paint(cyl('drip', 0.05, 0.0, bottom - 0.2, bottom - 0.1, 'iron', sides=6,
+                           x=cx, y=cy)))
     for i in range(sides):
         a = 2 * math.pi * (i + 0.5) / sides
         bx, by = cx + 0.205 * math.cos(a), cy + 0.205 * math.sin(a)
         # Each bar bows out a little at its middle, like forged iron.
-        bow = [(bx + 0.02 * math.cos(a) * math.sin(math.pi * k / 6),
-                by + 0.02 * math.sin(a) * math.sin(math.pi * k / 6),
-                bottom + (top - bottom) * k / 6) for k in range(7)]
-        parts.append(tube(f'bar{i}', bow, 0.013, 'iron', sides=6))
+        bow = [(bx + 0.02 * math.cos(a) * math.sin(math.pi * k / 3),
+                by + 0.02 * math.sin(a) * math.sin(math.pi * k / 3),
+                bottom + (top - bottom) * k / 3) for k in range(4)]
+        parts.append(paint(tube(f'bar{i}', bow, 0.014, 'iron', sides=4)))
     # A band of iron round the cage's waist.
-    waist = [(cx + 0.222 * math.cos(2 * math.pi * k / 24), cy + 0.222 * math.sin(2 * math.pi * k / 24),
-              (top + bottom) / 2) for k in range(25)]
-    parts.append(tube('waist', waist, 0.01, 'iron', sides=5))
-    # Panes and flame: unlit amber, the trade's own light whatever the skin.
+    waist = [(cx + 0.224 * math.cos(2 * math.pi * k / 12), cy + 0.224 * math.sin(2 * math.pi * k / 12),
+              (top + bottom) / 2) for k in range(13)]
+    parts.append(paint(tube('waist', waist, 0.011, 'iron', sides=4)))
+    # Panes and flame: amber, the trade's own light whatever the skin.
     parts.append(cyl('panes', 0.19, 0.19, bottom, top - 0.01, 'glass', sides=sides,
                      x=cx, y=cy, smooth=False))
     flame = []
     fr = []
-    for k in range(9):
-        t = k / 8
+    for k in range(6):
+        t = k / 5
         flame.append((cx, cy, bottom + 0.06 + 0.24 * t))
         fr.append(0.07 * math.sin(math.pi * min(1.0, t * 1.4)) * (1 - t * 0.6) + 0.002)
-    parts.append(tube('flame', flame, 0.05, 'light', sides=10, radii=fr))
-    parts.append(cyl('wick_cup', 0.06, 0.04, bottom, bottom + 0.06, 'iron', sides=12,
-                     x=cx, y=cy))
+    parts.append(tube('flame', flame, 0.05, 'light', sides=6, radii=fr))
+    parts.append(paint(cyl('wick_cup', 0.06, 0.04, bottom, bottom + 0.06, 'iron', sides=8,
+                           x=cx, y=cy)))
+    # The accent, the glass and the flame carry white vertices.
+    parts = [p if len(p.data.color_attributes) else paint(p) for p in parts]
     return join('ysmer_lantern', parts)
 
 

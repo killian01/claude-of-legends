@@ -59,6 +59,7 @@ import {
   forgedBarY,
   preloadChampionAssets,
 } from './champions';
+import { onBodyRung, releaseLightBodies, setLightBodies } from './champions/body_rung';
 import { CHAMPION_VISUALS } from './champions/manifest';
 import { blendMotion, RECOVERY_MS, strideStep, swingPose } from './combat_motion';
 import { ContactShadows, footprint, SUN_OFFSET } from './contact_shadows';
@@ -932,7 +933,9 @@ export class Renderer {
       scene: this.scene,
       onRatio: fitParticles,
       onNear: (near) => this.planet?.culler.setNearOnly(near),
+      onShadowless: (off) => setLightBodies(off, this.scene),
     });
+    this.cleanups.push(releaseLightBodies);
     this.onSimTick();
     // First sync has no history: snap prev onto curr so nothing lerps from 0,0.
     for (const t of this.tracked.values()) t.prev = { ...t.curr };
@@ -2050,6 +2053,8 @@ export class Renderer {
     // until the model lands.
     const poolKey = `${u.championId}|${u.skin}|${color}`;
     const pooled = this.planet ? this.visualPool.get(poolKey)?.pop() : undefined;
+    // A pooled figure may have been put away on another rung's body.
+    if (pooled && u.championId) onBodyRung(pooled.root, u.championId);
     const ready = pooled ?? createChampionVisualNow(u.championId, color, u.skin);
     if (ready) {
       holder.add(ready.root);
