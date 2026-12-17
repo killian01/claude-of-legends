@@ -29,6 +29,16 @@ export const MAX_GOALS = 8;
 export const GOAL_SELF = 0xffd35a;
 export const GOAL_OTHER = 0xff5a4a;
 export const GOAL_NONE = 0xbfe0ff;
+// A goal nobody holds, in the matter of its kind where the kind has one:
+// Sapchase's Sapwell glows the amber of the sap it wells up.
+export const GOAL_SAP = 0xffa43a;
+const FREE_COLORS: Readonly<Record<string, number>> = { sapchase: GOAL_SAP };
+
+function freeColor(kindId: string | null): number {
+  return kindId !== null && Object.hasOwn(FREE_COLORS, kindId)
+    ? (FREE_COLORS[kindId] ?? GOAL_NONE)
+    : GOAL_NONE;
+}
 
 export interface GoalLook {
   color: number;
@@ -37,12 +47,14 @@ export interface GoalLook {
   double: boolean;
 }
 
-// How a goal is drawn, from its shape and its holder alone.
+// How a goal is drawn, from its shape, its holder and the bout's kind.
 export function goalLook(
   goal: Pick<WireGoal, 'shape' | 'holder'>,
   selfId: number | null,
+  kindId: string | null = null,
 ): GoalLook {
-  const color = goal.holder === null ? GOAL_NONE : goal.holder === selfId ? GOAL_SELF : GOAL_OTHER;
+  const color =
+    goal.holder === null ? freeColor(kindId) : goal.holder === selfId ? GOAL_SELF : GOAL_OTHER;
   if (goal.shape === 'carrier') return { color, column: 4, double: false };
   return { color, column: 14, double: goal.shape === 'target' };
 }
@@ -56,9 +68,13 @@ export interface GoalDot {
   ring: boolean;
 }
 
-export function goalDots(goals: readonly WireGoal[], selfId: number | null): GoalDot[] {
+export function goalDots(
+  goals: readonly WireGoal[],
+  selfId: number | null,
+  kindId: string | null = null,
+): GoalDot[] {
   return goals.slice(0, MAX_GOALS).map((g) => {
-    const look = goalLook(g, selfId);
+    const look = goalLook(g, selfId, kindId);
     return {
       at: g.at,
       radius: g.radius,
@@ -90,6 +106,8 @@ export class PlanetGoals {
   // The body a circle goal of this bout's kind stands as, once loaded.
   private standingUrl: string | null = null;
   private standingBody: THREE.Object3D | null = null;
+  // The bout's kind, for the color of a goal nobody holds.
+  private kindId: string | null = null;
   private readonly spin = new THREE.Matrix4();
 
   constructor(
@@ -141,6 +159,7 @@ export class PlanetGoals {
   // a circle goal of a kind with a standing body (STANDING_MODELS) shows it
   // at its heart.
   setKind(kindId: string | null): void {
+    this.kindId = kindId;
     const url = carriedModelFor(kindId);
     const standingUrl = standingModelFor(kindId);
     if (url === this.carriedUrl && standingUrl === this.standingUrl) return;
@@ -159,6 +178,11 @@ export class PlanetGoals {
         if (this.standingUrl === standingUrl) this.standingBody = scene;
       });
     }
+  }
+
+  // The bout's kind as setKind last told it.
+  kind(): string | null {
+    return this.kindId;
   }
 
   private dropBody(m: Mark): void {
@@ -206,7 +230,7 @@ export class PlanetGoals {
       const drawn =
         raw.shape === 'carrier' && raw.holder !== null ? (holderAt?.(raw.holder) ?? null) : null;
       const g = drawn ? { ...raw, at: drawn } : raw;
-      const look = goalLook(g, selfId);
+      const look = goalLook(g, selfId, this.kindId);
       for (const mesh of [m.ring, m.outer, m.column]) {
         (mesh.material as THREE.MeshBasicMaterial).color.setHex(look.color);
       }

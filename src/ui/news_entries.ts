@@ -41,6 +41,23 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-17',
+    title: 'Sapchase, a new Thornfray bout',
+    body: [
+      'An eighth kind of bout joins the Thornfray. In Sapchase a Sapwell, a ring of bright ' +
+        'sap under a tall column of light, wells up somewhere in the Thornyard. Stand in it ' +
+        'alone for a second and a half and you drink it.',
+      'A drunk well runs dry at once and the next one wells up sixteen to thirty meters ' +
+        'away, so every drink starts a race to the next. A second champion in the well stops ' +
+        'the drink and it starts over: knock them out of it or hold your ground. The most ' +
+        'Sapwells drunk when the clock runs out at 1:40 wins the bout.',
+      'An arrow at the edge of the screen always points to the well, and the house bots ' +
+        'chase it like everyone else.',
+    ],
+    image: 'sapchase.webp',
+    link: { label: 'Play a Thornfray', to: 'play' },
+  },
+  {
     day: '2026-12-15',
     title: 'Ysmer stands with her lamplighter staff',
     body: [

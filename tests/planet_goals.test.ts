@@ -7,6 +7,7 @@ import type { WireGoal } from '../src/net/goal_wire';
 import {
   GOAL_NONE,
   GOAL_OTHER,
+  GOAL_SAP,
   GOAL_SELF,
   goalDots,
   goalLook,
@@ -36,6 +37,18 @@ describe("a bout's goals on the planet", () => {
     expect(goalLook({ shape: 'circle', holder: null }, 3).color).toBe(GOAL_NONE);
     // A viewer with no unit (a replay) sees every holder as another seat.
     expect(goalLook({ shape: 'circle', holder: 5 }, null).color).toBe(GOAL_OTHER);
+  });
+
+  it("draws a goal nobody holds in its kind's matter: the Sapwell in sap amber", () => {
+    expect(goalLook({ shape: 'circle', holder: null }, 3, 'sapchase').color).toBe(GOAL_SAP);
+    expect(
+      goalDots([{ shape: 'circle', at, radius: 4, holder: null }], 3, 'sapchase')[0]?.color,
+    ).toBe(`#${GOAL_SAP.toString(16).padStart(6, '0')}`);
+    // Held goals keep the holder's colors, and other kinds keep the pale ring.
+    expect(goalLook({ shape: 'circle', holder: 3 }, 3, 'sapchase').color).toBe(GOAL_SELF);
+    expect(goalLook({ shape: 'circle', holder: 5 }, 3, 'sapchase').color).toBe(GOAL_OTHER);
+    expect(goalLook({ shape: 'circle', holder: null }, 3, 'cairnhold').color).toBe(GOAL_NONE);
+    expect(goalLook({ shape: 'circle', holder: null }, 3, 'constructor').color).toBe(GOAL_NONE);
   });
 
   it('puts each on the minimap, a ring for what stands on the ground, at most MAX_GOALS', () => {

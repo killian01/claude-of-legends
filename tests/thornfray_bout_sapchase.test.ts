@@ -78,9 +78,9 @@ function ticks(sim: Sim, seconds: number, each?: () => void): void {
 }
 
 describe('the Sapchase kind', () => {
-  it('is registered and out of the pool until released, on the Ruins and the Cliffs, with Respawn', () => {
+  it('is registered and in the released pool, on the Ruins and the Cliffs, with Respawn', () => {
     expect(BOUT_KINDS).toContain(SAPCHASE);
-    expect(boutPool()).not.toContain(SAPCHASE);
+    expect(boutPool()).toContain(SAPCHASE);
     expect(SAPCHASE.base).toBe('respawn');
     expect(SAPCHASE.thornyard.regions).toEqual(['ruins', 'cliffs']);
   });

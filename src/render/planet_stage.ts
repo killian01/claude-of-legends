@@ -675,7 +675,12 @@ export class PlanetStage {
       this.landed = true;
       if (this.base.time - this.dropEndsAt < 2) this.pendingLanding = true;
     }
-    this.minimap.paint(now, royale?.dusk ?? null, this.caches, goalDots(goals, this.picker));
+    this.minimap.paint(
+      now,
+      royale?.dusk ?? null,
+      this.caches,
+      goalDots(goals, this.picker, this.marks.goals.kind()),
+    );
   }
 
   // What the wait's globe marks (ui/royale_return.ts waitMarks): where the

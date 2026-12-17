@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string): string => readFileSync(path.join(ROOT, rel), 'utf8');
 
 describe('the release', () => {
-  it('opens the mode on Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest, Cairnhold and Wreathfall, with no knob set', () => {
+  it('opens the mode on Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest, Cairnhold, Wreathfall and Sapchase, with no knob set', () => {
     expect(boutPool().map((k) => k.id)).toEqual([
       'lastwick',
       'starglean',
@@ -26,6 +26,7 @@ describe('the release', () => {
       'seedwrest',
       'cairnhold',
       'wreathfall',
+      'sapchase',
     ]);
     expect(thornfrayPool({}).map((k) => k.id)).toEqual([
       'lastwick',
@@ -35,9 +36,10 @@ describe('the release', () => {
       'seedwrest',
       'cairnhold',
       'wreathfall',
+      'sapchase',
     ]);
-    // Sapchase is registered and waits for its release with its News.
-    expect(BOUT_KINDS.filter((k) => !k.released).map((k) => k.id)).toEqual(['sapchase']);
+    // Every registered kind is released.
+    expect(BOUT_KINDS.filter((k) => !k.released).map((k) => k.id)).toEqual([]);
   });
 
   it('offers it on the home, beside the battle royale', () => {
