@@ -103,6 +103,19 @@ export function compactStepsBox(width: number, lines: 1 | 2 = 2): ScreenBox {
   };
 }
 
+// A phone's toast (a refused press: a blocked flight, no mana, a buy
+// away from the fountain) stands in the same band, the card stepping
+// aside while it shows (ui/hud.ts toast-cover): at the desktop's 196 px
+// from the bottom it was a wide band across the champion on a phone
+// sideways, for the whole of its hold after each refused press. As for
+// the card, one line clears the nameplate on every phone, two on the one
+// most played; the longest toast takes one line at 812 wide.
+export const COMPACT_TOAST_FONT_PX = 12;
+
+export function compactToastBox(width: number, lines: 1 | 2 = 2): ScreenBox {
+  return compactStepsBox(width, lines);
+}
+
 // The 5v5 on a phone keeps the same card in the same band, and its lane
 // card and the nudge (one title and one line, 42 px as Chrome drew
 // them) stand under it while a step shows, at the card's own height (one

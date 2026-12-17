@@ -22,6 +22,7 @@ import { effectiveRank } from '../sim/stats';
 import type { AbilityKey, TeamId, Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import { AFK_KEPT_LINE, afkTitle, afkWarnLine } from '../ui/afk_warn';
+import { blockedAimCheck } from '../ui/aim_blocked';
 import { boutRules } from '../ui/bout_rules';
 import { seatShops } from '../ui/coach_bar';
 import { attackCursor, defaultCursor } from '../ui/cursors';
@@ -706,6 +707,8 @@ export function startPresentation(
           range: spec.range,
           halfAngle: spec.halfAngle,
           length: spec.length,
+          // Red while a flight's line is blocked where it is aimed.
+          refused: blockedAimCheck(world, selfId, key, ab.spec.kind),
         });
       }
     },

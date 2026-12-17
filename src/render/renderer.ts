@@ -34,6 +34,7 @@ import type { Projectile } from '../sim/projectiles';
 import { otherTeam } from '../sim/teams';
 import { type AbilityKey, DT, type TeamId, type Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
+import { aimColor, aimGuideOpacity } from '../ui/aim_blocked';
 import { buildPictureNotice } from '../ui/picture_notice';
 import { MARK_COLORS, markAuras } from '../ui/royale_hunted';
 import { duskDepth, duskTickOnly, frostLevel } from '../ui/royale_moments';
@@ -319,6 +320,10 @@ export interface AimPreview {
   // Wall casts: the rampart's length, previewed as a bar perpendicular to
   // the cast direction at the cursor.
   length?: number;
+  // Asked each frame with the aim in the world's space: true while a cast
+  // let go there would be refused for its line (ui/aim_blocked.ts), and
+  // the preview turns red.
+  refused?: (aim: Vec2) => boolean;
 }
 
 interface TrackedMobile {
@@ -517,6 +522,12 @@ export class Renderer {
   // A thumb aims in world space (game/touch.ts): while set, the aim
   // preview follows this point instead of the pointer.
   private aimWorld: Vec2 | null = null;
+  // The same aim in the world's space (a sphere point on the planet), as
+  // a preview's refusal check reads it.
+  private aimWorldRaw: Vec2 | null = null;
+  // Whether the preview is drawn red, so its materials change only when
+  // the answer does.
+  private aimBlocked = false;
   private edgePanGate: () => boolean = () => true;
   // Camera trauma: squared on apply so small hits barely register and big
   // impacts kick; decays every frame, capped so fights cannot stack it.
@@ -1151,6 +1162,7 @@ export class Renderer {
   }
 
   setAimWorld(p: Vec2 | null): void {
+    this.aimWorldRaw = p ? { ...p } : null;
     if (p && this.planet && p.y !== undefined) p = this.planet.toLocal(p);
     this.aimWorld = p ? { x: p.x, z: p.z } : null;
   }
@@ -1173,9 +1185,10 @@ export class Renderer {
   showAimPreview(p: AimPreview): void {
     this.hideAimPreview();
     this.aimPreview = p;
+    this.aimBlocked = false;
     const mat = (opacity: number): THREE.MeshBasicMaterial =>
       new THREE.MeshBasicMaterial({
-        color: 0x5fb8e8,
+        color: aimColor(false),
         transparent: true,
         opacity,
         side: THREE.DoubleSide,
@@ -1195,7 +1208,7 @@ export class Renderer {
       const width = Math.max(0.5, (p.radius ?? 0.3) * 2);
       const geo = new THREE.PlaneGeometry(width, len, 1, this.lineSegments(len));
       geo.translate(0, len / 2, 0);
-      this.aimGuide = add(new THREE.Mesh(geo, mat(0.22)));
+      this.aimGuide = add(new THREE.Mesh(geo, mat(aimGuideOpacity(false))));
     } else if (p.kind === 'cone') {
       const half = p.halfAngle ?? Math.PI / 4;
       this.aimGuide = add(
@@ -1325,6 +1338,8 @@ export class Renderer {
 
   hideAimPreview(): void {
     this.aimWorld = null;
+    this.aimWorldRaw = null;
+    this.aimBlocked = false;
     for (const m of this.aimMeshes) {
       this.scene.remove(m);
       m.geometry.dispose();
@@ -1349,10 +1364,27 @@ export class Renderer {
       m.position.z = sz;
       m.position.y = this.groundHeight(sx, sz) + 0.12;
     }
+    // The aim in the world's space, then in the renderer's own.
+    const worldAim =
+      this.aimWorldRaw ??
+      (this.pointerX >= 0 ? this.groundPointAt(this.pointerX, this.pointerY) : null);
     const cursor =
       this.aimWorld ??
-      (this.pointerX >= 0 ? this.localGroundPointAt(this.pointerX, this.pointerY) : null);
-    if (!cursor) return;
+      (worldAim && this.planet && worldAim.y !== undefined
+        ? this.planet.toLocal(worldAim)
+        : worldAim);
+    if (!cursor || !worldAim) return;
+    const blocked = this.aimPreview.refused?.(worldAim) ?? false;
+    if (blocked !== this.aimBlocked) {
+      this.aimBlocked = blocked;
+      for (const m of this.aimMeshes) {
+        (m.material as THREE.MeshBasicMaterial).color.setHex(aimColor(blocked));
+      }
+      // The path itself reads stronger while it is refused.
+      if (this.aimGuide) {
+        (this.aimGuide.material as THREE.MeshBasicMaterial).opacity = aimGuideOpacity(blocked);
+      }
+    }
     const dx = cursor.x - sx;
     const dz = cursor.z - sz;
     if (this.aimGuide && Math.hypot(dx, dz) > 0.05) {

@@ -42,6 +42,20 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-17',
+    title: 'A dash shows a blocked path before you let go',
+    body: [
+      "A dash that flies in a straight line, like Fenn's Lunge or Dain's Blazing Jab, " +
+        'cannot cross a ledge or a wall, and a press aimed that way does nothing. Now its aim ' +
+        'turns red while you hold the key over a blocked path, and goes back to blue the ' +
+        'moment you turn it toward open ground.',
+      'On a phone, the line that says why a press did nothing now shows at the top of the ' +
+        'screen instead of across your champion.',
+    ],
+    image: 'blocked-dash-aim.webp',
+    link: { label: 'Play a match', to: 'play' },
+  },
+  {
+    day: '2026-12-17',
     title: 'Sapchase, a new Thornfray bout',
     body: [
       'An eighth kind of bout joins the Thornfray. In Sapchase a Sapwell, a ring of bright ' +

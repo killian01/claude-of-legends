@@ -177,6 +177,7 @@ import {
   COMPACT_STEPS_LEFT_PX,
   COMPACT_STEPS_RIGHT_PX,
   COMPACT_STEPS_TOP_PX,
+  COMPACT_TOAST_FONT_PX,
   COMPACT_UNDER_STEPS_GAP_PX,
   STEPS_CLEAR_MIDDLE_PX,
   STEPS_LEFT_PX,
@@ -1087,6 +1088,18 @@ const CSS = `
    and comes back once the line has faded (ui/royale_layout.ts
    compactAnnounceBox). */
 .hud.compact.announce-cover .hud-steps { visibility: hidden; opacity: 0; transition: none; }
+/* A phone's toast stands in the same band, over the champion's nameplate
+   instead of across the champion (ui/royale_layout.ts compactToastBox),
+   and the card steps aside while it shows. */
+.hud.compact .hud-toast {
+  top: calc(${COMPACT_STEPS_TOP_PX}px + env(safe-area-inset-top, 0px)); bottom: auto;
+  left: calc(${COMPACT_STEPS_LEFT_PX}px + var(--safe-left, env(safe-area-inset-left, 0px)));
+  transform: none; font-size: ${COMPACT_TOAST_FONT_PX}px; line-height: 1.3; padding: 5px 10px;
+  max-width: calc(100% - ${COMPACT_STEPS_LEFT_PX + COMPACT_STEPS_RIGHT_PX}px
+    - var(--safe-left, env(safe-area-inset-left, 0px))
+    - env(safe-area-inset-right, 0px));
+  text-wrap: balance; }
+.hud.compact.toast-cover .hud-steps { visibility: hidden; opacity: 0; transition: none; }
 /* On a short desktop window the 5v5's cards take the top band, as on a
    phone (ui/short_window.ts). */
 ${shortWindowCss('{ visibility: hidden; opacity: 0; transition: none; }')}
@@ -3183,10 +3196,12 @@ export class Hud {
   toast(text: string, holdMs = 1800): void {
     this.toastEl.textContent = text;
     this.toastEl.style.opacity = '1';
+    this.rootEl.classList.add('toast-cover');
     // A later toast keeps its own time, not an earlier one's.
     window.clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => {
       this.toastEl.style.opacity = '0';
+      this.rootEl.classList.remove('toast-cover');
     }, holdMs);
   }
 

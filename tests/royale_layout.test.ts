@@ -26,6 +26,7 @@ import {
   compactAnnounceBox,
   compactNoteWidth,
   compactStepsBox,
+  compactToastBox,
   compactUnderStepsBox,
   FEED_MAX_W_PX,
   FEED_NAME_MAX_W_PX,
@@ -44,8 +45,10 @@ import {
   stepsWidth,
   topLineBox,
   WASH_Z,
+  WORDS_EM_PER_CHAR,
 } from '../src/ui/royale_layout';
 import { BUILD_COMPLETE, completedText } from '../src/ui/royale_text';
+import { blockedFlightLine } from '../src/ui/unlearned_line';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -278,5 +281,49 @@ describe("a phone's finished item line", () => {
     for (const text of [...lines, BUILD_COMPLETE]) {
       expect(compactNoteWidth(text), text).toBeLessThanOrEqual(COMPACT_DONE_MAX_W_PX);
     }
+  });
+});
+
+// A refused press's toast stood 196 px up from the bottom, as on a desktop:
+// at 844x390 a wide band right across the champion for its whole hold, so
+// pressing a blocked Blazing Jab again near a ledge kept the champion
+// covered. On a phone it stands in the first steps' band instead.
+describe("a phone's toast", () => {
+  for (const [w, h] of [
+    [844, 390],
+    [812, 375],
+  ] as const) {
+    it(`stands above the champion, off the top line and the map at ${w}x${h}`, () => {
+      const toast = compactToastBox(w);
+      // The longest toast, the blocked flight's line, in one line at 12 px.
+      const longest = blockedFlightLine('Blazing Jab').length * 12 * WORDS_EM_PER_CHAR + 20;
+      expect(longest).toBeLessThan(toast.right - toast.left);
+      const map = {
+        left: w - 12 - COMPACT_MAP_W_PX,
+        top: COMPACT_MAP_TOP_PX,
+        right: w,
+        bottom: 175,
+      };
+      expect(overlaps(compactToastBox(w, 1), championBox(w, h))).toBe(false);
+      if (h >= 390) expect(overlaps(toast, championBox(w, h))).toBe(false);
+      expect(overlaps(toast, topLineBox(w, true))).toBe(false);
+      expect(overlaps(toast, map)).toBe(false);
+      // The card it stands over steps aside while it shows.
+      expect(overlaps(toast, compactStepsBox(w, 1))).toBe(true);
+    });
+  }
+
+  it('is drawn where the box says, and the card steps aside', () => {
+    const css = readFileSync(path.join(ROOT, 'src/ui/hud.ts'), 'utf8');
+    expect(css).toContain(
+      '.hud.compact .hud-toast {\n' +
+        // The stylesheet's own placeholder, as written in ui/hud.ts.
+        `  top: calc(\${COMPACT_STEPS_TOP_PX}px`,
+    );
+    expect(css).toContain(
+      '.hud.compact.toast-cover .hud-steps { visibility: hidden; opacity: 0; transition: none; }',
+    );
+    expect(css).toMatch(/classList\.add\('toast-cover'\)/);
+    expect(css).toMatch(/classList\.remove\('toast-cover'\)/);
   });
 });

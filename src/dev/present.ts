@@ -246,6 +246,37 @@ const present = {
       sim.castAbility(hero.id, key, { ...hero.pos })
     );
   },
+  // Whether a flight of `key` from `from` toward `aim` is refused for its
+  // line (the sim's rule), for finding a ledge to aim across.
+  refused(key: AbilityKey, from: Vec2, aim: Vec2): boolean {
+    hero.pos = { ...from };
+    return sim.flightRefused(hero.id, key, aim);
+  },
+  // The champion alone at `from` holding `key`'s aim at `aim`, as a match
+  // draws it (red over a refused line), the lens on `look`.
+  holdAim(key: AbilityKey, from: Vec2, aim: Vec2, look: Vec2, turn?: Vec2): boolean {
+    place(true);
+    hero.pos = { ...from };
+    // The preview is drawn from the followed unit, as in a match.
+    renderer.followUnit(hero.id);
+    lens(true);
+    aimCamera(look);
+    const facing = turn ?? { x: aim.x - from.x, z: aim.z - from.z };
+    face(facing.x, facing.z);
+    const ab = hero.champion?.abilities[key];
+    if (!ab) return false;
+    const spec = ab.spec as { radius?: number; range?: number; halfAngle?: number };
+    renderer.showAimPreview({
+      castRange: ab.castRange,
+      kind: ab.spec.kind,
+      radius: spec.radius,
+      range: spec.range,
+      halfAngle: spec.halfAngle,
+      refused: (at) => sim.flightRefused(hero.id, key, at),
+    });
+    renderer.setAimWorld(aim);
+    return sim.flightRefused(hero.id, key, aim);
+  },
   heroAt(): Vec2 {
     return { ...hero.pos };
   },
