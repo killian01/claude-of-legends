@@ -74,4 +74,6 @@ as the Cairn does) and a sound when a well is drunk.
 
 1. (2026-12-16) The kind, its goal, its count, its bots on the claim errand, its tests and pinned
    bouts; registered, out of the pool (`released: false`).
-2. Released, with News and its picture; the Sapwell's own body and its drink sound.
+2. (2026-12-17) Released (`released: true`, in the pool), with its News and an in-game picture.
+   The Sapwell's own body and its drink sound are asked of the artists (the studio's bodies and
+   sound nights); until they land, the well is the engine's ring and column of light.

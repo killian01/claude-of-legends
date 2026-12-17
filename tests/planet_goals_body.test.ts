@@ -23,7 +23,9 @@ vi.mock('../src/render/sunpith', async (importOriginal) => {
   };
 });
 
-const { GOAL_OTHER, GOAL_SELF, PlanetGoals } = await import('../src/render/planet_goals');
+const { GOAL_NONE, GOAL_OTHER, GOAL_SAP, GOAL_SELF, PlanetGoals } = await import(
+  '../src/render/planet_goals'
+);
 const { CARRIED_HELD_LIFT_M, STANDING_COLUMN_LIFT_M } = await import('../src/render/sunpith');
 
 // A flat ground: the mark stands at p lifted along +y.
@@ -132,5 +134,25 @@ describe('the carried body', () => {
     );
     goals.setKind('emberstray');
     expect(goals.group.children.filter((c) => c.name === 'cairn')).toHaveLength(0);
+  });
+});
+
+describe("a free circle in its kind's matter", () => {
+  it("draws Sapchase's Sapwell, ring and column, in sap amber, and the next kind's in its own", () => {
+    const goals = new PlanetGoals(standing);
+    const well: WireGoal = { shape: 'circle', at: { x: 1, y: 0, z: 2 }, radius: 4, holder: null };
+    const colorOf = (m: THREE.Object3D | undefined) =>
+      ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).color.getHex();
+    goals.setKind('sapchase');
+    expect(goals.kind()).toBe('sapchase');
+    goals.update([well], 3, 0);
+    const rings = goals.group.children.filter(
+      (c) => (c as THREE.Mesh).geometry?.type === 'RingGeometry',
+    );
+    expect(colorOf(rings[0])).toBe(GOAL_SAP);
+    expect(colorOf(columns(goals)[0])).toBe(GOAL_SAP);
+    goals.setKind('emberstray');
+    goals.update([well], 3, 16);
+    expect(colorOf(columns(goals)[0])).toBe(GOAL_NONE);
   });
 });

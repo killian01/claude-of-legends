@@ -3,9 +3,10 @@
 Status: built, and opened with its first two bouts, Lastwick and Starglean (slice 7 of the
 plan); Emberstray joined them on 2026-11-23 (`docs/design/emberstray.md`), Mauldrum on 2026-11-28
 (`docs/design/mauldrum.md`), Seedwrest on 2026-12-03 (`docs/design/seedwrest.md`), Cairnhold on
-2026-12-05 (`docs/design/cairnhold.md`) and Wreathfall on 2026-12-11 (`docs/design/wreathfall.md`). The decision
+2026-12-05 (`docs/design/cairnhold.md`), Wreathfall on 2026-12-11 (`docs/design/wreathfall.md`) and
+Sapchase on 2026-12-17 (`docs/design/sapchase.md`). The decision
 record is ADR 0035; the build is `docs/plan-thornfray.md`; the words are in
-`CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest, Cairnhold, Cairn, Wreathfall, Gildwreath). Every number
+`CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean, Emberstray, Mauldrum, Seedwrest, Cairnhold, Cairn, Wreathfall, Gildwreath, Sapchase, Sapwell). Every number
 below is a first pass, measured and tuned by the slices that land it.
 
 ## What it is

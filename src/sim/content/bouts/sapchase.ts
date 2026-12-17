@@ -7,7 +7,7 @@
 // from 65 to 80 s, the light held to 115 s, the outside burning from the
 // first second. Ten caches at landing, back 40 s after opened. Its count is
 // its own (royale/bouts/score_sapchase.ts). Registered and out of the pool
-// (`released: false`) until its release with its News.
+// until its release with its News on 2026-12-17, and in it since.
 
 import { sapwellGoal } from '../../royale/bouts/goal_sapchase';
 import { sapchaseScorer } from '../../royale/bouts/score_sapchase';
@@ -24,7 +24,7 @@ export const SAPCHASE: BoutKind = {
     'The next wells up somewhere else',
   ],
   version: 1,
-  released: false,
+  released: true,
   base: 'respawn',
   playS: 100,
   // The Ruins and the Cliffs alone, as Cairnhold and Emberstray: the
