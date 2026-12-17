@@ -1,5 +1,5 @@
 // The Grafts (CONTEXT.md: Graft; ADR 0032): the battle royale's in-match
-// choices, as data. Seventeen entries in three grades: a Sprout raises a raw
+// choices, as data. Eighteen entries in three grades: a Sprout raises a raw
 // stat and stacks twice, a Bough changes a rule, a Heartwood changes the
 // kit and shows on the champion for everyone. Code-bearing content on the
 // item passives' hook shapes (content/item_passives.ts) plus onDamaged,
@@ -12,7 +12,7 @@
 // card by. The rules that read them live in src/sim/royale/grafts.ts.
 
 import { dealDamage } from '../combat/damage';
-import { addStatus, isUntargetable } from '../combat/status';
+import { addStatus, isUntargetable, refreshBuff } from '../combat/status';
 import { outOfCombat } from '../favors';
 import { dist2 } from '../geo';
 import type { DamageVia } from '../passive_types';
@@ -124,6 +124,10 @@ export const THORNBURST_UNDER = 0.5;
 export const THORNBURST_REACH_M = 4;
 export const THORNBURST_SHARE = 0.1;
 export const THORNBURST_EVERY_S = 15;
+// Sapstride: every spell cast is a burst of speed, refreshed (never
+// stacked) by the next cast, so a kit woven fast keeps its holder moving.
+export const SAPSTRIDE_SPEED = 0.3;
+export const SAPSTRIDE_LASTS_S = 2;
 // The Boughs that bend the planet's rules (docs/design/planet-boughs.md).
 export const QUAKESTEP_REACH_M = 3.5;
 export const QUAKESTEP_SHARE = 0.08;
@@ -361,6 +365,17 @@ const HEARTWOODS: GraftDef[] = [
       }
       for (const o of hit)
         dealDamage(ctx, self.id, o, self.maxHp * THORNBURST_SHARE, 'magic', 'other');
+    },
+  },
+  {
+    id: 'sapstride',
+    name: 'Sapstride',
+    grade: 'heartwood',
+    roles: ['magic', 'damage'],
+    text: 'Every spell you cast: +30% speed for 2 s',
+    color: 0x9ad8f0,
+    onCast(ctx, self) {
+      refreshBuff(self, ctx.time, SAPSTRIDE_LASTS_S, { msPct: SAPSTRIDE_SPEED });
     },
   },
 ];
