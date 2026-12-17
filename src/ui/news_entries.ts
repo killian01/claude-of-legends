@@ -41,6 +41,46 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-17',
+    title: 'New landmarks on the Wanderseed',
+    body: [
+      'Look for the tall spire of slate and brass as you drop onto the Wanderseed. It marks ' +
+        'the Sanctuary, where a compass rose now fills the courtyard beneath your feet.',
+      'Down in the Lakes, two arched bridges lead to the island. From the railings you can ' +
+        'see lilies among the reeds and sand through the shallows. At each of the eight ' +
+        'crossroads, a turquoise crystal lights the way between three regions.',
+    ],
+    image: 'wanderseed-spire.webp',
+    link: { label: 'Play on the Wanderseed', to: 'play' },
+  },
+  {
+    day: '2026-12-17',
+    title: 'More room around each Sanctum',
+    body: [
+      'Both starting platforms on the Star Orchard are wider. The two towers guarding each ' +
+        'Sanctum now stand farther out, leaving your team more room to spread out on the ' +
+        'way to the three lanes.',
+      'Your first steps from the fountain are the same. Beyond the stairs, gold lines follow ' +
+        'the paving across the bridges and the new cedars cast long shadows over the stone.',
+    ],
+    image: 'orchard-sanctum.webp',
+    link: { label: 'Play a 5v5', to: 'play' },
+  },
+  {
+    day: '2026-12-17',
+    title: 'Health bars show how hard a hit landed',
+    body: [
+      "See the flash of orange on Dain's red bar? It shows how much health he just lost, " +
+        "then fades. The white strip on Sylra's green bar shows how much damage her shield " +
+        'can still take.',
+      'On both maps, your bar stays above your champion while nearby bars move up to make ' +
+        'room. Allies have blue bars and enemies have red ones. Shots now leave short trails ' +
+        'of light so you can see which way they came from.',
+    ],
+    image: 'champion-health-bars.webp',
+    link: { label: 'Play', to: 'play' },
+  },
+  {
     day: '2026-12-15',
     title: 'Ysmer stands with her lamplighter staff',
     body: [
