@@ -80,7 +80,7 @@ describe('the table', () => {
       expect(e.image).toMatch(/^[a-z0-9-]+\.webp$/);
       const file = path.join(ROOT, 'src', 'ui', 'news_art', e.image);
       expect(`${e.image}: ${existsSync(file)}`).toBe(`${e.image}: true`);
-      expect(`${e.image}: ${newsImageUrl(e.image) !== null}`).toBe(`${e.image}: true`);
+      expect(newsImageUrl(e.image)).toBe(`/src/ui/news_art/${e.image}`);
     }
   });
 

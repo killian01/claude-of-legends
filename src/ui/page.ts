@@ -201,7 +201,14 @@ export function buildPage(variant: string, withHero: boolean): Page {
   const root = el('div', `pg ${variant}`);
   const inner = el('div', 'pg-inner');
   const bar = el('nav', 'pg-bar');
-  const brand = el('div', 'pg-brand', 'Claude of Legends');
+  const brand = el(variant === 'home' ? 'button' : 'div', 'pg-brand', 'Claude of Legends');
+  if (variant === 'home') {
+    const crest = el('img', '');
+    crest.src = '/icon-192.png';
+    crest.alt = '';
+    brand.prepend(crest);
+    brand.setAttribute('aria-label', 'Claude of Legends · Home');
+  }
   const links = el('div', 'pg-bar-links');
   const right = el('div', 'pg-bar-right');
   bar.append(brand, links, right);

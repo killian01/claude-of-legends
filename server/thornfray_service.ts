@@ -21,6 +21,7 @@ import type { ThornfrayResult } from '../src/net/royale_wire';
 import type { BoutKind } from '../src/sim/content/bouts/types';
 import { boutsWon, recordBout, totals } from '../src/sim/royale/bouts/ledger';
 import { bankAwards } from './points';
+import type { Finish } from './progress';
 import { ROYALE_VERBS } from './royale_commands';
 import { RoyaleMatch, type RoyalePlayer, type RoyaleReplay } from './royale_match';
 import { type RoyalePerson, type RoyalePick, royalePick } from './royale_seats';
@@ -104,6 +105,7 @@ export interface ThornfrayDeps {
   seatedElsewhere?(owner: number): boolean;
   // Banks points on a line (ADR 0027), answering the new total or null.
   bank(owner: number, delta: number): number | null;
+  finishProgress?(owner: number, result: Finish): void;
   // Whether an owner never banked a battle royale award.
   newcomer?(owner: number): boolean;
   appendSeat(rec: SeatReport): void;
@@ -887,6 +889,16 @@ export class ThornfrayService {
         replays: [...entry.replayIds],
       };
       this.deps.send(p.clientId, result);
+      if (h.tally.stats?.orders)
+        this.deps.finishProgress?.(p.owner, {
+          mode: 'thornfray',
+          champion: h.pick.championId,
+          won: result.place === 1,
+          kills: h.tally.unit.kills,
+          assists: h.tally.unit.assists,
+          takedowns: h.tally.unit.kills + h.tally.unit.assists,
+          points: h.banked,
+        });
       const c = this.deps.client(p.clientId);
       if (c) this.report(c, entry, 'ended');
     }

@@ -171,6 +171,7 @@ export function buildAuthForm(
   initialMode: 'login' | 'register' = 'login',
   control?: AuthFormControl,
   onDeparture?: () => void,
+  onMode?: (mode: Mode) => void,
 ): HTMLElement {
   ensureCss();
   const root = el('div', 'auth-form');
@@ -222,6 +223,7 @@ export function buildAuthForm(
 
   const setMode = (next: Mode, focus = true): void => {
     mode = next;
+    onMode?.(next);
     loginTab.classList.toggle('on', next === 'login');
     registerTab.classList.toggle('on', next === 'register');
     // Each mode asks for exactly what it needs and hides the rest, rather

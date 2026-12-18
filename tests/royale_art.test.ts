@@ -1,16 +1,13 @@
-// The battle royale on the page (ADR 0031): the Wanderseed's own pictures
-// (src/ui/royale_modes.ts), the landing's New banner on Respawn's panel
-// (src/ui/landing_modes.ts, src/ui/landing.ts), and the news that
-// announces it (src/ui/news_entries.ts).
+// The Wanderseed's pictures, mode icons and launch news (ADR 0031).
+// The buttons themselves are exercised in landing_modes.test.ts.
 
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { NEW_LINE, NEW_TAG, NEW_TITLE, PLAY_NOW, PLAY_NOW_CALL } from '../src/ui/landing_modes';
 import { newestOf } from '../src/ui/news';
 import { NEWS } from '../src/ui/news_entries';
-import { emblemArt, THORNYARD_EMBLEM, THORNYARD_EMBLEM_CLOSE } from '../src/ui/planet_emblem';
+import { emblems } from '../src/ui/planet_emblem';
 import { globeArt, ROYALE_ART, royaleArtUrl, viewArt } from '../src/ui/royale_modes';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,58 +31,35 @@ describe("the Wanderseed's pictures", () => {
     expect(viewArt('one_life')).toBe('view_dusk');
   });
 
-  it('stand where the drawn orbs stood, the drawn one kept only behind the picture', () => {
-    const emblem = readFileSync(path.join(ROOT, 'src/ui/planet_emblem.ts'), 'utf8');
-    expect(emblem).toContain('img.src = royaleArtUrl(art);');
-    expect(emblem).toContain("img.addEventListener('error', () => img.remove());");
-    const tiles = readFileSync(path.join(ROOT, 'src/ui/royale_tiles.ts'), 'utf8');
-    expect(tiles).toContain('royaleArtUrl(viewArt(mode.variant))');
+  it('has a distinct vector icon for each Wanderseed mode', () => {
+    const paths = [emblems.respawn, emblems.one_life, emblems.thornfray];
+    expect(new Set(paths).size).toBe(3);
+    for (const d of paths) expect(d).toMatch(/^M[0-9].*Z$/);
   });
 
-  it("give the Thornfray an emblem of its own: the Dusk's globe, one Thornyard lit", () => {
-    // Respawn and One life each wear their globe; the Thornfray (ADR 0035)
-    // the globe in the Dusk, the daylight one cut to its Thornyard over it.
-    expect(emblemArt('respawn')).toEqual(['globe']);
-    expect(emblemArt('one_life')).toEqual(['globe_dusk']);
-    expect(emblemArt('thornfray')).toEqual(['globe_dusk', 'globe']);
-    // The cap stands whole inside the globe, the closing inside the cap.
-    const { x, y, r } = THORNYARD_EMBLEM;
-    expect(Math.hypot(x - 0.5, y - 0.5) + r).toBeLessThan(0.5);
-    expect(THORNYARD_EMBLEM_CLOSE).toBeGreaterThan(0);
-    expect(THORNYARD_EMBLEM_CLOSE).toBeLessThan(1);
-    // Worn wherever a Thornfray is offered or waited for.
-    for (const file of ['royale_tiles.ts', 'thornfray_gather.ts']) {
-      const src = readFileSync(path.join(ROOT, 'src/ui', file), 'utf8');
-      expect(`${file}: ${src.includes("planetEmblem('thornfray')")}`).toBe(`${file}: true`);
+  it('uses the same Star Orchard and Wanderseed artwork for visitors and signed-in players', () => {
+    const read = (file: string) => readFileSync(path.join(ROOT, 'src/ui', file), 'utf8');
+    for (const file of ['landing_preview/modes.ts', 'play_tiles.ts']) {
+      expect(read(file)).toContain('orchardCard()');
+      expect(read(file)).toContain('buildRoyaleTiles(');
     }
+    expect(read('royale_tiles.ts')).toContain('wanderseedCard()');
+    for (const name of ['orchard', 'wanderseed']) {
+      const file = `landing_preview/${name}.webp`;
+      expect(read('map_cards.ts')).toContain(file);
+      expect(
+        readFileSync(path.join(ROOT, 'src/ui', file))
+          .subarray(8, 12)
+          .toString('ascii'),
+      ).toBe('WEBP');
+    }
+  });
+
+  it('keeps the mode emblem on champion select and in the Thornfray queue', () => {
+    const gather = readFileSync(path.join(ROOT, 'src/ui/thornfray_gather.ts'), 'utf8');
+    expect(gather).toContain("planetEmblem('thornfray')");
     const pick = readFileSync(path.join(ROOT, 'src/ui/royale_pick.ts'), 'utf8');
     expect(pick).toContain("planetEmblem(opts.thornfray ? 'thornfray' : opts.variant)");
-  });
-});
-
-describe("the landing's New banner", () => {
-  it('names the planet and says what one does there, in one line', () => {
-    expect(NEW_TAG).toBe('New');
-    expect(NEW_TITLE).toBe('The Wanderseed');
-    // What the gold button gives: a drop into the match under way, set down
-    // by a fair first fight, never a landing of one's choosing.
-    expect(NEW_LINE).toBe(
-      'Fifty champions on a small planet you can walk all the way round. Drop into a match ' +
-        'under way, a fair fight a few steps off; loot, and stay in the light.',
-    );
-    expect(NEW_LINE).not.toMatch(/where you like/);
-  });
-
-  it("stands on Respawn's panel of the stage, over the button that plays it", () => {
-    const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
-    expect(landing).toContain("kicker.append(el('span', 'pg-new-tag', NEW_TAG), NEW_TITLE);");
-    expect(landing).toContain("el('p', '', arrival ? NEW_LINE : way.line)");
-    // No fine print under the button: the panel and the five ways say it
-    // (the maintainer, 2026-10-03).
-    expect(landing).not.toContain('bots in every empty seat');
-    // The gold button still plays Respawn, and still says where it plays.
-    expect(PLAY_NOW.play).toEqual({ to: 'royale', variant: 'respawn', solo: true });
-    expect(PLAY_NOW_CALL).toBe('Play in the browser now');
   });
 });
 

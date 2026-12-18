@@ -4,7 +4,6 @@
 // landing for a visitor with no account. Reads no request: the table
 // ships with the build, and the build reloads every open tab.
 
-import { startBackdrop } from './home_backdrop';
 import { el } from './menu';
 import { allNews, countdownText, dayText, isPinned, orderNews } from './news';
 import type { NewsDestination, NewsEntry } from './news_entries';
@@ -54,7 +53,7 @@ const CSS = `
 }
 .nw-entry.pinned { border-color: #e8c46c;
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5), 0 0 44px rgba(232, 196, 108, 0.28); }
-.nw-entry img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
+.nw-entry img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain;
   border-bottom: 1px solid #6b5a2e; }
 .nw-body { padding: 18px 22px 20px; }
 .nw-when { font-size: 11.5px; font-weight: 700; color: #c9a84a; letter-spacing: 1.2px;
@@ -90,6 +89,7 @@ function ensureCss(): void {
 }
 
 export interface NewsOptions {
+  initial?: NewsEntry;
   // A link pressed: the page that opened the section knows where its
   // tiles and sections are.
   onLink?: (to: NewsDestination) => void;
@@ -148,25 +148,25 @@ function buildEntry(e: NewsEntry, now: number, o: NewsOptions): HTMLElement {
 export function openNews(container: HTMLElement, o: NewsOptions = {}): () => void {
   ensureCss();
   const now = (o.now ?? Date.now)();
-  const root = el('div', 'nw');
+  const root = el('div', 'nw site-view');
   const inner = el('div', 'nw-inner');
   const head = el('div', 'nw-head');
   const back = el('button', 'nw-back', 'Back');
   back.type = 'button';
-  head.append(
-    el('h1', 'nw-title', 'News'),
-    el('span', 'nw-sub', 'What changed on the server'),
-    back,
-  );
+  head.append(el('h1', 'nw-title', 'News'), el('span', 'nw-sub', 'Game updates'), back);
   inner.appendChild(head);
-  for (const e of orderNews(allNews(), now)) inner.appendChild(buildEntry(e, now, o));
+  let selected: HTMLElement | undefined;
+  for (const entry of orderNews(allNews(), now)) {
+    const card = buildEntry(entry, now, o);
+    if (entry === o.initial) selected = card;
+    inner.appendChild(card);
+  }
   root.appendChild(inner);
   container.appendChild(root);
-  const stopBackdrop = startBackdrop(container, root);
+  if (selected) root.scrollTop = selected.offsetTop - head.offsetHeight - 16;
 
   const close = (): void => {
     window.removeEventListener('keydown', onKey);
-    stopBackdrop();
     root.remove();
   };
   const leave = (): void => {

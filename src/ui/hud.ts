@@ -18,6 +18,7 @@ import { followThumbScale, followUiScale, SETTINGS_EVENT } from '../game/ui_scal
 import type { PointsReason } from '../net/protocol';
 import { ownGraceFloor, type RoyaleNote } from '../net/royale_client';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
+import { trackAgain } from '../net/stats';
 import { aspectColor, WRATH_COLOR } from '../render/aspect_colors';
 import { activeShield, DamageTrail, shieldOverflow } from '../render/health_bar';
 import { championPortraitUrl } from '../render/portraits';
@@ -119,6 +120,7 @@ import {
   stepGuide,
   stepLaneCard,
 } from './lane_guide';
+import { matchHonors } from './match_honors';
 import {
   barOverShop,
   closesAfterBuy,
@@ -2267,13 +2269,22 @@ export class Hud {
       // The rematch may reuse the last pick and skip the lock-in click, so
       // this click is the gesture that takes the next match fullscreen.
       // The lobby's own Start match asks for it when the next one begins.
-      if (again === 'play') requestGameFullscreen();
+      if (again === 'play') {
+        if (this.guideMode === 'play') trackAgain({ mode: this.mode });
+        requestGameFullscreen();
+      }
       onExit('again');
     });
     const endReturn = el('button', 'hud-menu-btn', 'Return to menu');
     endReturn.addEventListener('click', () => onExit('menu'));
     const endBtns = el('div', 'end-btns');
     endBtns.append(endAgain, endReturn);
+    if (!guest && mode === 'online' && guide === 'play' && !royale && scores && again === 'play') {
+      const party = el('button', 'hud-menu-btn', 'Play together · Create lobby');
+      party.style.gridColumn = '1 / -1';
+      party.onclick = () => onExit('party');
+      endBtns.append(party);
+    }
     // The result: VICTORY or DEFEAT, the match time, the rating, the ways on.
     this.endHead = el('div', 'hud-end-head');
     const endLines = el('div', 'end-lines');
@@ -2478,6 +2489,8 @@ export class Hud {
       extras.push(this.endLadder.root);
     }
     const own = this.world.scoreboard().find((r) => r.unitId === this.selfId);
+    if (own && this.guideMode === 'play')
+      extras.unshift(matchHonors([], own, result.place === 1, result.v, this.mode === 'online'));
     extras.push(this.endFeedback.root);
     // Respawn's best (ui/royale_result.ts cardBest): the one the line kept
     // before this match goes on the card, as the server sends it, else the
@@ -2523,6 +2536,9 @@ export class Hud {
       extras.push(this.endLadder.root);
     }
     extras.push(this.endFeedback.root);
+    const own = this.world.scoreboard().find((r) => r.unitId === this.selfId);
+    if (own && this.guideMode === 'play')
+      extras.unshift(matchHonors([], own, result.place === 1, 'thornfray', this.mode === 'online'));
     this.royale.showThornfrayResult(result, extras);
     this.deathOverlay.classList.remove('open');
     if (!this.endPlayed) {
@@ -4156,7 +4172,7 @@ export class Hud {
       announceVoice(winner === this.selfTeam ? 'victory' : 'defeat', true);
       this.endTitle.textContent = winner === this.selfTeam ? 'VICTORY' : 'DEFEAT';
       this.endHead.classList.toggle('won', winner === this.selfTeam);
-      this.endTitle.style.color = winner === this.selfTeam ? '#8fd06a' : '#d06a6a';
+      this.endTitle.style.color = winner === this.selfTeam ? '#ffe19c' : '#ff9385';
       const total = Math.max(0, Math.floor(this.world.time));
       this.endSub.textContent = `Match time ${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
       // The same scoreboard the match was played with: same columns, same
@@ -4164,6 +4180,22 @@ export class Hud {
       // rather than a thinner second one.
       this.endStats.textContent = '';
       const rows = this.world.scoreboard();
+      const me = rows.find((row) => row.unitId === this.selfId);
+      if (me && this.guideMode === 'play') {
+        const honors = matchHonors(
+          rows,
+          me,
+          winner === this.selfTeam,
+          'classic',
+          this.mode === 'online' && this.scores(),
+        );
+        const art = document.createElement('img');
+        art.className = 'end-art';
+        art.alt = '';
+        setPortrait(art, me.championId, 0x6b5a2e);
+        this.endHead.prepend(art);
+        this.endHead.querySelector('.end-lines')?.before(honors);
+      }
       // The place the match left the player on the ladder, when it scored.
       if (this.scores()) this.endLadder.refresh();
       for (const t of [0, 1] as const) {

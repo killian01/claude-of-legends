@@ -1,0 +1,81 @@
+.menu-champ .pick-rank {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: #0b1528f0;
+  border: 1px solid #c9ab63;
+  font:
+    700 10px / 1.4 Arial,
+    sans-serif;
+  padding: 0 4px;
+  color: #ffe0a2;
+  pointer-events: none;
+}
+.hud .end-sheet .match-honors {
+  --rim: #d3af6a;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  text-align: left;
+  color: #dce7fa;
+  background: linear-gradient(112deg, #253449, #0c131f);
+  border: 1px solid #bd975d88;
+  padding: 10px;
+  border-radius: 8px;
+  font:
+    13px / 1.25 Arial,
+    sans-serif;
+}
+.hud .match-honors[data-rank="3"],
+.hud .match-honors[data-rank="4"] {
+  --rim: #87d6de;
+}
+.hud .match-honors[data-rank="5"],
+.hud .match-honors[data-rank="6"] {
+  --rim: #d8b7ff;
+}
+.match-honors img {
+  grid-row: 1 / 3;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid var(--rim);
+  object-fit: cover;
+}
+.match-honors strong {
+  font:
+    bold 15px / 1.2 Cinzel,
+    Georgia,
+    serif;
+  color: #ffdda0;
+}
+.match-honors b,
+.match-honors small,
+.match-honors progress {
+  grid-column: 1 / -1;
+}
+.match-honors small {
+  font-size: 12px;
+  color: var(--rim);
+}
+.match-honors progress {
+  height: 7px;
+  width: 100%;
+  accent-color: var(--rim);
+}
+.match-honors b {
+  color: #b4edc4;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .match-honors progress {
+    transform-origin: left;
+    animation: honor-in 0.6s ease-out;
+  }
+  @keyframes honor-in {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}

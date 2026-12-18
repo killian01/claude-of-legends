@@ -85,6 +85,32 @@ function precompressBuild(): Plugin {
   };
 }
 
+// The design preview can compare the public top 50 with the local test ladder.
+// Make one anonymous GET to a fixed URL, without forwarding cookies or headers.
+function previewScores(): Plugin {
+  return {
+    name: 'loc-preview-scores',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__preview/ladder', async (req, res, next) => {
+        if (req.method !== 'GET' || req.url !== '/') return next();
+        try {
+          const result = await fetch('https://claudeoflegends.com/api/public/ladder', {
+            signal: AbortSignal.timeout(5000),
+            redirect: 'error',
+          });
+          if (!result.ok) throw new Error();
+          const scores = await result.json();
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=60' });
+          res.end(JSON.stringify(scores));
+        } catch {
+          res.writeHead(502).end();
+        }
+      });
+    },
+  };
+}
+
 // Dev: the Vite client talks to the game server on PORT, the variable the
 // server itself listens on, read from the shell or from .env (default
 // 8787). A second checkout, a worktree beside the first, then runs its own
@@ -93,7 +119,7 @@ function precompressBuild(): Plugin {
 export default defineConfig(({ mode }) => {
   const port = Number(loadEnv(mode, process.cwd(), '').PORT || 8787);
   return {
-    plugins: [serveMapExports(), publicStamps(), precompressBuild()],
+    plugins: [serveMapExports(), previewScores(), publicStamps(), precompressBuild()],
     server: {
       watch: {
         // art_src/ holds the raw 2048px icon sources: nothing imports them, and

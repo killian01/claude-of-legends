@@ -44,8 +44,9 @@ describe('the release', () => {
 
   it('offers it on the home, beside the battle royale', () => {
     const tiles = read('src/ui/royale_tiles.ts');
-    expect(tiles).toContain("thornfray.dataset.royale = 'thornfray';");
-    expect(tiles).toContain("thornfray.addEventListener('click', () => onPick('thornfray'));");
+    expect(tiles).toContain("variant('thornfray',");
+    expect(tiles).toContain('button.dataset.royale = id');
+    expect(tiles).toContain("button.addEventListener('click', () => onPick(id));");
     const home = read('src/ui/home_screen.ts');
     expect(home).toContain("? { name: accountName, mode: 'thornfray' }");
   });

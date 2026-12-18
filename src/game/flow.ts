@@ -6,7 +6,7 @@
 // 'other' is the battle royale's end screen offering its other rule set
 // (Try One life, Try Respawn): only a battle royale sends it, and its own
 // loop reads it (game/royale_flow.ts).
-export type PostMatchAction = 'menu' | 'again' | 'other';
+export type PostMatchAction = 'menu' | 'again' | 'other' | 'party';
 export type GameMode =
   | 'practice'
   | 'queue'
@@ -17,7 +17,7 @@ export type GameMode =
   | 'spectate'
   | 'royale'
   | 'thornfray';
-export type NextStep = 'home' | 'replay' | 'requeue' | 'lobby';
+export type NextStep = 'home' | 'replay' | 'requeue' | 'lobby' | 'party';
 
 // What an online session (src/main.ts runOnline) ends with: the exit, and
 // the code of the private lobby it belongs to (ADR 0036), the one its
@@ -44,6 +44,7 @@ export function nextStep(
   mode: GameMode,
   lobby: string | null = null,
 ): NextStep {
+  if (action === 'party') return mode === 'queue' && !lobby ? 'party' : 'home';
   // 'other' outside a battle royale has nothing to switch to.
   if (action === 'menu' || action === 'other') return 'home';
   if (mode === 'royale' || mode === 'thornfray') return 'home';

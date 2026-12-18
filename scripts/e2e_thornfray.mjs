@@ -1,9 +1,9 @@
 // E2E for a Thornfray in the browser (ADR 0035, docs/plan-thornfray.md slices
 // 6 and 7): a Guest enters through the landing's Thornfray way in, Starts
 // now from the gathering, and plays bouts on one socket and one guarded
-// match layer until it has seen a Lastwick and a Starglean: each Lull's card
+// match layer until it has seen two distinct kinds. Each Lull's card
 // names its bout, the browser's Back in a Lull
-// opens the pause menu (and Back again resumes), and a fall in a Starglean
+// opens the pause menu (and Back again resumes), and a fall in a Respawn
 // bout raises the return globe. The champion walks out of the Thornyard in
 // a Respawn bout to fall to the Dusk if no bot takes it first.
 //
@@ -103,8 +103,11 @@ const run = async () => {
   page.on('dialog', (d) => void d.dismiss());
 
   await page.goto(URL, { waitUntil: 'load' });
-  await waitFor(page, `!!document.querySelector('.pg-way[data-way="thornfray"]')`, 'the way in');
-  await page.evaluate(() => document.querySelector('.pg-way[data-way="thornfray"]').click());
+  const entry = await page.waitForSelector('button[data-royale="thornfray"]', {
+    visible: true,
+    timeout: 60000,
+  });
+  await entry.click();
   await waitFor(page, `!!document.querySelector('.br-pick-play')`, 'the quick pick');
   if (await page.evaluate(`!!document.querySelector('.br-pick-crew')`)) {
     throw new Error('the quick pick shows a Crew row in a Thornfray');
@@ -122,8 +125,8 @@ const run = async () => {
   );
   await waitFor(page, `!!document.querySelector('.hud.thornfray')`, 'the match', 180000);
 
-  // Bout by bout, until a Lastwick and a Starglean were both played and a
-  // fall in a Starglean raised the globe.
+  // Six draws from seven released kinds can omit either original kind.
+  // The return overlay itself tells us a Respawn bout was played.
   let seen = { lulls: [], cards: [], globe: false, back: 'none' };
   const t0 = Date.now();
   while (Date.now() - t0 < 9 * 60 * 1000) {
@@ -138,24 +141,28 @@ const run = async () => {
     for (const card of now.tf.cards) {
       if (!seen.cards.includes(card)) console.log(`its card: ${card}`);
     }
-    if (now.tf.globe && !seen.globe) console.log('a fall in Starglean: the return globe');
+    if (now.tf.globe && !seen.globe) console.log('a fall in a Respawn bout: the return globe');
     if (now.tf.back !== seen.back) console.log(`Back in a Lull: ${now.tf.back}`);
     seen = now.tf;
     const backInLull = seen.back === 'resumed';
     const lull = /^(\w+) · (Bout \d of 6|the Final)/.test(now.count);
-    if (now.count.startsWith('Starglean ·') && !lull && !seen.globe) {
+    if (!lull && !seen.globe && backInLull) {
       // Walk toward the screen's edge, out of the light, to fall.
       await page.mouse.click(W / 2, H - 200);
     }
-    const both = seen.lulls.includes('Lastwick') && seen.lulls.includes('Starglean');
-    if (both && backInLull && seen.globe) break;
+    if (seen.lulls.length >= 2 && backInLull && seen.globe) break;
     await sleep(500);
   }
-  if (!seen.lulls.includes('Lastwick') || !seen.lulls.includes('Starglean')) {
-    throw new Error(`saw the Lulls of ${seen.lulls.join(', ') || 'no bout'}, not both kinds`);
+  if (seen.lulls.length < 2) {
+    throw new Error(`expected two different bouts, saw ${seen.lulls.join(', ') || 'none'}`);
+  }
+  for (const kind of seen.lulls) {
+    if (!seen.cards.some((card) => card.endsWith(` · ${kind}`))) {
+      throw new Error(`missing Lull card for ${kind}`);
+    }
   }
   if (seen.back !== 'resumed') throw new Error(`Back in a Lull ended ${seen.back}`);
-  if (!seen.globe) throw new Error('no return globe after a fall in Starglean');
+  if (!seen.globe) throw new Error('no return globe after a fall in a Respawn bout');
   const sockets = await page.evaluate(() => window.__sockets);
   if (sockets !== 1) throw new Error(`the Thornfray opened ${sockets} sockets, not one`);
 

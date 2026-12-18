@@ -18,7 +18,6 @@ import {
   standingOf,
 } from './collection';
 import { describeAbility } from './describe';
-import { startMenuBackdrop } from './menu_backdrop';
 import { setRichLine } from './rich_text';
 
 const CSS = `${BALANCE_CSS}
@@ -149,12 +148,10 @@ const ABILITY_KEYS: readonly AbilityKey[] = ['Q', 'W', 'E', 'R'];
 
 export function openRosterBrowser(container: HTMLElement): () => void {
   ensureCss();
-  const root = el('div', 'rb');
-  const stopBackdrop = startMenuBackdrop(root);
+  const root = el('div', 'rb site-view');
 
   const close = (): void => {
     window.removeEventListener('keydown', onKey);
-    stopBackdrop();
     root.remove();
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -169,8 +166,8 @@ export function openRosterBrowser(container: HTMLElement): () => void {
   // all until the account has answered (ADR 0018).
   const balance = el('span', 'rb-balance');
   head.append(
-    el('h1', 'rb-title', 'The champions'),
-    el('span', 'rb-sub', 'Pick a card to read the full kit'),
+    el('h1', 'rb-title', 'Champions'),
+    el('span', 'rb-sub', 'Abilities and collection'),
     balance,
     back,
   );

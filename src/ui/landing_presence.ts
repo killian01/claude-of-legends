@@ -48,6 +48,16 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+export function compactPresence(p: PresenceState): string | null {
+  const match = p.royale;
+  if (match?.joinable && match.endsInS !== null && match.endsInS > 0) {
+    return `Battle Royale · ${clock(match.endsInS)} left`;
+  }
+  if (match?.joinable && match.playing) return 'Battle Royale · Live';
+  if (p.joinable && p.playing) return '5v5 · Live';
+  return p.queued > 0 ? `5v5 · ${p.queued} in queue` : null;
+}
+
 export function presenceLine(p: PresenceState): string | null {
   const r = p.royale;
   if (r?.joinable && r.playing > 0) {
@@ -155,12 +165,16 @@ function say(into: HTMLElement, line: string | null): void {
 // counting down between reads, and `thornfrayInto`, when given, with the
 // Thornfray's line from the same read; stops by itself once the element
 // has left the page.
-export function mountPresence(into: HTMLElement, thornfrayInto: HTMLElement | null = null): void {
+export function mountPresence(
+  into: HTMLElement,
+  thornfrayInto: HTMLElement | null = null,
+  format = presenceLine,
+): void {
   into.hidden = true;
   if (thornfrayInto) thornfrayInto.hidden = true;
   let read: { p: PresenceState; at: number } | null = null;
   const show = (): void => {
-    say(into, read ? presenceLine(presenceAfter(read.p, Date.now() - read.at)) : null);
+    say(into, read ? format(presenceAfter(read.p, Date.now() - read.at)) : null);
     if (thornfrayInto) say(thornfrayInto, read ? thornfrayLine(read.p) : null);
   };
   const refresh = (): void => {

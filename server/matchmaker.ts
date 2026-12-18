@@ -762,6 +762,13 @@ export class Matchmaker {
     return lobby && lobby.round === tag.round ? lobby : null;
   }
 
+  // Invitations are only valid while the sender still hosts this lobby.
+  hostsOpenLobby(accountId: number, code: string, now: number): boolean {
+    const lobby = this.lobbies.get(code);
+    const host = lobby && hostOf(lobby, now);
+    return !!host && host.accountId === accountId && isPresent(host);
+  }
+
   // The open lobby this client hosts, present on this socket.
   private lobbyHostedBy(clientId: number, now: number): Lobby | null {
     for (const lobby of this.lobbies.values()) {

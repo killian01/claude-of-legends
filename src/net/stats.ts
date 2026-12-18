@@ -281,6 +281,15 @@ export function trackMatchEnd(
   }
 }
 
+// One start per played match. The existing counter groups visits and opt-outs.
+export function trackStart(kind: MatchKind, win: StatsWindow = window as StatsWindow): void {
+  try {
+    win.umami?.track('match_start', { ...kind });
+  } catch {
+    // A counter failure cannot prevent a match.
+  }
+}
+
 // Play again pressed on a match's end card, the one sign of a second match
 // the counter had none of: 'again', with the kind of match played again.
 export function trackAgain(kind: MatchKind, win: StatsWindow = window as StatsWindow): void {

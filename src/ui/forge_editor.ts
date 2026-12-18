@@ -51,7 +51,6 @@ import {
 import { chatPanel, chatStream, newChatState, type SavedChats } from './forge_chat';
 import { buildCastEditor, type KitHooks, numField } from './forge_kit';
 import { championProgress } from './forge_progress';
-import { startMenuBackdrop } from './menu_backdrop';
 import { setRichLine } from './rich_text';
 import { grantStat, MELEE_REACH, RANGED_MIN } from './stat_budget';
 import { type PolyAxis, statPolygon } from './stat_polygon';
@@ -548,11 +547,9 @@ export function openForgeEditor(container: HTMLElement): () => void {
   ensureCss();
   // The sound palette's Play buttons play recordings: decode them now.
   preloadSfx();
-  const root = el('div', 'fe');
-  const stopBackdrop = startMenuBackdrop(root);
+  const root = el('div', 'fe site-view');
   const close = (): void => {
     window.removeEventListener('keydown', onKey);
-    stopBackdrop();
     apiTrouble = null;
     root.remove();
   };
@@ -580,8 +577,8 @@ export function openForgeEditor(container: HTMLElement): () => void {
         : '';
   };
   head.append(
-    el('h1', 'fe-title', 'The Forge'),
-    el('span', 'fe-sub', 'Design the art, shape the kit, tune the numbers'),
+    el('h1', 'fe-title', 'Forge'),
+    el('span', 'fe-sub', 'Create a champion'),
     emberTag,
     back,
   );
@@ -1897,14 +1894,8 @@ export function openForgeEditor(container: HTMLElement): () => void {
           held?: string[];
           error?: string;
         }>(briefChat, {
-          title: 'Start here: your champion, in your own words',
-          lead:
-            'Say what your champion is, the way you would say it to a friend, and the whole ' +
-            'thing comes back written: name, role, passive plus four spells, stats, and the ' +
-            'line the splash art starts from. Then keep talking to shape it ("more of a ' +
-            'bruiser", "same idea but ice", "the ultimate should be a leap"): every answer is ' +
-            'the whole champion again, inside the rules. Nothing touches the form until you ' +
-            'take it, and your art and your 3D are never touched.',
+          title: 'Describe your champion',
+          lead: 'Get a draft with a name, role, spells and stats. Refine it before applying. Your artwork and model stay unchanged.',
           placeholder: BRIEF_EXAMPLES[0] ?? 'What is your champion?',
           locked: null,
           parts: ['name', 'role', 'passive', 'Q', 'W', 'E', 'R', 'stats'],

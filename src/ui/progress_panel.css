@@ -1,0 +1,181 @@
+[data-frame="bronze"] {
+  --frame: #f4ba73;
+}
+[data-frame="tide"] {
+  --frame: #6adeff;
+}
+[data-frame="aurora"] {
+  --frame: #cd9dff;
+}
+[data-frame="solar"] {
+  --frame: #ff7f69;
+}
+[data-frame="crown"] {
+  --frame: #ffe56c;
+}
+.pg .quest-panel {
+  color: #dae2ec;
+  font:
+    14px / 1.45 Arial,
+    sans-serif;
+  background: #0b1524;
+  border-block: 1px solid #b5986155;
+  text-align: left;
+}
+.pg .quest-panel summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vw, 24px);
+  cursor: pointer;
+  padding: 14px;
+  list-style: none;
+}
+.pg .quest-panel summary::after {
+  content: "＋";
+  color: #dfbc76;
+}
+.pg .quest-panel[open] summary::after {
+  content: "−";
+}
+.pg .quest-panel :is(strong, h3) {
+  font:
+    bold 16px Cinzel,
+    Georgia,
+    serif;
+  color: #fce5b5;
+  margin: 0;
+}
+.quest-panel b {
+  color: #ebc880;
+}
+.quest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+  gap: 26px;
+  padding: 12px 5% 26px;
+}
+.quest-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 300px;
+  overflow: auto;
+  padding-right: 6px;
+}
+.quest-grid small {
+  display: block;
+  color: #b1c2d6;
+  font-size: 12px;
+}
+.quest-grid .quest {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+}
+.quest-grid progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+  accent-color: #e4b86e;
+}
+.quest-frames {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quest-frames button {
+  font:
+    bold 12px Arial,
+    sans-serif;
+  background: #0b1425;
+  color: var(--frame);
+  border: 1px solid var(--frame);
+  cursor: pointer;
+  padding: 10px;
+}
+/* The equipped frame's tick, drawn with two borders. */
+.quest-frames button[aria-pressed="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 8px;
+  margin: 0 8px 1px 2px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.quest-champ {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.quest-champ img {
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+}
+.quest-panel[data-frame] .quest-champ img,
+.menu-champ[data-frame] .menu-champ-portrait,
+.hud .match-honors[data-frame] img {
+  outline: 2px solid var(--frame);
+  outline-offset: -3px;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--frame) 45%, transparent);
+}
+.season-board {
+  max-width: 680px;
+  margin: auto;
+  padding: 8px 18px 22px;
+  display: grid;
+  gap: 8px;
+}
+.season-board div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #c8ae763b;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+
+.pg .mission-panel {
+  background: linear-gradient(100deg, #0d1d32, #091323 58%, #101e34);
+}
+.pg .mission-panel > summary {
+  gap: 15px;
+}
+.mission-bonus {
+  color: #f0cb80;
+  font-size: 13px;
+}
+.quest-overview {
+  max-width: 1180px;
+  margin: auto;
+  padding: 4px clamp(12px, 2.2vw, 34px) 0;
+}
+.quest-collection {
+  margin-top: 12px;
+  border-top: 1px solid #b598613b;
+}
+.pg .quest-collection summary {
+  font-size: 14px;
+  color: #cbd9ee;
+  gap: 10px;
+}
+.pg .quest-collection:not([open]) summary::after {
+  content: "＋";
+}
+.pg .quest-panel summary:hover {
+  background-color: #28406050;
+}
+@media (max-width: 420px) {
+  .pg .mission-panel > summary {
+    gap: 9px;
+    padding-inline: 5px;
+  }
+  .pg .mission-panel .mission-title {
+    gap: 7px;
+    font-size: 14px;
+  }
+}

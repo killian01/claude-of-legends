@@ -14,6 +14,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { pipeline } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
+import { missionsAt } from '../src/net/missions';
 import {
   type ForgedMatchAssets,
   isFiniteVec,
@@ -22,6 +23,7 @@ import {
   stepOnWire,
 } from '../src/net/protocol';
 import { REPLAY_VERSION } from '../src/net/replay';
+import { RANKED_GOAL, seasonAt } from '../src/net/season';
 import { contentFingerprint } from '../src/sim/content/fingerprint';
 import type { ForgedChampionDef } from '../src/sim/forge/forged_def';
 import { validateForged } from '../src/sim/forge/validate';
@@ -110,6 +112,7 @@ import {
 import { briefChampion } from './forge_brief';
 import { CHAT_JSON_MAX, chatsOf, saveChat } from './forge_chats';
 import { ForgeStore } from './forge_store';
+import { FriendService } from './friends';
 import { canPlayForged, listGallery, reportForged, setVisibility, toggleLike } from './gallery';
 import { catalogRoles } from './generation/house_clips';
 import { MockProvider } from './generation/mock';
@@ -170,6 +173,7 @@ import { bankAwards, humanSeats, MatchPoints } from './points';
 import { buildPointsLadder, type PointsEntry, type PointsReader } from './points_ladder';
 import { PracticeReportStore, parsePracticeReport } from './practice_reports';
 import { buildProfile } from './profile';
+import { complete, type Finish, history, unlock } from './progress';
 import { CEILING_DEFAULTS, checkQuota, DAY_MS, spendQuota } from './quotas';
 import { rankedPool } from './ranked_pool';
 import { BASE_RATING, LEAVER_LOCKOUT_MS } from './rating';
@@ -184,6 +188,7 @@ import { isRoyaleNewcomer, RoyaleVeterans } from './royale_join';
 import { RoyaleService } from './royale_service';
 import type { RoyaleSimFactory } from './royale_sim';
 import { sealChampion, unsealChampion } from './seal';
+import { seasonTotals, standings } from './season';
 import { type ChangedSeat, matchSeatSends, type SeatChange } from './seat_change';
 import {
   buildSeatReport,
@@ -659,6 +664,36 @@ const REPLAY_KEEP = 40;
 // appended as each ends (kilobytes each, guests-scale).
 const matchLog: MatchRecord[] = readJsonl<MatchRecord>(MATCHES_FILE);
 
+// A season counts earlier rated wins from the same quarter, including before an upgrade.
+function grantCrown(owner: number, now: number): void {
+  const account = registry.findById(owner);
+  if (!account || account.progress?.missions?.frames.includes('crown')) return;
+  const progress = account.progress ?? history(matchLog, owner);
+  progress.missions ??= missionsAt(undefined, now);
+  unlock(progress.missions, 'crown');
+  registry.setProgress(owner, progress);
+}
+
+let quarter = seasonAt(Date.now());
+const rankedTotals = seasonTotals(matchLog, Date.now());
+for (const row of rankedTotals.values())
+  if (row.wins >= RANKED_GOAL) grantCrown(row.id, Date.now());
+
+function noteRatedMatch(rec: MatchRecord): void {
+  if (!rec.rated || rec.queue) return;
+  if (rec.at >= quarter.ends) {
+    quarter = seasonAt(rec.at);
+    rankedTotals.clear();
+  }
+  for (const row of seasonTotals([rec], rec.at).values()) {
+    const current = rankedTotals.get(row.id);
+    row.games += current?.games ?? 0;
+    row.wins += current?.wins ?? 0;
+    rankedTotals.set(row.id, row);
+    if (row.wins >= RANKED_GOAL) grantCrown(row.id, rec.at);
+  }
+}
+
 // One finished match pays its hand seats (ADR 0018). Called on every
 // recorded match, Arena included, because the way is what decides: an
 // Arena round or a seat the owner's bot played answers false here, so a
@@ -870,6 +905,7 @@ function describeSelf(a: Account): unknown {
   refreshWeeklyGrant(forgeDeps, a.id);
   return {
     ...selfAccount(a),
+    progress: a.progress,
     profile: buildProfile(matchLog, a.id),
     embers: forgeStore.creditBalance(a.id),
     embersPerWeek: envNumber('EMBERS_PER_WEEK', EMBERS_PER_WEEK),
@@ -1020,8 +1056,16 @@ function accountOfClient(clientId: number): number | null {
   return clients.get(clientId)?.accountId ?? null;
 }
 
-// Points land on the account or the Guest behind the seat (ADR 0027);
-// null when that line is gone, and then nothing is told.
+function finishProgress(owner: number, result: Finish): void {
+  const store = isGuestId(owner) ? guests : registry;
+  const player = store.findById(owner);
+  if (!player) return;
+  const progress = player.progress ?? history(matchLog, owner);
+  complete(progress, result, Date.now());
+  store.setProgress(owner, progress);
+}
+
+// Points land on the account or the Guest behind the seat (ADR 0027).
 function bankPoints(owner: number, delta: number): number | null {
   return isGuestId(owner)
     ? guests.addPoints(owner, delta, Date.now())
@@ -1149,6 +1193,7 @@ const royale = new RoyaleService({
       ? guests.raiseBest(owner, tally, Date.now())
       : registry.raiseBest(owner, tally),
   newcomer: (owner) => isRoyaleNewcomer(royaleVeterans, owner),
+  finishProgress,
   appendSeat: (rec) => appendJsonl(SEATS_FILE, rec),
   saveReplay: (id, record) => {
     saveJsonAtomic(path.join(REPLAYS_DIR, `${id}.json`), record);
@@ -1180,6 +1225,7 @@ const thornfray = new ThornfrayService({
     return bankPoints(owner, delta);
   },
   newcomer: (owner) => isRoyaleNewcomer(royaleVeterans, owner),
+  finishProgress,
   appendSeat: (rec) => appendJsonl(SEATS_FILE, rec),
   saveReplay: (id, record) => {
     saveJsonAtomic(path.join(REPLAYS_DIR, `${id}.json`), record);
@@ -1472,6 +1518,13 @@ function openSession(res: http.ServerResponse, req: http.IncomingMessage, accoun
   );
 }
 
+const friends = new FriendService(
+  registry,
+  matchLog,
+  (id, code) => matchmaker.hostsOpenLobby(id, code, Date.now()),
+  (id) => Array.from(clients.values()).some((c) => c.accountId === id),
+);
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = (req.url ?? '/').split('?')[0]!;
@@ -1568,9 +1621,32 @@ const server = http.createServer(async (req, res) => {
     // the whole roster is open. Signed in, it answers for the account.
     // Nothing here is anybody's: champion ids, a table of prices, and a
     // balance that is the caller's own or zero.
-    // A Guest for the public queue (ADR 0024): the name and a cookie of
-    // its own, the same Guest the landing handed out (ADR 0033), so Play
-    // and a reload keep it.
+    // Only the owner can equip an earned frame.
+    if (url === '/api/progress/frame' && req.method === 'POST') {
+      if (crossSiteRequest(req.headers['sec-fetch-site'])) {
+        sendJson(res, 403, { error: 'cross-site' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const now = Date.now();
+      const player = accountForRequest(req, now) ?? guestForRequest(req, now);
+      const progress = player?.progress;
+      const frame = progress?.missions?.frames.find((f) => f === body?.frame);
+      if (!player || !progress?.missions || !frame) {
+        sendJson(res, 403, { error: 'Frame unavailable.' });
+        return;
+      }
+      progress.missions.equipped = frame;
+      (isGuestId(player.id) ? guests : registry).setProgress(player.id, progress);
+      sendJson(res, 200, { frame });
+      return;
+    }
+    if (url === '/api/progress' && req.method === 'GET') {
+      const now = Date.now();
+      const player = accountForRequest(req, now) ?? guestForRequest(req, now);
+      sendJson(res, 200, player?.progress ?? history(matchLog, player?.id ?? -1));
+      return;
+    }
     if (url === '/api/guest') {
       if (req.method !== 'POST') {
         sendJson(res, 405, { error: 'use POST' });
@@ -1992,6 +2068,33 @@ const server = http.createServer(async (req, res) => {
       const me = accountForRequest(req, Date.now());
       if (!me) {
         sendJson(res, 401, { error: 'This needs an account.' });
+        return;
+      }
+      if (url === '/api/season' && req.method === 'GET') {
+        sendJson(
+          res,
+          200,
+          standings(matchLog, me.id, Date.now(), (id) => registry.findById(id)?.name),
+        );
+        return;
+      }
+      if (url === '/api/friends' && req.method === 'POST') {
+        if (
+          crossSiteRequest(req.headers['sec-fetch-site']) ||
+          !req.headers['content-type']?.startsWith('application/json')
+        ) {
+          sendJson(res, 403, { error: 'Request refused.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const now = Date.now();
+        if (!body || (body.action !== 'list' && !friends.update(me, body, now))) {
+          sendJson(res, 409, {
+            error: 'Could not complete the request. Check the name or try again later.',
+          });
+          return;
+        }
+        sendJson(res, 200, friends.view(me, now, body.active === true));
         return;
       }
       if (url === '/api/me') {
@@ -3455,6 +3558,19 @@ setInterval(() => {
           for (const p of entry.match.players.values()) {
             const c = clients.get(p.clientId);
             if (c) reportSeat(c, entry, 'ended');
+            if (c && entry.points && !p.coach && p.stats.orders > 0) {
+              const u = entry.match.sim.units.get(p.unitId);
+              if (u?.championId)
+                finishProgress(c.accountId, {
+                  mode: 'classic',
+                  champion: u.championId,
+                  won: p.team === entry.match.sim.winner,
+                  kills: u.kills,
+                  assists: u.assists,
+                  takedowns: u.kills + u.assists,
+                  points: p.stats.points,
+                });
+            }
           }
           // Record the finished match once, the moment the winner lands:
           // seats still held by a connected human carry their player id.
@@ -3562,6 +3678,7 @@ setInterval(() => {
               replayId,
             );
             matchLog.push(rec);
+            noteRatedMatch(rec);
             try {
               appendJsonl(MATCHES_FILE, rec);
             } catch (err) {
@@ -3681,6 +3798,7 @@ setInterval(() => {
   // In memory and minutes old, so this is the one that would never grow
   // anyway; swept here so nothing is left holding a state from last week.
   discordFlows.purge(now);
+  friends.prune(now);
   // A Guest's line a year unseen leaves the ladder (ADR 0027).
   guests.purgeExpired(now);
   // Rate-limit windows are a minute long; addresses idle past one go.

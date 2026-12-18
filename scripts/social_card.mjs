@@ -59,7 +59,7 @@ img.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: c
   text-transform: uppercase; color: #b9cbe4; text-shadow: 0 2px 14px rgba(4,7,16,0.95); }
 </style></head>
 <body><div class="card">
-<img class="art" src="${file('public/art/home_end.jpg')}" alt="">
+<img class="art" src="${file('src/ui/landing_preview/orchard.webp')}" alt="">
 <div class="scrim"></div>
 <div class="safe">
   <img class="lock" src="${file('public/logo.webp')}" alt="">
@@ -76,12 +76,7 @@ const browser = await puppeteer.launch({
   executablePath: CHROME,
   headless: true,
   // file:// images from a file:// page, which is the whole composition.
-  args: [
-    '--no-sandbox',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
-    '--allow-file-access-from-files',
-  ],
+  args: ['--no-sandbox', '--disable-webgl', '--disable-gpu', '--allow-file-access-from-files'],
 });
 const tab = await browser.newPage();
 await tab.setViewport({ width: WIDTH, height: HEIGHT, deviceScaleFactor: 1 });

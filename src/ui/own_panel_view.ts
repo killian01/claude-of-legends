@@ -36,7 +36,6 @@ import {
   type OwnTile,
   ownSub,
 } from './own_panel';
-import { planetEmblem } from './planet_emblem';
 import { NAME_FIELD_MAX } from './points_text';
 
 // How long the word Saved. stays after a rename.
@@ -157,6 +156,8 @@ function ensureCss(): void {
 }
 
 export interface OwnPanelOpts {
+  // The development preview has a separate, read-only public leaderboard.
+  localRank?: boolean;
   // The account offered as keeping what the Guest holds, the name the
   // Guest stands under handed to the register form.
   onKeep(name: string): void;
@@ -213,7 +214,10 @@ function markView(): HTMLElement {
     setPortrait(img, last, 0x6b5a2e);
     mark.appendChild(img);
   } else {
-    mark.appendChild(planetEmblem('respawn'));
+    const crest = el('img', 'own-face');
+    crest.alt = '';
+    crest.src = '/icon-192.png';
+    mark.appendChild(crest);
   }
   return mark;
 }
@@ -274,8 +278,16 @@ export function mountOwnPanel(host: HTMLElement, first: LandingOwn, opts: OwnPan
     keep.hidden = !(own.account || kept(own));
     keep.textContent = own.account ? OWN_HOME : OWN_KEEP;
     const level = levelTile(own);
+    const rank = ladderTile(own);
+    if (opts.localRank) {
+      rank.label = 'Local rank';
+      if (own.rank === null) {
+        rank.value = 'Unranked';
+        rank.line = '';
+      }
+    }
     tiles.replaceChildren(
-      tileView(ladderTile(own), null),
+      tileView(rank, null),
       tileView(level, level.share),
       tileView(bestTile(own), null),
     );

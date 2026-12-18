@@ -19,20 +19,24 @@ import type { DiscordResult } from './discord_entry';
 import { buildDiscordWelcome } from './discord_welcome';
 import { buildEmailNotice, type ConfirmResult } from './email_status';
 import { openForgeEditor } from './forge_editor';
+import { friendPanel } from './friends';
 import { openGallery } from './gallery';
 import { startBackdrop } from './home_backdrop';
 import { type HomeSection, mountHomeBar } from './home_bar';
 import { buildHomePanels } from './home_panels';
-import { PLAY_TILES, type PlayTile } from './home_tiles';
+import type { PlayTile } from './home_tiles';
 import { type LadderTab, openLadderPage } from './ladder_page';
 import { el, ensureMenuCss } from './menu';
 import { allNews, isFresh } from './news';
 import { openNews } from './news_section';
 import { buildPage, ensurePageCss, fetchStats, renderStats } from './page';
 import { buildJoinLine, buildPlayTiles } from './play_tiles';
+import { progressPanel } from './progress_panel';
 import { openRosterBrowser } from './roster_browser';
-import { CLASSIC_TITLE, ROYALE_LABEL } from './royale_modes';
-import { buildRoyaleTiles, type RoyaleWay } from './royale_tiles';
+import { goalLineView } from './royale_goal_line';
+import { goalLine } from './royale_goal_lines';
+import type { RoyaleWay } from './royale_tiles';
+import { seasonPanel } from './season';
 import { createSectionHost } from './section_host';
 import type { Drawer } from './side_drawer';
 
@@ -46,8 +50,6 @@ const CSS = `
 .home-col { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 1180px;
   margin: 0 auto; }
 .pg.home .home-main { display: flex; flex-direction: column; padding: 18px 0 0; }
-.home-kicker { font-family: Cinzel, Georgia, serif; font-size: 13px; font-weight: 800;
-  letter-spacing: 3.5px; text-transform: uppercase; color: #9fb4d2; margin: 0 0 12px; }
 .home-foot { display: flex; align-items: baseline; gap: 26px; flex-wrap: wrap;
   margin-top: auto; padding-top: 26px; }
 .home-foot .pg-stats { margin: 0; }
@@ -154,6 +156,7 @@ export function showHome(
 
     // --- teardown, shared by every way off this page ---
     const leave = (): void => {
+      friends.stop();
       window.removeEventListener('loc:replay', onWatchReplay);
       window.removeEventListener('loc:spectate', onSpectate);
       window.removeEventListener('loc:forge-test', onForgeTest);
@@ -251,7 +254,7 @@ export function showHome(
         ),
       );
     const showGallery = (pick?: string): void =>
-      sections.open('gallery', (host) => openGallery(host, pick ? { pick } : {}));
+      sections.open('gallery', (host) => openGallery(host, { pick, onForge: showForge }));
     // The two sections that spend leave the bar's balances behind them, so
     // the bar asks the account sheet again on the way out rather than
     // being told from inside: a section that has just spent knows its own
@@ -306,7 +309,10 @@ export function showHome(
       name: accountName,
       sections: barSections,
       onAccount: showAccount,
-      onHome: () => sections.close(),
+      onHome: () => {
+        sections.close();
+        root.scrollTop = 0;
+      },
     });
 
     // Everything under the bar stands in one column (the CSS above), so
@@ -326,9 +332,6 @@ export function showHome(
       if (tile.goes.to === 'mode') done(tile.goes.mode);
       else if (tile.goes.key === 'academy') showAcademy();
     };
-    // The battle royale first (ADR 0031), its two rule sets and the
-    // Thornfray (ADR 0035) in a row of their own, then the 5v5's tiles
-    // under the name the landing gives it.
     const onRoyale = (way: RoyaleWay): void => {
       leave();
       resolve(
@@ -337,16 +340,17 @@ export function showHome(
           : { name: accountName, mode: 'royale', royale: way },
       );
     };
-    const royaleTiles = buildRoyaleTiles(onRoyale);
     const main = el('section', 'home-main');
-    main.append(
-      el('h2', 'home-kicker', ROYALE_LABEL),
-      royaleTiles.root,
-      el('h2', 'home-kicker', CLASSIC_TITLE),
-      buildPlayTiles(PLAY_TILES, onTile),
-      buildJoinLine(prefillCode, (code) => done('join', code)),
+    const join = buildJoinLine(prefillCode, (code) => done('join', code));
+    const level = goalLineView('wraps');
+    level.root.hidden = true;
+    join.append(level.root);
+    main.append(buildPlayTiles(onTile, onRoyale, join), join);
+    const friends = friendPanel(
+      (code) => done('join', code),
+      () => done('create'),
     );
-    col.appendChild(main);
+    col.append(main, progressPanel(), friends.panel, seasonPanel());
 
     // --- the panels: the reader, the ladder, the bots, the Forge ---
     const panels = buildHomePanels({
@@ -357,12 +361,11 @@ export function showHome(
       openGallery: showGallery,
       openCareer: showAccount,
       onWatch,
-      // The account's line: Respawn's card greets with its level, and the
-      // browser keeps its copy, which a match reads before its first
-      // points (ui/royale_goal.ts), as the landing's own panel keeps it.
       onLine: (line) => {
-        if (line) updateSettings({ royaleGoal: line.points, royaleBest: line.best });
-        royaleTiles.showLine(line);
+        level.root.hidden = !line;
+        if (!line) return;
+        updateSettings({ royaleGoal: line.points, royaleBest: line.best });
+        level.draw(goalLine(line.points));
       },
     });
     col.appendChild(panels.root);

@@ -34,16 +34,16 @@ when the landing opens, gives you your seat back if the page reloads
 mid-match, puts you back on your side of a private lobby after its match,
 and keeps your line when you come back. It lasts a year, and is set again
 on each visit and each time you press Play, or open or join a private
-lobby. Until you score a point or choose a name (on the ladder, on the
+lobby. Until you complete a public match, score a point or choose a name (on the ladder, on the
 invitation to a lobby or in the lobby: it is one name), the server keeps
 what it points at, a handed-out name like `Wanderer 4821`, in memory only,
 for a day after you last used it, and a restart forgets it. Once you do,
 the server keeps, on disk in `guests.json`: the name, your points, your
 best in Respawn (the most takedowns you scored in one seat), a SHA-256 hash
 of the token (never the token itself, so the file cannot be used to play as
-you), and when it was made and last seen. Nothing else, and for a year
-after you were last seen. Making an account in the same browser moves the
-points and the best onto it, and your place in any lobby you are in, and
+you), the game progress described below and when the record was made
+and last seen. The record expires a year after you were last seen. Making an account in the same browser moves the
+points, progress and the best onto it, and your place in any lobby you are in, and
 deletes that record (`server/guests.ts`, ADR 0024, ADR 0027, ADR 0033,
 ADR 0036).
 
@@ -77,6 +77,15 @@ Earlier builds kept one line under `col.visit`, a date and at most two
 words. This one deletes it on sight, and a browser that had asked out under
 the old name is put on the new one.
 
+## Match progress
+
+The server keeps your public match and win counts by champion, best
+takedowns by mode, first kill, assist and victory milestones, current
+mission counters, earned stars and portrait frames. The last result keeps
+its time, mode, champion, record flag, milestones and points and stars
+earned. Guests keep this on their guest record and accounts on their
+account record. You can see this progress on the home and result screens.
+
 ## What an account holds
 
 Your name, a scrypt hash of your password, your rating and match counts,
@@ -94,6 +103,15 @@ and `tests/architecture.test.ts` fails if that ever stops being true. The
 ladder of every human, which anyone can read on the landing, shows a name,
 its points and whether it is a Guest's or an account's, and no id
 (`server/points_ladder.ts`).
+
+Friend requests and accepted friendships store the two account IDs until
+cancelled, declined or removed. Accepted friends see each other's name,
+ladder points and online status. The server uses a live game connection
+or a recent check from the visible home screen to report presence. These
+checks stay in memory for up to a minute between periodic cleanups. Lobby
+invitations share a code with the selected friend for two minutes and
+stay in memory. Players can see the names of recent teammates and the
+quarterly rated standings from the match records.
 
 ## What a private lobby holds
 
@@ -161,8 +179,9 @@ it, and everything it takes away before a record leaves your browser.
   practice, an online 5v5, or a battle royale (and then which rule set,
   Respawn or One life). A battle royale's also carries `held`, how many
   seconds the match was on your screen, and `dropIn`, whether you joined
-  it already running. And `again` when you press Play again on a battle
-  royale's end card, with the same mode and rule set.
+  it already running. Each match start also sends `match_start` with its mode
+  and rule set, and pressing Play again on the end card sends `again`
+  with the same fields. This includes Thornfray and 5v5.
   Nothing about who won or what you played.
 - What every counter of this kind reads off the request: the browser and
   operating system, the kind of device, the screen size, the language, and

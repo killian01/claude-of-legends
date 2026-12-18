@@ -16,7 +16,6 @@ import { setPortrait } from './champion_art';
 import { type BotChip, botChips, buildPool, type WatchReplay } from './ladder_bots';
 import { MIN_RATED_GAMES, placeLine, WAY_LABELS } from './ladder_card';
 import { el } from './menu';
-import { startMenuBackdrop } from './menu_backdrop';
 import { type LadderPlace, placeText, pointsCount, UNPLACED_LINE } from './points_text';
 import { buildPublicProfilePanel } from './profile_panel';
 import { emblem } from './tier_emblem';
@@ -41,8 +40,7 @@ interface PointsPage {
 
 export const POINTS_TAB_LABEL = 'Points';
 export const POINTS_LEAD =
-  'Every human on one ladder, accounts and Guests: the points public queue matches earned, ' +
-  'a last hit, a kill, a tower at a time, weighed by the people and the bots in the match.';
+  'Earn points for last hits, kills and towers in public matches. Guests and accounts share the same ladder.';
 type Result = 'W' | 'L';
 
 interface Favorite {
@@ -327,11 +325,9 @@ export function openLadderPage(
   startWay: LadderTab = 'points',
 ): () => void {
   ensureCss();
-  const root = el('div', 'lp');
-  const stopBackdrop = startMenuBackdrop(root);
+  const root = el('div', 'lp site-view');
   const close = (): void => {
     window.removeEventListener('keydown', onKey);
-    stopBackdrop();
     root.remove();
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -343,13 +339,8 @@ export function openLadderPage(
   const back = el('button', 'lp-back', 'Back');
   back.addEventListener('click', close);
   head.append(
-    el('h1', 'lp-title', 'The Ladder'),
-    el(
-      'span',
-      'lp-sub',
-      'Points for every human first; then four ways to place by rating: by hand, your bot ' +
-        'live, your bot in the Arena, the Forge queue.',
-    ),
+    el('h1', 'lp-title', 'Ladder'),
+    el('span', 'lp-sub', 'Player and bot rankings'),
     back,
   );
 
