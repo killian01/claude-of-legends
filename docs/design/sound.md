@@ -130,6 +130,12 @@ omits it, so a new sound never stops an older replay playing.
 | Spell | Cast (palette id) | Hit (bank id) |
 |---|---|---|
 | Dain, Blazing Jab (Q) | `firefist`: a bright flare as the fist catches, the flame flung over a low lunge, a crackle riding the dash (0.56 to 0.8 s) | `firefist_hit`: a knuckle crack on the beat, the fire bursting off it, a thump in the ground, the furrow's crackle dying away (1.1 s) |
+| Dain, Emberfall (R) | `emberfall`: a flare as he calls it, then the comet's roar swelling out of the sky over the fuse (a blast played backwards, the wind it tears through, its crackle), ending at 1.28 s, before the 1.3 s fuse | `emberfall_impact`, played by the zone's detonation: a blast a third lower than a plain explosion, a thump in the ground, the spikes tearing up and their shards, the roll, the column's crackle, and a grind as the spikes sink back from 1.25 s (2 s, the eruption's length) |
+
+A recipe's layer may swell (`swell`, a slow cubic fade-in) so a sound
+builds toward a beat instead of starting on it. `tests/sfx_bank.test.ts`
+reads each Emberfall file's length from its last Ogg page and holds the
+fall shorter than the sim's fuse and the impact as long as the eruption.
 
 Each was built by measure against the bank's peers of its kind (length,
 peak, loudness, attack, tail, spectrum), not by ear.

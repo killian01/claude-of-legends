@@ -54,6 +54,8 @@ export type SfxName =
   | 'shell_chord'
   | 'grove_impact'
   | 'firefist_hit'
+  // Emberfall's comet landing and the eruption's two seconds after it.
+  | 'emberfall_impact'
   // The basic-attack palette a forged creator picks from
   // (src/sim/content/sounds.ts): swing and gunshot the roster's own, the
   // rest recordings in the bank, synthesized through their family.
@@ -264,6 +266,7 @@ const MIN_INTERVAL_MS: Partial<Record<SfxName, number>> = {
   gong: 400,
   boom: 300,
   firefist_hit: 120,
+  emberfall_impact: 400,
   cinder_land: 160,
   cinder_break: 160,
   jade_step: 185,
@@ -518,6 +521,14 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       noise(b, { dur: 0.05, freq: 2400 * j, slideTo: 700, q: 1.2, vol: 0.5 });
       tone(b, { freq: 150 * j, slideTo: 55, dur: 0.22, type: 'sine', vol: 0.7 });
       noise(b, { dur: 0.5, freq: 1600 * j, slideTo: 250, type: 'lowpass', vol: 0.45, verb: 0.3 });
+      break;
+    case 'emberfall_impact':
+      // A deep blast, the ground's thump under it, the fire roaring up and
+      // a low grind as the spikes sink back.
+      noise(b, { dur: 0.08, freq: 1800 * j, slideTo: 400, q: 1, vol: 0.6 });
+      tone(b, { freq: 90 * j, slideTo: 35, dur: 0.6, type: 'sine', vol: 0.9 });
+      noise(b, { dur: 1.3, freq: 1200 * j, slideTo: 180, type: 'lowpass', vol: 0.55, verb: 0.4 });
+      noise(b, { dur: 0.6, freq: 260 * j, slideTo: 120, type: 'lowpass', vol: 0.3, delay: 1.2 });
       break;
     case 'towershot':
       // A heavy arcane bolt: unmistakably a tower.

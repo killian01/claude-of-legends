@@ -369,6 +369,9 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       fx.smokePuffs(x, z, 0x8a6a52, 8, radius * 0.7);
       fx.lightPulse(x, z, 0xff8a3a, 40, 600);
       fx.onShake(0.55);
+      // The blast, the spikes and the column's two seconds, in one sound
+      // (played here, so it never waits on the eruption's file).
+      fx.onSound('emberfall_impact', x, z);
       emberfallEruption(fx, x, z, radius);
     },
   },

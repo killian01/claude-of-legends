@@ -54,6 +54,7 @@ const RX = 'randomsfx/SFX';
 //   hp, lp   highpass / lowpass cutoffs in Hz
 //   reverse  play backwards
 //   fade     seconds of fade-out at the end of the kept part (needs dur)
+//   swell    seconds of slow cubic fade-in, a crescendo (default 4 ms)
 const L = (file, o = {}) => ({ file, ...o });
 // A layer read from the bank itself (public/sfx/), for the sounds built
 // from what the bank already holds: they render without SFX_SRC, after
@@ -1730,6 +1731,126 @@ const RECIPES = [
       B(`cast_chime_${n}.ogg`, { dur: 0.74, delay: 126, pitch: 1.335, gain: -5, fade: 0.38 }),
     ]),
   },
+  // Dain's Emberfall (R), on the beats of src/render/vfx/dain_fx.ts and the
+  // zone's 1.3 s fuse. The cast is the call and the fall: a flare as he
+  // calls it, the comet's roar swelling out of the sky (a blast played
+  // backwards, so it ends where the impact begins), the wind it tears
+  // through, and the rock's own crackle. It stops short of 1.3 s so the
+  // impact lands clean.
+  {
+    id: 'cast_emberfall',
+    len: 1.28,
+    reverb: 0.2,
+    trim: 0,
+    variants: [
+      [
+        B('cast_ember_1.ogg', { start: 0.1, dur: 0.25, pitch: 1.2, gain: -5, fade: 0.1 }),
+        B('cast_explosion_1.ogg', {
+          start: 0.03,
+          dur: 0.95,
+          pitch: 0.85,
+          reverse: true,
+          delay: 140,
+          swell: 0.9,
+        }),
+        B('cast_storm_1.ogg', {
+          start: 0.4,
+          dur: 1.0,
+          pitch: 0.7,
+          lp: 2600,
+          gain: -7,
+          delay: 60,
+          swell: 1.0,
+        }),
+        B('cast_fire_2.ogg', { start: 0.2, dur: 1.0, hp: 800, gain: -9, delay: 200 }),
+      ],
+      [
+        B('cast_ember_2.ogg', { start: 0.2, dur: 0.25, pitch: 1.15, gain: -5, fade: 0.1 }),
+        B('cast_explosion_3.ogg', {
+          start: 0.03,
+          dur: 0.95,
+          pitch: 0.85,
+          reverse: true,
+          delay: 140,
+          swell: 0.9,
+        }),
+        B('cast_storm_2.ogg', {
+          start: 0.4,
+          dur: 1.0,
+          pitch: 0.72,
+          lp: 2600,
+          gain: -7,
+          delay: 60,
+          swell: 1.0,
+        }),
+        B('cast_fire_1.ogg', { start: 0.1, dur: 0.9, hp: 800, gain: -8, delay: 240 }),
+      ],
+      [
+        B('cast_ember_1.ogg', { start: 0.15, dur: 0.25, pitch: 1.1, gain: -5, fade: 0.1 }),
+        B('cast_cannon_1.ogg', {
+          start: 0.2,
+          dur: 0.95,
+          pitch: 0.85,
+          reverse: true,
+          delay: 140,
+          swell: 0.9,
+        }),
+        B('cast_storm_1.ogg', {
+          start: 0.5,
+          dur: 1.0,
+          pitch: 0.66,
+          lp: 2400,
+          gain: -7,
+          delay: 60,
+          swell: 1.0,
+        }),
+        B('cast_fire_3.ogg', { start: 0.15, dur: 1.0, hp: 800, gain: -6, delay: 200 }),
+      ],
+    ],
+  },
+  // Where it lands (the hit and what stays behind), over the eruption's two
+  // seconds: the blast a third lower than a plain explosion, a thump in the
+  // ground under it, the spikes tearing up with their shards thrown, the
+  // roll of it, the fire column's crackle, and the rock grinding as the
+  // spikes sink back (from 1.25 s).
+  {
+    id: 'emberfall_impact',
+    len: 2.0,
+    reverb: 0.22,
+    trim: 0,
+    variants: [
+      [
+        B('cast_explosion_1.ogg', { pitch: 0.8 }),
+        B('cast_crush_2.ogg', { dur: 0.4, lp: 250, gain: -1, fade: 0.2 }),
+        B('cast_rockfall_1.ogg', { pitch: 0.9, hp: 300, gain: -5, delay: 70 }),
+        B('cast_thunder_1.ogg', {
+          start: 0.1,
+          dur: 1.4,
+          pitch: 0.85,
+          lp: 600,
+          gain: -7,
+          fade: 0.7,
+        }),
+        B('cast_fire_2.ogg', { start: 0.3, dur: 1.5, hp: 900, gain: -6, delay: 300, fade: 0.8 }),
+        B('cast_earth_1.ogg', { start: 0.2, dur: 0.75, lp: 800, gain: -9, delay: 1200, fade: 0.4 }),
+      ],
+      [
+        B('cast_explosion_3.ogg', { pitch: 0.78 }),
+        B('cast_crush_1.ogg', { start: 0.03, dur: 0.4, lp: 250, gain: -1, fade: 0.2 }),
+        B('cast_rockfall_2.ogg', { pitch: 0.9, hp: 300, gain: -5, delay: 70 }),
+        B('cast_thunder_2.ogg', {
+          start: 0.1,
+          dur: 1.4,
+          pitch: 0.85,
+          lp: 600,
+          gain: -7,
+          fade: 0.7,
+        }),
+        B('cast_fire_3.ogg', { start: 0.3, dur: 1.4, hp: 900, gain: -6, delay: 300, fade: 0.8 }),
+        B('cast_earth_2.ogg', { start: 0.2, dur: 0.75, lp: 800, gain: -9, delay: 1200, fade: 0.4 }),
+      ],
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------- ffmpeg
@@ -1782,7 +1903,11 @@ function layerChain(layer, index) {
   }
   if (layer.hp !== undefined) parts.push(`highpass=f=${layer.hp}`);
   if (layer.lp !== undefined) parts.push(`lowpass=f=${layer.lp}`);
-  parts.push('afade=t=in:st=0:d=0.004');
+  parts.push(
+    layer.swell !== undefined
+      ? `afade=t=in:st=0:d=${layer.swell}:curve=cub`
+      : 'afade=t=in:st=0:d=0.004',
+  );
   if (layer.fade !== undefined && layer.dur !== undefined) {
     const kept = layer.dur / (layer.pitch ?? 1);
     const st = Math.max(0, kept - layer.fade).toFixed(3);

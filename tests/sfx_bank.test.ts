@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SFX_BANK } from '../src/game/sfx_bank';
+import { ERUPTION_MS } from '../src/render/vfx/dain_fx';
 import { CHAMPION_LIST } from '../src/sim/content/champions';
 import { ATTACK_SOUNDS, CAST_SOUNDS } from '../src/sim/content/sounds';
 
@@ -55,6 +56,8 @@ describe('the recorded sound bank', () => {
     }
     // Blazing Jab's burst where Dain stops.
     expect(played.get('firefist_hit')).toBe('dain_fx.ts');
+    // Emberfall's comet landing, from its detonation in the catalog.
+    expect(played.get('emberfall_impact')).toBe('catalog.ts');
     for (const [id, file] of played)
       expect(SFX_BANK[id]?.length ?? 0, `${id} in ${file}`).toBeGreaterThan(1);
   });
@@ -68,5 +71,34 @@ describe('the recorded sound bank', () => {
       );
     expect(owners('firefist')).toEqual(['dain_Q']);
     expect(SFX_BANK.cast_firefist?.length ?? 0).toBeGreaterThan(1);
+    expect(owners('emberfall')).toEqual(['dain_R']);
+    expect(SFX_BANK.cast_emberfall?.length ?? 0).toBeGreaterThan(1);
+  });
+
+  it("fits Emberfall's sounds to its beats: the fall ends before the comet lands", () => {
+    // An Ogg file's last page (its end-of-stream flag, 0x04, set) carries
+    // its length in samples (its granule).
+    const seconds = (file: string) => {
+      const bytes = readFileSync(join(DIR, file));
+      let at = bytes.lastIndexOf(Buffer.from('OggS'));
+      while (at > 0 && (bytes[at + 5]! & 0x04) === 0)
+        at = bytes.lastIndexOf(Buffer.from('OggS'), at - 1);
+      expect(at, file).toBeGreaterThan(0);
+      const rate = bytes.readUInt32LE(bytes.indexOf(Buffer.from('vorbis')) + 11);
+      return Number(bytes.readBigUInt64LE(at + 6)) / rate;
+    };
+    const dain = CHAMPION_LIST.find((c) => c.id === 'dain');
+    const spec = dain?.abilities.R.spec;
+    const fuse = spec?.kind === 'zone' ? (spec.detonateDelay ?? 0) : 0;
+    expect(fuse).toBeGreaterThan(1);
+    for (const file of SFX_BANK.cast_emberfall ?? []) {
+      expect(seconds(file), file).toBeGreaterThan(fuse * 0.8);
+      expect(seconds(file), file).toBeLessThan(fuse);
+    }
+    // What stays behind runs with the eruption, and no longer.
+    for (const file of SFX_BANK.emberfall_impact ?? []) {
+      expect(seconds(file), file).toBeGreaterThan(ERUPTION_MS / 1000 - 0.2);
+      expect(seconds(file), file).toBeLessThanOrEqual(ERUPTION_MS / 1000 + 0.01);
+    }
   });
 });
