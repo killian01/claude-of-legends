@@ -47,9 +47,9 @@ interface Golden {
 }
 
 const GOLDEN = {
-  respawnSolo7: { landed60: 1484677698, end: 475591404 },
-  oneLifeSolo7: { landed60: 2863256014, end: 3037233103 },
-  oneLifeTrios5: { landed60: 1970350917, end: 482841206 },
+  respawnSolo7: { landed60: 1484677698, end: 2604764859 },
+  oneLifeSolo7: { landed60: 2863256014, end: 1118200801 },
+  oneLifeTrios5: { landed60: 1970350917, end: 124218922 },
 } satisfies Record<string, Golden>;
 
 const AFTER_LANDING_TICKS = Math.round(60 / DT);

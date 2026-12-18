@@ -13,6 +13,7 @@ import { RoyaleMatch } from '../server/royale_match';
 import type { RoyalePerson } from '../server/royale_seats';
 import { applyReplayEvent, buildRoyaleSim, loadRoyaleReplay } from '../src/net/replay';
 import { dealDamage } from '../src/sim/combat/damage';
+import { moveSpeedBonusPct } from '../src/sim/combat/status';
 import {
   BLOODSAP_HEAL,
   GRAFT_LIST,
@@ -24,6 +25,8 @@ import {
   LAST_RUSH_EVERY_S,
   OVERGROWTH_CUT,
   ROOTBOUND_EVERY_S,
+  SAPSTRIDE_LASTS_S,
+  SAPSTRIDE_SPEED,
   STONEBLOOD_EVERY_S,
   STONEBLOOD_SHARE,
   THORNBURST_EVERY_S,
@@ -146,7 +149,7 @@ describe('the draw', () => {
   });
 
   it('fills a short grade from the grade below', () => {
-    const held = ['reaping_graft', 'chainsap', 'overgrowth'];
+    const held = ['reaping_graft', 'chainsap', 'overgrowth', 'sapstride'];
     const cards = drawCards(new Rng(4), 'dain', 'heartwood', held, [], CTX);
     expect(cards).toHaveLength(3);
     expect(cards.filter((id) => GRAFTS[id]!.grade === 'heartwood').sort()).toEqual([
@@ -532,6 +535,21 @@ describe('the Grafts at work', () => {
     expect(v.hp).toBe(after);
   });
 
+  it('Sapstride gives 30% speed for 2 s on every cast, refreshed and never stacked', () => {
+    const { u, ctx } = duo();
+    u.grafts = ['sapstride'];
+    GRAFTS.sapstride!.onCast!(ctx, u, 'Q');
+    const buffs = () => u.statuses.filter((s) => s.kind === 'buff' && s.msPct === SAPSTRIDE_SPEED);
+    expect(buffs()).toHaveLength(1);
+    expect(buffs()[0]!.until).toBeCloseTo(ctx.time + SAPSTRIDE_LASTS_S, 9);
+    const later = { ...ctx, time: ctx.time + 1 };
+    GRAFTS.sapstride!.onCast!(later, u, 'W');
+    expect(buffs()).toHaveLength(1);
+    expect(buffs()[0]!.until).toBeCloseTo(later.time + SAPSTRIDE_LASTS_S, 9);
+    expect(moveSpeedBonusPct(u, later.time + 1.9)).toBeCloseTo(SAPSTRIDE_SPEED, 9);
+    expect(moveSpeedBonusPct(u, later.time + 2.1)).toBe(0);
+  });
+
   it('shows the Heartwood on the champion to whoever sees it', () => {
     const { sim, unitIds } = landed('respawn');
     const a = sim.units.get(unitIds[0]!)!;
@@ -578,7 +596,7 @@ describe('the bot', () => {
 
   it('answers every offer of a fifty-bot match within a respawn, dead seats included', () => {
     const ids = GRAFT_LIST.length;
-    expect(ids).toBe(17);
+    expect(ids).toBe(18);
     const seats = Array.from({ length: 50 }, (_, i) => ({
       ...picks(5)[i % 5]!,
       name: `bot${i}`,

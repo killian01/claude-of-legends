@@ -140,7 +140,9 @@ export const CLAMOR_S = 3;
 // pad ride onto a fight or its call, a fight kept past the light's edge.
 // 30: Ostrand's damage share on the planet goes from 1.12 to 1.25
 // (content/royale_tuning.ts).
-export const ROYALE_RULES_VERSION = 30;
+// 31: a sixth Heartwood joins the draw (content/grafts.ts): Sapstride, a burst
+// of speed on every spell cast.
+export const ROYALE_RULES_VERSION = 31;
 
 // One of the Dusk's caps: a circle on the sphere, its radius a chord.
 export interface DuskCap {
