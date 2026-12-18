@@ -46,19 +46,12 @@ export interface LandingMode {
 // match's, whose straw dummies were the wrong picture of a public match
 // (the maintainer, 2026-10-02).
 export const CLASSIC_ART = tileArtUrl('ranked');
-// Its button. It used to say "Play offline", which reads as a lesser game
-// to someone who came to play; what it offers is a match right here, with
-// nothing to install and no account: the public queue as a Guest (ADR
-// 0024), people when they are on and bots in every empty seat.
-export const PLAY_NOW_CALL = 'Play in the browser now';
+// The hero shortcut opens the same pick as Respawn on the Wanderseed card.
+export const PLAY_NOW_CALL = 'Battle Royale';
+export const HERO_ROYALE_LINE =
+  'Respawn on the Wanderseed. Solo is selected by default. You can also play in trios or fives.';
 
-// The line under the hero's tagline, the first thing read after what the
-// game is: a game with a ladder, from the first match, with no account.
-// The tagline above it is the link preview's sentence too
-// (tests/social_card.test.ts), so the news goes under it. The one place
-// the page says it: the Play now card and the ladder used to say it again,
-// in their own words, until the page read as one promise three times (the
-// maintainer, 2026-10-02).
+// Accessible description of the 5v5 shortcut.
 export const HERO_RANKED_LINE =
   'Ranked from your first match: every match scores on the ladder. No account needed.';
 
@@ -97,14 +90,7 @@ export type LandingPlay =
   // (an invitation, or a code typed on the landing).
   | { to: 'lobby'; code?: string };
 
-// The way in that needs nothing: what its button says, and what the
-// landing resolves with when it is pressed (ui/landing.ts). The Play now
-// card's button is built from it, so what the button says and what it
-// does cannot come apart. It plays Respawn (ADR 0031: Play now launches
-// Respawn); One life and the 5v5 are the card's other two ways in. The
-// offline practice link that stood under it left the landing (ADR 0027):
-// visitors play online now, and the page falls back to practice by itself
-// when no Guest can be opened.
+// Both the hero shortcuts and the map cards open a match as a Guest.
 export interface LandingDoor {
   call: string;
   kind: 'guest';
@@ -116,12 +102,8 @@ export const PLAY_NOW: LandingDoor = {
   play: { to: 'royale', variant: 'respawn', solo: true },
 };
 
-// The Play now card's ways in, one row each, in the order they stand: the
-// two rule sets of the battle royale, Respawn first since the gold button
-// over them plays it, the Thornfray beside them on the same planet, the
-// 5v5, and a private lobby of one's own (ADR 0036). Each row is a door of
-// its own. A row on the planet wears the Wanderseed's emblem; a row on the
-// Star Orchard wears a painting, its `art`.
+// Wanderseed offers Respawn, One life and Thornfray. Star Orchard offers
+// the public 5v5 and private lobbies (ADR 0036).
 interface LandingWayBase {
   // The small word over the name: what kind of match it is.
   kicker: string;
@@ -133,22 +115,7 @@ export type LandingWay =
   | (LandingWayBase & { id: RoyaleVariant | 'thornfray'; art?: undefined })
   | (LandingWayBase & { id: 'classic' | 'lobby'; art: string });
 
-// The small heading over the rows.
-export const WAYS_LABEL = 'Five ways to play';
-
-// The battle royale's arrival, said at the top of the Play now card
-// (ADR 0031): the word New, the planet's name, and what one does there,
-// over the gold button that plays it. A banner, not a second card: a
-// second card pushed the button under the first screen of a phone held
-// sideways. The line says what the button gives: Respawn always has a
-// match to drop into (server/royale_service.ts), and a drop-in is set down
-// a few steps from a fair first fight rather than where it likes (ADR 0031,
-// amended 2026-10-08).
-export const NEW_TAG = 'New';
-export const NEW_TITLE = 'The Wanderseed';
-export const NEW_LINE =
-  'Fifty champions on a small planet you can walk all the way round. Drop into a match under ' +
-  'way, a fair fight a few steps off; loot, and stay in the light.';
+export const WAYS_LABEL = 'Game modes';
 
 export const LANDING_WAYS: readonly LandingWay[] = [
   {
@@ -182,7 +149,7 @@ export const LANDING_WAYS: readonly LandingWay[] = [
     title: CLASSIC_TITLE,
     line: CLASSIC_LINE,
     art: CLASSIC_ART,
-    door: { call: 'Play the 5v5', kind: 'guest', play: { to: 'classic' } },
+    door: { call: 'Play 5v5', kind: 'guest', play: { to: 'classic' } },
   },
   {
     id: 'lobby',

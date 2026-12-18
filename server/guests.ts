@@ -1,3 +1,4 @@
+import type { Progress } from '../src/net/progress';
 // Guests (ADR 0024, amended by ADR 0027; CONTEXT.md): a visitor in the
 // public queue with no account. A Guest is a negative id, a name, and the
 // points it has banked on the ladder. The cookie carries an opaque token,
@@ -30,6 +31,7 @@ import { wholeBest } from './royale_ranking';
 import { loadJson, saveJsonAtomic } from './store';
 
 export interface Guest {
+  progress?: Progress;
   // Negative, so it can never be an account's id (those count up from 1)
   // and every account lookup made with it finds nothing.
   id: number;
@@ -73,7 +75,7 @@ export function isGuestId(id: number): boolean {
 
 // Worth a line on disk: it has points, or a name it chose.
 export function keptGuest(g: Guest): boolean {
-  return g.points > 0 || g.named;
+  return g.points > 0 || g.named || !!g.progress;
 }
 
 // What the file holds in place of the cookie's token.
@@ -91,6 +93,7 @@ export function guestClaim(guest: Guest | undefined): GuestClaim | undefined {
     fold: guest.named ? foldName(guest.name) : null,
     points: guest.points,
     best: guest.best,
+    ...(guest.progress ? { progress: guest.progress } : {}),
   };
 }
 
@@ -198,6 +201,7 @@ export interface GuestStoreOptions {
 }
 
 interface StoredGuest {
+  progress?: Progress;
   id: number;
   // The SHA-256 of the cookie's token (tokenDigest), hex.
   digest: string;
@@ -251,6 +255,7 @@ export class GuestStore {
         named: s.named === true,
         points: Number.isFinite(s.points) ? Math.max(0, Math.round(s.points)) : 0,
         best: wholeBest(s.best),
+        ...(s.progress ? { progress: s.progress } : {}),
         createdAt: Number.isFinite(s.createdAt) ? s.createdAt : 0,
         seenAt: Number.isFinite(s.seenAt) ? s.seenAt : 0,
       });
@@ -432,6 +437,13 @@ export class GuestStore {
   }
 
   // Writes what only moved in memory. Cheap when nothing did.
+  setProgress(id: number, progress: Progress): void {
+    const player = this.findById(id);
+    if (!player) return;
+    player.progress = progress;
+    this.dirty = true;
+  }
+
   flush(): void {
     if (this.dirty) this.persist();
   }

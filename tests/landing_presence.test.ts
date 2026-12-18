@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  compactPresence,
   fetchPresence,
   PRESENCE_ROUTE,
   presenceAfter,
@@ -16,6 +17,15 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 describe('the presence line', () => {
+  it('keeps the preview timer tied to a joinable battle royale', () => {
+    const off = { playing: 0, queued: 0, joinable: false };
+    const royale = { playing: 0, joinable: true, endsInS: 72 };
+    expect(compactPresence({ ...off, royale })).toBe('Battle Royale · 1:12 left');
+    expect(compactPresence({ ...off, royale: { ...royale, joinable: false } })).toBeNull();
+    expect(compactPresence({ ...off, queued: 2 })).toBe('5v5 · 2 in queue');
+    expect(compactPresence(off)).toBeNull();
+  });
+
   it('says so when a match someone can join has people in it', () => {
     expect(presenceLine({ playing: 1, queued: 0, joinable: true })).toMatch(/Someone.*Jump in/);
     expect(presenceLine({ playing: 3, queued: 0, joinable: true })).toMatch(/^3 people/);

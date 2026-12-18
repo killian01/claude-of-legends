@@ -1,0 +1,246 @@
+.pg.land.landing-preview .guide {
+  background: radial-gradient(ellipse at 30% 50%, #112338, #070e19 70%);
+  border-block: 1px solid #a48a5536;
+  padding-bottom: clamp(36px, 4vw, 70px);
+}
+.guide .guide-count {
+  font:
+    600 18px Cinzel,
+    Georgia,
+    serif;
+  color: var(--gold);
+  border-left: 1px solid #dec18d80;
+  padding-left: 22px;
+}
+.guide-roster,
+.guide-spells {
+  display: flex;
+  gap: clamp(6px, 0.85vw, 16px);
+  justify-content: center;
+}
+.guide button {
+  position: relative;
+  border: 1px solid #44546a;
+  padding: 0;
+  background: #0b1525;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.guide-roster button {
+  flex: 1;
+  min-width: 0;
+  aspect-ratio: 1;
+}
+.guide button:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--gold);
+  transform: translateY(-3px);
+}
+.guide button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px #07111f,
+    0 0 0 3px #debb75,
+    0 0 22px #efc37038;
+}
+.guide button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 5%;
+  position: absolute;
+  inset: 0;
+}
+.guide-roster button span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 28% 0 7%;
+  background: linear-gradient(transparent, #03060efa);
+  color: #f8eaca;
+  font:
+    bold clamp(10px, 0.9vw, 16px) Arial,
+    sans-serif;
+}
+.guide-panel {
+  margin-top: clamp(20px, 2.4vw, 40px);
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(105deg, #10243a, #08111e 70%);
+  border-block: 1px solid #dfb06559;
+  min-height: clamp(450px, 36vw, 740px);
+  display: flex;
+  align-items: center;
+}
+.guide-art {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 53%;
+  height: 100%;
+  z-index: -1;
+  object-fit: cover;
+  object-position: 50% 5%;
+  mask-image: linear-gradient(90deg, black 62%, transparent);
+}
+.guide-details {
+  width: 53%;
+  margin-left: auto;
+  padding: clamp(28px, 3vw, 60px) 5% clamp(28px, 3vw, 60px) 2%;
+  align-self: flex-start;
+}
+.guide-role,
+.guide-name strong,
+.guide-spell small {
+  text-transform: uppercase;
+  font:
+    600 clamp(11px, 0.94vw, 16px) / 1.35 Arial,
+    sans-serif;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+}
+.guide-name .guide-role span {
+  color: #b6c4d6;
+  padding-left: 16px;
+  margin-left: 16px;
+  border-left: 1px solid #ffe6b673;
+}
+.guide-name h3 {
+  margin: 12px 0 4px;
+  font:
+    700 clamp(42px, 4.7vw, 86px) / 1.07 Cinzel,
+    Georgia,
+    serif;
+  color: #fff1cd;
+}
+.guide-name strong {
+  font-size: clamp(13px, 1.08vw, 20px);
+}
+.guide-details p {
+  margin: 12px 0 0;
+  color: #c6d3e6;
+  font-size: clamp(15px, 1.18vw, 21px);
+  line-height: 1.55;
+}
+.guide-spells {
+  justify-content: flex-start;
+  gap: clamp(14px, 1.45vw, 24px);
+  margin: clamp(24px, 2vw, 40px) 0;
+}
+.guide-spells button {
+  width: clamp(48px, 4vw, 80px);
+  aspect-ratio: 1;
+}
+.guide-spells button span {
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  color: #ffedc5;
+  background: #0d1523;
+  border: 1px solid #ad8a4d;
+  font:
+    bold 12px / 1.5 Arial,
+    sans-serif;
+  width: 20px;
+}
+.guide-spell {
+  border-top: 1px solid #b69e6e5c;
+  padding-top: 18px;
+}
+.guide-spell h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin: 0;
+  color: #f6e5c2;
+  font:
+    700 clamp(19px, 1.6vw, 32px) / 1.2 Cinzel,
+    Georgia,
+    serif;
+}
+.guide-spell small {
+  color: #b3c2d7;
+  font-size: 11px;
+}
+.guide-spell p {
+  font-size: clamp(14px, 1.03vw, 19px);
+  margin-top: 8px;
+}
+@media (max-width: 1000px) {
+  .guide-roster {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .guide-roster button {
+    flex: 0 0 calc((100% - 60px) / 7);
+  }
+  .guide-details {
+    padding-right: 3%;
+    width: 57%;
+  }
+  .guide-art {
+    width: 48%;
+  }
+}
+@media (max-width: 740px) {
+  .guide .guide-count {
+    display: none;
+  }
+  .guide-roster {
+    gap: 9px;
+  }
+  .guide-roster button {
+    flex-basis: calc((100% - 54px) / 7);
+  }
+  .guide-roster button span {
+    display: none;
+  }
+  .guide-panel {
+    min-height: 0;
+  }
+  .guide-details {
+    width: 100%;
+    padding: 0 16px 22px;
+  }
+  .guide-art {
+    width: 72%;
+    height: clamp(230px, 48vw, 300px);
+    inset: 0 0 auto auto;
+    mask-image:
+      linear-gradient(90deg, transparent, black 55%), linear-gradient(black 42%, transparent);
+    mask-composite: intersect;
+  }
+  .guide-name {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: clamp(150px, 34vw, 214px);
+    text-shadow:
+      0 2px 6px black,
+      0 0 14px #000;
+  }
+  .guide-name h3 {
+    font-size: clamp(30px, 8.5vw, 52px);
+  }
+  .guide-name strong {
+    font-size: 12px;
+  }
+  .guide-blurb {
+    min-height: 3em;
+  }
+  .guide-spells button {
+    width: min(14vw, 60px);
+  }
+  .guide-spells {
+    gap: clamp(10px, 3vw, 18px);
+  }
+}
+@media (max-width: 370px) {
+  .guide-roster button {
+    flex-basis: calc((100% - 36px) / 5);
+  }
+  .guide-name .guide-role span {
+    padding-left: 9px;
+    margin-left: 9px;
+  }
+}

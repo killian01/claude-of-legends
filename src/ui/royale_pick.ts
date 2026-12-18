@@ -18,6 +18,7 @@ import type { RoyaleVariant } from '../sim/royale/types';
 import { THORNFRAY_LABEL, THORNFRAY_LINE, THORNFRAY_TITLE } from './bout_text';
 import { ROLE_COLORS, setPortrait } from './champion_art';
 import { describeSigil } from './describe';
+import { showPickRanks } from './match_honors';
 import { el, screen } from './menu';
 import { planetEmblem } from './planet_emblem';
 import { CREW_CHOICES, crewChoice, ROYALE_LABEL, royaleMode } from './royale_modes';
@@ -185,6 +186,7 @@ export function showRoyalePick(
     grid.appendChild(btn);
   }
 
+  void showPickRanks(cards);
   const side = el('div', 'br-pick-side');
   const name = el('div', 'br-pick-name');
   const roleLine = el('div', 'br-pick-role');

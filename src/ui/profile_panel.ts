@@ -3,12 +3,20 @@
 // session cookie. Pure DOM, rebuilt on every open so it is always fresh;
 // offline practice is client-only and deliberately absent here.
 
+import { masteryProgress } from '../net/mastery';
+import { FRAMES } from '../net/missions';
+import type { Progress } from '../net/progress';
 import { tierOf } from '../net/tiers';
 import { CHAMPIONS } from '../sim/content/champions';
 import { BALANCE_CSS, balanceTag } from './balances';
+import { setPortrait } from './champion_art';
 import { kdaPerMatch } from './kda_text';
 
 const CSS = `${BALANCE_CSS}
+.prof-feature {display:flex;align-items:center;gap:12px;padding:12px;margin:10px 0;background:linear-gradient(115deg,#182339,#0b1420);border:1px solid var(--frame,#8e7854);color:#e4edfc}
+.prof-feature img {height:60px;width:60px;object-fit:cover;border-radius:50%;border:2px solid var(--frame,#d3bb80)}
+.prof-feature b {display:block;font:bold 16px Cinzel,Georgia,serif;color:var(--frame,#fce0aa)}
+.prof-feature small {display:block;font:12px/1.5 Arial,sans-serif}
 .prof-panel { margin: 8px 0; font-size: 12px; color: #c9d8ae; text-align: left; }
 .prof-name { font-size: 15px; font-weight: 800; color: #e8dfae; }
 .prof-sub { color: #93a87c; margin: 2px 0 8px; }
@@ -40,6 +48,7 @@ function ensureCss(): void {
 }
 
 export interface ApiProfile {
+  progress?: Progress;
   name: string;
   // The account's own embers (ADR 0017); absent on another player's card,
   // where a balance is nobody else's business.
@@ -101,6 +110,39 @@ const NO_CAREER = 'Play an online match to start your career.';
 export function renderProfile(box: HTMLElement, data: ApiProfile): void {
   box.textContent = '';
   box.append(el('div', 'prof-name', data.name));
+  const progress = data.progress;
+  const favorite =
+    progress && Object.entries(progress.champions).sort((a, b) => b[1].games - a[1].games)[0];
+  if (favorite) {
+    const [id, stats] = favorite;
+    const frame = progress.missions?.equipped;
+    const card = el('div', 'prof-feature');
+    if (frame) card.dataset.frame = frame;
+    const face = document.createElement('img');
+    setPortrait(face, id, 0x6b5a2e);
+    face.alt = '';
+    const details = el('div', '');
+    details.append(
+      el('b', '', `${champName(id)} · ${masteryProgress(stats.games).title}`),
+      el(
+        'small',
+        '',
+        [
+          frame ? FRAMES[frame] : '',
+          `${stats.games} games`,
+          `${Math.round((stats.wins / stats.games) * 100)}% wins`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      ),
+    );
+    const best = Object.entries(stats.best)
+      .map(([m, n]) => `${m.replace('one_life', 'one life')} ${n}`)
+      .join(' · ');
+    if (best) details.append(el('small', '', `Best takedowns · ${best}`));
+    card.append(face, details);
+    box.append(card);
+  }
   const rated =
     data.ratedGames > 0
       ? `${tierOf(data.rating).name}, rating ${data.rating} over ${data.ratedGames} rated match${data.ratedGames > 1 ? 'es' : ''}.`

@@ -1,0 +1,74 @@
+.pg.land.landing-preview .preview-board {
+  background: #08111e;
+}
+.pg.land.landing-preview .preview-board .pg-ladder {
+  padding: 0;
+  background: transparent;
+}
+.pg.land.landing-preview .preview-board .pg-ladder h2 {
+  font-size: clamp(22px, 2vw, 36px);
+}
+.landing-preview .board-tabs {
+  order: 1;
+  display: flex;
+}
+.landing-preview .board-tabs button {
+  min-height: 44px;
+  padding-inline: 20px;
+  color: #c6d3e2;
+  background: transparent;
+  font:
+    600 13px Arial,
+    sans-serif;
+  border: 1px solid #9c895c78;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+.landing-preview .board-tabs button[aria-pressed="true"] {
+  color: #ffe8b4;
+  background: #deb15e1f;
+  border-color: #deb15e;
+}
+.landing-preview .preview-board ol li:nth-child(-n + 3) {
+  background: linear-gradient(90deg, #d9aa5321, transparent);
+}
+.pg.land.landing-preview .preview-board ol li {
+  padding-inline: 12px;
+}
+.landing-preview .board-leader {
+  grid-column: 1;
+  grid-row: 3;
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 40%, #dbb56818, transparent 70%);
+}
+.landing-preview .board-leader img {
+  width: clamp(112px, 12vw, 200px);
+}
+.landing-preview .board-leader small {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.landing-preview .board-leader b {
+  font:
+    700 clamp(20px, 2vw, 36px) Cinzel,
+    Georgia,
+    serif;
+  color: #fff4d9;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .landing-preview .board-leader {
+    display: none;
+  }
+  .landing-preview .board-tabs button {
+    padding-inline: 13px;
+    font-size: 12px;
+  }
+}

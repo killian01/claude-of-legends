@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { guestLoop } from '../src/game/guest_route';
 import type { LandingOwn } from '../src/net/landing';
 import {
   THORNFRAY_CALL,
@@ -22,10 +23,14 @@ import {
   HERO_RANKED_LINE,
   LANDING_MODES,
   LANDING_WAYS,
+  type LandingDoor,
   PLAY_NOW,
   PLAY_NOW_CALL,
   WAYS_LABEL,
 } from '../src/ui/landing_modes';
+import { heroButtons, mapChoices } from '../src/ui/landing_preview/modes';
+import { emblems } from '../src/ui/planet_emblem';
+import { buildPlayTiles } from '../src/ui/play_tiles';
 import { CLASSIC_LINE, CLASSIC_TITLE, ONE_LIFE_LINE, RESPAWN_LINE } from '../src/ui/royale_modes';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,14 +55,14 @@ describe('the landing modes', () => {
     expect(LANDING_MODES.some((m) => m.id === 'practice')).toBe(false);
     const tile = PLAY_TILES.find((t) => t.id === 'ranked');
     expect(tile).toBeDefined();
-    expect(CLASSIC_ART).toBe(tileArtUrl(tile?.art ?? ''));
+    expect(CLASSIC_ART).toBe(tileArtUrl(tile!.art));
   });
 
   it('wear the painting their tile wears', () => {
     for (const mode of LANDING_MODES) {
       const tile = PLAY_TILES.find((t) => t.id === mode.id);
       expect(tile).toBeDefined();
-      expect(mode.art).toBe(tileArtUrl(tile?.art ?? ''));
+      expect(mode.art).toBe(tileArtUrl(tile!.art));
     }
   });
 
@@ -83,19 +88,11 @@ describe('the landing modes', () => {
       expect(mode.line.length).toBeLessThan(tile?.line.length ?? 0);
     }
   });
-
-  // The door that needs nothing says where the match is, not what it
-  // lacks: "offline" read as a lesser game to a visitor who came to play.
-  it('call the free match a match in the browser, never offline', () => {
-    expect(PLAY_NOW_CALL).toMatch(/browser/i);
-    expect(PLAY_NOW_CALL).not.toMatch(/offline/i);
-  });
 });
 
 describe("the landing's ways to play", () => {
-  // Play now launches Respawn (ADR 0031): the gold button is the battle
-  // royale as a Guest, no longer the 5v5's public queue.
-  it("sends the gold button to the battle royale's Respawn, as a Guest", () => {
+  it('opens the Battle Royale shortcut on Respawn in Solo, as a Guest', () => {
+    expect(PLAY_NOW_CALL).toBe('Battle Royale');
     expect(PLAY_NOW).toEqual({
       call: PLAY_NOW_CALL,
       kind: 'guest',
@@ -103,11 +100,11 @@ describe("the landing's ways to play", () => {
     });
   });
 
-  it('offers the two rule sets of the battle royale, the Thornfray, the 5v5 and a private lobby, a row each', () => {
+  it('offers the two rule sets of the battle royale, the Thornfray, the 5v5 and a private lobby', () => {
     // The Thornfray (ADR 0035) stands beside the battle royale's two, on
     // the same planet, then the 5v5, then a private lobby of one's own
     // (ADR 0036), the last row.
-    expect(WAYS_LABEL).toBe('Five ways to play');
+    expect(WAYS_LABEL).toBe('Game modes');
     expect(LANDING_WAYS.map((w) => w.id)).toEqual([
       'respawn',
       'one_life',
@@ -123,7 +120,7 @@ describe("the landing's ways to play", () => {
       'Private lobby',
     ]);
     expect(CLASSIC_TITLE).toBe('Classic 5v5');
-    // Respawn's row is the gold button's own door, so the two cannot differ.
+    // The shortcut and the Respawn tile share a destination.
     expect(LANDING_WAYS[0]?.door).toBe(PLAY_NOW);
     expect(LANDING_WAYS.map((w) => w.door.play)).toEqual([
       { to: 'royale', variant: 'respawn', solo: true },
@@ -146,14 +143,12 @@ describe("the landing's ways to play", () => {
       kicker: 'Star Orchard',
       title: 'Private lobby',
       line: 'Your friends and one shared link. A 5v5 that is never rated.',
-      art: tileArtUrl(tile?.art ?? ''),
+      art: tileArtUrl(tile!.art),
       door: { call: 'Play with friends', kind: 'guest', play: { to: 'lobby' } },
     });
   });
 
-  it('paints the rows by their own art, and the planet rows with their emblem', () => {
-    // The 5v5 wears the ranked painting and the lobby the lobby's; the
-    // battle royale's two and the Thornfray wear the planet.
+  it('keeps the Star Orchard artwork separate from the three Wanderseed modes', () => {
     expect(LANDING_WAYS.map((w) => w.art ?? null)).toEqual([
       null,
       null,
@@ -161,15 +156,6 @@ describe("the landing's ways to play", () => {
       CLASSIC_ART,
       tileArtUrl('lobby'),
     ]);
-    const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
-    expect(landing).toContain('way.art === undefined');
-  });
-
-  it('keeps the code line under the rows, out of any row', () => {
-    // A row is a button, and a field inside a button is no field.
-    const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
-    expect(landing).toContain('wayList.appendChild(codeLine)');
-    expect(landing).toMatch(/\.pg-code-field[^}]*font-size: 16px/);
   });
 
   it("names the Thornfray's way in with the words its quick pick and its tile use", () => {
@@ -191,17 +177,6 @@ describe("the landing's ways to play", () => {
     expect(THORNFRAY_LINE).toMatch(/Final pays double/);
   });
 
-  it('draws the Thornfray row with its own emblem and its count', () => {
-    // Read off the page module: the emblem of each planet row is its id's
-    // (ui/planet_emblem.ts), and the Thornfray's row carries the presence
-    // read's count (ui/landing_presence.ts thornfrayLine).
-    const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
-    expect(landing).toContain("planetEmblem(way.id, 'pg-way-art')");
-    expect(landing).toContain("if (way.id === 'thornfray') words.appendChild(thornfrayLive);");
-    expect(landing).toContain('mountPresence(presence, thornfrayLive);');
-    expect(landing).toContain('.pg-way-words .pg-way-live[hidden] { display: none; }');
-  });
-
   it('says the rules of each in a line, the same words the home uses', () => {
     expect(RESPAWN_LINE).toBe(
       'Fifty champions on a small planet, alone or in crews. Come back five seconds after a ' +
@@ -218,16 +193,10 @@ describe("the landing's ways to play", () => {
     expect(CLASSIC_LINE).toMatch(/Star Orchard/);
   });
 
-  it('stands the gold button once, in the hero, and asks for no star', () => {
-    // Read off the page module rather than a browser. Two gold buttons one
-    // above the other read as the same button twice (2026-09-30): the door
-    // is built once, in the hero, and the bar's small way in is never next
-    // to it. The star the hero asked for beside it nobody gave
-    // (2026-10-02): the hero asks for nothing but the match, and the bar
-    // names GitHub like any link.
+  it('mounts the hero shortcuts once and asks for no star', () => {
     const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
     const count = (needle: string): number => landing.split(needle).length - 1;
-    expect(count('doorButton(PLAY_NOW,')).toBe(1);
+    expect(count('heroButtons(play)')).toBe(1);
     expect(landing).not.toMatch(/star on github/i);
     expect(count('buildRepoLink(')).toBe(1);
     expect(landing).toContain("outward('GitHub', REPO,");
@@ -247,21 +216,133 @@ describe("the landing's ways to play", () => {
   });
 });
 
-describe('what the landing says at once (ADR 0027)', () => {
-  it('says right under the tagline that every match is ranked, with no account', () => {
-    expect(HERO_RANKED_LINE).toMatch(/ranked/i);
-    expect(HERO_RANKED_LINE).toMatch(/ladder/i);
-    expect(HERO_RANKED_LINE).toMatch(/no account/i);
-    // Drawn in the hero, straight after the sentence that says it runs in
-    // the browser.
-    const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
-    const tagAt = landing.indexOf("'pg-tag'");
-    const rankedAt = landing.indexOf("el('p', 'pg-ranked', HERO_RANKED_LINE)");
-    expect(tagAt).toBeGreaterThan(0);
-    expect(rankedAt).toBeGreaterThan(tagAt);
-    expect(landing.slice(tagAt, rankedAt)).toMatch(/browser tab/);
+// Only the element operations the two menus need. Node dispatches the real
+// click listeners without starting the game or loading a browser.
+class MenuElement extends EventTarget {
+  constructor(readonly tagName: string) {
+    super();
+  }
+  dataset: Record<string, string> = {};
+  children: MenuElement[] = [];
+  parentElement?: MenuElement;
+  private text = '';
+  onclick?: () => void;
+  private attrs = new Map<string, string>();
+
+  get textContent(): string {
+    return this.text + this.children.map((c) => c.textContent).join('');
+  }
+  set textContent(value: string) {
+    this.text = value;
+    this.children = [];
+  }
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, value);
+  }
+  getAttribute(name: string) {
+    return this.attrs.get(name) ?? null;
+  }
+  append(...items: (MenuElement | string)[]) {
+    for (const item of items) {
+      if (typeof item === 'string') this.text += item;
+      else {
+        item.parentElement = this;
+        this.children.push(item);
+      }
+    }
+  }
+  prepend(item: MenuElement) {
+    item.parentElement = this;
+    this.children.unshift(item);
+  }
+  getElementsByTagName(tag: string): MenuElement[] {
+    return this.children.flatMap((c) => (c.tagName === tag ? [c] : c.getElementsByTagName(tag)));
+  }
+  click() {
+    this.onclick?.();
+    this.dispatchEvent(new Event('click'));
+  }
+}
+
+describe('the game mode buttons', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', {
+      createElement: (tag: string) => new MenuElement(tag),
+      createElementNS: (_ns: string, tag: string) => new MenuElement(tag),
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
+  function visitor() {
+    const play = vi.fn((door: LandingDoor) => guestLoop(door.play));
+    const live = document.createElement('span');
+    const code = document.createElement('form');
+    const grid = mapChoices(play, document.createElement('span'), live, code);
+    return { play, live, code, grid };
+  }
+
+  it('takes the Battle Royale shortcut and the Respawn tile to the same Solo pick', () => {
+    const { grid, play } = visitor();
+    const { royale, playBtn } = heroButtons(play);
+    expect(royale.textContent).toBe('Battle Royale');
+    expect(royale.getAttribute('aria-description')).toMatch(/Respawn.*Wanderseed.*Solo/);
+    expect(playBtn.textContent).toBe('Play 5v5');
+    expect(playBtn.getAttribute('aria-description')).toBe(HERO_RANKED_LINE);
+    expect(HERO_RANKED_LINE).toMatch(/ranked.*ladder.*no account/i);
+    royale.click();
+    const buttons = Array.from(grid.getElementsByTagName('button'));
+    for (const id of ['respawn', 'one_life', 'thornfray']) {
+      const button = buttons.find((b) => b.dataset.way === id)!;
+      expect(button.type).toBe('button');
+      button.click();
+    }
+    playBtn.click();
+    expect(play.mock.results.map((r) => r.value)).toEqual([
+      { loop: 'royale', variant: 'respawn', solo: true },
+      { loop: 'royale', variant: 'respawn', solo: true },
+      { loop: 'royale', variant: 'one_life', solo: false },
+      { loop: 'thornfray' },
+      { loop: 'queue' },
+    ]);
+  });
+
+  it('offers the same three named modes and icons on the signed-in home', () => {
+    const pick = vi.fn();
+    const home = buildPlayTiles(vi.fn(), pick, document.createElement('div'));
+    for (const grid of [visitor().grid, home]) {
+      const buttons = Array.from(grid.getElementsByTagName('button')).filter(
+        (b) => b.dataset.royale,
+      );
+      expect(buttons.map((b) => b.textContent)).toEqual([
+        'RespawnBack in 5 seconds',
+        'One lifeLast alive wins',
+        'Thornfray8 players · 6 rounds',
+      ]);
+      const paths = buttons.map((b) => b.getElementsByTagName('path')[0]?.getAttribute('d'));
+      expect(paths).toEqual([emblems.respawn, emblems.one_life, emblems.thornfray]);
+      if (grid === home) {
+        for (const button of buttons) button.click();
+      }
+    }
+    expect(pick.mock.calls).toEqual([['respawn'], ['one_life'], ['thornfray']]);
+  });
+
+  it('keeps the live count on Thornfray and the lobby form beside its own button', () => {
+    const { grid, live, code } = visitor();
+    const buttons = Array.from(grid.getElementsByTagName('button'));
+    expect(live.parentElement?.dataset.royale).toBe('thornfray');
+    expect(code.parentElement).toBe(buttons.find((b) => b.dataset.way === 'lobby')?.parentElement);
+    const landing = readFileSync(path.join(ROOT, 'src/ui/landing.ts'), 'utf8');
+    expect(landing).toMatch(/\.pg-code-field[^}]*font-size: 16px/);
+    expect(landing).toContain('mountPresence(presence, thornfrayLive, compactPresence)');
+    const style = readFileSync(path.join(ROOT, 'src/ui/map_cards.css'), 'utf8');
+    expect(style).toContain('.pg-way-live:not([hidden])');
+  });
+});
+
+describe('what the landing says at once (ADR 0027)', () => {
   // Said once, in the hero: the Play now card and the ladder each said it
   // again in their own words, until the page read as one promise three
   // times (the maintainer, 2026-10-02).

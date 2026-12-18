@@ -1,24 +1,7 @@
-// The art behind every pre-game screen: one still image, full bleed, with
-// a scrim over it so a card can sit on top and stay readable.
-//
-// This used to be a cinematic that played once per page load and then held
-// on its final frame. The video is gone (it carried a generator watermark)
-// and the final frame is now the whole thing, which is no loss worth
-// mourning: every path through the old module already ended on this exact
-// composition, and the page is 8 MB lighter for it.
+// Shared artwork for the home, reset form and pre-game menus.
+import orchard from './landing_preview/orchard.webp';
+import wanderseed from './landing_preview/wanderseed.webp';
 
-import { versioned } from '../game/asset_version';
-
-const ART = versioned('/art/home_end.jpg');
-
-// The module owns its own styles rather than borrowing menu.ts's sheet:
-// the landing page never opens a menu card, so anything living over there
-// would simply never be installed.
-//
-// Fixed, not absolute: on the landing page the backdrop sits inside a
-// scrolling container, and absolute would scroll away with the content.
-// On the screens that do not scroll, fixed and absolute are the same
-// thing, so one rule covers both.
 const CSS = `
 .menu-backdrop-art { position: fixed; inset: 0; z-index: 0; background: #0a1120; }
 .menu-backdrop-art img {
@@ -26,10 +9,9 @@ const CSS = `
 }
 .menu-backdrop-scrim {
   position: absolute; inset: 0;
-  background:
-    linear-gradient(90deg, rgba(4, 7, 16, 0.78) 0%, rgba(4, 7, 16, 0.42) 42%, transparent 68%),
-    linear-gradient(180deg, rgba(4, 7, 16, 0.5) 0%, rgba(4, 7, 16, 0.26) 34%, rgba(4, 7, 16, 0.92) 90%),
-    radial-gradient(ellipse at 55% 38%, transparent 34%, rgba(4, 7, 16, 0.5) 100%);
+  background: linear-gradient(180deg, #041022c9, #060d19eb 55%, #060c17 100%),
+    linear-gradient(90deg, #05132788, transparent 70%);
+
 }
 `;
 
@@ -49,7 +31,7 @@ export function startBackdrop(root: HTMLElement, before?: HTMLElement): () => vo
   const layer = document.createElement('div');
   layer.className = 'menu-backdrop-art';
   const img = document.createElement('img');
-  img.src = ART;
+  img.src = root.classList.contains('menu') ? orchard : wanderseed;
   // Decorative: the page says what it is in text, so a screen reader has
   // nothing to gain from this.
   img.alt = '';
@@ -60,14 +42,4 @@ export function startBackdrop(root: HTMLElement, before?: HTMLElement): () => vo
   if (before) root.insertBefore(layer, before);
   else root.insertBefore(layer, root.firstChild);
   return () => layer.remove();
-}
-
-// Preloaded from the entry point so the first screen does not flash its
-// background colour before the art arrives.
-export function preloadBackdrop(): void {
-  const link = document.createElement('link');
-  link.rel = 'preload';
-  link.as = 'image';
-  link.href = ART;
-  document.head.appendChild(link);
 }

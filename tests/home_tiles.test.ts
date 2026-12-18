@@ -66,8 +66,8 @@ describe('the play tiles', () => {
     expect(PLAY_TILES.some((t) => t.line.toLowerCase().includes('test map'))).toBe(false);
   });
 
-  it('resolves the painting to the tile art folder', () => {
-    expect(tileArtUrl('ranked')).toBe('/art/tiles/ranked.webp');
-    for (const t of PLAY_TILES) expect(tileArtUrl(t.art)).toBe(`/art/tiles/${t.art}.webp`);
+  it('uses current site artwork on every tile and invitation', () => {
+    for (const t of PLAY_TILES) expect(tileArtUrl(t.art)).toMatch(/landing_preview\/.*\.webp$/);
+    expect(tileArtUrl('lobby')).toContain('orchard.webp');
   });
 });

@@ -6,8 +6,8 @@
 // and the rename (POST /api/ladder/name) from the page itself, so it needs
 // the Vite client alone. Four states: a fresh Guest, a handed-out name with
 // 85 points, Thornwick (a named Guest, #12 with 340 points) and Marrow (an
-// account). Each is measured: the name and the gold button inside the first
-// screen, no horizontal scroll, no overlap inside the panel. On Thornwick
+// account). Each is measured: both play buttons inside the first screen,
+// the name in the band below, no horizontal scroll, no overlap inside the panel. On Thornwick
 // the rename walks a too-short name and a name with a space (refused with no
 // request), a taken name (refused by the server's words) and a good one
 // (Saved., and the ladder's own row reads it), then Keep it on every device
@@ -19,12 +19,8 @@
 // the cookie loc_guest=seed-home-guest reads Thornwick with 340 points,
 // Level 4 and a best of 9.
 //
-// On every state the five ways to play under the gold button are measured
-// too (ui/landing_modes.ts LANDING_WAYS): Respawn, One life, the Thornfray
-// with its own emblem, the 5v5 and a private lobby, each row whole inside
-// the card, none over another, its words at a readable size, and the code
-// line under them; with PRESENCE=1 the Thornfray's row says its gathering
-// on one line.
+// Check the five mode buttons on their two cards, including their icons,
+// touch targets, the private lobby form and the live Thornfray count.
 //
 // In fixture mode an invite link (/?join=KMNPQR, ADR 0036) is opened on four
 // more states, the landing's answer read off the request's JSON body:
@@ -55,37 +51,31 @@ const FIXTURE = process.env.FIXTURE === '1';
 const PRESENCE = process.env.PRESENCE === '1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// The sizes, and the targets each holds: the name's box and the gold
-// button's inside the first screen.
+// Both shortcuts should be visible before scrolling to the mode cards.
 const SIZES = [
   {
     id: 'desktop',
     viewport: { width: 1280, height: 720 },
-    nameTop: 300,
     playBottom: 640,
   },
   {
     id: 'laptop',
     viewport: { width: 1280, height: 800 },
-    nameTop: 300,
     playBottom: 760,
   },
   {
     id: 'wide',
     viewport: { width: 1920, height: 1080 },
-    nameTop: 360,
     playBottom: 1000,
   },
   {
     id: 'landscape',
     viewport: { width: 844, height: 390, isMobile: true, hasTouch: true },
-    nameBottom: 390,
     playBottom: 390,
   },
   {
     id: 'portrait',
     viewport: { width: 390, height: 844, isMobile: true, hasTouch: true },
-    nameBottom: 480,
     playBottom: 844,
   },
 ].filter((s) => !process.env.SIZES || process.env.SIZES.split(',').includes(s.id));
@@ -343,7 +333,7 @@ async function measure(page) {
     const change = document.querySelector('.own-change');
     worst = Math.max(worst, overlap(box(name), box(change)));
     const pg = document.querySelector('.pg');
-    const card = document.querySelector('.pg-card.plain');
+    const card = document.querySelector('.pg-ownbar');
     const text = (sel) => document.querySelector(sel)?.textContent ?? '';
     const tileTexts = [...own.querySelectorAll('.own-tile')].map((t) => ({
       label: t.querySelector('small')?.textContent ?? '',
@@ -356,8 +346,8 @@ async function measure(page) {
       nameText: name?.textContent ?? '',
       change: box(change),
       // The Play now card's own gold button: the invitation's Join is gold too.
-      play: box(document.querySelector('.pg-card.plain .menu-btn.pg-play')),
-      playGlow: document.querySelector('.pg-card.plain')?.classList.contains('glow') ?? false,
+      play: box(document.querySelector('.pg-hero .pg-play')),
+      playGlow: document.querySelector('.pg-hero .pg-play')?.classList.contains('glow') ?? false,
       own: box(own),
       card: box(card),
       overlap: worst,
@@ -369,34 +359,38 @@ async function measure(page) {
       keep: box(document.querySelector('.own-keep')) ? text('.own-keep') : null,
       next: text('.own-next'),
       tiles: tileTexts,
-      banner: box(document.querySelector('.pg-new')) !== null,
+      royale: box(document.querySelector('.pg-hero .preview-modes')),
+      royaleTitle: text('.pg-hero .preview-modes'),
+      royaleMode: document
+        .querySelector('.pg-hero .preview-modes')
+        ?.getAttribute('aria-description'),
       presence: box(document.querySelector('.pg-presence')) !== null,
-      accountCard: gold && !gold.hidden ? text('.pg-card.gold > h2') : null,
-      week: box(document.querySelector('.pg-way-week')) ? text('.pg-way-week-text') : null,
+      accountCard: gold && !gold.hidden ? text('.pg-card.gold .pg-acct > h2') : null,
+      week: box(document.querySelector('.pg-way-week'))
+        ? document.querySelector('.pg-way-week').getAttribute('aria-label')
+        : null,
       weekFaces: box(document.querySelector('.pg-way-week-faces'))
         ? document.querySelectorAll('.pg-way-week-faces img').length
         : 0,
       join: text('.pg-ladder-join .menu-btn'),
       ownRow: text('.pg-ladder li.me .pg-ladder-name'),
       face: document.querySelector('.own-mark img.own-face')?.getAttribute('src') ?? null,
-      emblem: document.querySelector('.own-mark .planet-emblem') !== null,
-      ways: [...document.querySelectorAll('.pg-way')].map((row) => {
-        const words = row.querySelector('.pg-way-words');
+      ways: [...document.querySelectorAll('.map-choices button[data-way]')].map((row) => {
+        const rule = row.querySelector('small') ?? row;
         const live = row.querySelector('.pg-way-live');
         const liveText = live?.querySelector('span');
         return {
           id: row.dataset.way,
           box: box(row),
-          words: box(words),
-          title: row.querySelector('.pg-way-words b')?.textContent ?? '',
-          lineSize: Number.parseFloat(
-            getComputedStyle(row.querySelector('.pg-way-words span')).fontSize,
-          ),
-          clipped: words.scrollWidth > words.clientWidth + 1,
-          emblem: [...(row.querySelector('.planet-emblem')?.classList ?? [])].join(' '),
-          rings: row.querySelectorAll('.planet-emblem .pe-rim, .planet-emblem .pe-close').length,
+          card: box(row.closest('.map-card')),
+          map: row.closest('.map-card')?.querySelector('.map-copy small')?.textContent,
+          title: [...row.childNodes]
+            .find((n) => n.nodeType === Node.TEXT_NODE)
+            ?.textContent?.trim(),
+          lineSize: Number.parseFloat(getComputedStyle(rule).fontSize),
+          clipped: row.scrollWidth > row.clientWidth + 1 || row.scrollHeight > row.clientHeight + 1,
+          emblem: row.querySelector('svg path')?.getAttribute('d'),
           live: box(live) ? (liveText?.textContent ?? '') : null,
-          liveOneLine: liveText ? liveText.getBoundingClientRect().height < 20 : true,
           liveWhole: liveText ? liveText.scrollWidth <= liveText.clientWidth + 1 : true,
         };
       }),
@@ -411,31 +405,35 @@ async function measure(page) {
           go: box(go),
           label: text('.pg-code-label'),
           fieldSize: field ? Number.parseFloat(getComputedStyle(field).fontSize) : 0,
-          inRow: line?.closest('.pg-way') !== null,
+          inRow: !!line?.closest('button'),
         };
       })(),
     };
   });
 }
 
-// The five ways under the gold button, and the code line under them, on
-// every state.
+// The cards can sit side by side or stack. Check both axes for overlap.
+function overlapArea(a, b) {
+  return (
+    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+  );
+}
+
 function checkWays(m, size, label) {
   const at = `${size.id} ${label}`;
   const ids = m.ways.map((w) => w.id).join(',');
-  check(ids === 'respawn,one_life,thornfray,classic,lobby', `${at}: five ways in (${ids})`);
-  check(m.waysLabel === 'Five ways to play', `${at}: ${m.waysLabel}`);
+  check(ids === 'classic,lobby,respawn,one_life,thornfray', `${at}: five modes (${ids})`);
+  check(m.waysLabel === 'Game modes', `${at}: ${m.waysLabel}`);
   const lobby = m.ways.find((w) => w.id === 'lobby');
-  check(lobby?.title === 'Private lobby', `${at}: the lobby row reads ${lobby?.title}`);
+  check(lobby?.title === 'Create lobby', `${at}: the lobby button reads ${lobby?.title}`);
   const code = m.code;
   check(code.line !== null && code.label === 'Have a code?', `${at}: the code line is drawn`);
-  check(!code.inRow, `${at}: the code line stands outside every row`);
+  check(!code.inRow, `${at}: the code field is outside the buttons`);
   check(
-    code.line.left >= m.card.left - 0.5 && code.line.right <= m.card.right + 0.5,
-    `${at}: the code line stays inside the card`,
+    code.line.left >= lobby.card.left - 0.5 && code.line.right <= lobby.card.right + 0.5,
+    `${at}: the code line stays inside the Star Orchard card`,
   );
-  const last = m.ways[m.ways.length - 1].box;
-  check(code.line.top >= last.bottom - 0.5, `${at}: the code line stands under the rows`);
   check(code.fieldSize >= 16, `${at}: the code field at ${code.fieldSize} px`);
   if (size.viewport.hasTouch) {
     check(
@@ -443,37 +441,37 @@ function checkWays(m, size, label) {
       `${at}: the code field and Join are ${Math.round(code.field.h)} and ${Math.round(code.go.h)} px tall`,
     );
   }
-  let worst = 0;
-  for (let i = 0; i < m.ways.length; i++) {
-    const w = m.ways[i];
-    check(w.box !== null, `${at}: the ${w.id} row is drawn`);
+  const icons = new Set();
+  for (const [i, w] of m.ways.entries()) {
+    const planet = ['respawn', 'one_life', 'thornfray'].includes(w.id);
+    check(w.map === (planet ? 'Wanderseed' : 'Star Orchard'), `${at}: ${w.id} on ${w.map}`);
+    check(w.box && w.card, `${at}: the ${w.id} button is drawn`);
     check(
-      w.box.left >= m.card.left - 0.5 && w.box.right <= m.card.right + 0.5,
-      `${at}: the ${w.id} row stays inside the card`,
+      w.box.left >= w.card.left - 0.5 &&
+        w.box.right <= w.card.right + 0.5 &&
+        w.box.top >= w.card.top - 0.5 &&
+        w.box.bottom <= w.card.bottom + 0.5,
+      `${at}: ${w.id} stays inside its card`,
     );
-    check(!w.clipped, `${at}: the ${w.id} row's words fit their column`);
-    check(w.lineSize >= 11, `${at}: the ${w.id} row's line at ${w.lineSize} px`);
-    for (let j = i + 1; j < m.ways.length; j++) {
-      const o = m.ways[j].box;
-      worst = Math.max(
-        worst,
-        Math.max(0, Math.min(w.box.bottom, o.bottom) - Math.max(w.box.top, o.top)),
-      );
+    check(!w.clipped && w.lineSize >= 11, `${at}: ${w.id} fits at ${w.lineSize} px`);
+    if (size.viewport.hasTouch) check(w.box.h >= 44, `${at}: ${w.id} touch target`);
+    if (planet) {
+      check(w.emblem && !icons.has(w.emblem), `${at}: ${w.id} has a distinct icon`);
+      icons.add(w.emblem);
+    }
+    check(overlapArea(w.box, code.line) < 1, `${at}: ${w.id} clears the code field`);
+    for (const other of m.ways.slice(0, i)) {
+      check(overlapArea(w.box, other.box) < 1, `${at}: ${w.id} clears ${other.id}`);
     }
   }
-  check(worst < 1, `${at}: no row over another (${worst.toFixed(1)})`);
   const tf = m.ways.find((w) => w.id === 'thornfray');
-  check(tf?.title === 'Thornfray', `${at}: the Thornfray row reads ${tf?.title}`);
-  check(
-    /\bthornfray\b/.test(tf?.emblem ?? '') && tf?.rings === 2,
-    `${at}: the Thornfray wears its own emblem (${tf?.emblem}, ${tf?.rings} rings)`,
-  );
+  check(tf?.title === 'Thornfray', `${at}: the Thornfray button reads ${tf?.title}`);
   if (PRESENCE) {
     check(
       tf?.live === 'Gathering now: 3 of 8. Join in.',
       `${at}: the Thornfray row says ${tf?.live}`,
     );
-    check(tf.liveOneLine && tf.liveWhole, `${at}: its count keeps one line, whole`);
+    check(tf.liveWhole, `${at}: the full count fits`);
   } else {
     check(tf?.live === null, `${at}: no count on the Thornfray row with nobody on`);
   }
@@ -482,26 +480,20 @@ function checkWays(m, size, label) {
 function checkLayout(m, size, label) {
   const at = `${size.id} ${label}`;
   check(m.name !== null && m.play !== null, `${at}: the name and the gold button are drawn`);
-  if (size.nameTop !== undefined) {
-    check(
-      m.name.top < size.nameTop,
-      `${at}: the name's top ${Math.round(m.name.top)} < ${size.nameTop}`,
-    );
-  }
-  if (size.nameBottom !== undefined) {
-    check(
-      m.name.bottom <= size.nameBottom,
-      `${at}: the name's bottom ${Math.round(m.name.bottom)} <= ${size.nameBottom}`,
-    );
-  }
-  // Someone on, as the fixture's PRESENCE=1 or as a real stack shows it:
-  // the presence line stands over the button, which then has to stay
-  // inside the first screen rather than inside the tighter target.
-  const playBottom = PRESENCE || m.presence ? size.viewport.height : size.playBottom;
   check(
-    m.play.bottom <= playBottom && m.play.top >= 0,
-    `${at}: the gold button's bottom ${Math.round(m.play.bottom)} <= ${playBottom}`,
+    m.name.top >= m.own.top && m.name.bottom <= m.own.bottom,
+    `${at}: name inside the player panel`,
   );
+  check(m.royale && m.royaleTitle === 'Battle Royale', `${at}: Battle Royale shortcut`);
+  check(/Respawn.*Solo/.test(m.royaleMode), `${at}: default mode and crew announced`);
+  check(overlapArea(m.play, m.royale) < 1, `${at}: the shortcuts do not overlap`);
+  const playBottom = PRESENCE || m.presence ? size.viewport.height : size.playBottom;
+  for (const shortcut of [m.play, m.royale]) {
+    check(
+      shortcut.top >= 0 && shortcut.bottom <= playBottom,
+      `${at}: shortcut on the first screen`,
+    );
+  }
   check(
     m.docScroll <= m.width && m.pgScroll <= m.pgClient,
     `${at}: no horizontal scroll (${m.docScroll}/${m.pgScroll} in ${m.width})`,
@@ -566,10 +558,6 @@ async function fixtureRun(browser, size) {
       check(m.accountCard === 'Create a free account', `${size.id} fresh: the plain account offer`);
       check(m.join === 'Take your place', `${size.id} fresh: the ladder says Take your place`);
       check(
-        m.banner === (size.id !== 'landscape'),
-        `${size.id} fresh: the New banner ${size.id === 'landscape' ? 'gives way' : 'shows'}`,
-      );
-      check(
         m.next === 'Next: one match puts Wanderer 0421 on the ladder.',
         `${size.id} fresh: ${m.next}`,
       );
@@ -577,7 +565,6 @@ async function fixtureRun(browser, size) {
     if (state === 'handed') {
       check(m.tiles[0]?.value === '#31', `${size.id} handed: Ladder #31`);
       check(m.keep === 'Keep it on every device', `${size.id} handed: the keep offer`);
-      check(!m.banner, `${size.id} handed: no New banner for a kept Guest`);
       check(m.join === 'Play to climb', `${size.id} handed: the ladder says Play to climb`);
     }
     if (state === 'thornwick') {
@@ -593,7 +580,7 @@ async function fixtureRun(browser, size) {
       );
     }
     if (state === 'fresh') {
-      check(m.emblem && m.face === null, `${size.id} fresh: the mark is the Wanderseed`);
+      check(m.face === '/icon-192.png', `${size.id} fresh: the mark is the game crest`);
     }
     if (state === 'marrow') {
       check(/korrath/.test(m.face ?? ''), `${size.id} marrow: the mark is the last champion`);
@@ -606,11 +593,7 @@ async function fixtureRun(browser, size) {
       m.week === "This week's three: Korrath, Vesk and Maera, for 5 more days.",
       `${size.id} ${state}: the week's three on the 5v5's way in`,
     );
-    // Sideways, the faces give way and the words keep one line.
-    check(
-      m.weekFaces === (size.id === 'landscape' ? 0 : 3),
-      `${size.id} ${state}: ${m.weekFaces} faces of the week`,
-    );
+    check(m.weekFaces === 3, `${size.id} ${state}: ${m.weekFaces} faces of the week`);
   }
 
   // The rename, on Thornwick.
@@ -779,8 +762,8 @@ async function measureInvite(page) {
         .filter((b) => b.offsetParent !== null)
         .map((b) => b.textContent),
       status: text('.pg-invite-status'),
-      play: box(document.querySelector('.pg-card.plain .menu-btn.pg-play')),
-      playGlow: document.querySelector('.pg-card.plain')?.classList.contains('glow') ?? false,
+      play: box(document.querySelector('.pg-hero .pg-play')),
+      playGlow: document.querySelector('.pg-hero .pg-play')?.classList.contains('glow') ?? false,
       search: window.location.search,
       docScroll: document.documentElement.scrollWidth,
       width: window.innerWidth,

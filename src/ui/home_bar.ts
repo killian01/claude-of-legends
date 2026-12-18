@@ -151,7 +151,11 @@ export function mountHomeBar(bar: Bar, o: HomeBarOptions): HomeBar {
     setBalances: showBalances,
     refreshBalances,
     setActive(key: string | null): void {
-      for (const [k, b] of entries) b.classList.toggle('on', k === key);
+      for (const [k, b] of entries) {
+        b.classList.toggle('on', k === key);
+        if (k === key) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      }
     },
   };
 }

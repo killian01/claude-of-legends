@@ -83,6 +83,7 @@ import {
   matchEndReporter,
   STAYED_MS,
   trackAgain,
+  trackStart,
   trackStep,
 } from './net/stats';
 import {
@@ -121,7 +122,6 @@ import { buildCoachBar, type CoachBar } from './ui/coach_bar';
 import { type CollectionState, loadCollection } from './ui/collection';
 import { takeDiscordResult } from './ui/discord_entry';
 import { takeConfirmResult } from './ui/email_status';
-import { preloadBackdrop } from './ui/home_backdrop';
 import { HOME_SECTION_KEYS, type HomeChoice, showHome } from './ui/home_screen';
 import { showLanding } from './ui/landing';
 import type { LandingPlay } from './ui/landing_modes';
@@ -475,6 +475,7 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
     // here; the replay viewer below deliberately does not, since watching
     // is not playing.
     trackStep('played');
+    trackStart({ mode: 'practice' });
     // A probe for the browser checks (an e2e script ends the match to look
     // at the end screen), on the dev server only, like the replay's.
     if (import.meta.env.DEV) {
@@ -1081,6 +1082,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
       // The live match, the other half of the pace the practice match
       // reports above.
       trackStep('played');
+      trackStart({ mode: 'online' });
       // The match is on screen: the server's seat report reads its load
       // time off this (server/seat_report.ts, PRIVACY.md).
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ t: 'loaded' }));
@@ -1754,6 +1756,7 @@ async function runRoyale(
       joining.overMatch();
       // The match is on screen at last (server/seat_report.ts reads it).
       trackStep('played');
+      trackStart({ mode: 'royale', variant });
       send({ t: 'loaded' });
       const opening = startPresentation(
         container,
@@ -2027,6 +2030,7 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
     const open = (): void => {
       gathering.overMatch();
       trackStep('played');
+      trackStart({ mode: 'thornfray' });
       send({ t: 'loaded' });
       const opening = startPresentation(
         container,
@@ -2294,9 +2298,6 @@ async function boot(): Promise<void> {
   // cursor is free, so the fullscreen cursor of the first match already
   // moves at the hand's pace (game/cursor_lock.ts).
   measureMovement(window);
-  // The landing art is the first thing on screen; ask for it before the
-  // session check so the two requests fly together.
-  preloadBackdrop();
   // A reset link stands in front of everything, session or not: the whole
   // premise is that this person cannot sign in. Completing one revokes
   // every session the account had, so the check below then finds none.
@@ -2464,7 +2465,9 @@ async function boot(): Promise<void> {
     }
     reopenAcademy = choice.academy ?? null;
     const step = nextStep(action, choice.mode, lobby);
-    if (step === 'replay') {
+    if (step === 'party') {
+      next = { name: choice.name, mode: 'create' };
+    } else if (step === 'replay') {
       next = choice;
     } else if (step === 'lobby' && lobby !== null) {
       // Back to the lobby: every member comes back through a join, on

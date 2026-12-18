@@ -2,15 +2,10 @@
 // get into a match, in the order they stand. Pure data, no DOM, so a test
 // reads the row without a browser; ui/play_tiles.ts draws it.
 //
-// Each tile wears a painted scene of its own (docs/design/tile-art-prompts.md),
-// not a champion's portrait: a tile says what the mode IS, and a champion
-// standing in it only says which champion. The file is loaded when it is
-// there and the tile falls back to its accent wash otherwise, the same way
-// the tier emblem falls back to its CSS banner.
-
-// What pressing a tile does. A mode resolves the home's promise and takes
-// the page down; a section opens under the bar and the home stays.
-import { versioned } from '../game/asset_version';
+import ashvyn from './landing_preview/ashvyn.webp';
+import dain from './landing_preview/dain.webp';
+import korrath from './landing_preview/korrath.webp';
+import orchard from './landing_preview/orchard.webp';
 
 export type PlayMode = 'queue' | 'forge-queue' | 'create' | 'practice';
 export type TileId = 'ranked' | 'bots' | 'forge' | 'lobby' | 'practice';
@@ -30,8 +25,7 @@ export interface PlayTile {
   // else in the genre has, Bots and the Forge, are the tall ones: a mode
   // you have to be shown does not read from a strip.
   tall: boolean;
-  // Painted behind the tile: /art/tiles/<art>.webp.
-  art: string;
+  art: TileId;
   // The wash under the art, and what shows when the file is missing.
   accent: string;
   hero: boolean;
@@ -94,7 +88,6 @@ export const PLAY_TILES: readonly PlayTile[] = [
     hero: false,
   },
 ];
-
-export function tileArtUrl(art: string): string {
-  return versioned(`/art/tiles/${art}.webp`);
+export function tileArtUrl(art: TileId): string {
+  return { ranked: ashvyn, bots: korrath, forge: dain, lobby: orchard, practice: orchard }[art];
 }

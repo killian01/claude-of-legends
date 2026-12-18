@@ -17,6 +17,7 @@ import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol'
 import type { RoyaleResult, RoyaleVariant } from '../src/net/royale_wire';
 import type { RoyaleCrew } from '../src/sim/royale/types';
 import { bankAwards } from './points';
+import type { Finish } from './progress';
 import { ROYALE_VERBS } from './royale_commands';
 import { chooseRoyaleMatch, type RoyaleCandidate, takesPeople } from './royale_join';
 import { RoyaleMatch, type RoyalePlayer, type RoyaleReplay } from './royale_match';
@@ -82,6 +83,7 @@ export interface RoyaleDeps {
   seatedElsewhere?(owner: number): boolean;
   // Banks points on a line (ADR 0027), answering the new total or null.
   bank(owner: number, delta: number): number | null;
+  finishProgress?(owner: number, result: Finish): void;
   // A Respawn end's tally for a line's seat (ADR 0033): raises the line's
   // best when the tally beats it, answering the best held before, or null
   // when the line is gone. Unset, no best is kept.
@@ -628,7 +630,7 @@ export class RoyaleService {
     for (const p of out) {
       p.resultSent = true;
       const result = m.resultFor(p.clientId);
-      if (result) send(p.clientId, result);
+      if (result) this.finishSeat(m, p, result);
     }
     if (m.over && entry.endedAt === null) {
       entry.endedAt = now;
@@ -661,7 +663,7 @@ export class RoyaleService {
           const result = m.resultFor(p.clientId);
           if (result) {
             if (m.variant === 'respawn') this.noteBest(m.id, p.owner, result);
-            this.deps.send(p.clientId, result);
+            this.finishSeat(m, p, result);
           }
         } catch (err) {
           this.deps.log(`royale ${m.id} result failed for a seat: ${String(err)}`);
@@ -684,6 +686,21 @@ export class RoyaleService {
 
   // Raises a Respawn line's best; a store that fails still lets the card
   // go, without the best before.
+  private finishSeat(m: RoyaleMatch, p: RoyalePlayer, result: RoyaleResult): void {
+    this.deps.send(p.clientId, result);
+    const u = m.sim.units.get(p.unitId);
+    if (p.stats.orders && u?.championId)
+      this.deps.finishProgress?.(p.owner, {
+        mode: result.v,
+        champion: u.championId,
+        won: result.place === 1,
+        kills: u.kills,
+        assists: u.assists,
+        takedowns: result.window?.score ?? result.score,
+        points: p.stats.points,
+      });
+  }
+
   private noteBest(matchId: number, owner: number, result: RoyaleResult): void {
     try {
       const before = this.deps.raiseBest?.(owner, respawnSeatTally(result)) ?? null;

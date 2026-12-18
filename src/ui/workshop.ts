@@ -177,7 +177,7 @@ const CLIP_LABELS: readonly { role: keyof ChampionClipNames; label: string }[] =
 
 export function openWorkshop(container: HTMLElement, subject: WorkshopSubject): void {
   ensureCss();
-  const root = el('div', 'ws');
+  const root = el('div', 'ws site-view');
 
   const head = el('div', 'ws-head');
   const back = el('button', 'ws-back', 'Back');

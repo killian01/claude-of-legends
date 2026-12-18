@@ -1,3 +1,5 @@
+import type { Progress } from '../src/net/progress';
+import type { Contacts } from './friends';
 // Accounts: the persistent identity a person plays under (CONTEXT.md).
 // One name, owned; one password, the only secret; one email address; the
 // rating and history earned under it. Replaces the token-keyed identity
@@ -61,6 +63,8 @@ export interface DiscordLink {
 }
 
 export interface Account {
+  contacts?: Contacts;
+  progress?: Progress;
   id: number;
   // As the owner typed it; this is what everyone sees.
   name: string;
@@ -111,6 +115,7 @@ export interface Account {
 // chose one, which the new account may then wear although a Guest holds
 // it.
 export interface GuestClaim {
+  progress?: Progress;
   fold: string | null;
   points: number;
   best: number;
@@ -339,6 +344,7 @@ export class AccountRegistry {
       rating: BASE_RATING,
       ratedGames: 0,
     };
+    if (claim?.progress) account.progress = claim.progress;
     if (claim && claim.points > 0) account.points = claim.points;
     if (claim && claim.best > 0) account.royaleBest = wholeBest(claim.best);
     if (eFold !== null) {
@@ -380,6 +386,7 @@ export class AccountRegistry {
       rating: BASE_RATING,
       ratedGames: 0,
     };
+    if (claim?.progress) account.progress = claim.progress;
     if (claim && claim.points > 0) account.points = claim.points;
     if (claim && claim.best > 0) account.royaleBest = wholeBest(claim.best);
     this.byId.set(account.id, account);
@@ -591,6 +598,23 @@ export class AccountRegistry {
   }
 
   // Writes what addPoints() and raiseBest() only moved in memory.
+  byCurrentName(fold: string): Account | undefined {
+    const id = this.nameOwner.get(fold);
+    const account = id === undefined ? undefined : this.findById(id);
+    return account?.fold === fold ? account : undefined;
+  }
+
+  contactsChanged(): void {
+    this.dirty = true;
+  }
+
+  setProgress(id: number, progress: Progress): void {
+    const player = this.findById(id);
+    if (!player) return;
+    player.progress = progress;
+    this.dirty = true;
+  }
+
   flush(): void {
     if (this.dirty) this.persist();
   }

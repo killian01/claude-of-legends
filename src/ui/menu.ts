@@ -5,6 +5,7 @@
 // screens you actually land on and read (the landing page and the
 // signed-in home) are full pages instead, over in ui/page.ts.
 
+import './site.css';
 import { requestGameFullscreen } from '../game/fullscreen';
 import { inviteUrl } from '../game/invite';
 import { modelsAfterMap } from '../game/model_grace';
@@ -38,6 +39,7 @@ import {
   standingOf,
 } from './collection';
 import { describeAbility, describeSigil } from './describe';
+import { friendPanel } from './friends';
 import { startBackdrop } from './home_backdrop';
 import { type SaveOutcome, saveName } from './ladder_box';
 import {
@@ -71,6 +73,7 @@ import {
   partyFits,
   seatedOn,
 } from './lobby_view';
+import { showPickRanks } from './match_honors';
 import {
   nameShapeError,
   OWN_CANCEL,
@@ -90,7 +93,7 @@ const CSS = `
   background: radial-gradient(ellipse at center, #1c2c4a 0%, #0a1120 75%);
   font-family: system-ui, sans-serif; color: #c9d9ee; z-index: 10;
 }
-.menu-backdrop-canvas { position: absolute; inset: 0; display: block; pointer-events: none; }
+
 @keyframes menu-card-in {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
@@ -518,6 +521,8 @@ export function showLobby(container: HTMLElement, h: LobbyHandlers): LobbyContro
   card.classList.add('lobby');
   card.append(el('h1', 'menu-title', 'Private lobby'));
   const codeEl = el('div', 'menu-code', '------');
+  const friends = h.guest ? null : friendPanel();
+  if (friends) friends.panel.hidden = true;
 
   // The invite link: one click to share, one click for the friend to land
   // here (src/main.ts consumes ?join=CODE at boot).
@@ -647,6 +652,7 @@ export function showLobby(container: HTMLElement, h: LobbyHandlers): LobbyContro
   party.addEventListener('click', h.onQueueParty);
   const leave = el('button', 'menu-btn', 'Leave');
   leave.addEventListener('click', () => {
+    friends?.stop();
     window.clearTimeout(noticeTimer);
     root.remove();
     h.onLeave();
@@ -657,6 +663,7 @@ export function showLobby(container: HTMLElement, h: LobbyHandlers): LobbyContro
     el('div', 'menu-label', 'Share this code'),
     codeEl,
     copy,
+    ...(friends ? [friends.panel] : []),
     status,
     notice,
     hint,
@@ -714,11 +721,13 @@ export function showLobby(container: HTMLElement, h: LobbyHandlers): LobbyContro
       hint.textContent = hinted ?? '';
       hint.hidden = hinted === null;
       const starts = canStart(msg);
+      friends?.setLobby(msg.code, starts);
       start.style.display = starts ? 'block' : 'none';
       party.style.display = starts ? 'block' : 'none';
       party.disabled = !partyFits(msg.players);
     },
     remove() {
+      friends?.stop();
       window.clearTimeout(noticeTimer);
       root.remove();
     },
@@ -1053,6 +1062,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     champButtons.set(c.id, btn);
     grid.appendChild(btn);
   }
+  void showPickRanks(champButtons);
 
   const sigilRow = el('div', 'menu-sigils');
   const sigilButtons = new Map<string, HTMLButtonElement>();

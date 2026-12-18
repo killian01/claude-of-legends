@@ -42,7 +42,21 @@ export function createAnimPreview(): AnimPreview {
     'position:absolute;left:8px;bottom:6px;color:#97854f;font-size:11px;pointer-events:none;';
   root.append(caption);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // The text editor remains usable when the browser has disabled WebGL.
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { antialias: true });
+  if (!context) {
+    root.style.height = '72px';
+    note.textContent = 'Animation preview requires WebGL 2.';
+    return {
+      el: root,
+      show() {},
+      dispose() {
+        root.remove();
+      },
+    };
+  }
+  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
   root.append(renderer.domElement);

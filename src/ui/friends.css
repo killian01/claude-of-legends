@@ -1,0 +1,62 @@
+.friends {
+  color: #dae2ec;
+  background: #0b1524;
+  border: 1px solid #b5986155;
+  font:
+    14px / 1.45 Arial,
+    sans-serif;
+  text-align: left;
+}
+.friends summary {
+  cursor: pointer;
+  text-align: center;
+  padding: 11px;
+  color: #fce5b5;
+  font-weight: bold;
+}
+.friends > div {
+  padding: 0 12px 12px;
+  max-height: 300px;
+  overflow: auto;
+}
+.friends [role="status"] {
+  color: #eac67e;
+  margin-block: 6px;
+}
+.friends form,
+.friends > div > div > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-bottom: 1px solid #bac9ee26;
+}
+.friends input,
+.friends span {
+  flex: 1;
+  min-width: 100px;
+  overflow-wrap: anywhere;
+}
+.friends button,
+.friends input {
+  background: #121e32;
+  color: #ffdf9f;
+  font: inherit;
+  padding: 9px;
+  border: 1px solid #b5986180;
+}
+.friends input {
+  font-size: 16px;
+  color: white;
+}
+.friends button {
+  cursor: pointer;
+}
+.friends button:hover {
+  background: #284060;
+}
+.friends strong {
+  display: block;
+  margin-top: 12px;
+}

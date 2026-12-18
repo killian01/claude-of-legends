@@ -12,7 +12,6 @@ import { resolveForgedChampion } from '../sim/forge/resolve';
 import type { AbilityKey } from '../sim/types';
 import { ROLE_COLORS } from './champion_art';
 import { describeAbility } from './describe';
-import { startMenuBackdrop } from './menu_backdrop';
 import { setRichLine } from './rich_text';
 import { openWorkshop } from './workshop';
 
@@ -177,6 +176,7 @@ async function api(path: string, body?: unknown): Promise<Record<string, unknown
 }
 
 export interface GalleryOptions {
+  onForge?: () => void;
   // The champion to open on, when the reader came here for one (a card
   // on the home); the newest otherwise.
   pick?: string;
@@ -184,12 +184,10 @@ export interface GalleryOptions {
 
 export function openGallery(container: HTMLElement, opts: GalleryOptions = {}): () => void {
   ensureCss();
-  const root = el('div', 'gal');
-  const stopBackdrop = startMenuBackdrop(root);
+  const root = el('div', 'gal site-view');
 
   const close = (): void => {
     window.removeEventListener('keydown', onKey);
-    stopBackdrop();
     root.remove();
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -204,13 +202,14 @@ export function openGallery(container: HTMLElement, opts: GalleryOptions = {}): 
   const head = el('div', 'gal-head');
   const search = el('input', 'gal-search') as HTMLInputElement;
   search.placeholder = 'Search name or creator';
+  search.setAttribute('aria-label', search.placeholder);
   const recentBtn = el('button', 'gal-btn on', 'Recent');
   const popularBtn = el('button', 'gal-btn', 'Popular');
   const back = el('button', 'gal-btn gal-back', 'Back');
   back.addEventListener('click', close);
   head.append(
-    el('h1', 'gal-title', 'The gallery'),
-    el('span', 'gal-sub', 'Every finalized champion, from every creator'),
+    el('h1', 'gal-title', 'Gallery'),
+    el('span', 'gal-sub', 'Community champions'),
     search,
     recentBtn,
     popularBtn,
@@ -359,9 +358,27 @@ export function openGallery(container: HTMLElement, opts: GalleryOptions = {}): 
     grid.textContent = '';
     cards.clear();
     if (entries.length === 0) {
-      grid.appendChild(
-        el('div', 'gal-empty', 'Nothing here yet: finalized champions land in the gallery.'),
+      detail.replaceChildren();
+      const empty = el('div', 'gal-empty');
+      empty.append(
+        el('h2', '', search.value.trim() ? 'No matching champions' : 'No champions yet'),
       );
+      if (search.value.trim()) {
+        const clear = el('button', 'gal-btn', 'Clear search');
+        clear.onclick = () => {
+          search.value = '';
+          refresh();
+        };
+        empty.append(clear);
+      } else {
+        empty.append(el('p', '', 'Champions published in the Forge appear here.'));
+        if (opts.onForge) {
+          const forge = el('button', 'gal-btn primary', 'Open Forge');
+          forge.onclick = opts.onForge;
+          empty.append(forge);
+        }
+      }
+      grid.append(empty);
       return;
     }
     for (const entry of entries) {

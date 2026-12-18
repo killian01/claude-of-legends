@@ -3,7 +3,7 @@
 // (ui/end_layout.ts has the grid). Each card makes its own boxes and keeps
 // their behavior: the result with its buttons, the ranking or the
 // scoreboard, the level bar, and the HUD's ladder box and feedback box.
-// This places them and gives them the HUD's dark green and gold. A box
+// This places them and gives them a shared finish. A box
 // shows what it holds: a hidden ladder box takes no room, and the grid
 // closes over it.
 
@@ -33,7 +33,7 @@ export const END_SCREEN_CSS = `
 ${R}, ${RC} {
   justify-content: flex-start; align-items: stretch; gap: 0; overflow-x: hidden; overflow-y: auto;
   pointer-events: auto; text-shadow: none;
-  background: radial-gradient(ellipse at 50% 42%, rgba(6, 10, 4, 0.6), rgba(2, 4, 1, 0.84));
+  background: radial-gradient(ellipse at 50% 42%, rgba(9, 21, 39, 0.69), rgba(3, 8, 18, 0.93));
   scrollbar-width: thin; scrollbar-color: #6e5a24 transparent;
 }
 ${S} {
@@ -47,9 +47,9 @@ ${S} .end-lead, ${S} .end-side {
 }
 ${S} .end-box {
   box-sizing: border-box; min-width: 0; margin: 0; width: auto; max-width: none;
-  border-style: solid; border-color: #3c5228; border-radius: 12px; color: #d8e6c0;
+  border-style: solid; border-color: #a68e605e; border-radius: 4px; color: #d4dfef;
   text-align: left; text-shadow: none; pointer-events: auto;
-  background: linear-gradient(180deg, rgba(24, 35, 16, 0.97), rgba(13, 19, 9, 0.97));
+  background: linear-gradient(180deg, rgba(18, 30, 48, 0.98), rgba(8, 16, 30, 0.98));
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 /* The result: the first box, edged in gold, its words in the middle and
@@ -59,7 +59,7 @@ ${S} .end-head {
   text-align: center; border-color: #6e5c26;
   background:
     radial-gradient(ellipse at 50% 0%, rgba(201, 168, 74, 0.16), rgba(201, 168, 74, 0) 70%),
-    linear-gradient(180deg, rgba(30, 41, 19, 0.98), rgba(13, 19, 9, 0.98));
+    linear-gradient(180deg, rgba(20, 35, 55, 0.98), rgba(8, 16, 30, 0.98));
 }
 ${S} .end-head.won { border-color: #b8963f;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 28px rgba(232, 196, 108, 0.16),
@@ -87,17 +87,17 @@ ${S} ${BTNS} {
 }
 ${S}.royale ${BTNS} > .primary { grid-column: 1 / -1; }
 ${S} ${BTNS} button {
-  margin: 0; min-width: 0; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  margin: 0; min-width: 0; padding: 6px 12px; border-radius: 2px; cursor: pointer;
   font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; letter-spacing: 0.2px;
-  border: 1px solid #55703a; color: #e4edd0; text-shadow: none;
-  background: linear-gradient(180deg, #26361b, #172211);
+  border: 1px solid #95815e; color: #ffe4ab; text-shadow: none;
+  background: #0e1c30;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
 ${S} ${BTNS} button:hover { border-color: #c9a84a; color: #fff3cf; transform: translateY(-1px); }
 ${S} ${BTNS} button.primary {
   font-weight: 800; letter-spacing: 0.6px; color: #241a08; border-color: #f0deae;
-  background: linear-gradient(180deg, #e8cc74 0%, #c9a84a 55%, #a07830 100%);
+  background: linear-gradient(115deg, #ffedb9, #e0ad5b);
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 ${S} ${BTNS} button:focus-visible { outline: 2px solid #c9a84a; outline-offset: 2px; }
@@ -137,7 +137,7 @@ ${S} .hud-score-row.head { padding-bottom: 0; align-items: end; }
    the column's green, its field taking the height the column leaves. */
 ${S} .hud-ladder {
   border-color: #6e5c26;
-  background: linear-gradient(180deg, rgba(44, 37, 15, 0.97), rgba(26, 22, 10, 0.97));
+  background: linear-gradient(180deg, rgba(22, 34, 52, 0.97), rgba(8, 16, 30, 0.97));
 }
 ${S} .hud-feedback-row .hud-menu-btn { margin: 0; min-height: 36px; }
 ${S} .hud-feedback { display: flex; flex-direction: column; container: feedback / inline-size; }
@@ -145,6 +145,25 @@ ${S} .end-side > .hud-feedback { flex: 1 1 auto; }
 ${S} .hud-feedback-row { flex: 1 1 auto; min-height: 0; align-items: flex-end; }
 ${S} .hud-feedback-row .hud-menu-btn { align-self: flex-end; }
 ${S} .hud-feedback-field { align-self: stretch; min-height: 60px; }
+${S} .hud-feedback-field { background: #070f1c; border-color:#384b65; color:#dce7fa; }
+${S} .hud-feedback-field::placeholder { color:#91a5bd; }
+${S} .hud-feedback-words span, ${S} .hud-score-champ, ${S} .hud-score-cs { color:#aabed6; }
+${S} .hud-feedback-row .hud-menu-btn { color:#ffde9a; background:#0b1528; border:1px solid #9c8050; }
+${S} .hud-score-row + .hud-score-row { border-color:#34456088; }
+${S} .hud-score-row.self { color:#ffedc5; background:#bc8e3f22; }
+${S} .hud-score-row.head { color:#d2bc98; }
+${S}.teams .end-head:has(.match-honors) {
+  position:relative; isolation:isolate; justify-content:flex-end; overflow:hidden;
+}
+${S}.teams .end-head .end-art {
+  position:absolute; inset:0; z-index:-1; width:100%; height:100%; object-fit:cover;
+  object-position:50% 20%; mask-image:linear-gradient(#000c,#0004 46%, transparent 85%);
+}
+${S}.teams .end-title { text-shadow:0 2px 6px black,0 0 20px #000; }
+${S}.teams .match-honors { background:#081427dc; border-radius:3px; }
+${S}.teams .end-lines>* { font-size:12px; color:#d4dfef; }
+${S} .end-missions { display:grid; gap:9px; font-size:13px; }
+${S} .end-missions strong { color:#ffe3a3; font: bold 16px Cinzel, Georgia, serif; }
 /* A narrow column: the field keeps the room for its three lines of
    words, Send drawn tighter beside it. */
 @container feedback (width < 300px) {

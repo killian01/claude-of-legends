@@ -54,7 +54,6 @@ import { sigilImageUrl } from './icon_images';
 import { buildCounts, buildRow, itemCatalog } from './item_catalog';
 import { LANE_CHOICES, laneWords } from './lane_select';
 import { el } from './menu';
-import { startMenuBackdrop } from './menu_backdrop';
 import {
   BEHAVIOR_FORMS,
   BEHAVIOR_KINDS,
@@ -406,11 +405,9 @@ export interface AcademyOptions {
 
 export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): () => void {
   ensureCss();
-  const root = el('div', 'ac');
-  const stopBackdrop = startMenuBackdrop(root);
+  const root = el('div', 'ac site-view');
   const close = (): void => {
     window.removeEventListener('keydown', onKey);
-    stopBackdrop();
     root.remove();
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -423,11 +420,7 @@ export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): 
   const head = el('div', 'ac-head');
   const back = el('button', 'ac-back', 'Back');
   back.addEventListener('click', close);
-  head.append(
-    el('h1', 'ac-title', 'The Academy'),
-    el('span', 'ac-sub', 'Write a bot, spar it, send it to play'),
-    back,
-  );
+  head.append(el('h1', 'ac-title', 'Academy'), el('span', 'ac-sub', 'Train your bot'), back);
   const body = el('div', 'ac-body');
   const rail = el('div', 'ac-rail');
   const main = el('div', 'ac-main');
@@ -1051,11 +1044,7 @@ export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): 
       el(
         'p',
         'ac-lead',
-        'A bot plays a seat instead of you: in the live queue while you coach it, or in the ' +
-          'Arena while you are away. Its whole brain is a play list, and it starts as the ' +
-          'Laner, the default playbook, on the champion you pick here; it becomes yours from ' +
-          'the first edit. Name it, pick its champion and its two sigils, and the next steps ' +
-          'open.',
+        'Name your bot, pick a champion and choose two sigils. Then coach it live or send it to the Arena.',
       ),
     );
     if (botCollection === null) {
