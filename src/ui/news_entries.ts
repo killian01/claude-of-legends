@@ -42,17 +42,24 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-18',
-    title: 'The crescent guards the fountain',
+    title: 'The Star Orchard, rebuilt from base to base',
     body: [
-      'Chasing someone up the stairs on the Star Orchard? Watch for a line across the paving. ' +
-        'Cross it and the crystal in the golden crescent fires at you.',
-      'The new tower covers all five starting spots on the terrace. It hits every enemy in ' +
-        'reach once every 0.4 seconds, so even a full wave of minions cannot take the shots ' +
-        'for you. Your team can still heal and shop across the terrace.',
-      'To finish a siege, aim for the two towers beside the Sanctum. The crescent itself ' +
-        'cannot be destroyed.',
+      'We rebuilt the 5v5 map from one fountain to the other. The three lanes now connect ' +
+        'two walled citadels across stone bridges, wooded cliffs and a central plaza.',
+      'Look down as you leave your Sanctum. The stone underfoot bears a crescent and star ' +
+        'on the blue side and an eight-pointed sun on the red. Both bases have roomier ' +
+        'courtyards, gardens and a fountain between two flights of stairs.',
+      'Take a shortcut through the cedars and look for the bronze signs in all six jungle ' +
+        'camps. Claw marks, a fern and a pair of tusks tell you who lives there even after ' +
+        'the camp is cleared. Branches and walls fade where they would hide your champion.',
+      'On the way back to lane, count the ruins. Spires, astrolabes and the twin guardians ' +
+        'of each Sanctum now break apart when they fall. Their shattered bases stay on the ' +
+        'map for the rest of the match.',
+      'If you chase a kill up the enemy stairs, watch for the line across the paving. ' +
+        'The golden crescent above the fountain fires at every enemy in range, ' +
+        'even if your minions get there first.',
     ],
-    image: 'orchard-crescent.webp',
+    image: 'star-orchard-rebuilt.webp',
     link: { label: 'Play a 5v5', to: 'play' },
   },
   {
