@@ -164,18 +164,24 @@ def merge(builts, strengths):
     return bm, paint
 
 
-def flame_radius(base, u, a, seed, licks, ragged):
-    """A radius licked into tongues: sharp ridges round the rim, longer and
-    more ragged toward the tail."""
+def tongue(u, a, seed, licks):
+    """How much of a flame tongue stands at (u, a): sharp ridges winding
+    back along the fire, 0 between two tongues, 1 on a crest."""
     n = noise.noise(Vector((math.cos(a) * 1.3 + seed, math.sin(a) * 1.3, u * 5.0)))
-    ridge = max(0.0, math.sin(a * licks + u * 9.0 + n * 2.5)) ** 3
-    return base * (1 + ragged * u * (0.55 * ridge + 0.35 * n))
+    return max(0.0, math.sin(a * licks + u * 9.0 + n * 2.5)) ** 3, n
+
+
+def flame_radius(base, u, a, seed, licks, ragged, front=0.0):
+    """A radius licked into tongues: sharp ridges round the rim, longer and
+    more ragged toward the tail (and from the front already when `front`)."""
+    ridge, n = tongue(u, a, seed, licks)
+    return base * (1 + ragged * (front + (1 - front) * u) * (0.55 * ridge + 0.35 * n))
 
 
 # ------------------------------------------------------------------- ram
 
 
-def ram(scale, seed, licks, ragged, dim, length, rows, segs):
+def ram(scale, seed, licks, ragged, dim, length, rows, segs, front=0.0):
     head = 0.62 * scale
 
     def radius(u):
@@ -192,7 +198,7 @@ def ram(scale, seed, licks, ragged, dim, length, rows, segs):
             return Vector((0, -0.9 * scale - 0.04, 0))
         u = i / rows
         a = j / segs * math.tau
-        r = max(0.015, flame_radius(radius(u), u, a, seed, licks, ragged))
+        r = max(0.015, flame_radius(radius(u), u, a, seed, licks, ragged, front))
         # The tail rises a little, as fire does when it is dragged.
         lift = 0.35 * u * u * scale
         return Vector((math.cos(a) * r, axis(u), math.sin(a) * r + lift))
@@ -205,7 +211,11 @@ def ram(scale, seed, licks, ragged, dim, length, rows, segs):
         n = noise.noise(Vector((math.cos(a) * 2 + seed, math.sin(a) * 2, u * 7)))
         c = ramp(0.26 + u * 0.7 + 0.12 * n)
         fade = 1 - smooth((u - 0.55) / 0.45)
-        return tuple(x * dim * (0.35 + 0.65 * fade) for x in c)
+        # Bright on a tongue's crest, deep red and dim between two, so the
+        # flames read as shapes and not as one glow.
+        ridge, _ = tongue(u, a, seed, licks)
+        crest = 0.3 + 0.9 * ridge if front else 1.0
+        return tuple(x * dim * crest * (0.35 + 0.65 * fade) for x in c)
 
     return tube(rows, segs, at, colour)
 
@@ -215,7 +225,7 @@ def fist_fire():
     built = merge(
         [
             ram(0.92, 5.3, 5, 1.3, 0.38, 3.4, rows=20, segs=32),
-            ram(0.66, 0.0, 7, 0.9, 0.62, 2.6, rows=28, segs=40),
+            ram(0.66, 0.0, 6, 1.4, 0.75, 2.6, rows=28, segs=40, front=0.45),
         ],
         [0.28, 0.5],
     )

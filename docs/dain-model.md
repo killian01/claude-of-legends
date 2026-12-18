@@ -110,7 +110,8 @@ attribute (white-hot at the heart, through yellow and orange to a deep red that 
 to black at its rims), so the game draws it additive with soft edges:
 
 - the ram, two layers round the fist (a narrow head of yellow flame with no white-hot
-  ball in it, so the fist shows inside, and a wider dimmer sheath), riding his hand for
+  ball in it, licked into tongues from the knuckles back, bright on their crests and
+  deep red between, so the fist shows inside, and a wider dimmer sheath), riding his hand for
   the dash (`TimedEffects.attachTo`) a little ahead of the knuckles once it is thrown;
 - the trail, a tube of flame from where he left to where he is, and the furrow, a
   ground strip with a jagged molten crack and its branches, both stretched each frame
