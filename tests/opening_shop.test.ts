@@ -69,12 +69,12 @@ describe('closesAfterBuy', () => {
     expect(OPENING_SHOP_LINE).toMatch(/closes/);
   });
 
-  it('names the + while no spell is learned, in the words of the hands', () => {
+  it('says how to learn a spell while none is, in the words of the hands', () => {
     expect(openingShopLine(true, false)).toBe(OPENING_SHOP_LINE);
     expect(openingShopLine(true, true)).toBe(OPENING_SHOP_LINE);
     const mouse = openingShopLine(false, false);
     expect(mouse.startsWith(OPENING_SHOP_LINE)).toBe(true);
-    expect(mouse).toMatch(/click the \+ on Q, W or E/);
+    expect(mouse).toMatch(/press Q, W or E to learn/);
     const touch = openingShopLine(false, true);
     expect(touch).toMatch(/tap the \+/);
     expect(touch).not.toMatch(/click|Q, W/);

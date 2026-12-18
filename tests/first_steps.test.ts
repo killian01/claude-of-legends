@@ -204,7 +204,7 @@ describe('the first steps', () => {
     }
     expect(stepLine('low_health', 'mouse')).toMatch(/press B/);
     expect(stepLine('low_health', 'tap')).toMatch(/Recall/);
-    expect(stepLine('learn', 'mouse')).toMatch(/click/);
+    expect(stepLine('learn', 'mouse')).toMatch(/press Q, W or E/);
     expect(stepLine('learn', 'thumbs')).toMatch(/tap/);
     expect(stepLine('spell', 'thumbs')).toMatch(/slide/);
     expect(stepLine('spell', 'tap')).not.toMatch(/slide/);

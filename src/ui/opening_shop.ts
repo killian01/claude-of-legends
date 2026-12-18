@@ -44,7 +44,7 @@ export function openingShopLine(learned: boolean, touch: boolean): string {
   if (learned) return OPENING_SHOP_LINE;
   return touch
     ? `${OPENING_SHOP_LINE} Then tap the + on a spell to learn it.`
-    : `${OPENING_SHOP_LINE} Then click the + on Q, W or E to learn your first spell.`;
+    : `${OPENING_SHOP_LINE} Then press Q, W or E to learn your first spell.`;
 }
 
 // Whether the spell bar stands above the open shop, the shop drawn short
