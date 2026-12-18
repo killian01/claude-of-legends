@@ -98,17 +98,20 @@ shake; `tests/dain_effects.test.ts` holds the file to the runtime.
 ## Blazing Jab
 
 `Cast_Q`, authored the same way: the right fist cocked by the head (frame 2) and thrown
-straight out by frame 5 (0.21 s), the body leaning in, held at full reach to frame 10
-while the dash runs (at most 0.39 s: 7 at 18 a second), back to the guard by frame 18.
+straight out at shoulder height by frame 5 (0.21 s), held at full reach to frame 13
+while the dash runs (at most 0.39 s: 7 at 18 a second) and as the bell bursts where he
+stops, back to the guard by frame 21. The chest leans only a little into the blow and
+the head is aimed up on its own, so the face reads behind the fist.
 The rig has no finger bones, so the hand stays open; the fire round it hides that.
 `scripts/build_dain_jab.py` builds `public/models/effects/dain_blazing_jab.glb` (about
-23,000 triangles, 0.76 MB) from nothing. No part is a primitive: every one is a
+8,500 triangles, 0.28 MB, in four meshes) from nothing. No part is a primitive: every one is a
 subdivided tube or strip licked by noise into flame tongues and painted with a colour
 attribute (white-hot at the heart, through yellow and orange to a deep red that fades
 to black at its rims), so the game draws it additive with soft edges:
 
-- the ram, three layers round the fist (a white-hot core, the fire itself, a wider
-  dimmer sheath), riding his body for the dash (`TimedEffects.attachTo`);
+- the ram, two layers round the fist (a narrow head of yellow flame with no white-hot
+  ball in it, so the fist shows inside, and a wider dimmer sheath), riding his hand for
+  the dash (`TimedEffects.attachTo`) a little ahead of the knuckles once it is thrown;
 - the trail, a tube of flame from where he left to where he is, and the furrow, a
   ground strip with a jagged molten crack and its branches, both stretched each frame
   to the run (one unit long in the file);

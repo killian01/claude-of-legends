@@ -94,25 +94,30 @@ CAST_R_END = 48
 
 # Blazing Jab's gesture (Cast_Q). The dash sets off on the cast's own tick and
 # lasts at most 0.39 s (7 at 18 a second), so the right fist is cocked by
-# frame 2, thrown straight out by frame 5 (0.21 s), and held at full reach,
-# the body leaning into it, until the punch arrives (frame 10), then back to
-# the guard. The left fist stays up at the chin.
+# frame 2, thrown straight out at shoulder height by frame 5 (0.21 s), and
+# held at full reach until just after he stops, as the bell bursts (the page
+# sees him stop a tick after the sim does, about frame 12), then back to the
+# guard. The chest leans into the blow and the
+# head is held up with the chin forward, so the face reads behind the fist.
+# The left fist stays up at the chin.
 COCKED = [
-    ('Spine02', (0.15, 0.2, 1)),
+    ('Spine02', (0.12, 0.15, 1)),
+    ('Head', (0, -0.1, 1)),
     ('R_Upperarm', (-0.45, 0.7, -0.55)),
     ('R_Forearm', (0.1, -0.35, 0.95)),
     ('L_Upperarm', (0.45, -0.35, -0.8)),
     ('L_Forearm', (-0.35, -0.6, 0.75)),
 ]
 THROWN = [
-    ('Spine02', (-0.1, -0.8, 1)),
-    ('R_Upperarm', (-0.08, -1, 0.12)),
-    ('R_Forearm', (0.02, -1, 0.06)),
+    ('Spine02', (-0.08, -0.42, 1)),
+    ('Head', (0, -0.12, 1)),
+    ('R_Upperarm', (-0.05, -1, 0.1)),
+    ('R_Forearm', (0, -1, 0.08)),
     ('L_Upperarm', (0.4, -0.3, -0.85)),
     ('L_Forearm', (-0.35, -0.45, 0.85)),
 ]
-CAST_Q_KEYS = [(2, COCKED), (5, THROWN), (10, THROWN)]
-CAST_Q_END = 18
+CAST_Q_KEYS = [(2, COCKED), (5, THROWN), (13, THROWN)]
+CAST_Q_END = 21
 
 
 def clips(rig):

@@ -23,12 +23,30 @@ function body(): THREE.Group {
 }
 
 describe('the hit flash', () => {
-  it('lifts the colour far more than it adds flat light, so the shading stays', () => {
-    const at = hitFlashAt(1);
-    expect(at.gain).toBeGreaterThan(1.3);
-    // A flat emissive near 0.5 drowned a painted body in white.
-    expect(at.added).toBeLessThanOrEqual(0.15);
-    expect(hitFlashAt(0)).toEqual({ gain: 1, added: 0 });
+  it('lifts the colour and is over when k reaches 0', () => {
+    expect(hitFlashAt(1)).toBeGreaterThan(1.3);
+    expect(hitFlashAt(0)).toBe(1);
+  });
+
+  it('adds no flat light over a dark painted body, so its stone stays dark and detailed', () => {
+    // A flat emissive over a dark texture reads as a flat light-grey body.
+    const dark = new THREE.MeshLambertMaterial({ color: 0x3a3430, emissive: 0x000000 });
+    dark.map = new THREE.Texture();
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(), dark));
+    const mats = collectFlashMats(g);
+    const before = dark.color.clone();
+    for (const k of [1, 0.6, 0.2]) {
+      applyHitFlash(mats, k);
+      expect(dark.emissive.getHex()).toBe(0x000000);
+      // Every channel lifted by the same gain: the paint's own ratios kept,
+      // so the dark stays darker than the light under the texture.
+      expect(dark.color.r / before.r).toBeCloseTo(dark.color.b / before.b, 6);
+      expect(dark.color.r).toBeGreaterThan(before.r);
+      expect(dark.color.r).toBeLessThan(0.5);
+    }
+    restoreHitFlash(mats);
+    expect(dark.color.getHex()).toBe(0x3a3430);
   });
 
   it('keeps each material its own hue while it flares', () => {

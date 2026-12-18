@@ -22,9 +22,10 @@ layer).
 
 Nodes (src/render/vfx/dain_fx.ts plays them):
 
-- `Dain_JabRam`: the fire round the fist, its origin at the fist, in three
-  layers: the white-hot heart, a round head 1.2 across with tongues trailing
-  2.6 back, and a wider, dimmer sheath licked harder.
+- `Dain_JabRam`: the fire round the fist, its origin at the fist, in two
+  layers: a narrow head of yellow flame round the knuckles (no white-hot
+  ball, so the fist reads inside it) with tongues trailing 2.6 back, and a
+  wider, dimmer sheath licked harder.
 - `Dain_JabTrail`: a tube of flame one unit long from its origin forward,
   bright at the far (newest) end; stretched in the game to the path run.
 - `Dain_JabFurrow`: a ground strip one unit long, 2.2 wide: charred rock
@@ -175,7 +176,7 @@ def flame_radius(base, u, a, seed, licks, ragged):
 
 
 def ram(scale, seed, licks, ragged, dim, length, rows, segs):
-    head = 0.9 * scale
+    head = 0.62 * scale
 
     def radius(u):
         # A round head in front of the fist, then the tongues trailing back.
@@ -202,34 +203,21 @@ def ram(scale, seed, licks, ragged, dim, length, rows, segs):
         u = i / rows
         a = j / segs * math.tau
         n = noise.noise(Vector((math.cos(a) * 2 + seed, math.sin(a) * 2, u * 7)))
-        c = ramp(0.1 + u * 0.85 + 0.12 * n)
+        c = ramp(0.26 + u * 0.7 + 0.12 * n)
         fade = 1 - smooth((u - 0.55) / 0.45)
         return tuple(x * dim * (0.35 + 0.65 * fade) for x in c)
 
     return tube(rows, segs, at, colour)
 
 
-def core():
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=0.34)
-    for v in bm.verts:
-        v.co.y *= 1.45
-        v.co.y -= 0.15
-        v.co *= 1 + 0.08 * noise.noise(v.co * 3.0)
-    bm.verts.index_update()
-    paint = [ramp(0.1 + 0.3 * smooth((v.co.y + 0.2) / 0.8)) for v in bm.verts]
-    return bm, paint
-
-
 def fist_fire():
-    """The three layers on the fist, one mesh: sheath, flame, heart."""
+    """The two layers on the fist, one mesh: sheath and flame."""
     built = merge(
         [
             ram(0.92, 5.3, 5, 1.3, 0.38, 3.4, rows=20, segs=32),
             ram(0.66, 0.0, 7, 0.9, 0.62, 2.6, rows=28, segs=40),
-            core(),
         ],
-        [0.28, 0.5, 0.55],
+        [0.28, 0.5],
     )
     return new_object('Dain_JabRam', built, 'ram')
 
