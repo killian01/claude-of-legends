@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { attacksFrom } from '../src/game/attack_notes';
+import { playSfx } from '../src/game/sfx';
 import { Renderer } from '../src/render/renderer';
 import type { SimEvent } from '../src/sim/sim';
 
@@ -22,6 +23,7 @@ describe('authoritative Voidmaul swing presentation', () => {
       creatureVisuals: new Map([[42, { playAttack }]]),
       championVisuals: new Map(),
       sfxGain: () => 1,
+      sfxPan: () => 0.25,
     };
     const events: SimEvent[] = [
       { type: 'attack', unitId: 42, targetId: 7, voidmaulAttack: 'slam' },
@@ -44,6 +46,11 @@ describe('authoritative Voidmaul swing presentation', () => {
       [1.75, 'crush'],
       [1.75, undefined],
     ]);
+    expect(playSfx).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.any(Number),
+      expect.objectContaining({ pan: 0.25 }),
+    );
     tracked.mesh.visible = false;
     Renderer.prototype.onCombatNotes.call(renderer as never, {
       golds: [],
@@ -52,5 +59,6 @@ describe('authoritative Voidmaul swing presentation', () => {
       attacks,
     });
     expect(playAttack).toHaveBeenCalledTimes(4);
+    expect(playSfx).toHaveBeenCalledTimes(4);
   });
 });
