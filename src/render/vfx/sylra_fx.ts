@@ -492,6 +492,9 @@ export function tickOvergrowthTelegraph(
   });
 }
 
+// The eruption's whole life, in ms (its sound runs as long).
+export const OVERGROWTH_MS = 2420;
+
 // The eruption, the reference's frames 42 to 100: sixteen giant roots in
 // three beats push through their poses over nine frames and sink back
 // after 80, the torn roots and glowing cracks spread with them, the pollen
@@ -505,6 +508,7 @@ export function overgrowthDetonate(fx: VfxSystem, x: number, z: number, radius: 
   fx.decals.spawn(x, z, radius, 'cracks', 6000, { alpha: 0.7 });
   fx.lightPulse(x, z, SAP, 20, 900);
   fx.onShake(0.3);
+  fx.onSound('wildroot_burst', x, z);
   if (!overgrowthTemplate) return;
   const model = new THREE.Group();
   model.position.set(x, fx.groundAt(x, z), z);
@@ -533,7 +537,7 @@ export function overgrowthDetonate(fx: VfxSystem, x: number, z: number, radius: 
     bursts.push({ part, start: part.userData.poseStart as number, poses });
     model.add(part);
   }
-  fx.timed.attach(model, 2420, (age) => {
+  fx.timed.attach(model, OVERGROWTH_MS, (age) => {
     const frame = 42 + (age * FPS) / 1000;
     const sink = ramp(frame, 80, 20);
     for (const { part, beat } of roots) {

@@ -77,6 +77,11 @@ export const CAST_SOUND_GROUPS = [
     sounds: [
       { id: 'life', family: 'life', label: 'Life: a warm double chime' },
       { id: 'bloom', family: 'life', label: 'Bloom: a soft rising cure' },
+      {
+        id: 'wildroot',
+        family: 'life',
+        label: 'Wildroot: a seed calling the roots up from deep ground',
+      },
       { id: 'holy', family: 'life', label: 'Holy: a bell toll under a hymn' },
       { id: 'chime', family: 'life', label: 'Chime: bright bells' },
       { id: 'blessing', family: 'life', label: 'Blessing: a chord of power rising' },

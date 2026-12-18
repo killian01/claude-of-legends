@@ -1851,6 +1851,64 @@ const RECIPES = [
       ],
     ],
   },
+  // Sylra's Overgrowth (R), on the beats of src/render/vfx/sylra_fx.ts and
+  // the zone's 1.25 s fuse. The call: the primal seed rising and the sap
+  // drawn to it, a green shimmer swelling over the ground stirring below
+  // and a creak of wood, ending before the fuse.
+  {
+    id: 'cast_wildroot',
+    len: 1.2,
+    reverb: 0.25,
+    trim: 0,
+    variants: [1, 2].map((n) => [
+      B(`cast_growth_${n}.ogg`, { dur: 0.3, pitch: 1.2, hp: 1200, gain: -8, fade: 0.15 }),
+      B(`cast_bloom_${n}.ogg`, { dur: 1.1, pitch: 0.8, gain: -3, swell: 0.9 }),
+      B(`cast_earth_${n}.ogg`, { start: 0.2, dur: 1.0, lp: 500, gain: -2, delay: 120, swell: 0.9 }),
+      B(`cast_growth_${n}.ogg`, {
+        start: 0.1,
+        dur: 0.6,
+        pitch: 0.75,
+        gain: -9,
+        delay: 300,
+        fade: 0.3,
+      }),
+      B(`cast_gust_${n}.ogg`, {
+        dur: 0.7,
+        pitch: 0.8,
+        lp: 3000,
+        reverse: true,
+        gain: -6,
+        delay: 500,
+      }),
+    ]),
+  },
+  // Where it bursts (the hit and what stays behind), over the eruption's
+  // 2.4 s: the ground heaving, the giant roots tearing up in three beats
+  // over the first half second, earth thrown, the pollen bursting up, and
+  // the roots grinding as they sink back from 1.6 s.
+  {
+    id: 'wildroot_burst',
+    len: 2.4,
+    reverb: 0.25,
+    trim: 0,
+    variants: [1, 2].map((n) => [
+      B(`cast_stomp_${n}.ogg`, { dur: 0.6, gain: -1, fade: 0.3 }),
+      B(`cast_crush_${n}.ogg`, { pitch: 0.85, lp: 1500, gain: -3 }),
+      B(`cast_growth_${n}.ogg`, { dur: 0.7, pitch: 0.7, gain: -4, fade: 0.3 }),
+      B(`cast_growth_${3 - n}.ogg`, { dur: 0.7, pitch: 0.6, gain: -6, delay: 85, fade: 0.3 }),
+      B(`cast_rockfall_${n}.ogg`, { pitch: 0.8, hp: 250, gain: -9, delay: 60 }),
+      B(`cast_bloom_${n + 1}.ogg`, {
+        dur: 1.5,
+        pitch: 0.9,
+        hp: 1200,
+        gain: -8,
+        delay: 200,
+        fade: 0.9,
+      }),
+      B(`cast_earth_${3 - n}.ogg`, { dur: 1.3, lp: 400, gain: -13, delay: 300, fade: 0.5 }),
+      B(`cast_earth_${n}.ogg`, { start: 0.3, dur: 0.8, lp: 700, gain: -8, delay: 1550, fade: 0.4 }),
+    ]),
+  },
 ];
 
 // ---------------------------------------------------------------- ffmpeg

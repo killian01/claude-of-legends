@@ -131,11 +131,12 @@ omits it, so a new sound never stops an older replay playing.
 |---|---|---|
 | Dain, Blazing Jab (Q) | `firefist`: a bright flare as the fist catches, the flame flung over a low lunge, a crackle riding the dash (0.56 to 0.8 s) | `firefist_hit`: a knuckle crack on the beat, the fire bursting off it, a thump in the ground, the furrow's crackle dying away (1.1 s) |
 | Dain, Emberfall (R) | `emberfall`: a flare as he calls it, then the comet's roar swelling out of the sky over the fuse (a blast played backwards, the wind it tears through, its crackle), ending at 1.28 s, before the 1.3 s fuse | `emberfall_impact`, played by the zone's detonation: a blast a third lower than a plain explosion, a thump in the ground, the spikes tearing up and their shards, the roll, the column's crackle, and a grind as the spikes sink back from 1.25 s (2 s, the eruption's length) |
+| Sylra, Overgrowth (R) | `wildroot`: a creak of wood as she calls, then a green shimmer swelling over the ground stirring below, the sap drawn in, ending at 1.2 s, before the 1.25 s fuse | `wildroot_burst`, played by the detonation: the ground heaving, the giant roots tearing up in three beats, earth thrown, the pollen bursting up over a low rumble while they stand, and a grind as they sink back from 1.6 s (2.4 s, the eruption's length) |
 
 A recipe's layer may swell (`swell`, a slow cubic fade-in) so a sound
 builds toward a beat instead of starting on it. `tests/sfx_bank.test.ts`
-reads each Emberfall file's length from its last Ogg page and holds the
-fall shorter than the sim's fuse and the impact as long as the eruption.
+reads each made ultimate's file lengths from their last Ogg page and holds
+the call shorter than the sim's fuse and the impact as long as the eruption.
 
 Each was built by measure against the bank's peers of its kind (length,
 peak, loudness, attack, tail, spectrum), not by ear.
