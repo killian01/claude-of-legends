@@ -92,3 +92,9 @@ export function countdownText(at: string, now: number): string {
 export function allNews(): readonly NewsEntry[] {
   return NEWS;
 }
+
+// One entry's name on the page: a card on the landing opens the news at
+// the entry it shows (ui/news_section.ts focus), not at the newest.
+export function newsKey(e: NewsEntry): string {
+  return `${e.day} ${e.title}`;
+}

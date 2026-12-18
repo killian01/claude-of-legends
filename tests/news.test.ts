@@ -15,6 +15,7 @@ import {
   isFresh,
   isPinned,
   newestOf,
+  newsKey,
   newsTeaser,
   orderNews,
 } from '../src/ui/news';
@@ -205,5 +206,12 @@ describe('a news in a few words', () => {
 
   it('fits every entry of the table in its room', () => {
     for (const e of NEWS) expect(newsTeaser(e.body[0] ?? '').length).toBeLessThanOrEqual(173);
+  });
+});
+
+describe('newsKey', () => {
+  it('names every entry apart, so a card opens the news at its own', () => {
+    const keys = NEWS.map(newsKey);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

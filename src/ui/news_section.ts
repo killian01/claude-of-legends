@@ -6,7 +6,7 @@
 
 import { startBackdrop } from './home_backdrop';
 import { el } from './menu';
-import { allNews, countdownText, dayText, isPinned, orderNews } from './news';
+import { allNews, countdownText, dayText, isPinned, newsKey, orderNews } from './news';
 import type { NewsDestination, NewsEntry } from './news_entries';
 import { newsImageUrl } from './news_images';
 
@@ -97,6 +97,9 @@ export interface NewsOptions {
   // over something else tells the nav.
   onClosed?: () => void;
   now?: () => number;
+  // The entry to open at (ui/news.ts newsKey): the card pressed on the
+  // landing. The newest stands first otherwise.
+  focus?: string;
 }
 
 // An event's time, as the reader's browser tells it.
@@ -113,6 +116,7 @@ function eventTime(at: string): string {
 function buildEntry(e: NewsEntry, now: number, o: NewsOptions): HTMLElement {
   const pinned = isPinned(e, now);
   const card = el('article', `nw-entry${pinned ? ' pinned' : ''}`);
+  card.dataset.key = newsKey(e);
   const src = e.image ? newsImageUrl(e.image) : null;
   if (src) {
     const img = el('img', '');
@@ -163,6 +167,18 @@ export function openNews(container: HTMLElement, o: NewsOptions = {}): () => voi
   root.appendChild(inner);
   container.appendChild(root);
   const stopBackdrop = startBackdrop(container, root);
+  // Opened from one card: that entry at the top, the page above it still
+  // a scroll away. Pictures keep their room before they load (16 by 9),
+  // so the place holds.
+  const focused =
+    o.focus === undefined
+      ? undefined
+      : [...inner.querySelectorAll<HTMLElement>('.nw-entry')].find(
+          (c) => c.dataset.key === o.focus,
+        );
+  if (focused) {
+    root.scrollTop += focused.getBoundingClientRect().top - root.getBoundingClientRect().top - 16;
+  }
 
   const close = (): void => {
     window.removeEventListener('keydown', onKey);

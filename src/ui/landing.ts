@@ -51,7 +51,7 @@ import { mountPresence } from './landing_presence';
 import { revealOnScroll } from './landing_reveal';
 import { DISCORD, DONATE, PRIVACY, REPO } from './links';
 import { el, ensureMenuCss } from './menu';
-import { allNews, countdownText, dayText, isPinned, newsTeaser, orderNews } from './news';
+import { allNews, countdownText, dayText, isPinned, newsKey, newsTeaser, orderNews } from './news';
 import { newsImageUrl } from './news_images';
 import { openNews } from './news_section';
 import { weekLine } from './own_panel';
@@ -849,11 +849,12 @@ export function showLanding(
     // word is from yesterday reads inhabited before anything is clicked.
     // Each opens the section over the landing, with the nav told, so Back
     // closes it the way it closes a drawer.
-    const showNews = (): void => {
+    const showNews = (focus?: string): void => {
       const host = el('div', 'pg-news-host');
       root.appendChild(host);
       root.classList.add('pg-news-open');
       const stop = openNews(host, {
+        focus,
         onLink: () => {
           remove();
           frame.closed();
@@ -879,7 +880,7 @@ export function showLanding(
       const newsHead = el('div', 'pg-sec-head');
       const allBtn = el('button', 'pg-ghost', 'All news');
       allBtn.type = 'button';
-      allBtn.addEventListener('click', showNews);
+      allBtn.addEventListener('click', () => showNews());
       newsHead.append(el('h2', 'pg-h2', 'News'), allBtn);
       const grid = el('div', 'pg-news-grid');
       for (const entry of latest) {
@@ -898,7 +899,8 @@ export function showLanding(
             : dayText(entry.day);
         words.append(el('small', '', when), el('b', '', entry.title));
         card.append(art, words);
-        card.addEventListener('click', showNews);
+        // The card opens the news at its own entry.
+        card.addEventListener('click', () => showNews(newsKey(entry)));
         grid.appendChild(card);
       }
       newsSec.append(newsHead, grid);
