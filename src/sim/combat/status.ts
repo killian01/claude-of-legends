@@ -9,7 +9,8 @@ import type { EffectSpec, Power } from './effects';
 
 export type Status =
   | { kind: 'slow'; until: number; pct: number }
-  | { kind: 'root'; until: number }
+  // A cosmetic variant of the root. It expires or clears with the status.
+  | { kind: 'root'; until: number; chains?: true }
   | { kind: 'recall'; until: number }
   // A Sapdraught being drunk (draught.ts): `left` is the health still to
   // give, at `perSecond`.

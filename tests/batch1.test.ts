@@ -58,8 +58,9 @@ describe('online death flow', () => {
     const bobUnit = match.sim.units.get(match.players.get(2)!.unitId)!;
     // Duel on open ground (away from fountain regen), and let one tick pass
     // so team vision catches up before the attack order is validated.
-    selfUnit.pos = { x: 75, z: 75 };
-    bobUnit.pos = { x: 77, z: 75 };
+    const mid = match.sim.map.size / 2;
+    selfUnit.pos = { x: mid - 3, z: mid - 3 };
+    bobUnit.pos = { x: mid - 1, z: mid - 3 };
     step(1);
     selfUnit.hp = 1;
     match.handleCommand(2, { t: 'attack', targetId: selfId });
@@ -82,7 +83,7 @@ describe('statuses on the wire', () => {
     step(1);
     const selfId = a.selfUnitId;
     match.sim.units.get(selfId)!.abilityRanks = { Q: 1, W: 1, E: 1, R: 0 };
-    match.sim.castAbility(selfId, 'E', { x: 75, z: 75 }); // Verdant Shell on self
+    match.sim.castAbility(selfId, 'E', match.sim.units.get(selfId)!.pos); // Verdant Shell on self
     step(2);
     const self = a.units.get(selfId)!;
     expect(self.statuses.some((s) => s.kind === 'shield' && s.remaining > 0)).toBe(true);
@@ -95,8 +96,9 @@ describe('combat notes on the wire', () => {
     step(1);
     const selfId = a.selfUnitId;
     // Give alice a guaranteed last hit on open ground.
-    match.sim.units.get(selfId)!.pos = { x: 75, z: 75 };
-    const victim = match.sim.addChampion(1, { x: 77, z: 75 });
+    const mid = match.sim.map.size / 2;
+    match.sim.units.get(selfId)!.pos = { x: mid - 3, z: mid - 3 };
+    const victim = match.sim.addChampion(1, { x: mid - 1, z: mid - 3 });
     step(1);
     victim.hp = 1;
     match.handleCommand(1, { t: 'attack', targetId: victim.id });
@@ -124,7 +126,7 @@ describe('combat notes on the wire', () => {
     // Bob casts at his own fountain, far outside alice's vision.
     const bobId = match.players.get(2)!.unitId;
     match.sim.units.get(bobId)!.abilityRanks = { Q: 1, W: 1, E: 1, R: 0 };
-    match.sim.castAbility(bobId, 'W', { x: 140, z: 140 });
+    match.sim.castAbility(bobId, 'W', match.sim.units.get(bobId)!.pos);
     const snaps = step(1);
     for (const s of snaps.a) {
       if (s && s.t === 'snap') {

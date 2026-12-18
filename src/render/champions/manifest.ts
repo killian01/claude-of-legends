@@ -421,6 +421,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     height: 2.25,
     barY: 2.95,
     clips: { ...KAYKIT_CLIPS, attack: '2H_Ranged_Shoot' },
+    spellClips: { Q: '2H_Ranged_Shoot', E: '2H_Ranged_Shoot' },
     hide: ['Skeleton_Dagger_Baked'],
     teamMeshes: ['Skeleton_Rogue_Cape'],
     portrait: { clip: 'attack', time: 0.25, yaw: 0.55 },

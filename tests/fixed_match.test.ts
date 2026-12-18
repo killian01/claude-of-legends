@@ -60,6 +60,7 @@ describe('a recorded 5v5', () => {
 // Moved when Nisk joined the roster: the sorted ids the seats are dealt
 // from gained an eleventh, and Nisk plays one of the ten seats. Moved again
 // when Ostrand joined as the twelfth, and when Elowen's Mist Lance went
-// from 62 to 54 base damage. The wider Orchard courts and relocated
-// guardians now change both the walkable grid and the bots' opening paths.
-const PINNED = 826266059;
+// from 62 to 54 base damage. The extended Orchard courts shift the map
+// by 40 m, move the spawns and Sanctums and place the guardians 10 m
+// from each Sanctum. Their plinths change the bots' opening paths.
+const PINNED = 2698965335;

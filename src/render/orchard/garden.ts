@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { SpawnSpot } from '../../sim/content/map';
 import type { RingClock } from '../../sim/rings';
 import { aspectColor } from '../aspect_colors';
 import { prepareFoliage } from '../foliage';
@@ -46,15 +47,18 @@ const paint = {
   pavement: stone,
   slate: /* glsl */ `
     float top = smoothstep(0.25, 2.4, vOrchard.y + broken * 0.54);
-    float moss = smoothstep(0.7, 0.98, 0.5 + broad + broken * 0.6) * top;
-    vec3 tint = mix(vec3(0.008,0.022,0.043),vec3(0.06,0.098,0.132),top);
+    vec2 face = p + vec2(.37,-.81)*vOrchard.y;
+    float grain = texture2D(orchardGround,face/3.2).b - .485;
+    float moss = smoothstep(.49, .85, .42 + broad + broken*.61 + grain*.93) * top;
+    vec3 tint = mix(vec3(.006,.018,.033),vec3(.044,.075,.103),top);
     float bedding = vOrchard.y*3.1 + dot(p,vec2(.23,-.33)) + broad*1.14 + broken*.22;
     float seam = abs(fract(bedding)-.5);
     float vein = (1.-smoothstep(.008,.051,seam))*(1.-smoothstep(.16,.54,fwidth(bedding)));
-    float lichen = smoothstep(.71,.93,moss+.5*broken+.21*broad);
-    diffuseColor.rgb = diffuseColor.rgb * (1.29 + .23*broken) + tint + moss * vec3(.064,.142,.025);
-    diffuseColor.rgb += vein * (.067+.052*broad)*vec3(.57,.84,1.);
-    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.157,.256,.078)*(.7+broken),.68*lichen);
+    float lichen = smoothstep(.32,.91,moss+.47*broken+.37*grain);
+    diffuseColor.rgb = diffuseColor.rgb * (1.21 + .23*broken + .29*grain) + tint;
+    diffuseColor.rgb += vein * (.056+.052*broad)*vec3(.57,.84,1.);
+    vec3 patina = mix(vec3(.034,.094,.069),vec3(.126,.207,.061),clamp(.65+grain+broken,0.,1.));
+    diffuseColor.rgb = mix(diffuseColor.rgb,patina,.79*lichen);
   `,
   cedar: /* glsl */ `
     float tip = smoothstep(.5,4.7,vOrchard.y);
@@ -68,6 +72,22 @@ const paint = {
     diffuseColor.rgb *= mix(vec3(1.0),sage,chlorophyll);
     diffuseColor.rgb *= 0.83 + broken * 0.72 + broad * 0.52;
     diffuseColor.rgb += vec3(0.001,0.008,0.013);
+  `,
+  marker: /* glsl */ `
+    float grain = texture2D(orchardGround,p / 3.1).b - .49;
+    diffuseColor.rgb *= (.98 + broken*.35 + grain*.57) * mix(.65,1.,terrain.r);
+  `,
+  bank: /* glsl */ `
+    float depth = smoothstep(-7.3,-.24,vOrchard.y);
+    float fissure = texture2D(orchardGround,(p.yx + vOrchard.y*.64)/5.7).b - .48;
+    diffuseColor.rgb *= (.59 + depth*.52 + fissure*.38 + broad*.24);
+    diffuseColor.rgb += vec3(.005,.019,.052)*(1.-depth);
+  `,
+  abutments: /* glsl */ `
+    // Keep the course joints from the terrace texture under the iron rim.
+    float bedding = dot(diffuseColor.rgb,vec3(.21,.57,.22));
+    diffuseColor.rgb = vec3(.005,.009,.014) + vec3(.48,.625,.78)
+                     * bedding * (.91+.53*broad+.37*broken);
   `,
   walls: /* glsl */ `
     // Light from the sky on the cut faces. Below the lip of an island
@@ -110,6 +130,7 @@ function groundPaint(
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     if (metal?.axis) shader.uniforms.axis = { value: metal.axis };
+    if (metal?.seats) shader.uniforms.seats = { value: metal.seats };
     if (metal?.dial) shader.uniforms.dial = { value: metal.dial };
     shader.uniforms.orchardGround = { value: atlas };
     shader.vertexShader =
@@ -124,6 +145,7 @@ function groundPaint(
       );
     shader.fragmentShader =
       (metal?.axis ? 'uniform vec2 axis;\n' : '') +
+      (metal?.seats ? 'uniform vec3 seats[5];\n' : '') +
       (metal?.dial ? 'uniform vec3 dial;\n' : '') +
       'varying vec3 vOrchard;\nuniform sampler2D orchardGround;\n' +
       shader.fragmentShader.replace(
@@ -133,7 +155,7 @@ function groundPaint(
       float reliefHeight=0.;
       {
         vec2 p = vec2(vOrchard.x,-vOrchard.z);
-        vec2 terrain = texture2D(orchardGround,(p + 20.0) / 192.0).rg;
+        vec2 terrain = texture2D(orchardGround,(p + 44.0) / 240.0).rg;
         float broad = texture2D(orchardGround,p / 61.0).b - 0.485;
         float broken = texture2D(orchardGround,p.yx / 20.0).b - 0.485;
         ${paint[kind]}
@@ -152,20 +174,35 @@ export function dressGarden(
   root: THREE.Group,
   garden: Awaited<ReturnType<typeof loadGarden>>,
   paving = true,
+  spawns?: readonly SpawnSpot[],
 ) {
   const discs = new Map<string, THREE.Vector4>();
+  const dressed = new Set<THREE.Material>();
   root.traverse((part) => {
     if (!(part instanceof THREE.Mesh)) return;
     const m = part.material;
     if (!(m instanceof THREE.MeshStandardMaterial)) return;
-    if (
+    if (m.name === 'Hanging shale' || m.name === 'Camp seals') {
+      if (!dressed.has(m))
+        groundPaint(m, m.name === 'Camp seals' ? 'marker' : 'bank', garden.atlas);
+      dressed.add(m);
+      return;
+    }
+    if (/web_floor_(208|210|212|213|215|217|25[2-9]) .*\| Fortress(Face)?$/.test(m.name)) {
+      groundPaint(m, 'abutments', garden.atlas);
+    } else if (/web_floor_(210|215|253|256) .*\| Gold$/.test(m.name)) {
+      // Copper nosings on the stair risers. Keep the limestone seats and
+      // their team insignia on the separate pavement material.
+      m.color.multiply(new THREE.Color(0.39, 0.285, 0.245));
+      m.metalness = 0.36;
+    } else if (
       /FortressFace|mousse au pied|schiste bleu|facettes de schiste|Moss et schiste/.test(m.name)
     ) {
       groundPaint(m, 'walls', garden.atlas);
     }
     if (m.name.includes('pointes lunaires')) groundPaint(m, 'orchard', garden.atlas);
     if (m.name.includes('terre mousse')) groundPaint(m, 'moss', garden.atlas);
-    const metal = paving ? engrave(part.geometry, m.name) : undefined;
+    const metal = paving ? engrave(part.geometry, m.name, spawns) : undefined;
     if (metal?.shape === 'compass') groundPaint(m, 'obsidian', garden.atlas, metal);
     if (/Limestone|Pierre grise|gradins concentriques/.test(m.name)) {
       groundPaint(m, 'pavement', garden.atlas, metal);
@@ -179,7 +216,6 @@ export function dressGarden(
       inlay(part.geometry, m, light, ring === 'top');
     }
   });
-  const dressed = new Set<THREE.Material>();
   garden.plants.traverse((part) => {
     if (!(part instanceof THREE.Mesh) || dressed.has(part.material)) return;
     dressed.add(part.material);
@@ -190,10 +226,21 @@ export function dressGarden(
     part.material.color.setRGB(1.05, 1.12, 1.26);
   });
   if (garden.cedars) {
+    // The Blender export shares one default material. Separate the slate
+    // before foliage animation attaches its shader to the tree material.
+    let ledge: THREE.MeshStandardMaterial | undefined;
     garden.cedars.traverse((part) => {
       if (!(part instanceof THREE.InstancedMesh)) return;
-      prepareFoliage(part.geometry, 'Cedar');
       part.receiveShadow = true;
+      if (part.name.startsWith('ledge_')) {
+        if (!ledge) {
+          ledge = new THREE.MeshStandardMaterial({ vertexColors: true });
+          groundPaint(ledge, 'slate', garden.atlas);
+        }
+        part.material = ledge;
+        return;
+      }
+      prepareFoliage(part.geometry, 'Cedar');
       const m = part.material;
       if (dressed.has(m)) return;
       dressed.add(m);

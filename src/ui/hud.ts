@@ -9,6 +9,7 @@ import type { PostMatchAction } from '../game/flow';
 import { requestGameFullscreen, toggleGameFullscreen } from '../game/fullscreen';
 import { pointOnStage, rectOnStage, stageSizeOf } from '../game/match_stage';
 import type { MatchCover } from '../game/practice_clock';
+import { activeRecast } from '../game/recast';
 import { type LockAnswer, type ScreenRect, turnWallUp, wallFallback } from '../game/rotated_view';
 import { seatCasts } from '../game/seat_casts';
 import { getSettings, updateSettings } from '../game/settings';
@@ -20,9 +21,7 @@ import { ownGraceFloor, type RoyaleNote } from '../net/royale_client';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
 import { trackAgain } from '../net/stats';
 import { aspectColor, WRATH_COLOR } from '../render/aspect_colors';
-import { activeShield, DamageTrail, shieldOverflow } from '../render/health_bar';
 import { championPortraitUrl } from '../render/portraits';
-import { POST_CSS } from '../render/post_look';
 import type { Status } from '../sim/combat/status';
 import type { BoutKind } from '../sim/content/bouts/types';
 import { CAMPS } from '../sim/content/camps';
@@ -34,9 +33,8 @@ import {
   ITEMS,
   mayCarryDraught,
 } from '../sim/content/items';
-import { ASPECT_IDS, ASPECTS, type AspectId, CREATURES } from '../sim/content/rings';
+import { ASPECT_IDS, type AspectId, CREATURES } from '../sim/content/rings';
 import { SIGILS } from '../sim/content/sigils';
-import { STRIKEPOSTS } from '../sim/content/strikeposts';
 import { draughtLeft } from '../sim/draught';
 import type { FavorStacks } from '../sim/favors';
 import { withinFountain } from '../sim/fountain';
@@ -72,6 +70,7 @@ import {
 import { seatShops } from './coach_bar';
 import { COMBAT_HUD_CSS } from './combat_hud';
 import { COMPACT_ROW_GAP, COMPACT_SCALE, compactTapsCss } from './compact_taps';
+import { abilityDuration, paintCooldown } from './cooldown_dial';
 import { setText } from './dom_write';
 import { fillEndScreen } from './end_screen';
 import {
@@ -106,6 +105,7 @@ import {
   hintsStart,
   stepHints,
 } from './hints_fade';
+import { HudHealthBar } from './hud_health';
 import { buildLadderBox, type LadderBox } from './ladder_box';
 import {
   closeLaneCard,
@@ -218,6 +218,7 @@ import { suggestedItem } from './shop_suggestion';
 import { followShortBar, followShortWindow, shortBarCss, shortWindowCss } from './short_window';
 import { rankable } from './slot_tap';
 import { SpellCall } from './spell_call';
+import { targetBadge } from './target_badge';
 import { teamLook } from './team_look';
 import { TeamScore } from './team_score';
 import { attachTooltip, hideTooltip, LONG_PRESS_MS } from './tooltips';
@@ -811,14 +812,11 @@ const CSS = `
   padding: 6px 10px;
 }
 .hud-target.open { display: flex; }
-.hud-target img { width: 38px; height: 38px; border-radius: 6px; border: 1px solid #3a4f28; }
+.hud-target img { width: 38px; height: 38px; border-radius: 6px; border: 1px solid #957c50; }
 .hud-target-body { flex: 1; }
 .hud-target-name { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
-.hud-target-bar {
-  position: relative; height: 10px; border-radius: 3px;
-  background: #10160c; overflow: hidden;
-}
-.hud-target-bar .hud-bar-text { line-height: 10px; }
+.hud-target-bar { height: 13px; }
+.hud-target-bar .hud-bar-text { line-height: 13px; white-space: nowrap; }
 .hud-kda {
   position: absolute; top: calc(12px + var(--safe-top, env(safe-area-inset-top, 0px)));
   right: calc(12px + var(--safe-right, env(safe-area-inset-right, 0px))); text-align: right;
@@ -1314,12 +1312,7 @@ export class Hud {
   private readonly teamScore: TeamScore;
   private readonly statusRow: HTMLElement;
   private readonly auraWatch = new AuraWatch();
-  private readonly hpFill: HTMLElement;
-  private readonly hpDamage: HTMLElement;
-  private readonly damageTrail = new DamageTrail();
-  private readonly hpShield: HTMLElement;
-  private readonly hpOverflow: HTMLElement;
-  private readonly hpText: HTMLElement;
+  private readonly health: HudHealthBar;
   private readonly manaFill: HTMLElement;
   private readonly manaText: HTMLElement;
   private readonly xpFill: HTMLElement;
@@ -1403,8 +1396,7 @@ export class Hud {
   private readonly targetFrame: HTMLElement;
   private readonly targetPortrait: HTMLImageElement;
   private readonly targetName: HTMLElement;
-  private readonly targetHpFill: HTMLElement;
-  private readonly targetHpText: HTMLElement;
+  private readonly targetHealth: HudHealthBar;
   private targetId: number | null = null;
   private targetKey = '';
   private netHooks: NetHooks = {};
@@ -1688,20 +1680,11 @@ export class Hud {
       bars.appendChild(bar);
       return { bar, fill, text };
     };
-    const hp = mkBar('#3f9b45');
+    const hp = el('div', 'hud-bar');
+    bars.appendChild(hp);
+    this.health = new HudHealthBar(hp, '#3f9b45');
     const mana = mkBar('#3763b8');
     const xp = mkBar('#8a5fc9');
-    this.hpFill = hp.fill;
-    this.hpDamage = el('div', 'hud-bar-damage');
-    hp.bar.prepend(this.hpDamage);
-    // The shield overlay continues the health fill in pale grey, exactly
-    // like the world-space bars, so a shielded champion reads shielded in
-    // both places at once.
-    this.hpShield = el('div', 'hud-bar-shield');
-    hp.bar.insertBefore(this.hpShield, hp.text);
-    this.hpOverflow = el('div', 'hud-bar-overflow');
-    hp.bar.insertBefore(this.hpOverflow, hp.text);
-    this.hpText = hp.text;
     this.manaBar = mana.bar;
     this.manaFill = mana.fill;
     this.manaText = mana.text;
@@ -2044,13 +2027,11 @@ export class Hud {
     // the top of the screen while an attack order stands.
     this.targetFrame = el('div', 'hud-target');
     this.targetPortrait = document.createElement('img');
+    this.targetPortrait.alt = '';
     const targetBody = el('div', 'hud-target-body');
     this.targetName = el('div', 'hud-target-name');
-    const targetBar = el('div', 'hud-target-bar');
-    this.targetHpFill = el('div', 'hud-bar-fill');
-    this.targetHpFill.style.background = '#e0574a';
-    this.targetHpText = el('div', 'hud-bar-text');
-    targetBar.append(this.targetHpFill, this.targetHpText);
+    const targetBar = el('div', 'hud-bar hud-target-bar');
+    this.targetHealth = new HudHealthBar(targetBar, 'var(--target-fill)');
     targetBody.append(this.targetName, targetBar);
     this.targetFrame.append(this.targetPortrait, targetBody);
 
@@ -3752,22 +3733,7 @@ export class Hud {
       this.levelBadge.classList.add('pop');
     }
     this.lastLevel = u.level;
-    const hpFrac = Math.max(0, Math.min(1, u.hp / u.maxHp));
-    this.hpFill.style.transform = `scaleX(${hpFrac})`;
-    this.hpDamage.style.transform = `scaleX(${this.damageTrail.update(u, this.world.time)})`;
-    // Shields continue the fill in grey and print their total next to the
-    // health, so a shielded bar never reads as plain missing health.
-    const shield = activeShield(u, this.world.time);
-    const shieldFrac = Math.max(0, Math.min(1, hpFrac + shield / u.maxHp) - hpFrac);
-    this.hpShield.style.left = `${hpFrac * 100}%`;
-    this.hpShield.style.width = `${shieldFrac * 100}%`;
-    this.hpOverflow.style.width = `${shieldOverflow(u, shield) * 100}%`;
-    setText(
-      this.hpText,
-      shield > 0
-        ? `${Math.ceil(u.hp)} (+${Math.round(shield)}) / ${Math.round(u.maxHp)}`
-        : `${Math.ceil(u.hp)} / ${Math.round(u.maxHp)}`,
-    );
+    this.health.update(u, this.world.time);
     this.manaFill.style.transform = `scaleX(${Math.max(0, u.mana / u.maxMana)})`;
     setText(this.manaText, `${Math.floor(u.mana)} / ${Math.round(u.maxMana)}`);
     const xpFrac = u.level >= MAX_LEVEL ? 1 : Math.min(1, u.xp / xpForNext(u.level));
@@ -3871,25 +3837,34 @@ export class Hud {
         u.cooldowns[key] ?? 0,
         this.world.time,
       );
-      const remaining = face.remaining;
+      const recast = activeRecast(u, key, this.world.time);
+      slot.root.classList.toggle('recast', !!recast);
+      const remaining = recast ? 0 : face.remaining;
       const showCount = face.count !== null && rank > 0;
       slot.charges.style.display = showCount ? 'flex' : 'none';
       if (showCount) setText(slot.charges, String(face.count));
       if (rank <= 0) {
-        slot.cd.style.display = 'flex';
         // R waits on champion level; basics wait on a skill point, which a
         // coach seat leaves to its bot (game/seat_casts.ts).
         const separateButton = offer && !this.coarsePointer;
         const waits = seatCasts(this.guideMode) && !separateButton ? '+' : '';
-        setText(
+        const lock =
+          key === 'R' && u.level < ULT_RANK_LEVELS[0]! ? `Lv${ULT_RANK_LEVELS[0]}` : waits;
+        paintCooldown(slot.cd, 0, 0, lock);
+      } else if (recast) {
+        paintCooldown(
           slot.cd,
-          key === 'R' && u.level < ULT_RANK_LEVELS[0]! ? `Lv${ULT_RANK_LEVELS[0]}` : waits,
+          recast.until - this.world.time,
+          def?.abilities[key].recast?.window ?? 0,
         );
-      } else if (remaining > 0) {
-        slot.cd.style.display = 'flex';
-        setText(slot.cd, remaining >= 1 ? String(Math.ceil(remaining)) : remaining.toFixed(1));
       } else {
-        slot.cd.style.display = 'none';
+        const duration = abilityDuration(
+          def?.abilities[key],
+          rank,
+          u.charges[key],
+          u.cooldowns[key] ?? 0,
+        );
+        paintCooldown(slot.cd, remaining, duration);
       }
       // Rank pips and the skill-point "+" button.
       if (slot.pips.childElementCount !== maxRank) {
@@ -3907,7 +3882,7 @@ export class Hud {
       // A coach seat leaves the ranks to its bot (game/seat_casts.ts).
       slot.root.classList.toggle('rankable', offer);
       slot.up.style.display = offer ? 'block' : 'none';
-      const cost = def ? def.abilities[key].manaCost : 0;
+      const cost = def && !recast ? def.abilities[key].manaCost : 0;
       slot.root.classList.toggle('nomana', u.mana < cost);
       // In a battle royale's fight, the spells glow until the first cast.
       this.spellCall.step(key, remaining > 0);
@@ -3922,12 +3897,8 @@ export class Hud {
     for (let i = 0; i < this.sigilSlots.length; i++) {
       const slot = this.sigilSlots[i]!;
       const remaining = (u.sigilCooldowns[i] ?? 0) - this.world.time;
-      if (remaining > 0) {
-        slot.cd.style.display = 'flex';
-        setText(slot.cd, String(Math.ceil(remaining)));
-      } else {
-        slot.cd.style.display = 'none';
-      }
+      const sigil = u.sigils[i];
+      paintCooldown(slot.cd, remaining, sigil ? (SIGILS[sigil]?.cooldown ?? 0) : 0);
     }
 
     const drinking = draughtLeft(u, this.world.time) > 0;
@@ -4015,55 +3986,28 @@ export class Hud {
       target !== undefined && !target.dead && this.world.isVisible(this.selfTeam, target.id);
     this.targetFrame.classList.toggle('open', showTarget);
     if (showTarget && target) {
-      const key = `${target.id}|${target.level}`;
+      const key = `${target.id}|${target.level}|${target.aspect}|${target.ascendant}|${target.skin}`;
       if (this.targetKey !== key) {
         this.targetKey = key;
-        const tint = TEAM_PORTRAIT_COLORS[this.look(target.team)] ?? 0xd65c5c;
+        const allied = target.team === this.selfTeam;
         if (target.kind === 'champion' && target.championId) {
+          const tint = TEAM_PORTRAIT_COLORS[this.look(target.team)] ?? 0xd65c5c;
           this.targetPortrait.src = championPortraitUrl(target.championId, target.skin, tint);
           const row = this.world.scoreboard().find((r) => r.unitId === target.id);
           this.targetName.textContent = `${row?.name ?? target.championId} (Lv ${target.level})`;
+          this.targetName.style.color = TEAM_TEXT_COLORS[this.look(target.team)] ?? '#f5a3a3';
+          this.targetFrame.style.setProperty('--target-fill', allied ? '#59a6ed' : '#e0574a');
         } else {
-          const label =
-            target.kind === 'tower'
-              ? 'Tower'
-              : target.kind === 'sanctum'
-                ? 'Sanctum'
-                : target.kind === 'warden'
-                  ? 'Warden'
-                  : target.kind === 'creature' && target.creatureId
-                    ? CREATURES[target.creatureId].name
-                    : target.kind === 'camp'
-                      ? CAMPS[target.campKind ?? 'spinecrest'].name
-                      : target.kind === 'post'
-                        ? STRIKEPOSTS[target.postKind ?? 'bare'].name
-                        : 'Minion';
-          const look = aspectColor(target.aspect);
-          this.targetPortrait.src =
-            target.kind === 'warden'
-              ? iconDataUrl('W', '#3d2a5a', '#a06ae8')
-              : target.kind === 'creature'
-                ? iconDataUrl(label[0] ?? '?', look.dark, look.css)
-                : target.kind === 'post'
-                  ? iconDataUrl(label[0] ?? '?', '#4a3a22', POST_CSS)
-                  : iconDataUrl(label[0] ?? '?', '#5a1f1f', '#a04040');
-          this.targetName.textContent =
-            target.kind === 'creature' && target.aspect
-              ? `${label} (${ASPECTS[target.aspect].name})`
-              : label;
+          const badge = targetBadge(target, allied);
+          this.targetPortrait.src = badge.image;
+          this.targetName.textContent = badge.label;
+          this.targetName.style.color = badge.color;
+          this.targetFrame.style.setProperty('--target-fill', badge.color);
         }
-        this.targetName.style.color =
-          target.kind === 'warden'
-            ? '#d8a6f5'
-            : target.kind === 'creature'
-              ? aspectColor(target.aspect).css
-              : target.kind === 'post'
-                ? POST_CSS
-                : (TEAM_TEXT_COLORS[this.look(target.team)] ?? '#f5a3a3');
       }
-      this.targetHpFill.style.transform = `scaleX(${Math.max(0, target.hp / target.maxHp)})`;
-      setText(this.targetHpText, `${Math.ceil(target.hp)} / ${Math.round(target.maxHp)}`);
+      this.targetHealth.update(target, this.world.time);
     } else {
+      this.targetHealth.update(null, this.world.time);
       this.targetKey = '';
     }
 

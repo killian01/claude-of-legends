@@ -9,7 +9,7 @@
 // picks variants and jitters pitch, presentation only.
 
 import { versioned } from './asset_version';
-import type { AudioBus } from './sfx';
+import type { AudioBus, SfxPlace } from './sfx';
 
 // Sound id to variant files under /sfx/, <id>_<n>.ogg. Attack ids are
 // the SfxName the renderer plays; casts are keyed cast_<id> over the cast
@@ -19,6 +19,22 @@ const files = (id: string, n: number): readonly string[] =>
   Array.from({ length: n }, (_, i) => `${id}_${i + 1}.ogg`);
 
 export const SFX_BANK: Readonly<Record<string, readonly string[]>> = {
+  // Generated from scratch by scripts/build_duel_sfx.py.
+  hurt: files('hurt', 2),
+  weapon_air: files('weapon_air', 2),
+  cast_draw: files('cast_draw', 2),
+  cast_barb: files('cast_barb', 2),
+  cast_shroud: files('cast_shroud', 2),
+  cast_eclipse: files('cast_eclipse', 2),
+  eclipse_break: files('eclipse_break', 2),
+  cut_hit: files('cut_hit', 3),
+  crush_hit: files('crush_hit', 3),
+  arrow_hit: files('arrow_hit', 3),
+  spell_hit: files('spell_hit', 3),
+  shadow_rush: files('shadow_rush', 3),
+  moon_volley: files('moon_volley', 3),
+  moon_rain: files('moon_rain', 3),
+  cast_twin: files('cast_twin', 3),
   swing: files('swing', 4),
   blade: files('blade', 4),
   heavy: files('heavy', 3),
@@ -148,27 +164,48 @@ export function sfxBankReady(id: string): boolean {
   return decoded.has(id);
 }
 
+const previous = new Map<string, number>();
+
 // Test seam.
 export function resetSfxBank(): void {
   decoded.clear();
+  previous.clear();
   loading = null;
 }
 
 // Plays one variant of `id` at `gain` (1 = authored level) with a touch
 // of pitch jitter, through the shared bus and its reverb send. False when
 // the bank has no decoded recording for it.
-export function playSfxBank(b: AudioBus, id: string, gain: number, verb = 0.12): boolean {
+export function playSfxBank(
+  b: AudioBus,
+  id: string,
+  gain: number,
+  verb = 0.12,
+  place: SfxPlace = {},
+): boolean {
   const buffers = decoded.get(id);
-  if (!buffers) return false;
-  const buffer = buffers[Math.floor(Math.random() * buffers.length)];
+  if (!buffers?.length) return false;
+  const last = previous.get(id);
+  const skip = last !== undefined && buffers.length > 1;
+  let index = Math.floor(Math.random() * (buffers.length - (skip ? 1 : 0)));
+  if (skip && index >= last) index++;
+  previous.set(id, index);
+  const buffer = buffers[index];
   if (!buffer) return false;
   const src = b.ctx.createBufferSource();
   src.buffer = buffer;
-  src.playbackRate.value = 0.96 + Math.random() * 0.08;
+  // Keep the greatbow's string release at 320 ms on both takes.
+  const rate = id === 'cast_eclipse' ? 1 : 0.96 + Math.random() * 0.08;
+  src.playbackRate.value = (place.pitch ?? 1) * rate;
   const out = b.ctx.createGain();
   out.gain.value = Math.min(1.5, gain);
   src.connect(out);
-  out.connect(b.sfx);
+  if (place.pan && typeof b.ctx.createStereoPanner === 'function') {
+    const pan = b.ctx.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, place.pan));
+    out.connect(pan);
+    pan.connect(b.sfx);
+  } else out.connect(b.sfx);
   if (verb > 0) {
     const send = b.ctx.createGain();
     send.gain.value = verb;

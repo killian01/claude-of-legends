@@ -14,9 +14,20 @@ export function isStill(kind: string): boolean {
   return STILL_KINDS.includes(kind);
 }
 
-// Where on a structure's height its bolt is born: just under the very
-// top, which is a spire or a banner on the painted towers, at the crown.
-export const CROWN = 0.82;
+// The three Blender towers share a 10.327 m tip and a crystal centred
+// at 8.83 m. The gather, missile and descent use the same release point.
+export const CROWN = 8.83 / 10.327;
+
+// The top of the original stone outcrop and the local centre of the
+// firing crystal in Sentinelles.blend, measured from the foot of the shaft.
+export const CRESCENT_BASE = 2.19;
+export const CRESCENT_CRYSTAL = 18.2;
+export const CRESCENT_MUZZLE = CRESCENT_BASE + CRESCENT_CRYSTAL;
+
+// Face the console into the court under the original moon.
+export function crescentYaw(offset: Vec2) {
+  return Math.atan2(offset.x, -offset.z);
+}
 
 export function crownHeight(topY: number): number {
   return topY * CROWN;

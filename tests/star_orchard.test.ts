@@ -9,18 +9,27 @@ import { attachBot } from '../src/sim/content/bots';
 import { houseSeats } from '../src/sim/content/bots/house';
 import { GAME_MAP } from '../src/sim/content/map';
 import {
+  courtClearance,
+  courtOffset,
+  nexusOffset,
+  ORCHARD_MARGIN,
+} from '../src/sim/content/orchard_courts';
+import walls from '../src/sim/content/orchard_walls.json' with { type: 'json' };
+import {
   assembleStarOrchard,
   STAR_ORCHARD_TOWERS,
   type StarOrchardLayout,
   type StarOrchardManifest,
   starOrchardMap,
 } from '../src/sim/content/star_orchard';
+import { segmentDist } from '../src/sim/geo';
 import { findPath } from '../src/sim/pathfind';
 import { Rng } from '../src/sim/rng';
 import { Sim } from '../src/sim/sim';
 import { isInvulnerable } from '../src/sim/structure_rules';
 import { decodeTerrainNav, TerrainNavGrid } from '../src/sim/terrain_nav';
 import type { TeamId } from '../src/sim/types';
+import { TOWER_ATTACK_RANGE, TOWER_RADIUS } from '../src/sim/unit';
 
 const folder = new URL('../public/map/star-orchard/', import.meta.url);
 const manifest: StarOrchardManifest = JSON.parse(
@@ -174,12 +183,67 @@ describe('the Star Orchard export', () => {
     const nav = new TerrainNavGrid(grid);
     expect(grid.heights).not.toBe(old.heights);
     const approach = [0, 0];
+    const pad = (grid.cells - old.cells) / 2;
+    const world = (x: number, z: number) => ({ x: x + ORCHARD_MARGIN, z: z + ORCHARD_MARGIN });
+    expect(grid.origin.x + pad * grid.cellSize).toBeCloseTo(old.origin.x + ORCHARD_MARGIN);
+    expect(grid.origin.z + pad * grid.cellSize).toBeCloseTo(old.origin.z + ORCHARD_MARGIN);
+    expect(map.size).toBe(156 + 2 * ORCHARD_MARGIN);
+    const footprints = walls.map((w) => ({
+      a: world(w[0]!, w[1]!),
+      b: world(w[2]!, w[3]!),
+      width: w[4]!,
+    }));
+    for (const { a, b } of footprints) {
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        expect(nav.isWalkableAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)).toBe(false);
+      }
+    }
     for (const home of map.sanctums) {
+      const base = layout.bases[home.team]!;
+      const front = world(base.x, base.z);
+      const n = nexusOffset(home.team);
+      const shift = courtOffset(home.team);
+      expect(home.x).toBeCloseTo(front.x + n.x);
+      expect(home.z).toBeCloseTo(front.z + n.z);
+      // A clear route from the apron, through the gate and down into the forest.
+      for (const degrees of [71, 73, 75, 77]) {
+        const a = ((degrees + 180 * home.team) * Math.PI) / 180;
+        for (let r = 16; r < 22; r += 0.2) {
+          expect(nav.isWalkableAt(front.x + r * Math.cos(a), front.z + r * Math.sin(a))).toBe(true);
+        }
+      }
+      const mid = map.lanes.mid[1]!;
+      const distance = (p: typeof front) => Math.hypot(p.x - mid.x, p.z - mid.z);
+      expect(distance(home) - distance(front)).toBeCloseTo(25.8, 1);
+      expect(map.lanes.mid[home.team === 0 ? 0 : map.lanes.mid.length - 1]).toEqual({
+        x: home.x,
+        z: home.z,
+      });
       const guards = map.towers.filter((t) => t.team === home.team && t.lane === 'sanctum');
       const sign = home.team === 0 ? 1 : -1;
       expect(guards).toHaveLength(2);
+      const axis = Math.hypot(n.x, n.z);
+      const out = (ahead: number, flank: number) => ({
+        x: home.x - (n.x * ahead + n.z * flank) / axis,
+        z: home.z - (n.z * ahead - n.x * flank) / axis,
+      });
+      // The centre and both sides of the main approach stay open between
+      // the plinths. The former sites by the lane entrances are clear too.
+      for (const side of [-2.5, 0, 2.5])
+        expect(nav.lineOfWalk(out(4, side), out(axis, side))).toBe(true);
+      for (const [dx, dz] of [
+        [12.54, 0.13],
+        [1.3, 12.47],
+      ] as const)
+        expect(nav.isWalkableAt(front.x + sign * dx, front.z + sign * dz)).toBe(true);
+      for (const flank of [-6, 6]) {
+        const p = out(8, flank);
+        expect(guards.some((g) => Math.hypot(g.x - p.x, g.z - p.z) < 0.001)).toBe(true);
+      }
       for (const tower of guards) {
-        expect(Math.hypot(home.x - tower.x, home.z - tower.z)).toBeCloseTo(12.54, 1);
+        const reach = Math.hypot(home.x - tower.x, home.z - tower.z);
+        expect(reach).toBeLessThan(TOWER_RADIUS + TOWER_ATTACK_RANGE);
+        expect(nav.heightAt(tower.x, tower.z)).toBeCloseTo(1.63, 2);
         expect(nav.isWalkableAt(tower.x, tower.z)).toBe(false);
         const opposite = map.sanctums.find((t) => t.team !== home.team)!;
         expect(
@@ -193,28 +257,62 @@ describe('the Star Orchard export', () => {
         ).toBe(true);
       }
       for (const p of layout.towers.filter((t) => t.lane === 'sanctum' && t.team === home.team)) {
-        expect(nav.isWalkableAt(p.x, p.z)).toBe(true);
+        expect(nav.isWalkableAt(p.x + ORCHARD_MARGIN, p.z + ORCHARD_MARGIN)).toBe(true);
       }
+      const length = Math.hypot(shift.x, shift.z);
+      expect(length + 35.6).toBeGreaterThan(2 * 39.29);
+      let area = 0,
+        walk = 0;
       for (let j = 0; j < grid.cells; j++)
         for (let i = 0; i < grid.cells; i++) {
           const at = j * grid.cells + i;
-          if (grid.heights[at] === old.heights[at]) continue;
-          const p = nav.cellToWorld(i, j);
-          const r = Math.hypot(p.x - home.x, p.z - home.z);
-          if (r > 60) continue;
-          expect(r).toBeLessThan(17.401);
+          const p = nav.cellToWorld(i, j),
+            dx = p.x - front.x,
+            dz = p.z - front.z;
+          if (Math.abs(dx) > 76 || Math.abs(dz) > 76) continue;
+          const along = (dx * shift.x + dz * shift.z) / length;
+          const across = (dx * shift.z - dz * shift.x) / length;
+          const clearance = courtClearance(along, across, length);
+          if (clearance >= 0) {
+            area++;
+            if (nav.isWalkableCell(i, j) && Math.hypot(p.x - home.x, p.z - home.z) > 3.4) {
+              walk++;
+              if (p.x < 0 || p.z < 0 || p.x > map.size || p.z > map.size)
+                throw new Error('Unreachable map margin');
+            }
+          }
+          const u = i - pad,
+            v = j - pad;
+          const was =
+            u >= 0 && v >= 0 && u < old.cells && v < old.cells
+              ? old.heights[v * old.cells + u]
+              : old.blockedValue;
+          if (grid.heights[at] === was) continue;
+          if (clearance < 0.399) {
+            expect(footprints.some(({ a, b, width }) => segmentDist(p, a, b).d <= width)).toBe(
+              true,
+            );
+            expect(grid.heights[at]).toBe(grid.blockedValue);
+          }
           if (
-            r > 16 &&
-            old.heights[at] === grid.blockedValue &&
+            along < 0 &&
+            Math.hypot(dx, dz) > 16 &&
+            was === grid.blockedValue &&
             grid.heights[at] !== grid.blockedValue
           )
             approach[home.team]!++;
         }
+      // The former court was 1127 m², including blocked structures.
+      expect(area * grid.cellSize ** 2).toBeGreaterThan(3000);
+      expect(walk * grid.cellSize ** 2).toBeGreaterThan(2 * 1128);
       const exits = Object.values(map.lanes).map(
         (lane) => lane[lane.length === 3 ? 1 : home.team === 0 ? 2 : lane.length - 3]!,
       );
       for (const slot of map.spawns!.filter((s) => s.team === home.team)) {
         expect(nav.heightAt(slot.x, slot.z)).toBeCloseTo(3.82, 2);
+        expect(map.fountains[home.team]!.pads?.some((p) => p.x === slot.x && p.z === slot.z)).toBe(
+          true,
+        );
         for (const target of exits) {
           const route = findPath(nav, slot, target);
           expect(route.length).toBeGreaterThan(0);
@@ -229,6 +327,27 @@ describe('the Star Orchard export', () => {
     expect(assembleStarOrchard(layout, manifest, navigation).navigation.heights).toEqual(
       grid.heights,
     );
+  });
+
+  it('leaves no playable cells sealed behind a return wall', () => {
+    const { map, navigation: grid } = assembleStarOrchard(layout, manifest, navigation);
+    const nav = new TerrainNavGrid(grid);
+    const centre = map.lanes.mid[1]!;
+    const start = nav.worldToCell(centre.x, centre.z);
+    const n = grid.cells;
+    const queue = [start.cz * n + start.cx];
+    const seen = new Uint8Array(n * n);
+    seen[queue[0]!] = 1;
+    for (let i = 0; i < queue.length; i++) {
+      const cell = queue[i]!;
+      for (const next of [cell - 1, cell + 1, cell - n, cell + n]) {
+        if (!seen[next] && nav.isWalkableCell(next % n, Math.floor(next / n))) {
+          seen[next] = 1;
+          queue.push(next);
+        }
+      }
+    }
+    expect(queue.length).toBe(grid.heights.filter((h) => h !== grid.blockedValue).length);
   });
 
   it('leaves the launch map to every match that does not ask for it', () => {
@@ -256,7 +375,10 @@ describe('a match on the Star Orchard', () => {
         if (unit.team === team) expect(nav.heightAt(unit.pos.x, unit.pos.z)).toBeCloseTo(3.82, 2);
       }
       const destinations = [
-        ...manifest.landmarks.map((p) => ({ x: p.x, z: -p.z })),
+        ...manifest.landmarks.map((p) => {
+          const delta = p.kind === 'spawn' ? courtOffset(p.team ?? 0) : { x: 0, z: 0 };
+          return { x: p.x + delta.x + ORCHARD_MARGIN, z: -p.z + delta.z + ORCHARD_MARGIN };
+        }),
         ...Object.values(map.lanes).flat(),
       ];
       for (const destination of destinations) {
@@ -292,8 +414,8 @@ describe('a match on the Star Orchard', () => {
   it('keeps baked collisions after a temporary wall over them is lifted', () => {
     const { nav } = match();
     const baseline = nav.snapshotBlockers();
-    nav.blockCircle(33.8, 29.4, 2);
-    nav.unblockCircle(33.8, 29.4, 2);
+    nav.blockCircle(33.8 + ORCHARD_MARGIN, 29.4 + ORCHARD_MARGIN, 2);
+    nav.unblockCircle(33.8 + ORCHARD_MARGIN, 29.4 + ORCHARD_MARGIN, 2);
     expect(nav.snapshotBlockers()).toEqual(baseline);
   });
 
@@ -372,7 +494,7 @@ describe('a match on the Star Orchard', () => {
         (u) => u.kind === 'champion' && u.team === team,
       );
       expect(champions.map((u) => u.pos)).toEqual(seats.map((s) => ({ x: s.x, z: s.z })));
-      // The terrace is a band around the Sanctum: the seats at its ends
+      // The terrace curves behind the fountain. The seats at its ends
       // stand well past the middle pad's reach, and the fountain is there
       // anyway, for the shop and for the healing alike.
       const home = map.fountains.find((f) => f.team === team)!;
@@ -388,16 +510,19 @@ describe('a match on the Star Orchard', () => {
       for (const unit of champions) {
         expect(unit.hp, `seat ${unit.pos.x},${unit.pos.z}`).toBeGreaterThan(unit.maxHp * 0.504);
       }
-      // An enemy on the terrace is not burned: the burn is the middle pad's.
-      const foe = [...sim.units.values()].find((u) => u.kind === 'champion' && u.team !== team)!;
-      foe.pos = { x: seats[0]!.x, z: seats[0]!.z };
-      const onSeat = foe.hp;
-      sim.tick();
-      expect(foe.hp).toBeGreaterThanOrEqual(onSeat);
-      foe.pos = { x: home.x, z: home.z };
-      const onPad = foe.hp;
-      sim.tick();
-      expect(foe.hp).toBeLessThan(onPad);
+      // The permanent crescent still fires after both guards fall.
+      const foes = [...sim.units.values()].filter((u) => u.kind === 'champion' && u.team !== team);
+      const health = foes.map((foe, i) => {
+        const seat = seats[i]!;
+        foe.pos = { x: seat.x, z: seat.z };
+        return foe.hp;
+      });
+      const shots = sim.tick().filter((e) => e.type === 'crescent');
+      expect(shots.map((e) => e.targetId)).toEqual(foes.map((foe) => foe.id));
+      for (const [i, foe] of foes.entries()) {
+        expect(foe.hp).toBeLessThan(health[i]!);
+        expect(shots[i]!.team).toBe(team);
+      }
       // Not on the base ground in front of the Sanctum, where a defender fights.
       const sanctum = map.sanctums.find((s) => s.team === team)!;
       const self = champions[0]!;

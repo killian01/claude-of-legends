@@ -18,6 +18,7 @@ import type { ClientMsg, ServerMsg } from '../src/net/protocol';
 import { applySimCommand } from '../src/net/replay';
 import { pathOfPairs } from '../src/net/self_predict';
 import type { GameMap } from '../src/sim/content/map';
+import { ORCHARD_MARGIN } from '../src/sim/content/orchard_courts';
 import { offset } from '../src/sim/geo';
 import type { NavGrid } from '../src/sim/navgrid';
 import { Sim } from '../src/sim/sim';
@@ -320,7 +321,7 @@ describe('the own champion, drawn where it is going', () => {
 // An open corner of the Star Orchard by the top lane's bend: a straight
 // walk of 20 m to the northwest with room either side of it, out of the
 // enemy tower's reach, and no enemy wave there while these tests run.
-const OPEN: Vec2 = { x: 20, z: 128 };
+const OPEN: Vec2 = { x: 20 + ORCHARD_MARGIN, z: 128 + ORCHARD_MARGIN };
 const NORTHWEST: Vec2 = { x: -Math.SQRT1_2, z: Math.SQRT1_2 };
 
 // A wall raised on the server as a cast raises one (src/sim/walls.ts):

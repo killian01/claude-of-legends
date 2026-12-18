@@ -45,7 +45,7 @@ import { buildTouchBar, drinkButton } from '../ui/touch_bar';
 import { blockedFlightLine, unlearnedLine } from '../ui/unlearned_line';
 import { WALK_HINT_HOLD_MS, WalkHint, walkHintLine } from '../ui/walk_hint';
 import type { IWorld } from '../world_api';
-import type { AttackNote } from './attack_notes';
+import type { AttackNote, CrescentShot } from './attack_notes';
 import { haltGoal, walkGoal } from './cache_pick';
 import { castSoundOf } from './champion_sounds';
 import { CrewCamera } from './crew_watch';
@@ -62,6 +62,7 @@ import { startMusic, stopMusic } from './music';
 import { lockLandscape, unlockOrientation } from './orientation';
 import { nearestEnemy, pickEnemyAt, pickEnemyOnScreen, pickUnitOnScreen } from './picking';
 import type { MatchCover } from './practice_clock';
+import { activeRecast } from './recast';
 import { seatCasts, withoutCasts } from './seat_casts';
 import { getSettings, updateSettings } from './settings';
 import { playCastSfx, playSfx, preloadSfx } from './sfx';
@@ -106,6 +107,7 @@ export interface WorldNotes {
   hits: readonly { targetId: number; amount: number }[];
   // Auto-attacks fired by visible units, for swing animations.
   attacks: readonly AttackNote[];
+  crescentShots?: readonly CrescentShot[];
   voidmaulSlams?: readonly VoidmaulSlamNote[];
   // Trades of places (CONTEXT.md: Trade places), for the thread of light.
   swaps?: readonly SwapNote[];
@@ -384,7 +386,8 @@ export function startPresentation(
     const u = world.units.get(selfId);
     const def = u?.championId ? world.championDef(u.championId) : null;
     const ab = def?.abilities[key];
-    if (u && ab) {
+    const recast = u && activeRecast(u, key, world.time);
+    if (u && ab && !recast) {
       if (effectiveRank(u, key) <= 0) {
         sayUnlearned(u, key, ab.name);
         return;
@@ -424,13 +427,23 @@ export function startPresentation(
     if (!ok) playSfx('deny');
     // Your own casts sound like THEIR school (or the creator's pick), not
     // the shared whoosh.
-    if (ok && ab) playCastSfx(castSoundOf(ab));
+    if (ok && ab)
+      playCastSfx(
+        recast && ab.recast && 'returnBlink' in ab.recast
+          ? u?.championId === 'fenn'
+            ? 'shroud'
+            : 'blink'
+          : castSoundOf(ab, `${u?.championId}_${key}`),
+      );
     // Instant abilities spawn no projectile or zone: flash their shape in
     // the ability's school color so the cast visibly happened.
     if (
       ok &&
       u &&
       ab &&
+      !recast &&
+      u.championId !== 'fenn' &&
+      u.championId !== 'ashvyn' &&
       ['cone', 'burst', 'dash', 'enemy_target', 'self_or_ally'].includes(ab.spec.kind)
     ) {
       const spec = ab.spec as { radius?: number; range?: number; halfAngle?: number };
@@ -692,6 +705,12 @@ export function startPresentation(
       const ab = def?.abilities[key];
       if (u && !u.dead && ab) {
         aimingKey = key;
+        // A recast returns to a fixed point or the sworn target. Keep the
+        // normal release/cancel input without showing the first cast's aim.
+        if (activeRecast(u, key, world.time)) {
+          renderer.hideAimPreview();
+          return;
+        }
         const spec = ab.spec as {
           radius?: number;
           range?: number;
@@ -926,6 +945,7 @@ export function startPresentation(
         notes.casts.length > 0 ||
         notes.hits.length > 0 ||
         notes.attacks.length > 0 ||
+        (notes.crescentShots?.length ?? 0) > 0 ||
         (notes.voidmaulSlams?.length ?? 0) > 0 ||
         (notes.swaps?.length ?? 0) > 0 ||
         (notes.misses?.length ?? 0) > 0

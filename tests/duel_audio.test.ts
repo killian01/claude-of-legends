@@ -1,0 +1,111 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  attackSoundOf,
+  castSoundOf,
+  contactSoundOf,
+  windupSoundOf,
+} from '../src/game/champion_sounds';
+import { audioBus, playCastSfx, playSfx } from '../src/game/sfx';
+import { preloadSfxBank, resetSfxBank, SFX_BANK } from '../src/game/sfx_bank';
+import { CHAMPION_LIST } from '../src/sim/content/champions';
+
+afterEach(() => {
+  resetSfxBank();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('duel audio', () => {
+  it('each weapon, contact and cast has a recorded voice', () => {
+    for (const c of CHAMPION_LIST) {
+      const weapon = attackSoundOf(c, false);
+      expect(SFX_BANK[windupSoundOf(c, false).name], c.id).toBeDefined();
+      expect(SFX_BANK[weapon], c.id).toBeDefined();
+      expect(SFX_BANK[contactSoundOf(weapon)], c.id).toBeDefined();
+      for (const [key, def] of Object.entries(c.abilities)) {
+        const tag = `${c.id}_${key}`;
+        expect(SFX_BANK[`cast_${castSoundOf(def, tag)}`], tag).toBeDefined();
+      }
+    }
+  });
+
+  it('keeps an explicit weapon choice and separates the swing from the blow', () => {
+    expect(windupSoundOf({ id: 'ashvyn' }, false).name).toBe('cast_barb');
+    expect(windupSoundOf({ id: 'fenn' }, false).name).toBe('weapon_air');
+    expect(windupSoundOf({ id: 'fenn', attackSound: 'dagger' }, false).name).toBe('dagger');
+    expect(windupSoundOf({ id: 'korrath' }, false).pitch).toBeLessThan(
+      windupSoundOf({ id: 'fenn' }, false).pitch,
+    );
+  });
+
+  it('uses the recordings with pan and pitch, protects local cues and alternates takes', async () => {
+    const recordings: { buffer: string; playbackRate: { value: number } }[] = [];
+    const pans: { value: number }[] = [];
+    const node = () => ({
+      connect() {},
+      gain: { value: 0 },
+      threshold: { value: 0 },
+      ratio: { value: 0 },
+      knee: { value: 0 },
+      delayTime: { value: 0 },
+      frequency: { value: 0 },
+    });
+    class Context {
+      state = 'running';
+      destination = {};
+      createDynamicsCompressor = node;
+      createGain = node;
+      createDelay = node;
+      createBiquadFilter = node;
+      async decodeAudioData(data: ArrayBuffer) {
+        return new TextDecoder().decode(data);
+      }
+      createBufferSource() {
+        const src = {
+          buffer: '',
+          playbackRate: { value: 1 },
+          connect() {},
+          start() {
+            recordings.push(src);
+          },
+        };
+        return src;
+      }
+      createStereoPanner() {
+        const pan = { value: 0 };
+        pans.push(pan);
+        return { pan, connect() {} };
+      }
+    }
+    vi.stubGlobal('AudioContext', Context);
+    vi.stubGlobal('window', { addEventListener() {} });
+    vi.stubGlobal(
+      'fetch',
+      async (url: string) =>
+        new Response(url, {
+          status: /\/sfx\/(cut_hit|cast_twin|cast_eclipse)_/.test(url) ? 200 : 404,
+        }),
+    );
+    const b = audioBus()!;
+    await preloadSfxBank(b);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    vi.spyOn(performance, 'now').mockReturnValue(40);
+    playSfx('cut_hit', 0.3, { pan: -0.49 });
+    playSfx('cut_hit', 0.26);
+    playSfx('cut_hit', 1, { pitch: 1.2, pan: 0.55 });
+    playCastSfx('twin', 0.43, -0.21);
+    playCastSfx('twin');
+    vi.mocked(performance.now).mockReturnValue(2000);
+    playCastSfx('eclipse');
+    expect(recordings.at(-1)?.playbackRate.value).toBe(1);
+    expect(recordings.map((r) => r.buffer)).toEqual([
+      '/sfx/cut_hit_1.ogg',
+      '/sfx/cut_hit_2.ogg',
+      '/sfx/cast_twin_1.ogg',
+      '/sfx/cast_twin_2.ogg',
+      '/sfx/cast_eclipse_1.ogg',
+    ]);
+    expect(recordings[1]?.playbackRate.value).toBeCloseTo(1.2 * 0.96);
+    expect(pans.map((p) => p.value)).toEqual([-0.49, 0.55, -0.21]);
+  });
+});

@@ -4,7 +4,8 @@
 // ticks for smooth motion.
 
 import * as THREE from 'three';
-import { attackSoundOf, castSoundOf } from '../game/champion_sounds';
+import type { CrescentShot } from '../game/attack_notes';
+import { attackSoundOf, castSoundOf, contactSoundOf, windupSoundOf } from '../game/champion_sounds';
 import {
   ladderOverride,
   type RenderQuality,
@@ -80,7 +81,12 @@ import {
 import { blessing } from './figures/spellwork';
 import { FloatingText, makeTextSprite } from './floating_text';
 import { type FogDimUniforms, fogDimBody, fogDimTree, fogDimUniforms } from './fog_dim';
-import { type FogSheetUniforms, fogSheetGeometry, fogSheetMaterial } from './fog_sheet';
+import {
+  type FogSheetUniforms,
+  fogResolution,
+  fogSheetGeometry,
+  fogSheetMaterial,
+} from './fog_sheet';
 import { Foliage } from './foliage';
 import { FollowCamera } from './follow_camera';
 import { FrameMemo } from './frame_memo';
@@ -138,9 +144,13 @@ import {
 } from './vfx/catalog';
 import { buildChargeGuide } from './vfx/charge_guide';
 import type { ChartRemap } from './vfx/chart_shift';
+import { crescentVolley } from './vfx/crescent_strike';
 import { preloadDainEffects } from './vfx/dain_fx';
+import { DuelMotion, meleeCut } from './vfx/duel';
 import { preloadElowenEffects } from './vfx/elowen_fx';
 import { Embers } from './vfx/embers';
+import { arrowFlight } from './vfx/nightbow';
+import { PinChains } from './vfx/pinning_arrow';
 import { projectileTrail } from './vfx/projectile_trail';
 import { SPRITE } from './vfx/sprites';
 import { preloadSylraEffects } from './vfx/sylra_fx';
@@ -194,6 +204,7 @@ function disposeDeep(obj: THREE.Object3D): void {
   obj.traverse((child) => {
     const c = child as THREE.Mesh & THREE.Sprite & { isMesh?: boolean; isSprite?: boolean };
     if (c.isMesh) {
+      if (child instanceof THREE.InstancedMesh) child.dispose();
       if (!child.userData.sharedGeo) (c.geometry as THREE.BufferGeometry | undefined)?.dispose();
       const mat = c.material as THREE.Material | THREE.Material[] | undefined;
       if (Array.isArray(mat)) for (const m of mat) m.dispose();
@@ -223,6 +234,7 @@ interface TrackedUnit {
   pose: UnitFigure['pose'];
   post?: UnitFigure['post'];
   embers?: Embers;
+  duel?: DuelMotion;
   riseStart?: number;
   // Overhead UI (bars, labels, marks) in a group turned back against the
   // body's yaw every frame: the bar sprites anchor at their left edge, and
@@ -244,6 +256,7 @@ interface TrackedUnit {
   // Ostrand's Sworn: a red pennant over the hunted head (sworn_pennant.ts).
   swornMark: THREE.Group | null;
   rootMark: THREE.Mesh | null;
+  pinChains?: PinChains;
   // The battle royale's hunted (ui/royale_hunted.ts markAuras): a ring at
   // the feet in the color of the mark the champion carries (the Wrath, the
   // Lodestar, an Ablaze run), created lazily the first time it carries one.
@@ -301,6 +314,7 @@ export interface CombatNotes {
   hits: readonly { targetId: number; amount: number }[];
   // Auto-attacks fired by visible units, for swing animations.
   attacks: readonly { unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }[];
+  crescentShots?: readonly CrescentShot[];
   voidmaulSlams?: readonly VoidmaulSlamNote[];
   // Trades of places (CONTEXT.md: Trade places): a thread of lamplight
   // between the two spots and a flash at each.
@@ -327,6 +341,8 @@ export interface AimPreview {
 }
 
 interface TrackedMobile {
+  // Null while the target of a double shot is out of sight.
+  twinTarget?: number | null;
   mesh: THREE.Object3D;
   trailDistance: number;
   color: number;
@@ -360,6 +376,7 @@ const ZOOM_MAX = 1.45;
 const MUZZLE_V3 = new THREE.Vector3();
 
 interface TrackedZone {
+  started?: number;
   mesh: THREE.Object3D;
   tag: string | null;
   colors: SchoolColors;
@@ -736,7 +753,8 @@ export class Renderer {
     );
     this.vfx.onShake = (k) => this.addShake(k);
     // A spell's hit sits with the casts (0.7), above a remote body hit.
-    this.vfx.onSound = (name, x, z) => playSfx(name, 0.8 * this.sfxGain(x, z));
+    this.vfx.onSound = (name, x, z) =>
+      playSfx(name, 0.8 * this.sfxGain(x, z), { pan: this.sfxPan(x, z) });
     if (this.planet) {
       const projector = this.royaleProjector(this.planet);
       setRoyaleProjector(projector);
@@ -834,8 +852,9 @@ export class Renderer {
     // Fog-of-war ground overlay: dark where the viewer's team has no sight,
     // a sheet draped over the terrain (fog_sheet.ts) so a ring's disc and
     // its creature sit under it like the ground does.
-    this.fogCanvas.width = 128;
-    this.fogCanvas.height = 128;
+    const pixels = this.planet ? 128 : fogResolution(this.world.map.size).pixels;
+    this.fogCanvas.width = pixels;
+    this.fogCanvas.height = pixels;
     this.fogTexture = new THREE.CanvasTexture(this.fogCanvas);
     // It reads the canvas where the camera's ray through it meets the
     // ground (fog_sheet.ts groundBehind), so a clear circle lands on the
@@ -1536,6 +1555,18 @@ export class Renderer {
       playSfx('gold');
       if (self) this.fct.spawn(`+${amount}g`, '#ffd94a', self.pos.x, 3.4, self.pos.z, 0.9);
     }
+    if (notes.crescentShots?.length) {
+      // Sight was checked at firing time. A dead target may already be gone.
+      for (const f of this.world.map.fountains) {
+        if (!f.crescent) continue;
+        const volley = notes.crescentShots.filter((s) => s.team === f.team);
+        if (!volley.length) continue;
+        crescentVolley(this.vfx, f.crescent, volley, notes.crescentShots.length > 5);
+        let gain = 0;
+        for (const shot of volley) gain = Math.max(gain, this.sfxGain(shot.x, shot.z));
+        if (gain > 0) playSfx('towershot', gain);
+      }
+    }
     // Auto-attack swings: the attacker snaps to face its target and lunges,
     // so kiting (attack while retreating) visibly lands hits.
     for (const atk of notes.attacks) {
@@ -1600,9 +1631,16 @@ export class Renderer {
         attacker?.kind === 'champion' && attacker.championId
           ? this.world.championDef(attacker.championId)
           : null;
+      const swing = windupSoundOf(attackerDef, firearm);
       playSfx(
-        attackSoundOf(attackerDef, firearm),
-        atk.unitId === this.followId ? 1 : 0.6 * this.sfxGain(t.curr.x, t.curr.z),
+        swing.name,
+        atk.unitId === this.followId
+          ? 1
+          : (attacker?.kind === 'champion' ? 0.59 : 0.24) * this.sfxGain(t.curr.x, t.curr.z),
+        {
+          pan: atk.unitId === this.followId ? 0 : this.sfxPan(t.curr.x, t.curr.z),
+          pitch: swing.pitch,
+        },
       );
       // Melee autos never reach the projectile-impact path; schedule the
       // contact spark on the sim's own strike beat (the attack windup), so
@@ -1613,6 +1651,13 @@ export class Renderer {
         attacker.creatureId !== 'voidmaul' &&
         attacker.stats.attackRange <= RANGED_THRESHOLD
       ) {
+        if (attacker.kind === 'champion' && attacker.championId && t.mesh.visible) {
+          const reach = Math.hypot(target.pos.x - t.curr.x, target.pos.z - t.curr.z);
+          meleeCut(this.vfx, t.mesh, attacker.championId, t.swingWindup, reach, () => {
+            const actor = this.world.units.get(atk.unitId);
+            return !!actor && !actor.dead && !isStunned(actor, this.world.time);
+          });
+        }
         const targetId = atk.targetId;
         const sparkColor =
           attacker.kind === 'warden'
@@ -1628,7 +1673,14 @@ export class Renderer {
             const px = tt.mesh.position.x;
             const pz = tt.mesh.position.z;
             const actor = this.tracked.get(atk.unitId);
-            if (!actor?.mesh.visible) return;
+            const striker = this.world.units.get(atk.unitId);
+            if (
+              !actor?.mesh.visible ||
+              !striker ||
+              striker.dead ||
+              isStunned(striker, this.world.time)
+            )
+              return;
             const from = actor.mesh.position;
             if (attacker.kind === 'warden') {
               this.vfx.onSound('jade_step', px, pz);
@@ -1720,7 +1772,8 @@ export class Renderer {
     }
     // The viewer's own damage dealt: a crack sound plus numbers over the
     // victim, scaled and recolored by how big the hit is.
-    let impacted = false;
+    let strongest = 0;
+    let impactPan = 0;
     for (const hit of notes.hits) {
       if (hit.amount < 1) continue;
       // Claimed: the deferred hp-delta pass must not print this victim's
@@ -1729,7 +1782,10 @@ export class Renderer {
       const t = this.tracked.get(hit.targetId);
       const victim = this.world.units.get(hit.targetId);
       if (!t || !victim || !t.mesh.visible) continue;
-      impacted = true;
+      if (hit.amount > strongest) {
+        strongest = hit.amount;
+        impactPan = this.sfxPan(victim.pos.x, victim.pos.z);
+      }
       const bigness = Math.min(1, hit.amount / Math.max(1, victim.maxHp * 0.15));
       this.fct.spawn(
         `-${Math.round(hit.amount)}`,
@@ -1740,7 +1796,15 @@ export class Renderer {
         0.85 + bigness * 0.6,
       );
     }
-    if (impacted) playSfx('impact');
+    if (strongest > 0) {
+      const def = self?.championId ? this.world.championDef(self.championId) : null;
+      const weapon = attackSoundOf(def, !!championVisualDef(self?.championId ?? null)?.firearm);
+      const weight = Math.min(1, strongest / Math.max(1, self?.stats.ad ?? 80));
+      playSfx(contactSoundOf(weapon), 0.85 + 0.15 * weight, {
+        pan: impactPan,
+        pitch: 1.07 - 0.16 * weight,
+      });
+    }
     for (const miss of notes.misses ?? []) {
       const t = this.tracked.get(miss.targetId) ?? this.tracked.get(miss.unitId);
       const at = this.world.units.get(miss.targetId) ?? this.world.units.get(miss.unitId);
@@ -1764,7 +1828,12 @@ export class Renderer {
         const def = this.world.championDef(caster.championId)?.abilities[cast.key];
         if (def) {
           color = schoolColorOf(def.spec, def.look).main;
-          if (others) playCastSfx(castSoundOf(def), gain);
+          if (others)
+            playCastSfx(
+              castSoundOf(def, `${caster.championId}_${cast.key}`),
+              gain,
+              this.sfxPan(caster.pos.x, caster.pos.z),
+            );
           const vis = spellVisualOf(`${caster.championId}_${cast.key}`, this.world);
           const instant = !(def.windup && def.windup > 0);
           if (
@@ -1833,7 +1902,8 @@ export class Renderer {
         // Sigils and unknown keys: the shared whoosh, attenuated.
         playSfx('cast', gain);
       }
-      this.flashMarker(caster.pos.x, caster.pos.z, color);
+      if (caster.championId !== 'ashvyn' && caster.championId !== 'fenn')
+        this.flashMarker(caster.pos.x, caster.pos.z, color);
       // A quick body pulse on the caster sells the cast without a rig.
       if (t) t.pulseUntil = performance.now() + 280;
     }
@@ -1872,6 +1942,15 @@ export class Renderer {
   addShake(strength: number): void {
     if (this.vfx.reducedEffects) return;
     this.shakeAmp = Math.min(1, this.shakeAmp + strength);
+  }
+
+  private sfxPan(x: number, z: number): number {
+    // The scene mirrors ground Z. Project onto the camera's right axis.
+    const m = this.camera.matrixWorld.elements;
+    return Math.max(
+      -0.76,
+      Math.min(0.76, ((x - this.camFocus.x) * m[0] - (z - this.camFocus.z) * m[2]) / 19),
+    );
   }
 
   // Distance attenuation for other units' combat sounds: full volume within
@@ -2434,6 +2513,7 @@ export class Renderer {
       this.followId === null ? 0 : (this.world.units.get(this.followId)?.stats.ad ?? 0);
     for (const [id, u] of this.world.units) {
       let t = this.tracked.get(id);
+      const wasVisible = t?.mesh.visible;
       if (!t) {
         const { holder, barY, pose, post } = this.buildBody(u);
         const overhead = new THREE.Group();
@@ -2456,6 +2536,10 @@ export class Renderer {
           bar,
           plate,
           shieldFx: null,
+          duel:
+            u.championId === 'fenn' || u.championId === 'ashvyn'
+              ? new DuelMotion(holder)
+              : undefined,
           embers: u.championId === 'dain' ? new Embers(holder) : undefined,
           barY,
           lastHp: u.hp,
@@ -2536,6 +2620,7 @@ export class Renderer {
         (this.planet === null || this.planet.sees(u.pos.x, u.pos.z, 1));
       t.mesh.visible = visible;
       t.embers?.sync(u, this.world.time, this.vfx);
+      t.duel?.sync(u, t.prev, this.world.time, this.vfx, id === this.followId);
       if (!visible) t.plate?.damage.reset();
 
       // Damage numbers: your own taken damage in red, your dealt damage via
@@ -2558,7 +2643,7 @@ export class Renderer {
         }
         if (id === this.followId) {
           this.fct.spawn(`-${Math.round(dhp)}`, '#ff6a5e', u.pos.x, t.barY + 1.4, u.pos.z);
-          playSfx('hit');
+          playSfx('hurt');
           if (dhp >= u.maxHp * 0.05) this.addShake(0.28);
         } else if (
           u.kind === 'champion' ||
@@ -2567,7 +2652,6 @@ export class Renderer {
           u.kind === 'post'
         ) {
           this.pendingDamage.push({ unitId: id, amount: dhp });
-          if (!t.post) playSfx('hit', 0.5 * this.sfxGain(u.pos.x, u.pos.z));
         }
       }
       t.lastHp = u.hp;
@@ -2665,7 +2749,19 @@ export class Renderer {
         if (sworn) flutterPennant(t.swornMark, nowMs);
       }
       const rooted = visible && !stunned && isRooted(u, this.world.time);
-      if (rooted && !t.rootMark) {
+      const pinned =
+        visible &&
+        !u.dead &&
+        u.statuses.some((s) => s.kind === 'root' && s.chains && s.until > this.world.time);
+      if (pinned && !t.pinChains) {
+        t.pinChains = new PinChains(t.mesh, u.radius, nowMs);
+        // A unit coming into sight already bound should not replay the hit.
+        if (wasVisible && !this.vfx.reducedEffects) t.pinChains.strike(this.vfx, u.pos.x, u.pos.z);
+      } else if (!pinned && t.pinChains) {
+        t.pinChains.release(visible && !u.dead ? this.vfx : undefined);
+        t.pinChains = undefined;
+      }
+      if (rooted && !pinned && !t.rootMark) {
         const ring = new THREE.Mesh(
           this.rootGeometry,
           new THREE.MeshBasicMaterial({ color: 0xb0733a, transparent: true, opacity: 0.85 }),
@@ -2676,7 +2772,7 @@ export class Renderer {
         t.mesh.add(ring);
         t.rootMark = ring;
       }
-      if (t.rootMark) t.rootMark.visible = rooted;
+      if (t.rootMark) t.rootMark.visible = rooted && !pinned;
       // Hidden but seen (its own side): half see-through, shimmering. A
       // fumbling champion: dust wheeling over its head.
       if (u.kind === 'champion') {
@@ -2850,6 +2946,8 @@ export class Renderer {
     for (const [id, t] of this.tracked) {
       if (!this.world.units.has(id)) {
         t.embers?.clear();
+        t.duel?.clear();
+        t.pinChains?.release();
         // Fog and the planet's moving window can remove a living body.
         if (t.pose && this.world.wasKilled?.(id) === false) t.mesh.visible = false;
         if (t.mesh.visible) {
@@ -2996,8 +3094,18 @@ export class Renderer {
         const heading = this.spawnHeading(p);
         if (heading) mesh.rotation.y = -Math.atan2(heading.z, heading.x);
         if (crown && p.sourceId) this.launchTowerShot(p.sourceId, crown, mesh.position, heading);
+        if (p.vfx === 'ashvyn_A') {
+          const archer = this.tracked.get(p.sourceId);
+          if (archer?.mesh.visible) {
+            archer.duel?.nightbow?.fire(this.vfx, mesh, this.championVisuals.get(p.sourceId)?.root);
+          }
+        }
         this.scene.add(mesh);
         this.trackedProjectiles.set(id, {
+          twinTarget:
+            p.vfx === 'ashvyn_A' && mesh.getObjectByName('twinArrow')
+              ? p.homingTargetId
+              : undefined,
           mesh,
           trailDistance: 0,
           color: colors.main,
@@ -3011,6 +3119,7 @@ export class Renderer {
           crown,
         });
       } else {
+        if (t.twinTarget === null) t.twinTarget = p.homingTargetId;
         t.prev = t.curr;
         t.curr = { x: p.pos.x, z: p.pos.z };
       }
@@ -3079,6 +3188,10 @@ export class Renderer {
           x: z.pos.x,
           z: z.pos.z,
           bornAt: performance.now(),
+          started:
+            z.vfx === 'ashvyn_R' && z.until > 0 && spec?.kind === 'zone'
+              ? z.until - spec.duration
+              : undefined,
           hasDetonate: spec?.kind === 'zone' && spec.detonateDelay !== undefined,
           custom: vis?.zone !== undefined,
         });
@@ -3142,8 +3255,10 @@ export class Renderer {
     // Traveling dashes read as motion: a short-lived streak dot under any
     // unit in flight (offline worlds carry activeDash; the online mirror
     // shows the fast position updates instead).
-    for (const [, u] of this.world.units) {
+    for (const [id, u] of this.world.units) {
       if (!u.activeDash || u.dead) continue;
+      const actor = this.tracked.get(id);
+      if (!actor?.mesh.visible || actor.duel) continue;
       this.vfx.glowFlash(u.pos.x, 0.35, u.pos.z, 0.55, 0xdfefff, 0.22);
     }
 
@@ -3285,15 +3400,33 @@ export class Renderer {
       group.add(fill);
       fillMode = 'radial';
       group.position.set(shownAim.x, this.groundHeight(shownAim.x, shownAim.z), shownAim.z);
-    } else {
-      // Burst, cone, targeted: a charging circle around the caster.
+    } else if (spec.kind === 'cone') {
       followCaster = true;
-      const r =
-        spec.kind === 'burst'
-          ? spec.radius
-          : spec.kind === 'cone'
-            ? spec.range
-            : Math.max(2, def.castRange);
+      const start = -spec.halfAngle;
+      const angle = 2 * spec.halfAngle;
+      const rim = flat(
+        new THREE.Mesh(
+          new THREE.RingGeometry(spec.range - 0.13, spec.range, 32, 1, start, angle),
+          mat(0.88),
+        ),
+        0.13,
+      );
+      const outline = flat(
+        new THREE.Mesh(new THREE.CircleGeometry(spec.range, 32, start, angle), mat(0.17)),
+        0.11,
+      );
+      fill = flat(
+        new THREE.Mesh(new THREE.CircleGeometry(spec.range, 32, start, angle), mat(0.34)),
+        0.12,
+      );
+      group.add(outline, rim, fill);
+      group.userData.cone = [outline, rim, fill];
+      fillMode = 'radial';
+      group.position.set(u.pos.x, this.groundHeight(u.pos.x, u.pos.z), u.pos.z);
+    } else {
+      // Burst, targeted: a charging circle around the caster.
+      followCaster = true;
+      const r = spec.kind === 'burst' ? spec.radius : Math.max(2, def.castRange);
       group.add(flat(new THREE.Mesh(new THREE.RingGeometry(r - 0.14, r, 44), mat(0.7)), 0.12));
       fill = flat(new THREE.Mesh(new THREE.CircleGeometry(r, 40), mat(0.24)), 0.13);
       fill.scale.setScalar(0.01);
@@ -3333,7 +3466,9 @@ export class Renderer {
       // The authored release bang (a rifle shot), distance attenuated like
       // every other combat sound.
       if (w.vis?.releaseSfx) {
-        playSfx(w.vis.releaseSfx, id === this.followId ? 1 : 0.7 * this.sfxGain(fromX, fromZ));
+        playSfx(w.vis.releaseSfx, id === this.followId ? 1 : 0.7 * this.sfxGain(fromX, fromZ), {
+          pan: id === this.followId ? 0 : this.sfxPan(fromX, fromZ),
+        });
       }
       if (w.vis?.release) {
         w.vis.release(this.vfx, fromX, fromZ, w.aim.x, w.aim.z, w.colors);
@@ -3381,6 +3516,11 @@ export class Renderer {
         w.group.position.x = cx;
         w.group.position.z = cz;
       }
+      const cone = w.group.userData.cone as THREE.Mesh[] | undefined;
+      if (cone) {
+        const yaw = -Math.atan2(w.aim.z - cz, w.aim.x - cx);
+        for (const part of cone) part.rotation.z = yaw;
+      }
       const line = w.group.userData.line as THREE.Mesh[] | undefined;
       if (line) {
         const dx = w.aim.x - cx;
@@ -3408,11 +3548,12 @@ export class Renderer {
   private paintFog(): void {
     const g = this.fogCanvas.getContext('2d');
     if (!g) return;
-    const scale = 128 / this.world.map.size;
+    const pixels = this.fogCanvas.width;
+    const scale = pixels / this.world.map.size;
     g.globalCompositeOperation = 'source-over';
-    g.clearRect(0, 0, 128, 128);
+    g.clearRect(0, 0, pixels, pixels);
     g.fillStyle = 'rgba(0, 0, 0, 0.44)';
-    g.fillRect(0, 0, 128, 128);
+    g.fillRect(0, 0, pixels, pixels);
     g.globalCompositeOperation = 'destination-out';
     for (const u of this.world.units.values()) {
       // A neutral body's nominal team gives nobody sight: without this a
@@ -3497,6 +3638,10 @@ export class Renderer {
         const u = this.world.units.get(p.unitId);
         const t = this.tracked.get(p.unitId);
         if (!u || !t?.mesh.visible) continue;
+        if (!t.post)
+          playSfx('hurt', 0.33 * this.sfxGain(u.pos.x, u.pos.z), {
+            pan: this.sfxPan(u.pos.x, u.pos.z),
+          });
         this.fct.spawn(`-${Math.round(p.amount)}`, '#ded7c8', u.pos.x, t.barY + 1.1, u.pos.z, 0.7);
       }
       this.pendingDamage.length = 0;
@@ -3667,6 +3812,8 @@ export class Renderer {
       }
 
       t.embers?.tick(now, this.world.time);
+      t.duel?.tick(now, this.world.time, alpha, cv?.root);
+      t.pinChains?.tick(now, this.vfx.reducedEffects);
       t.post?.tick(now);
       // Recall channel spin: the ring breathes and the column throbs.
       if (t.recallFx?.visible) {
@@ -3756,7 +3903,7 @@ export class Renderer {
         const reach = this.crownReachAt(t.crown, x, z);
         px += reach.x;
         pz += reach.z;
-      } else {
+      } else if (!t.vis?.modeledTrail) {
         t.trailDistance = projectileTrail(
           this.vfx.particles,
           t.mesh.position,
@@ -3775,6 +3922,13 @@ export class Renderer {
         t.mesh.rotation.y = -Math.atan2(ddz, ddx);
         // Catalog meshes author their own proportions.
         if (t.mesh.userData.stretch !== false) t.mesh.scale.set(1.7, 0.85, 0.85);
+      }
+      if (t.twinTarget !== undefined) {
+        const target = t.twinTarget === null ? undefined : this.tracked.get(t.twinTarget)?.mesh;
+        const remaining = target?.visible
+          ? Math.hypot(target.position.x - x, target.position.z - z)
+          : 4;
+        arrowFlight(t.mesh, remaining, this.vfx.reducedEffects);
       }
       if (t.crown) this.towerShots.tickProjectile(t.mesh, dtMs, now, this.vfx);
       else t.vis?.projectileTick?.(this.vfx, x, z, dtMs, t.colors, now, t.mesh);
@@ -3811,7 +3965,9 @@ export class Renderer {
         tz.x,
         tz.z,
         tz.radius,
-        now - tz.bornAt,
+        tz.started === undefined
+          ? now - tz.bornAt
+          : Math.max(0, 1000 * (this.world.time + alpha * this.tickGapS - tz.started)),
         tz.colors,
         dtMs,
       );
@@ -3873,7 +4029,25 @@ export class Renderer {
     }
     const selfUnit = this.followId !== null ? this.world.units.get(this.followId) : undefined;
     this.selfRing.visible = selfUnit !== undefined && !selfUnit.dead;
+    this.terrain.trackPlayer?.(
+      selfUnit?.kind === 'champion' &&
+        !selfUnit.dead &&
+        selfUnit.team === this.viewerTeam &&
+        this.tracked.get(selfUnit.id)?.mesh.visible
+        ? followPos
+        : null,
+    );
     this.towerReach.update(selfUnit ?? null, followPos, this.world.units.values(), now);
+    this.terrain.updateTowers?.(
+      this.world.units,
+      this.world.time + alpha * this.tickGapS,
+      this.vfx.reducedEffects,
+    );
+    this.terrain.updateCourts?.(
+      this.viewerTeam,
+      selfUnit && !selfUnit.dead && selfUnit.team === this.viewerTeam ? followPos : null,
+      this.vfx.reducedEffects ? 0 : now / 1000,
+    );
 
     // Low-hp warning: the vignette turns into a pulsing red frame under 30
     // percent health, scaling up as death gets closer.

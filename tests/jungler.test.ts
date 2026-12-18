@@ -168,7 +168,9 @@ describe('the jungler on the export', () => {
     };
     sim.attachPlaybook(me.id, def);
     // Until the first camp falls: the Spinecrest, inside a minute.
-    const spinecrest = sim.map.camps.find((c) => c.kind === 'spinecrest' && c.x < 78)!;
+    const spinecrest = sim.map.camps.find(
+      (c) => c.kind === 'spinecrest' && c.x < sim.map.size / 2,
+    )!;
     const stood = new Set<number>();
     let first: string | null = null;
     for (let i = 0; i < 90 * TICKS_PER_S && first === null; i++) {
@@ -185,7 +187,7 @@ describe('the jungler on the export', () => {
     const seen = obs.camps!.find((c) => c.x === spinecrest.x && c.z === spinecrest.z)!;
     expect(seen.up).toBe(false);
     expect(seen.downSince).not.toBeNull();
-    const next = sim.map.camps.find((c) => c.kind === 'brackenlings' && c.x < 78)!;
+    const next = sim.map.camps.find((c) => c.kind === 'brackenlings' && c.x < sim.map.size / 2)!;
     const d0 = Math.hypot(me.pos.x - next.x, me.pos.z - next.z);
     for (let i = 0; i < 10 * TICKS_PER_S; i++) sim.tick();
     expect(Math.hypot(me.pos.x - next.x, me.pos.z - next.z)).toBeLessThan(d0);
@@ -197,7 +199,9 @@ describe('the jungler on the export', () => {
 
   it('never opens on the enemy forest by default, and does with side any', () => {
     const own = orchardSim();
-    const me = own.addChampion(0, { x: 100, z: 100 }, 'korrath');
+    const mid = own.map.size / 2;
+    const start = mid + 22;
+    const me = own.addChampion(0, { x: start, z: start }, 'korrath');
     const def = (side: 'own' | 'any'): PlaybookDef => ({
       version: 4,
       lanes: ['jungle'],
@@ -205,21 +209,21 @@ describe('the jungler on the export', () => {
     });
     own.attachPlaybook(me.id, def('own'));
     own.time = 40;
-    const enemyCamp = own.map.camps.find((c) => c.kind === 'spinecrest' && c.x > 78)!;
+    const enemyCamp = own.map.camps.find((c) => c.kind === 'spinecrest' && c.x > mid)!;
     const e0 = Math.hypot(me.pos.x - enemyCamp.x, me.pos.z - enemyCamp.z);
     for (let i = 0; i < 6 * TICKS_PER_S; i++) own.tick();
     expect(Math.hypot(me.pos.x - enemyCamp.x, me.pos.z - enemyCamp.z)).toBeGreaterThan(e0 - 3);
     const any = orchardSim();
-    const roamer = any.addChampion(0, { x: 100, z: 100 }, 'korrath');
+    const roamer = any.addChampion(0, { x: start, z: start }, 'korrath');
     any.attachPlaybook(roamer.id, def('any'));
     any.time = 40;
     for (let i = 0; i < 6 * TICKS_PER_S; i++) any.tick();
     const nearestCamp = any.map.camps.reduce((a, b) =>
-      Math.hypot(a.x - 100, a.z - 100) < Math.hypot(b.x - 100, b.z - 100) ? a : b,
+      Math.hypot(a.x - start, a.z - start) < Math.hypot(b.x - start, b.z - start) ? a : b,
     );
-    expect(nearestCamp.x).toBeGreaterThan(78);
+    expect(nearestCamp.x).toBeGreaterThan(mid);
     expect(Math.hypot(roamer.pos.x - nearestCamp.x, roamer.pos.z - nearestCamp.z)).toBeLessThan(
-      Math.hypot(100 - nearestCamp.x, 100 - nearestCamp.z) - 5,
+      Math.hypot(start - nearestCamp.x, start - nearestCamp.z) - 5,
     );
   });
 

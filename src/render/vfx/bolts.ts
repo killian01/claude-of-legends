@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import type { GroundHeight } from '../terrain';
 import { type ChartRemap, framed, type SpawnFrame } from './chart_shift';
 
-const POOL = 6;
+// Two layers for each of five simultaneous crescent hits and a spell.
+const POOL = 12;
 // Midpoint passes: 3 passes on a 2-point seed gives 9 points.
 const PASSES = 3;
 const MAX_POINTS = 2 ** PASSES + 1;

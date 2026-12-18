@@ -161,7 +161,7 @@ export type EffectSpec =
   // (Mend) can keep mattering at level 18 without a rank to scale on.
   | { kind: 'heal'; base: number; apRatio?: number; maxHpPct?: number }
   | { kind: 'slow'; pct: number; duration: number }
-  | { kind: 'root'; duration: number }
+  | { kind: 'root'; duration: number; chains?: true }
   | { kind: 'stun'; duration: number }
   | { kind: 'taunt'; duration: number }
   | { kind: 'stealth'; duration: number }
@@ -335,7 +335,11 @@ export function applyEffects(
         });
         break;
       case 'root':
-        addStatus(target, { kind: 'root', until: ctx.time + held(target, spec.duration) });
+        addStatus(target, {
+          kind: 'root',
+          until: ctx.time + held(target, spec.duration),
+          ...(spec.chains && { chains: true }),
+        });
         break;
       case 'stun':
         addStatus(target, { kind: 'stun', until: ctx.time + held(target, spec.duration) });

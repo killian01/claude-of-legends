@@ -11,6 +11,7 @@ import type { SfxName } from '../../game/sfx';
 import type { IWorld } from '../../world_api';
 import { resolveLook } from '../ability_vfx';
 import { blazingJab, buildEmberfallComet, emberfallEruption } from './dain_fx';
+import { DUEL_SPELLS } from './duel';
 import {
   buildAttackWisp,
   buildMistLance,
@@ -51,7 +52,7 @@ import {
   oathfieldRise,
   standardTick,
 } from './ostrand_fx';
-import { basicMat, flatDisc, flatRing, growSweep, pulseRim, telegraphZone } from './shapes';
+import { basicMat, growSweep, pulseRim, telegraphZone } from './shapes';
 import { SPRITE } from './sprites';
 import {
   attackSeedImpact,
@@ -101,6 +102,8 @@ export interface SchoolColors {
 // is absent. Positions are world-space ground coordinates.
 export interface SpellVisual {
   projectilePalette?: SchoolColors;
+  // A continuous ribbon already travels with this weapon.
+  modeledTrail?: boolean;
   // Replace the default projectile mesh. Set holder.userData.stretch =
   // false to opt out of the renderer's generic bolt stretch.
   projectile?: (radius: number, colors: SchoolColors) => THREE.Object3D;
@@ -244,7 +247,6 @@ export function genericWindupTick(
 const FIRE = { main: 0xff7a2a, glow: 0xffc07a };
 const EARTH = { main: 0xc89a58, glow: 0xe8d0a0 };
 const WATER = { main: 0x4aa8e8, glow: 0xbfe8ff };
-const SHADOW = { main: 0x9a5df0, glow: 0xd0b2ff };
 const GOLD = { main: 0xffd94a, glow: 0xfff0b0 };
 // Sylra's palette, taken from her reference renders: the emerald sap of
 // her casts and the golden pollen they shed.
@@ -270,6 +272,7 @@ export function buildBulletMesh(color: number): THREE.Object3D {
 }
 
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
+  ...DUEL_SPELLS,
   // Dain Q: Blazing Jab, built in Blender (dain_fx.ts). The fist catches fire
   // as it is thrown, a ram of flame rides it down the dash, a bell of fire
   // bursts where he stops, and the furrow it burnt glows on behind him.
@@ -600,67 +603,6 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     zoneTick: (fx, holder, x, z, radius, ageMs) => whiteoutTick(fx, holder, x, z, radius, ageMs),
   },
 
-  // Ashvyn R: an eclipse overhead and a storm of arrows under it, each
-  // visible as a falling streak with a violet spark where it lands.
-  ashvyn_R: {
-    zone: (radius, _colors, hostile) => {
-      const holder = new THREE.Group();
-      holder.add(flatRing(radius - 0.46, radius + 0.12, 0x0a0a14, 0.55, 0.09));
-      holder.add(flatRing(radius - 0.34, radius, hostile ? 0xc06ae8 : 0x9a5df0, 0.85, 0.1));
-      holder.add(flatDisc(radius, 0x3a2050, 0.2, 0.08));
-      const cloud = new THREE.Mesh(
-        new THREE.CircleGeometry(radius * 0.95, 36),
-        basicMat(0x1c1030, 0.55),
-      );
-      cloud.rotation.x = Math.PI / 2;
-      cloud.position.y = 7;
-      holder.add(cloud);
-      const corona = new THREE.Mesh(
-        new THREE.RingGeometry(radius * 0.95, radius * 1.12, 36),
-        basicMat(0xc06ae8, 0.5, true),
-      );
-      corona.rotation.x = Math.PI / 2;
-      corona.position.y = 7;
-      holder.add(corona);
-      return holder;
-    },
-    zoneTick: (fx, _holder, x, z, radius) => {
-      for (let i = 0; i < 3; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.sqrt(Math.random()) * radius * 0.9;
-        fx.particles.spawn({
-          x: x + Math.cos(a) * r,
-          y: 6.6,
-          z: z + Math.sin(a) * r,
-          vy: -30,
-          life: 0.21,
-          size0: 1.5,
-          size1: 1.1,
-          color0: 0xd0b2ff,
-          alpha0: 0.9,
-          sprite: SPRITE.spark,
-        });
-      }
-      for (let i = 0; i < 2; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = Math.sqrt(Math.random()) * radius * 0.9;
-        fx.particles.spawn({
-          x: x + Math.cos(a) * r,
-          y: 0.15,
-          z: z + Math.sin(a) * r,
-          vy: 2.5,
-          life: 0.3,
-          size0: 0.4,
-          size1: 0.1,
-          color0: 0x9a5df0,
-          alpha0: 0.85,
-          sprite: SPRITE.fleck,
-          gravity: 10,
-        });
-      }
-    },
-  },
-
   // Sylra R: the reference's overgrowth. The warning ring, the sap
   // converging on the primal seed over the fuse, then sixteen giant roots
   // erupt in three beats with the torn roots and the glowing cracks, the
@@ -786,41 +728,6 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       fx.decals.spawn(x, z, 2.2, 'cracks', 6000, { alpha: 0.8 });
       fx.lightPulse(x, z, 0xd8b06a, 16, 380);
       fx.onShake(0.4);
-    },
-  },
-
-  // Fenn R (kits-v2): the crouch gathers shadow, then he blurs down the
-  // line; violet shear flashes march along the path in time with the dash
-  // (speed 14 in fenn.ts) and the arrival snaps a ring where he lands.
-  fenn_R: {
-    windupTick: (fx, x, z, progress) => {
-      genericWindupTick(fx, x, z, progress, SHADOW);
-    },
-    release: (fx, fromX, fromZ, aimX, aimZ) => {
-      const dx = aimX - fromX;
-      const dz = aimZ - fromZ;
-      const len = Math.hypot(dx, dz) || 1;
-      const flightMs = (len / 14) * 1000;
-      const steps = Math.max(3, Math.round(len / 1.4));
-      fx.glowFlash(fromX, 1.2, fromZ, 2.4, SHADOW.main, 0.2);
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        fx.schedule(flightMs * t, () => {
-          const px = fromX + dx * t;
-          const pz = fromZ + dz * t;
-          fx.glowFlash(px, 1.2, pz, 1.6, 0xd0b2ff, 0.12);
-          fx.sparkBurst(px, 1.1, pz, SHADOW.main, 5, 7, {
-            life: 0.28,
-            size: 0.55,
-            sprite: SPRITE.spark,
-            gravity: 2,
-          });
-        });
-      }
-      fx.schedule(flightMs, () => {
-        fx.rings.spawn(aimX, aimZ, 2, SHADOW.main, 400, { alpha: 0.6 });
-        fx.lightPulse(aimX, aimZ, SHADOW.main, 12, 320);
-      });
     },
   },
 

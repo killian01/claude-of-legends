@@ -54,7 +54,6 @@ export function ccChips(u: Unit, time: number): { k: string; v?: number }[] {
     // never sees it at all): what draws the shimmer on a hidden ally.
     if (
       s.kind === 'stun' ||
-      s.kind === 'root' ||
       s.kind === 'recall' ||
       s.kind === 'airborne' ||
       s.kind === 'untargetable' ||
@@ -63,7 +62,8 @@ export function ccChips(u: Unit, time: number): { k: string; v?: number }[] {
       s.kind === 'sworn'
     ) {
       out.push({ k: s.kind });
-    } else if (s.kind === 'slow') out.push({ k: 'slow', v: round2(s.pct) });
+    } else if (s.kind === 'root') out.push(s.chains ? { k: 'root', v: 1 } : { k: 'root' });
+    else if (s.kind === 'slow') out.push({ k: 'slow', v: round2(s.pct) });
     else if (s.kind === 'shield' && s.remaining > 0)
       out.push({ k: 'shield', v: Math.round(s.remaining) });
     else if (s.kind === 'mark') markStacks += s.stacks;
@@ -74,6 +74,8 @@ export function ccChips(u: Unit, time: number): { k: string; v?: number }[] {
 
 export function statusValue(s: Unit['statuses'][number]): number | undefined {
   switch (s.kind) {
+    case 'root':
+      return s.chains ? 1 : undefined;
     case 'slow':
       return round2(s.pct);
     case 'shield':
@@ -108,6 +110,9 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
   if (u.dead) snap.d = 1;
   const fire = emberTimes(u, time);
   if (fire) snap.fire = fire;
+  if (u.championId === 'ashvyn' && u.passiveStacks === 2 && !u.dead) snap.twin = 1;
+  const trail = u.activeDash?.vfx;
+  if (trail === 'fenn_Q' || trail === 'fenn_R' || trail === 'ashvyn_W') snap.trail = trail;
   const cc = ccChips(u, time);
   if (cc.length > 0) snap.st = cc;
   // Windup telegraph: while a champion charges a cast, everyone who can
@@ -172,6 +177,7 @@ export function zoneRecord(z: Zone): SnapMobile {
   };
   if (z.pos.y !== undefined) rec.y = round2(z.pos.y);
   if (z.vfx) rec.v = z.vfx;
+  if (z.vfx === 'ashvyn_R') rec.until = round2(z.until);
   return rec;
 }
 
@@ -249,6 +255,10 @@ export function selfRecord(u: Unit, time: number, seat: SeatAck, path = true): S
   }
   if (u.attackTargetId !== null) self.tgt = u.attackTargetId;
   if (u.activeDash) self.dash = 1;
+  const armed = u.recastArmed;
+  if (!u.dead && armed && armed.until > time) {
+    self.recast = { key: armed.key, until: armed.until, origin: { ...armed.origin } };
+  }
   return self;
 }
 
@@ -345,6 +355,14 @@ export function buildSnapshot(
     } else if (ev.type === 'sigil' && sim.isVisible(team, ev.unitId)) {
       // Sigils relay as keyless casts: the flash and pulse still show.
       snapEvents.push({ e: 'cast', unitId: ev.unitId });
+    } else if (ev.type === 'crescent' && (team !== ev.team || ev.seenByDefenders)) {
+      snapEvents.push({
+        e: 'crescent',
+        team: ev.team,
+        targetId: ev.targetId,
+        x: round2(ev.x),
+        z: round2(ev.z),
+      });
     } else if (ev.type === 'attack' && sim.isVisible(team, ev.unitId)) {
       snapEvents.push({
         e: 'atk',

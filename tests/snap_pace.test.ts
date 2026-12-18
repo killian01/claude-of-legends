@@ -206,7 +206,9 @@ describe('a 5v5 snapshot after skipped ticks', () => {
     const toldPaced: unknown[] = [];
     let sent = 0;
     const teamOf = new Map<number, number>();
-    for (let t = 0; t < 20 * 60; t++) {
+    // Include the first fights after both teams cross the longer base courts.
+    const ticks = 20 * 90;
+    for (let t = 0; t < ticks; t++) {
       every.tick();
       for (const u of every.sim.units.values()) teamOf.set(u.id, u.team);
       paced.tick();
@@ -216,7 +218,7 @@ describe('a 5v5 snapshot after skipped ticks', () => {
       sent += 1;
       toldPaced.push(...(paced.buildSnapshotFor(1, events) as Snap).events);
     }
-    expect(sent).toBe((20 * 60) / BEHIND_EVERY);
+    expect(sent).toBe(ticks / BEHIND_EVERY);
     // Nothing the seat's own side did goes untold (the side's own units are
     // always in its sight; another's are read for sight at the snapshot
     // that carries them, a little later, and so is a swing's target).

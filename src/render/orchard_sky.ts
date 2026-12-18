@@ -34,12 +34,12 @@ export function orchardSky(size: number): THREE.Mesh<THREE.PlaneGeometry, THREE.
     const y = rng.next() * tile.height;
     const r = 0.45 + rng.next() ** 5;
     g.fillStyle = i % 6 === 0 ? '#ffda91' : '#9ad9ff';
-    g.globalAlpha = r * 0.57;
+    g.globalAlpha = r * 0.43;
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fill();
     if (r > 1.36) {
-      g.globalAlpha = 0.36;
+      g.globalAlpha = 0.22;
       g.fillRect(x - 0.5, y - 4, 1, 8);
       g.fillRect(x - 4, y - 0.5, 8, 1);
     }

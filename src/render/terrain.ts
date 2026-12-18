@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { RingClock } from '../sim/rings';
+import type { Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { PlanetGround } from './planet_terrain';
 
@@ -10,6 +11,9 @@ export interface RenderTerrain {
   root: THREE.Group;
   // Called after the scene and camera world matrices have been updated.
   prepareView?(camera: THREE.Camera): void;
+  trackPlayer?(at: THREE.Vector3 | null): void;
+  updateCourts?(team: number, at: Vec2 | null, seconds: number): void;
+  updateTowers?(units: ReadonlyMap<number, Readonly<Unit>>, time: number, reduced: boolean): void;
   lightRings?(
     clocks: readonly RingClock[],
     visible: (unitId: number) => boolean,

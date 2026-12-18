@@ -21,6 +21,7 @@
 // lull-prize (the viewer took the last bout: the Graft cards open over the
 // globe, the card folded), lull-final (the sixth Lull), and thornfray_end.
 
+import { missionsAt } from '../net/missions';
 import { orchardSim } from '../net/replay';
 import type { RoyaleNote } from '../net/royale_client';
 import type {
@@ -43,6 +44,8 @@ import type { ScoreRow } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { AuthedAccount } from '../ui/auth';
 import { showHome } from '../ui/home_screen';
+import { Hud } from '../ui/hud';
+import { drawMastery } from '../ui/match_honors';
 import { showRoyalePick } from '../ui/royale_pick';
 import { DEFAULT_SIGILS } from '../ui/royale_pick_rules';
 import type { IWorld } from '../world_api';
@@ -179,6 +182,11 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
     });
     return;
   }
+  if (scene === 'progress') {
+    const { progressDemo } = await import('./progress_demo');
+    progressDemo(container);
+    return;
+  }
   if (scene === 'home') {
     const account: AuthedAccount = {
       id: 1,
@@ -195,15 +203,14 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
   }
 
   const orchard = await loadStarOrchard();
-  const terrain = await loadStarOrchardTerrain(orchard, () => undefined);
-  await whenChampionModelsReady([], () => undefined);
+  const recap = scene === 'recap';
   const sim = orchardSim(orchard, 7);
   const self = sim.addChampion(0, undefined, 'ashvyn', 1);
   self.sigils = [...DEFAULT_SIGILS];
   sim.setLevel(self.id, 3);
   for (const key of ['Q', 'W', 'E'] as const) sim.levelAbility(self.id, key);
   // The 5v5's end: four beside the viewer and five against, every bag full.
-  const teams = scene === 'end-teams';
+  const teams = scene === 'end-teams' || recap;
   const others: Unit[] = [];
   for (const [i, championId] of (teams ? ROSTER.slice(0, 9) : ROSTER).entries()) {
     const near = { x: self.pos.x + 4 + (i % 3) * 2, z: self.pos.z + 3 + Math.floor(i / 3) * 2 };
@@ -380,6 +387,7 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
   const opened = performance.now();
   const world = new Proxy(sim, {
     get(target, key) {
+      if (key === 'time' && recap) return 1193;
       if (key === 'time' && tf) return (performance.now() - opened) / 1000;
       if (key === 'royaleView') return teams ? undefined : state;
       if (key === 'scoreboard') {
@@ -394,6 +402,46 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
     },
   }) as unknown as IWorld;
 
+  if (recap) {
+    // Isolated fixture for the actual HUD. No session, saved record or WebGL required.
+    self.cs = 143;
+    self.kills = 8;
+    self.deaths = 2;
+    self.assists = 14;
+    sim.winner = 0;
+    container.style.background = 'radial-gradient(ellipse at 30% 30%, #1a2a3c,#050914)';
+    const hud = new Hud(container, world, self.id, self.team, () =>
+      location.assign('/?landing-preview'),
+    );
+    hud.update();
+    const card = container.querySelector<HTMLElement>('.match-honors');
+    const me = world.scoreboard().find((r) => r.unitId === self.id);
+    if (card && me)
+      drawMastery(card, me, 'classic', {
+        missions: {
+          ...missionsAt(undefined, Date.now()),
+          games: 2,
+          takedowns: 24,
+          wins: 1,
+          weekStars: 4,
+          stars: 8,
+          frames: ['bronze'],
+          equipped: 'bronze',
+        },
+        champions: { [me.championId]: { games: 5, wins: 3, best: { classic: 22 } } },
+        last: {
+          champion: me.championId,
+          mode: 'classic',
+          at: Date.now(),
+          record: true,
+          stars: 2,
+          points: 88,
+        },
+      });
+    return;
+  }
+  const terrain = await loadStarOrchardTerrain(orchard, () => undefined);
+  await whenChampionModelsReady([], () => undefined);
   const pres = startPresentation(
     container,
     world,

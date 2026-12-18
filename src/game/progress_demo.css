@@ -1,0 +1,81 @@
+.pg.progress-demo {
+  position: fixed;
+  inset: 0;
+  display: block;
+  overflow: auto;
+  background:
+    linear-gradient(180deg, #07122250, #070f1c 420px),
+    url("../ui/landing_preview/orchard.webp") center 38% / cover;
+  color: #fae3b2;
+  font:
+    15px Arial,
+    sans-serif;
+}
+.progress-demo .demo-wrap {
+  max-width: 1120px;
+  margin: auto;
+  padding: 6vh 4vw;
+}
+.progress-demo header,
+.progress-demo nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.progress-demo header {
+  padding: 24px;
+  margin-bottom: 16px;
+  background: linear-gradient(110deg, #08101ded, #06102199);
+  border-bottom: 1px solid #d5b67499;
+}
+.progress-demo header small {
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.progress-demo h1 {
+  font:
+    700 clamp(24px, 4vw, 46px) Cinzel,
+    Georgia,
+    serif;
+  margin: 6px 0;
+}
+.progress-demo nav a,
+.demo-room > button {
+  padding: 12px 16px;
+  border: 1px solid #dfbe81;
+  color: #ffe4ae;
+  background: #0a1422;
+  cursor: pointer;
+  text-decoration: none;
+}
+.progress-demo nav a:last-child {
+  color: #171107;
+  background: linear-gradient(105deg, #ffdfa4, #e8ba6e);
+  font-weight: bold;
+}
+.demo-pair {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: 16px;
+}
+.progress-demo .friends > div {
+  max-height: 400px;
+}
+.progress-demo .friends[hidden],
+.demo-room[hidden] {
+  display: none;
+}
+.demo-room {
+  padding: 20px;
+  background: #0b1524;
+}
+.demo-room > strong {
+  display: block;
+  margin: 10px 0;
+}
+.demo-room > button {
+  margin-top: 10px;
+}

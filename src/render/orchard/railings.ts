@@ -33,11 +33,40 @@ export async function loadRailings(loader: GLTFLoader) {
       throw new Error('Missing balustrade paint');
     }
     part.receiveShadow = true;
-    part.material.metalness = 0.06;
-    part.material.roughness = 0.59;
+    part.material.metalness = 0.39;
+    part.material.roughness = 0.37;
   }
   return scene;
 }
+
+// Worn edges and scoring on iron only. Use the same noise atlas as the stone.
+const steelPatina = /* glsl */ `
+        {
+          vec3 pos = vEnamel;
+          vec3 N = normalize(cross(dFdx(pos),dFdy(pos)));
+          vec2 uv = vec2(pos.x - pos.z*.74, pos.y + .43*pos.x + .46*pos.z);
+          float broad = texture2D(orchardGround,uv*.157).b - .485;
+          float grit = texture2D(orchardGround,uv.yx*.61).b - .485;
+          float scuff = texture2D(orchardGround,uv * vec2(.105,1.22)).b - .485;
+          float edge = smoothstep(.18,.37,scuff + grit*.35 + broad*.24);
+          float ash = clamp(.88 + broad*.95 + grit*.76 + .42*scuff,.37,1.32);
+          float relief = smoothstep(.75,2.05,pos.y + .28*broad);
+          float warm = smoothstep(.012,.036,diffuseColor.r-diffuseColor.b);
+          float darkMetal = 1.-smoothstep(.0,.11,diffuseColor.g*4.-diffuseColor.r);
+          vec3 cold = outgoingLight*vec3(.92,.858,.748) - vec3(.002,.006,.013);
+          vec3 ochre = outgoingLight*vec3(.92,.94,.88);
+          outgoingLight = max(mix(cold,ochre,warm),vec3(.003,.004,.007));
+          float armour = (1.-.84*darkMetal)*smoothstep(.015,.16,diffuseColor.g);
+          float sky = .5+.5*N.y;
+          float fresnel = pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),2.8);
+          float lobe = pow(max(.0,dot(N,normalize(vec3(.1,1.,-.35)))),4.);
+          vec3 sheen = mix(vec3(.22,.31,.4),vec3(.4,.26,.12),warm);
+          outgoingLight *= ash * mix(.82,1.1,relief);
+          outgoingLight += vec3(.005,.009,.014)*(1.-relief)*(1.-warm);
+          outgoingLight += darkMetal*warm*diffuseColor.rgb*.102;
+          outgoingLight += sheen*(.18*lobe+.44*fresnel+.29*edge+.043*sky)*armour;
+          outgoingLight += vec3(.032,.026,.015)*edge*(1.-darkMetal);
+        }`;
 
 // The tiles have separate quantization transforms. Project both scales of
 // the stone grain in world space so the painted surface spans their seams.
@@ -47,14 +76,19 @@ export function finishRailings(rails: THREE.Group, atlas: THREE.Texture) {
     if (tile instanceof THREE.Mesh) materials.add(tile.material);
   }
   for (const material of materials) {
-    material.customProgramCacheKey = () => 'orchard-enamel';
+    material.customProgramCacheKey = () => 'orchard-steel';
     material.onBeforeCompile = (shader) => {
       shader.uniforms.orchardGround = { value: atlas };
       shader.vertexShader =
         'varying vec3 vEnamel;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\n vEnamel = (modelMatrix * vec4(transformed,1.0)).xyz;',
+          /* glsl */ `#include <begin_vertex>
+          vec4 enamelPosition = vec4(transformed, 1.);
+          #ifdef USE_INSTANCING
+            enamelPosition = instanceMatrix * enamelPosition;
+          #endif
+          vEnamel = (modelMatrix * enamelPosition).xyz;`,
         );
       shader.fragmentShader =
         'varying vec3 vEnamel;\nuniform sampler2D orchardGround;\n' +
@@ -69,18 +103,21 @@ export function finishRailings(rails: THREE.Group, atlas: THREE.Texture) {
           vec3 shine = reflect(-normalize(vViewPosition), normal);
           float band = pow(max(0.0,1.0-abs(shine.x*.82+shine.y*.3-.2)),5.0);
           float sky = smoothstep(-0.2,2.1,vEnamel.y + broad*.54);
-          if (diffuseColor.g > .79 && diffuseColor.r>.9) {
-            outgoingLight += vec3(1.,.51,.115)*(.80+.3*band);
-          } else if (diffuseColor.r > diffuseColor.b) {
+          if (diffuseColor.r > diffuseColor.b) {
             outgoingLight = outgoingLight*(.86 + .24*band + .22*patina)
                           + diffuseColor.rgb*(.083+.21*band);
-          } else if (diffuseColor.g > 0.20) {
-            outgoingLight += vec3(0.018,0.17,0.65) + band*vec3(0.26,0.55,0.68);
           } else {
             vec3 haze = mix(vec3(0.007,0.021,0.038),vec3(0.019,0.04,0.078),sky);
             outgoingLight = (outgoingLight*.77+haze*(.65+.55*band))*(1.+patina)
                           + vec3(.022,.035,.038)*smoothstep(.06,.32,patina);
           }
+        }
+        ${steelPatina}
+        // Only the ember paint is full red. Keep the iron cage dark even
+        // in direct sunlight, with no extra light per lantern.
+        if (diffuseColor.r > .95 && diffuseColor.b < .09) {
+          float heat = texture2D(orchardGround, vEnamel.yx*.37 + vEnamel.z*.21).b;
+          outgoingLight = mix(vec3(.69,.029,.003),vec3(2.36,.391,.039),heat);
         }
         #include <opaque_fragment>`,
         );

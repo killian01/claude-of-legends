@@ -50,7 +50,7 @@ function toStatus(k: string, until: number, v: number | undefined): Status | nul
     case 'stun':
       return { kind: 'stun', until };
     case 'root':
-      return { kind: 'root', until };
+      return v === 1 ? { kind: 'root', until, chains: true } : { kind: 'root', until };
     case 'recall':
       return { kind: 'recall', until };
     case 'airborne':
@@ -215,7 +215,11 @@ export interface PlanetWalk {
 // A unit as the mirror holds it: in a battle royale a champion carries the
 // bot mark of its seat (the identity block's b, ADR 0031), beside the
 // sim's own fields.
-export type MirrorUnit = Unit & { bot?: boolean; fire?: SnapUnit['fire'] };
+export type MirrorUnit = Unit & {
+  bot?: boolean;
+  fire?: SnapUnit['fire'];
+  trail?: SnapUnit['trail'];
+};
 
 export class ClientWorld implements IWorld {
   readonly units = new Map<number, MirrorUnit>();
@@ -698,6 +702,8 @@ export class ClientWorld implements IWorld {
       unit.play = s.p ?? null;
       unit.coachOrder = s.co ?? null;
       if (unit.championId === 'dain') unit.fire = s.fire;
+      unit.trail = s.trail;
+      if (unit.championId === 'ashvyn') unit.passiveStacks = s.twin ? 2 : 0;
       applyWireStatuses(unit, s.st, ccUntil);
       // Windup telegraph mirror: the renderer reads pendingSpell to draw
       // the charge and its aim for every visible champion.
@@ -753,6 +759,7 @@ export class ClientWorld implements IWorld {
         self.dead = msg.self.dead;
         self.respawnAt = msg.self.respawnAt;
         self.cooldowns = msg.self.cooldowns;
+        self.recastArmed = msg.self.recast ?? null;
         // The charge stores (CONTEXT.md: Charge), for the HUD's count.
         self.charges = {};
         for (const [key, pair] of Object.entries(msg.self.ch ?? {})) {
@@ -833,7 +840,7 @@ export class ClientWorld implements IWorld {
           team: z.t,
           pos: z.y !== undefined ? { x: z.x, y: z.y, z: z.z } : { x: z.x, z: z.z },
           radius: z.r,
-          until: 0,
+          until: z.until ?? 0,
           tickEvery: 0,
           nextTickAt: 0,
           power: { ad: 0, ap: 0 },

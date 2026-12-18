@@ -26,6 +26,17 @@ export type SfxName =
   | 'levelup'
   | 'buy'
   | 'impact'
+  | 'cut_hit'
+  | 'crush_hit'
+  | 'arrow_hit'
+  | 'spell_hit'
+  | 'shadow_rush'
+  | 'moon_volley'
+  | 'eclipse_break'
+  | 'moon_rain'
+  | 'hurt'
+  | 'weapon_air'
+  | 'cast_barb'
   | 'towershot'
   // The battle royale's loud moments (ui/royale_moments.ts): a cache
   // flipping open, the opening's rising ticks, an opening broken, an item
@@ -74,7 +85,20 @@ export interface AudioBus {
 
 let bus: AudioBus | null = null;
 let noiseBuffer: AudioBuffer | null = null;
+// Ambient attacks and minions must never swallow the player's next cue.
 const lastPlay = new Map<SfxName, number>();
+const lastAmbient = new Map<SfxName, number>();
+function throttled(name: SfxName, gain: number): boolean {
+  const min = MIN_INTERVAL_MS[name] ?? (attackFamilyOf(name) ? MIN_ATTACK_INTERVAL_MS : 0);
+  if (!min) return false;
+  const now = performance.now();
+  const ambient = gain < 0.85;
+  if (name === 'moon_rain' && now - (lastPlay.get('arrow_hit') ?? -Infinity) < 105) return true;
+  if (now - (lastPlay.get(name) ?? -Infinity) < min) return true;
+  if (ambient && now - (lastAmbient.get(name) ?? -Infinity) < min * 1.4) return true;
+  (ambient ? lastAmbient : lastPlay).set(name, now);
+  return false;
+}
 let sfxVolume = 1;
 // Per-call gain multiplier, set by playSfx/playCastSfx for the voices they
 // schedule synchronously; distance attenuation for other units' combat.
@@ -259,6 +283,17 @@ const MIN_INTERVAL_MS: Partial<Record<SfxName, number>> = {
   gold: 60,
   deny: 160,
   impact: 70,
+  cut_hit: 72,
+  crush_hit: 86,
+  arrow_hit: 75,
+  spell_hit: 95,
+  shadow_rush: 115,
+  moon_volley: 130,
+  eclipse_break: 220,
+  moon_rain: 90,
+  hurt: 134,
+  weapon_air: 86,
+  cast_barb: 80,
   towershot: 120,
   tick: 60,
   clash: 140,
@@ -283,16 +318,23 @@ const MIN_ATTACK_INTERVAL_MS = 90;
 // (src/sim/content/sounds.ts). The bank plays the recording; the
 // synthesis below knows the nine schools and plays a pick through its
 // family. gain < 1 for other units' casts, by distance.
-export function playCastSfx(school: string, gain = 1): void {
+export function playCastSfx(school: string, gain = 1, pan = 0): void {
   const b = audioBus();
   if (!b || b.ctx.state === 'suspended' || gain <= 0.02) return;
-  const now = performance.now();
-  if (now - (lastPlay.get('cast') ?? 0) < 90) return;
-  lastPlay.set('cast', now);
-  if (playSfxBank(b, `cast_${school}`, gain, 0.15)) return;
+  if (throttled('cast', gain)) return;
+  if (playSfxBank(b, `cast_${school}`, gain, 0.15, { pan })) return;
+  callPan = pan;
   callGain = Math.min(1.5, gain);
   const j = 0.94 + Math.random() * 0.12;
-  switch (castFamilyOf(school)) {
+  const fallback =
+    school === 'twin'
+      ? 'steel'
+      : school === 'eclipse'
+        ? 'shadow'
+        : ['draw', 'barb', 'shroud'].includes(school)
+          ? 'wind'
+          : school;
+  switch (castFamilyOf(fallback)) {
     case 'steel':
       // A metallic schwing.
       noise(b, { dur: 0.12, freq: 1400 * j, slideTo: 3800 * j, q: 2.2, vol: 0.5 });
@@ -374,9 +416,10 @@ export function playCastSfx(school: string, gain = 1): void {
       break;
   }
   callGain = 1;
+  callPan = 0;
 }
 
-// How a synthesized call is placed: its stereo pan (-1 left to 1 right)
+// How a call is placed: its stereo pan (-1 left to 1 right)
 // and a pitch factor (1 the authored one).
 export interface SfxPlace {
   pan?: number;
@@ -389,11 +432,8 @@ export interface SfxPlace {
 export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
   const b = audioBus();
   if (!b || b.ctx.state === 'suspended' || gain <= 0.02) return;
-  const now = performance.now();
-  const min = MIN_INTERVAL_MS[name] ?? (attackFamilyOf(name) ? MIN_ATTACK_INTERVAL_MS : 0);
-  if (min > 0 && now - (lastPlay.get(name) ?? 0) < min) return;
-  lastPlay.set(name, now);
-  if (place.pan === undefined && place.pitch === undefined && playSfxBank(b, name, gain)) return;
+  if (throttled(name, gain)) return;
+  if (playSfxBank(b, name, gain, 0.12, place)) return;
   callGain = Math.min(1.5, gain);
   callPan = place.pan ?? 0;
   callPitch = place.pitch ?? 1;
@@ -426,11 +466,13 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       });
       tone(b, { freq: 95 * j, slideTo: 55, dur: 0.16, type: 'sine', vol: 0.35 });
       break;
+    case 'hurt':
     case 'hit':
       // A soft body thud: dark noise plus a pitched-down thump.
       noise(b, { dur: 0.07, freq: 900 * j, slideTo: 250, type: 'lowpass', vol: 0.6 });
       tone(b, { freq: 170 * j, slideTo: 70, dur: 0.09, type: 'sine', vol: 0.55 });
       break;
+    case 'weapon_air':
     case 'swing':
       // A quick air whip for the player's own auto-attacks.
       noise(b, { dur: 0.08, freq: 700 * j, slideTo: 2200 * j, q: 1.1, vol: 0.3 });
@@ -466,6 +508,7 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       noise(b, { dur: 0.14, freq: 300 * j, slideTo: 900 * j, type: 'lowpass', vol: 0.5 });
       tone(b, { freq: 120 * j, slideTo: 50, dur: 0.14, type: 'sine', delay: 0.06, vol: 0.5 });
       break;
+    case 'cast_barb':
     case 'bow':
       // The string's twang and the arrow's hiss leaving it.
       tone(b, { freq: 440 * j, slideTo: 180, dur: 0.09, type: 'triangle', vol: 0.3 });
@@ -476,6 +519,16 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       tone(b, { freq: 900 * j, slideTo: 300, dur: 0.1, type: 'square', vol: 0.22, lpf: 1800 });
       noise(b, { dur: 0.08, freq: 3000 * j, slideTo: 800, q: 1.2, vol: 0.3 });
       break;
+    case 'shadow_rush':
+    case 'moon_volley':
+      noise(b, { dur: 0.22, freq: 700, slideTo: 3700, q: 1.3, vol: 0.4 });
+      break;
+    case 'moon_rain':
+    case 'arrow_hit':
+    case 'cut_hit':
+    case 'eclipse_break':
+    case 'crush_hit':
+    case 'spell_hit':
     case 'impact':
       // The crack of YOUR damage landing on someone else.
       noise(b, { dur: 0.06, freq: 2200 * j, slideTo: 600, q: 1.4, vol: 0.5 });

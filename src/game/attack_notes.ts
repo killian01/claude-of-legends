@@ -19,3 +19,21 @@ export function attacksFrom(events: readonly (SimEvent | SnapEvent)[]): AttackNo
     return [];
   });
 }
+
+export type CrescentShot = Omit<Extract<SnapEvent, { e: 'crescent' }>, 'e'>;
+
+// Keep the impact point even if the intruder dies before the next frame.
+export function crescentShotsFrom(
+  events: readonly (SimEvent | SnapEvent)[],
+  viewerTeam?: number,
+): CrescentShot[] {
+  const shots: CrescentShot[] = [];
+  for (const e of events) {
+    if (('type' in e && e.type === 'crescent') || ('e' in e && e.e === 'crescent')) {
+      // The server already applied this filter to snapshot events.
+      if ('type' in e && e.team === viewerTeam && !e.seenByDefenders) continue;
+      shots.push({ team: e.team, targetId: e.targetId, x: e.x, z: e.z });
+    }
+  }
+  return shots;
+}

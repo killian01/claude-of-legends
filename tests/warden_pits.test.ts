@@ -172,7 +172,7 @@ describe("the Warden's pits", () => {
     const pit = sim.map.wardenPits.find((p) => p.name === 'west glade')!;
     // On the top lane by its own towers, beside the west glade, the
     // hollow forty-five meters up the forest.
-    const me = sim.addChampion(0, { x: 10, z: 60 }, 'vesk');
+    const me = sim.addChampion(0, { x: sim.map.lanes.top[2]!.x, z: pit.z + 11 }, 'vesk');
     expect(Math.hypot(me.pos.x - pit.x, me.pos.z - pit.z)).toBeLessThan(
       Math.hypot(me.pos.x - drawn.x, me.pos.z - drawn.z),
     );

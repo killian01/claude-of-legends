@@ -10,11 +10,7 @@
 // read where the fragment stands. Presentation only.
 
 import * as THREE from 'three';
-import { FOG_LIFT, FOG_MARGIN, type HeightAt } from './fog_sheet';
-
-// Points along each side of the ground's height picture: at 196 m with
-// its margins, about two meters a point, as fine as the sheet's own cells.
-export const GROUND_CELLS = 96;
+import { FOG_LIFT, FOG_MARGIN, fogResolution, type HeightAt } from './fog_sheet';
 
 // The ground's height over the map square and its margin, one byte a
 // point from `min` (0) to `min + span` (255): the height picture the
@@ -23,7 +19,7 @@ export const GROUND_CELLS = 96;
 export function groundBytes(
   size: number,
   heightAt: HeightAt,
-  cells = GROUND_CELLS,
+  cells = fogResolution(size).ground,
   margin = FOG_MARGIN,
 ): { data: Uint8Array; min: number; span: number } {
   const heights = new Float32Array(cells * cells);
@@ -55,7 +51,7 @@ export function groundUv(
   x: number,
   z: number,
   size: number,
-  cells = GROUND_CELLS,
+  cells = fogResolution(size).ground,
   margin = FOG_MARGIN,
 ): { u: number; v: number } {
   const reach = size + 2 * margin;
@@ -93,8 +89,9 @@ export function fogDimUniforms(
   size: number,
   heightAt: HeightAt,
 ): FogDimUniforms {
-  const ground = groundBytes(size, heightAt);
-  const texture = new THREE.DataTexture(ground.data, GROUND_CELLS, GROUND_CELLS);
+  const cells = fogResolution(size).ground;
+  const ground = groundBytes(size, heightAt, cells);
+  const texture = new THREE.DataTexture(ground.data, cells, cells);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
@@ -105,7 +102,7 @@ export function fogDimUniforms(
     colFogGround: { value: texture },
     colFogGroundMin: { value: ground.min },
     colFogGroundSpan: { value: ground.span },
-    colFogCells: { value: GROUND_CELLS },
+    colFogCells: { value: cells },
     colFogMargin: { value: FOG_MARGIN },
     colFogFromWorld: { value: new THREE.Matrix4() },
   };

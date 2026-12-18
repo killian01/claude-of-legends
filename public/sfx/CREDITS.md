@@ -1,6 +1,11 @@
 # Recorded sound bank
 
-Every file here is rendered by `scripts/build_sfx.mjs` from recordings
+The weapon swings, damage cues, impacts and the archery and shadow
+effects listed in `scripts/build_duel_sfx.py` are original procedural
+sounds. Generate these 38 takes with NumPy and FFmpeg by running
+`python3 scripts/build_duel_sfx.py --out public/sfx`. They use no samples.
+
+The source bank is rendered by `scripts/build_sfx.mjs` from recordings
 published under CC0 (public domain dedication): layered, trimmed,
 pitched, filtered and mixed into the game's own sounds. The source
 packs, all CC0:

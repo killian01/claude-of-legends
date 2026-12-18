@@ -29,16 +29,41 @@ under `/map-exports/` for the exploration pages that compare revisions.
 - `src/sim/content/star_orchard.ts` assembles the exported records into
   the same `GameMap` shape the launch map is, and refuses a gameplay record
   traced on another Blender source than the model. The spawn terrace is a
-  band around the Sanctum, and the seats at its ends stand eleven meters
-  from the middle: the map lists a fountain pad around every seat
+  crescent behind the fountain. The outer seats stand eleven meters
+  from the middle. The map lists a fountain pad around every seat
   (`FountainSpot.pads`, read by `src/sim/fountain.ts`), so the whole terrace
   heals and sells, to a champion and a bot alike, from the first second.
-  The burn on enemies stays on the fountain's own pad.
-- At assembly, `src/sim/content/orchard_courts.ts` expands both courts to
-  17.8 m in radius, moves the four guardians to 12.54 m from their Sanctum
-  and updates the decoded navigation cells facing the lanes. The renderer
-  uses the same radius and tower positions. These adjustments apply before
-  computing the replay fingerprint. Ship the client and server together.
+- The crescent on each outcrop is a permanent defence. Its crystal
+  fires immediately at hostile champions and minions within 10 m of any
+  seat and every 0.4 s thereafter. Each hit deals true damage equal to
+  the greater of 450 and 40% of maximum health, subject to shields and
+  untargetability. The cooldown belongs to the target, so simultaneous
+  intruders take separate hits and overlapping pads never double a hit.
+  This replaces the central burn on the Orchard. The crescent stays out
+  of the tower progression and the Sanctum's invulnerability check.
+  `FountainSpot.crescent` carries the site and balance in the map
+  fingerprint. A single warning line on the paving and stairs follows the
+  union of the five discs. It fades in over the last 6 m of an enemy's
+  approach. The simulation records sight before resolving the volley, so
+  defenders see a lethal impact only if they could see the victim at the
+  time. The original tilted moon and star remain on the Blender shaft.
+- At assembly, `src/sim/content/orchard_courts.ts` gives each base a
+  depth of 79.85 m and a maximum width of 51.6 m. The lane mouths and
+  all 18 lane towers stay in place relative to the centre. Each pair of
+  guardians stands 8 m forward and 6 m either side of the court axis,
+  10 m from the Sanctum. Their stone footings and blocked cells use
+  the same coordinates as the live towers. Measured from the
+  original export, the Sanctum moves back 25.82 m and the fountain,
+  five spawns and stairways move back 44.25 m. The open space between
+  the two sets of stairs holds the fountain basin. The Blender export
+  groups its jets and water surfaces in one Spring mesh per base. Their
+  material animates the ripples at the eight impact points and holds
+  them still when effects are reduced.
+- The grid gains 60 cells per side at its original 0.4 m spacing. The
+  map, grid and scenery move 40 m along each simulation axis so the
+  expanded courts fit inside the 236 m world. The ground texture uses
+  the original export coordinates. The client and server apply these
+  adjustments before computing the replay fingerprint. Ship both together.
 - `src/sim/terrain_nav.ts` is the walkability grid: the exported cells in
   sim orientation, exact cell traversal for movement, the ground height for
   the presentation. `Sim` takes it with the map (`SimOptions`) and, with
@@ -66,12 +91,13 @@ under `/map-exports/` for the exploration pages that compare revisions.
 - The playbooks read the match's map, not the launch map, so the house
   bots walk the Star Orchard's lanes (`SlotContext.map`) and contest its
   rings.
-- `src/render/terrain_loader.ts` turns the model into the renderer's
-  terrain: scenery batched by material, the painted towers kept
-  as the attackable units, the authored Sanctum left standing on its own
-  (the renderer's plinth and crystal used to be drawn through it), the
-  minimap painted from the grid, and a ground height every unit and effect
-  is lifted by.
+- `src/render/terrain_loader.ts` batches the scenery by material, paints
+  the minimap from the grid and reads the ground height from that grid.
+  In the render copy, `src/render/orchard/towers.ts` places the Blender
+  structures at the simulation sites. Only the tower foundations stay
+  when a tower falls. The two Sanctums each have a rotating crystal.
+  The court outline, spawn seals, stairways, walls and baked shadows
+  follow the same positions on both map qualities.
 - Every host hands the assembled export (`StarOrchard`: the map record, the
   decoded grid, the revision) to `buildMatchSim` in `src/net/replay.ts`,
   the one place a match's `Sim` is built. The server and the environment

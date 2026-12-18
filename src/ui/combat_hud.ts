@@ -36,13 +36,13 @@ export const COMBAT_HUD_CSS = `
   border-color: #d2af69; color: #ffedbb; box-shadow: 0 0 0 2px #070d15;
 }
 .keyboard .hud-bars { gap: 2px; }
-.hud .hud-bars .hud-bar {
+.hud .hud-bar {
   border-radius: 2px; background: #070e17; box-shadow: 0 0 0 1px #000a;
 }
-.hud .hud-bars .hud-bar-fill {
+.hud .hud-bar-fill {
   box-shadow: inset 0 1px 0 #ffffff60, inset 0 -4px 6px #0004;
 }
-.hud .hud-bars .hud-bar-text {
+.hud .hud-bar-text {
   font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px black, 0 0 4px #07111c;
 }
 .keyboard .hud-slot:where(:not(.passive, .armed, .call, .hint)) {
@@ -56,10 +56,42 @@ export const COMBAT_HUD_CSS = `
   border-radius: 0 2px 0 4px; font-size: 10px; line-height: 14px; z-index: 1; color: #ffe4ad;
 }
 .keyboard .rankable .hud-slot-cd:empty { background: #070f186b; }
+.hud .hud-slot-cd.ticking {
+  background: conic-gradient(#06152366 var(--sweep), #071323ed var(--sweep));
+  text-shadow: 0 1px 2px #020711, 0 0 4px #020711, 0 0 6px #020711;
+  font-variant-numeric: tabular-nums; font-weight: 750; pointer-events: none;
+}
+@supports (mask-composite: exclude) {
+  .hud .hud-slot-cd.ticking::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px;
+    background: conic-gradient(#edb95c, #fff2bd var(--sweep), #45617b var(--sweep));
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+  .hud.thumbs .hud-slot-cd.ticking::before { padding: 3px; }
+}
+.hud .hud-slot.recast .hud-slot-cd.ticking {
+  color: #d7fff7; background: #102b3666; box-shadow: inset 0 0 0 2px #76eedb;
+}
+.hud .hud-slot.recast .hud-slot-cd.ticking::before {
+  background: conic-gradient(#edfff9, #62ffdc var(--sweep), #225c60 var(--sweep));
+}
+.hud .hud-slot.recast .hud-slot-cd.ticking::after {
+  content: '↩'; position: absolute; top: 0; left: 3px; font-size: 13px;
+}
 .keyboard .hud-steps { transition-property: opacity, visibility; }
 .keyboard .hud-slot.passive .hud-slot-key { top: -4px; right: -3px; border-radius: 50%; }
 .hud .hud-slot-pip { background: #08141f; border-color: #70787a; }
 .hud .hud-slot-pip.on { background: #ffe394; border-color: #be924b; }
+.hud.thumbs .hud-slot-pips { bottom: 4px; gap: 1px; }
+.hud.thumbs .hud-slot-pip { border-radius: 50%; box-shadow: 0 0 2px #010811; }
+.hud.thumbs .hud-slot-pip:is(:first-child, :last-child) { transform: translateY(-1px); }
+.hud.thumbs .hud-slot-pips:has(:nth-child(5)) .hud-slot-pip:is(:first-child, :last-child) {
+  transform: translateY(-5px);
+}
+.hud.thumbs .hud-slot-pips:has(:nth-child(5)) .hud-slot-pip:is(:nth-child(2), :nth-child(4)) {
+  transform: translateY(-1px);
+}
 .keyboard .hud-slot-up {
   width: 24px; height: 19px; line-height: 16px; top: -22px;
   background: linear-gradient(#ffe69e, #c18b3b); border-color: #fff0ba;
@@ -85,7 +117,7 @@ export const COMBAT_HUD_CSS = `
   box-shadow: 0 0 0 3px #0c1928eb, 0 0 0 4px #9a8054;
 }
 .hud.compact .hud-slot-key {
-  padding: 1px 3px; border-radius: 4px; background: #08121ee0; color: #ffe4ad;
+  padding: 1px 3px; border-radius: 4px; background: #08121ee0; color: #ffe4ad; z-index: 1;
 }
 .hud.thumbs .hud-attack:not(:active) {
   background: radial-gradient(circle at 50% 20%, #365264, #081421 80%);

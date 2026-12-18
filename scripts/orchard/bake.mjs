@@ -3,8 +3,21 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import * as THREE from 'three';
-import { fitCourt, replacedCedar, replacedRailing } from '../../src/render/orchard/surfaces.ts';
-import { COURT_RADIUS } from '../../src/sim/content/orchard_courts.ts';
+import { readFigure } from '../../src/render/figures/mesh.ts';
+import {
+  bankTransform,
+  moveCourts,
+  replacedCamp,
+  replacedCedar,
+  replacedRailing,
+} from '../../src/render/orchard/surfaces.ts';
+import { CRESCENT_BASE, crescentYaw } from '../../src/render/structure_fire.ts';
+import {
+  COURT_RADIUS,
+  courtOffset,
+  crescentSite,
+  nexusOffset,
+} from '../../src/sim/content/orchard_courts.ts';
 import { decode, pavingEdges, terrain } from './geometry.mjs';
 
 const source = 'public/map/star-orchard';
@@ -12,13 +25,27 @@ const out = 'src/render/orchard';
 const work = 'art_src/star-orchard';
 mkdirSync(work, { recursive: true });
 const manifest = JSON.parse(readFileSync(`${source}/manifest.json`, 'utf8'));
+const { bases } = JSON.parse(readFileSync(`${source}/gameplay.json`, 'utf8'));
+// Keep the leaf tips away from the straight returns and both end caps.
+const courts = bases.map(({ x, z }, team) => {
+  const d = courtOffset(team);
+  return (px, pz, r) => {
+    const dx = px - x,
+      dz = pz - z;
+    const t = Math.max(0, Math.min(1, (dx * d.x + dz * d.z) / (d.x * d.x + d.z * d.z)));
+    return Math.hypot(dx - d.x * t, dz - d.z * t) < COURT_RADIUS + r;
+  };
+});
 const nav = readFileSync(`${source}/navigation.bin`);
 const { cells, cellSize, blockedValue, heightScale } = manifest;
-const size = 1024;
-const span = cells * cellSize;
+// Keep the original texel density and planting domain while extending
+// the lighting atlas by 24 m on each side for the two rear terraces.
+const inset = 128;
+const size = 1024 + 2 * inset;
+const span = cells * cellSize + 48;
 const scale = size / span;
-const left = manifest.origin.x;
-const bottom = -manifest.origin.z - span;
+const left = manifest.origin.x - 24;
+const bottom = -manifest.origin.z - span + 24;
 
 const field = () => new Float32Array(size * size);
 const ground = field(),
@@ -63,10 +90,17 @@ const a = new THREE.Vector3(),
 function draw(part, matrix, lighting, replacement = false) {
   if (!part.isMesh) return;
   const tag = part.material.name;
-  if (lighting && !replacement && (replacedRailing(tag) || replacedCedar(tag))) return;
+  if (
+    lighting &&
+    !replacement &&
+    (replacedRailing(tag) || replacedCedar(tag) || replacedCamp(part.name))
+  )
+    return;
   const name = tag.split(' | ').at(-1).split('.')[0];
   const floor = name.startsWith('terre mousse');
-  const stone = /Limestone|Obsidian|Pierre grise|gradins concentriques/.test(name);
+  const stone =
+    part.name.startsWith('Esplanade_') ||
+    /Limestone|Obsidian|Pierre grise|gradins concentriques/.test(name);
   const solid =
     replacement ||
     /schiste feuillete|ecorce|bosquet|mousse au pied|Fortress|nervures du sous-bois|bannieres|pointes lunaires/.test(
@@ -74,19 +108,7 @@ function draw(part, matrix, lighting, replacement = false) {
     );
   if (!floor && !stone && !solid) return;
   const src = part.geometry;
-  let pos = src.getAttribute('position');
-  if (lighting && /web_floor_(14|16) /.test(tag)) {
-    const geometry = new THREE.BufferGeometry().setAttribute(
-      'position',
-      new THREE.Float32BufferAttribute(new Float32Array(pos.count * 3), 3),
-    );
-    const dst = geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) dst.setXYZ(i, pos.getX(i), pos.getY(i), pos.getZ(i));
-    geometry.applyMatrix4(matrix);
-    fitCourt(tag, geometry, COURT_RADIUS);
-    pos = dst;
-    matrix = new THREE.Matrix4();
-  }
+  const pos = src.getAttribute('position');
   const indices = src.index;
   const vertex = (v, i) => {
     v.fromBufferAttribute(pos, indices ? indices.getX(i) : i).applyMatrix4(matrix);
@@ -166,9 +188,10 @@ const forPixel = (fn) => {
   for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) fn(x, z, z * size + x);
 };
 forPixel((x, z, i) => {
-  const cell =
-    (cells - 1 - Math.floor(((z + 0.5) * cells) / size)) * cells +
-    Math.floor(((x + 0.5) * cells) / size);
+  const cx = Math.floor(((x + 0.5 - inset) * cells) / 1024),
+    cz = Math.floor(((z + 0.5 - inset) * cells) / 1024);
+  if (cx < 0 || cz < 0 || cx >= cells || cz >= cells) return;
+  const cell = (cells - 1 - cz) * cells + cx;
   const h = nav.readInt16LE(2 * cell);
   if (h !== blockedValue && h * heightScale < 0.24) walk[i] = 1;
 });
@@ -192,8 +215,8 @@ const margin = blur(
 );
 const occupied = field();
 for (let k = 0; k < 20000; k++) {
-  const x = Math.floor(random() * size),
-    z = Math.floor(random() * size),
+  const x = inset + Math.floor(random() * 1024),
+    z = inset + Math.floor(random() * 1024),
     i = x + z * size;
   if (margin[i] < 0.96 || cover[i] > 0.2 || occupied[i] || access[i] > 0.955) continue;
   const r = random();
@@ -209,7 +232,10 @@ for (let k = 0; k < 20000; k++) {
     radius = 0.35 + random() * 0.42;
   } else continue;
   const [px, pz] = world(x, z);
-  plants.push([kind, px, pz, radius, random() * 2 * Math.PI]);
+  const angle = random() * 2 * Math.PI;
+  // Still reserve the candidate so the rest of the forest keeps its seed.
+  const inside = courts.some((touches) => touches(px, pz, radius));
+  if (!inside) plants.push([kind, px, pz, radius, angle]);
   const reach = radius * scale;
   for (let dz = -Math.ceil(reach); dz <= reach; dz++)
     for (let dx = -Math.ceil(reach); dx <= reach; dx++) {
@@ -217,7 +243,8 @@ for (let k = 0; k < 20000; k++) {
       const d = (dx * dx + dz * dz) / (reach * reach);
       if (d < 1) {
         occupied[index] = 1;
-        planted[index] = Math.max(planted[index], (1 - d) * Math.min(radius * 1.35, 1));
+        if (!inside)
+          planted[index] = Math.max(planted[index], (1 - d) * Math.min(radius * 1.35, 1));
       }
     }
 }
@@ -225,8 +252,20 @@ writeFileSync(`${work}/planting.json`, JSON.stringify(plants));
 console.log('Plant groups', plants.length);
 const deckShade = field();
 cover.fill(0);
+moveCourts(scene, courtOffset, nexusOffset);
 scene.traverse((part) => draw(part, part.matrixWorld, true));
-for (const name of ['cedars', 'railings']) {
+// The fixed tower is part of the courtyard lighting even on mobile.
+const towerParts = JSON.parse(readFileSync('src/render/figures/towers.json', 'utf8'));
+const tower = new THREE.Mesh(readFigure(towerParts.models.crescent, towerParts.palette, 0).geo);
+for (const [team, base] of bases.entries()) {
+  const d = courtOffset(team);
+  const site = crescentSite({ x: base.x + d.x, z: base.z + d.z }, team);
+  tower.position.set(site.x, CRESCENT_BASE, -site.z);
+  tower.rotation.y = crescentYaw(crescentSite({ x: 0, z: 0 }, team));
+  tower.updateMatrix();
+  draw(tower, tower.matrix, true, true);
+}
+for (const name of ['cedars', 'railings', 'bastions']) {
   const model = await decode(readFileSync(`${out}/${name}.glb`));
   model.traverse((part) => {
     if (!part.isMesh) return;
@@ -237,6 +276,31 @@ for (const name of ['cedars', 'railings']) {
       draw(part, matrix.premultiply(part.matrixWorld), true, true);
     }
   });
+}
+const landmarks = JSON.parse(readFileSync('src/render/figures/landmarks.json', 'utf8'));
+const banks = ['bank0', 'bank1', 'bank2'].map(
+  (name) => new THREE.Mesh(readFigure(landmarks.models[name], landmarks.palette, 0).geo),
+);
+for (const [i, site] of landmarks.banks.entries()) {
+  draw(banks[i % banks.length], bankTransform(new THREE.Matrix4(), site), true, true);
+}
+// The low seals are below the canopy threshold. Sink their edges into
+// the soil without affecting navigation, planting or the spawn circles.
+for (const camp of manifest.landmarks.filter((spot) => spot.kind === 'camp')) {
+  const cx = Math.floor((camp.x - left) * scale),
+    cz = Math.floor((-camp.z - bottom) * scale);
+  const reach = Math.ceil(3.75 * scale);
+  for (let z = cz - reach; z <= cz + reach; z++)
+    for (let x = cx - reach; x <= cx + reach; x++) {
+      const [px, pz] = world(x, z);
+      const radius = Math.hypot(px - camp.x, pz + camp.z);
+      const i = z * size + x;
+      planted[i] = Math.max(
+        planted[i],
+        0.51 * (1 - Math.abs(radius - 3.04) / 0.41),
+        0.41 * (1 - Math.abs(radius - 1.31) / 0.36),
+      );
+    }
 }
 const overStone = blur(
   blur(

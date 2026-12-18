@@ -115,6 +115,14 @@ import { stepZones } from './zones';
 export type SimEvent =
   | { type: 'damage'; sourceId: number; targetId: number; amount: number; dtype: DamageType }
   | { type: 'attack'; unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }
+  | {
+      type: 'crescent';
+      team: TeamId;
+      targetId: number;
+      x: number;
+      z: number;
+      seenByDefenders: boolean;
+    }
   | VoidmaulSlamEvent
   // A strike that landed nothing: its striker fumbled (combat/auto_attack.ts).
   | { type: 'miss'; unitId: number; targetId: number }

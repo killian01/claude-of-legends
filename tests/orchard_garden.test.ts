@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { fogDimTree, fogDimUniforms } from '../src/render/fog_dim';
 import { FOG_LIFT, fogSheetGeometry } from '../src/render/fog_sheet';
 import { dressGarden } from '../src/render/orchard/garden';
-import { plantVisibility } from '../src/render/orchard/visibility';
+import { instanceVisibility } from '../src/render/orchard/visibility';
 
 describe('Star Orchard scenery', () => {
   it('keeps only the visible transforms and restores them on a return pan', () => {
@@ -15,7 +15,7 @@ describe('Star Orchard scenery', () => {
       mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i * 10, 0, -5));
     group.add(mesh);
     group.updateMatrixWorld(true);
-    const cull = plantVisibility(group);
+    const cull = instanceVisibility(group);
     const camera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
     for (const x of [10, 0, 20, 50, 10]) {
       camera.position.x = x;
@@ -56,7 +56,7 @@ describe('Star Orchard scenery', () => {
       expect(shader.vertexShader).toContain('instanceMatrix * colPosition');
     });
     expect(groups).toBe(5);
-    expect(sites).toBe(1902);
+    expect(sites).toBe(1886);
   });
 
   it('softens drops over the void without moving paths or raised platforms', () => {

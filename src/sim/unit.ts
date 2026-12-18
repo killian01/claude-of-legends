@@ -107,6 +107,8 @@ export interface Unit {
   lurk: LurkState | null;
   // Last time ANY damage landed (Shieldskin-style passives).
   lastDamagedAt: number;
+  // Per intruder, so one diver cannot soak the entire terrace defence.
+  nextCrescentHitAt?: number;
   // Last time this unit's damage landed on anyone; with lastDamagedAt,
   // what "out of combat" means (favors.ts outOfCombat).
   lastDealtDamageAt: number;

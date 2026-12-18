@@ -10,11 +10,12 @@ import { decodeTerrainNav, type TerrainNavData } from '../terrain_nav';
 import type { TeamId, Vec2 } from '../types';
 import { CAMP_ROUND, type CampKind } from './camps';
 import type { CampSpot, GameMap, LaneId, RingSite, TowerSpot, WardenPit } from './map';
-import { openOrchardCourts } from './orchard_courts';
+import { ORCHARD_MARGIN, openOrchardCourts } from './orchard_courts';
 
 // The playable square the export is placed in, in meters. The navigation
 // grid covers a little more than the square on every side.
-export const STAR_ORCHARD_SIZE = 156;
+const EXPORT_SIZE = 156;
+export const STAR_ORCHARD_SIZE = EXPORT_SIZE + 2 * ORCHARD_MARGIN;
 export const STAR_ORCHARD_TOWERS = 22;
 export const STAR_ORCHARD_LANE_WIDTH = 11.5;
 
@@ -155,17 +156,17 @@ export function starOrchardMap(layout: StarOrchardLayout, manifest: StarOrchardM
   if (fountains.length !== 2 || !center) throw new Error('Star Orchard export lacks its spawns');
   const teamOf = (p: StarOrchardLandmark): TeamId => (p.team === 1 ? 1 : 0);
   return {
-    size: STAR_ORCHARD_SIZE,
+    size: EXPORT_SIZE,
     borderMargin: 0,
     laneWidth: layout.laneWidth ?? STAR_ORCHARD_LANE_WIDTH,
-    river: { a: { x: center.x, z: 18 }, b: { x: center.x, z: STAR_ORCHARD_SIZE - 18 }, width: 9 },
+    river: { a: { x: center.x, z: 18 }, b: { x: center.x, z: EXPORT_SIZE - 18 }, width: 9 },
     fountains: fountains.map((p) => ({
       team: teamOf(p),
       x: p.x,
       z: -p.z,
       r: FOUNTAIN_RADIUS,
       // The fountain heals and sells around every seat of the platform, not
-      // only the middle one: the terrace is a band around the Sanctum, and
+      // only the middle one: the terrace curves behind the fountain and
       // the seats at its ends stand eleven meters from the middle.
       pads: spawns
         .filter((s) => teamOf(s) === teamOf(p))
@@ -194,7 +195,10 @@ export function starOrchardMap(layout: StarOrchardLayout, manifest: StarOrchardM
     },
     walls: [],
     brush: [],
-    wardenPits: [{ name: 'plaza', x: center.x, z: -center.z }, ...STAR_ORCHARD_FOREST_PITS],
+    wardenPits: [
+      { name: 'plaza', x: center.x, z: -center.z },
+      ...STAR_ORCHARD_FOREST_PITS.map((pit) => ({ ...pit })),
+    ],
     camps: starOrchardCamps(
       manifest.landmarks.filter((p) => p.kind === 'camp').map((p) => ({ x: p.x, z: -p.z })),
       fountains.map((p) => ({ team: teamOf(p), x: p.x, z: -p.z })),

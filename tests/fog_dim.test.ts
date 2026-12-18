@@ -12,11 +12,10 @@ import {
   fogDimShader,
   fogDimTree,
   fogDimUniforms,
-  GROUND_CELLS,
   groundBytes,
   groundUv,
 } from '../src/render/fog_dim';
-import { FOG_LIFT, FOG_MARGIN } from '../src/render/fog_sheet';
+import { FOG_LIFT, FOG_MARGIN, fogResolution } from '../src/render/fog_sheet';
 
 const hill = (x: number, z: number): number => (Math.hypot(x - 50, z - 50) < 12 ? 3.5 : 0.2);
 
@@ -37,14 +36,20 @@ describe('the fog above its sheet', () => {
     }
   });
 
-  it('reads each sampled point at its own texel center, margin included', () => {
-    const size = 156;
+  it.each([156, 236])('reads each sampled point at its own texel center at %i m', (size) => {
+    const { ground: cells, pixels, segments } = fogResolution(size);
+    const uniforms = fogDimUniforms(new THREE.Texture(), size, hill);
+    expect(uniforms.colFogGround.value.image).toMatchObject({ width: cells, height: cells });
+    expect(uniforms.colFogCells.value).toBe(cells);
+    expect(size / pixels).toBeLessThanOrEqual(156 / 128);
+    expect((size + 2 * FOG_MARGIN) / segments).toBeLessThanOrEqual(196 / 78);
+    expect((size + 2 * FOG_MARGIN) / (cells - 1)).toBeLessThanOrEqual(196 / 95);
     const reach = size + 2 * FOG_MARGIN;
-    for (const i of [0, 7, GROUND_CELLS - 1]) {
-      const x = (i / (GROUND_CELLS - 1)) * reach - FOG_MARGIN;
+    for (const i of [0, 7, cells - 1]) {
+      const x = (i / (cells - 1)) * reach - FOG_MARGIN;
       const { u, v } = groundUv(x, x, size);
-      expect(u).toBeCloseTo((i + 0.5) / GROUND_CELLS, 9);
-      expect(v).toBeCloseTo((i + 0.5) / GROUND_CELLS, 9);
+      expect(u).toBeCloseTo((i + 0.5) / cells, 9);
+      expect(v).toBeCloseTo((i + 0.5) / cells, 9);
     }
   });
 

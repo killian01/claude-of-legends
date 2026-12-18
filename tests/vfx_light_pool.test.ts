@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { crescentVolley } from '../src/render/vfx/crescent_strike';
 import { VfxSystem } from '../src/render/vfx/system';
 
 beforeEach(() => {
@@ -27,6 +28,41 @@ const pointLights = (scene: THREE.Scene): THREE.PointLight[] => {
 };
 
 describe('the pooled lights', () => {
+  it.each([false, true])(
+    'shows all five crescent impacts together, reduced effects %s',
+    (reduced) => {
+      const scene = new THREE.Scene();
+      const fx = new VfxSystem(scene);
+      fx.setReducedEffects(reduced);
+      const shots = Array.from({ length: 5 }, (_, i) => ({
+        team: 0,
+        targetId: i + 1,
+        x: 3 * i,
+        z: 5,
+      }));
+      crescentVolley(fx, { x: 6, z: 0 }, shots, false);
+      const dir = new THREE.Vector3(0, -1, 0);
+      const now = performance.now();
+      fx.update(now + 50, 16, dir);
+      const beams = () =>
+        scene.children.filter(
+          (o): o is THREE.Mesh =>
+            o.visible &&
+            o instanceof THREE.Mesh &&
+            o.material instanceof THREE.MeshBasicMaterial &&
+            o.renderOrder === 6,
+        );
+      expect(beams()).toHaveLength(reduced ? 5 : 10);
+      const ends = beams().map((beam) => {
+        const p = beam.geometry.getAttribute('position');
+        return Math.round((p.getX(p.count - 2) + p.getX(p.count - 1)) / 2);
+      });
+      expect(new Set(ends)).toEqual(new Set(shots.map((s) => s.x)));
+      fx.update(now + 300, 16, dir);
+      expect(beams()).toHaveLength(0);
+    },
+  );
+
   it('are three, dark until a pulse lights one', () => {
     const scene = new THREE.Scene();
     const fx = new VfxSystem(scene);

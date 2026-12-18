@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-// Each plant species is a single batch spanning both forests. Keep the
+// Vegetation and ironwork use batches spanning the whole map. Keep the
 // authored transforms apart from the visible prefix sent to the GPU.
-export function plantVisibility(plants: THREE.Group): (camera: THREE.Camera) => void {
+export function instanceVisibility(root: THREE.Group): (camera: THREE.Camera) => void {
   const batches: Array<{
     mesh: THREE.InstancedMesh;
     transforms: Float32Array;
@@ -10,7 +10,7 @@ export function plantVisibility(plants: THREE.Group): (camera: THREE.Camera) => 
     visible: Int32Array;
   }> = [];
   const matrix = new THREE.Matrix4();
-  plants.traverse((mesh) => {
+  root.traverse((mesh) => {
     if (!(mesh instanceof THREE.InstancedMesh)) return;
     mesh.geometry.computeBoundingSphere();
     const bounds = Array.from({ length: mesh.count }, (_, i) => {

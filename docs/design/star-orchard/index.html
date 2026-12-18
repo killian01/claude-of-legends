@@ -108,6 +108,8 @@
         <option value="match">En jeu</option>
       </optgroup>
       <optgroup label="5 contre 5">
+        <option value="crescent">Tour lunaire</option>
+        <option value="citadel">Bases fortifiées</option>
         <option value="range">Entraînement et sorts</option>
         <option value="wave">Unités et sorts</option>
         <option value="north">Voies et objectifs</option>
@@ -183,6 +185,19 @@
       <button type="button" data-scene="paving">Dalles</button>
       <button type="button" data-scene="causeway">Chaussée</button>
     </nav>
+    <nav data-start="crescent" aria-label="Tour lunaire" hidden>
+      <button type="button" data-scene="crescent">Croissant</button>
+      <button type="button" data-scene="moonblue">Tir bleu</button>
+      <button type="button" data-scene="moonred">Tir rouge</button>
+    </nav>
+    <nav data-start="citadel" aria-label="Bases fortifiées" hidden>
+      <button type="button" data-scene="citadel">Base bleue</button>
+      <button type="button" data-scene="bastion">Base rouge</button>
+      <button type="button" data-scene="nexus">Vue d’ensemble</button>
+      <button type="button" data-scene="defence">Tours du Nexus</button>
+      <button type="button" data-scene="archway">Entrée</button>
+      <button type="button" data-scene="seats">Départ à cinq</button>
+    </nav>
     <nav data-start="team" aria-label="Départs" hidden>
       <button type="button" data-scene="team">Équipe bleue</button>
       <button type="button" data-scene="team2">Équipe rouge</button>
@@ -234,6 +249,15 @@
 </main>
 <script>
   const descriptions = {
+    crescent: 'Le croissant incliné et l’étoile d’origine surmontent la nouvelle colonne. Le cristal de tir porte les couleurs du camp.',
+    moonblue: 'La tour bleue tire sur un intrus devant les marches. Elle couvre les cinq points d’apparition.',
+    moonred: 'La tour rouge frappe chaque intrus toutes les 0,4 s. Les sbires ne détournent pas ses tirs.',
+    citadel: 'La base passe de 39,29 à 79,85 m de profondeur. Les entrées des voies restent en place.',
+    bastion: 'Les ailes portent la largeur de la base à 51,6 m. Quatre jardins bordent la cour.',
+    nexus: 'Le Nexus recule de 22,1 m. Les deux tours de garde encadrent le chemin vers les voies.',
+    defence: 'Sur la base agrandie, chaque tour passe d’environ 36 m à 10 m du centre du Nexus. Les deux socles sont espacés de 12 m d’axe en axe.',
+    archway: 'Le motif étoilé marque le carrefour des trois voies. Les arches donnent accès à la forêt.',
+    seats: 'La caméra suit les cinq départs à la même échelle. La fontaine se trouve entre les deux escaliers.',
     range: 'Le poteau en bois à gauche fléchit sous les coups. La cible blindée à droite rebondit plus vite. Les deux socles restent fixes.',
     quake: 'Les chevrons tracent le saut de Korrath. Le cercle central projette les adversaires en l’air. La couronne extérieure les ralentit.',
     horizon: 'Les chevrons indiquent le sens du tir de Vesk, même si le tireur sort du champ. Les deux lignes délimitent sa largeur.',

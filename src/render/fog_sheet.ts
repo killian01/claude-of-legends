@@ -15,15 +15,20 @@ import * as THREE from 'three';
 
 // Meters above the ground the sheet floats at.
 export const FOG_LIFT = 4.1;
-// Cells along each side; at 156 m that is about two meters a cell, the
-// fog canvas's own resolution.
-export const FOG_SEGMENTS = 78;
-// Meters the sheet reaches past the map square on every side: the Star
-// Orchard's ring discs stick out past the square (the bot ring's center
-// is seven meters from the corner and its disc sixteen wide), and the
-// walkability grid covers twenty meters past it. The fog canvas clamps
-// to its edge out there, so past the square is dark.
+// Extend the sheet over the edges of the terrain. Outside the map
+// square the canvas clamps to its edge.
 export const FOG_MARGIN = 20;
+
+// Preserve the samples per metre of the original 156 m Orchard as
+// the courts grow. Only the sheet and height texture cover the margin.
+export function fogResolution(size: number) {
+  const scale = Math.max(1, (size + 2 * FOG_MARGIN) / (156 + 2 * FOG_MARGIN));
+  return {
+    pixels: Math.max(128, Math.ceil((size * 128) / 156)),
+    segments: Math.ceil(78 * scale),
+    ground: 1 + Math.ceil(95 * scale),
+  };
+}
 
 export type HeightAt = (x: number, z: number) => number;
 
@@ -35,7 +40,7 @@ export type HeightAt = (x: number, z: number) => number;
 export function fogSheetData(
   size: number,
   heightAt: HeightAt,
-  segments = FOG_SEGMENTS,
+  segments = fogResolution(size).segments,
   lift = FOG_LIFT,
   margin = FOG_MARGIN,
 ): { positions: Float32Array; uvs: Float32Array; indices: Uint32Array } {
@@ -76,13 +81,14 @@ export function fogSheetData(
 }
 
 export function fogSheetGeometry(size: number, heightAt: HeightAt): THREE.BufferGeometry {
-  const { positions, uvs, indices } = fogSheetData(size, heightAt);
+  const { segments } = fogResolution(size);
+  const { positions, uvs, indices } = fogSheetData(size, heightAt, segments);
   // The Orchard's walkable surfaces start at 8 cm. At their edge a
   // sudden drop to the void can fold the translucent sheet over itself.
   // Limit the slope over empty cells alone, along both grid axes.
-  const row = FOG_SEGMENTS + 1;
+  const row = segments + 1;
   const empty = Math.fround(FOG_LIFT);
-  const fall = ((size + 2 * FOG_MARGIN) / FOG_SEGMENTS) * 0.43;
+  const fall = ((size + 2 * FOG_MARGIN) / segments) * 0.43;
   const voidCells = Uint8Array.from({ length: row * row }, (_, i) =>
     Number(positions[3 * i + 1] === empty),
   );

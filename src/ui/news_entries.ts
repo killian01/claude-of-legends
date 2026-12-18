@@ -41,6 +41,35 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-18',
+    title: 'The crescent guards the fountain',
+    body: [
+      'Chasing someone up the stairs on the Star Orchard? Watch for a line across the paving. ' +
+        'Cross it and the crystal in the golden crescent fires at you.',
+      'The new tower covers all five starting spots on the terrace. It hits every enemy in ' +
+        'reach once every 0.4 seconds, so even a full wave of minions cannot take the shots ' +
+        'for you. Your team can still heal and shop across the terrace.',
+      'To finish a siege, aim for the two towers beside the Sanctum. The crescent itself ' +
+        'cannot be destroyed.',
+    ],
+    image: 'orchard-crescent.webp',
+    link: { label: 'Play a 5v5', to: 'play' },
+  },
+  {
+    day: '2026-12-18',
+    title: 'The last second on your cooldown dial',
+    body: [
+      'Every ability and sigil now has a dial that sweeps around the button as it recharges. ' +
+        'The last second ticks down in tenths, on a keyboard or a touch screen.',
+      'When Fenn cuts through a fight with Shadow Flurry, a mark shows you where he started. ' +
+        'Watch the four seconds count down on R and press it again to return to the mark.',
+      'Select a tower to see its crest and remaining health above the fight. Listen for the ' +
+        'swish of a blade followed by a separate sound when the blow connects.',
+    ],
+    image: 'tower-cooldowns.webp',
+    link: { label: 'Meet Fenn', to: 'champions' },
+  },
+  {
     day: '2026-12-17',
     title: 'New landmarks on the Wanderseed',
     body: [

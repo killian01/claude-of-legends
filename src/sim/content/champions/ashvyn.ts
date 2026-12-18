@@ -98,7 +98,7 @@ export const ASHVYN: ChampionDef = {
             // Six tenths of the flight, held there as the arrow got
             // longer: the root stays the reward for the far shot.
             when: { kind: 'distanceAtLeast', distance: 6 },
-            effects: [{ kind: 'root', duration: 1.0 }],
+            effects: [{ kind: 'root', duration: 1.0, chains: true }],
             otherwise: [{ kind: 'slow', pct: 0.4, duration: 1 }],
           },
         ],

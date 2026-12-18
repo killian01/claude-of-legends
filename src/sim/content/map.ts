@@ -32,8 +32,18 @@ export interface FountainSpot {
   x: number;
   z: number;
   r: number;
-  // Further ground the fountain covers, for healing and the shop alike
-  // (src/sim/fountain.ts); the burn on enemies stays on the pad itself.
+  // The permanent crescent tower protects the spawn pads independently
+  // of the destructible lane and Sanctum towers. Its tuning is map data
+  // so replays include it in the content fingerprint.
+  crescent?: {
+    x: number;
+    z: number;
+    radius: number;
+    interval: number;
+    damage: number;
+    hpFraction: number;
+  };
+  // Further ground the fountain covers for healing and the shop.
   // The Star Orchard's spawn terrace is a band around the Sanctum four
   // times the pad's width, and a champion seated at either end of it could
   // neither buy nor heal at the start of a match.

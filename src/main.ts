@@ -10,7 +10,7 @@
 // and closing the tab asks first.
 
 import { versioned } from './game/asset_version';
-import { attacksFrom } from './game/attack_notes';
+import { attacksFrom, crescentShotsFrom } from './game/attack_notes';
 import { type KillNote, type Presentation, startPresentation, type WorldNotes } from './game/boot';
 import { creatureNowFrom, riseCreatureNow } from './game/creature_now';
 import { measureMovement } from './game/cursor_lock';
@@ -538,6 +538,7 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
           casts,
           hits,
           attacks: attacksFrom(events),
+          crescentShots: crescentShotsFrom(events, self.team),
           voidmaulSlams: voidmaulSlamsFrom(events),
           swaps: swapsFrom(events),
           misses,
@@ -707,6 +708,7 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
           casts,
           hits: [],
           attacks: attacksFrom(events),
+          crescentShots: crescentShotsFrom(events, rec.picks[viewerIdx]!.team),
           voidmaulSlams: voidmaulSlamsFrom(events),
           swaps: swapsFrom(events),
           misses,
@@ -869,6 +871,7 @@ async function runSpectate(matchId: number, team: TeamId): Promise<PostMatchActi
             casts,
             hits: [],
             attacks: attacksFrom(msg.events),
+            crescentShots: crescentShotsFrom(msg.events),
             voidmaulSlams: voidmaulSlamsFrom(msg.events),
             swaps: swapsFrom(msg.events),
             misses,
@@ -1263,6 +1266,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
           casts,
           hits,
           attacks: attacksFrom(msg.events),
+          crescentShots: crescentShotsFrom(msg.events),
           voidmaulSlams: voidmaulSlamsFrom(msg.events),
           swaps: swapsFrom(msg.events),
           misses,

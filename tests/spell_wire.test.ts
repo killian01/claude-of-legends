@@ -56,8 +56,10 @@ describe('spell wire', () => {
     const vesk = match.sim.units.get(veskId)!;
     const enemyId = match.players.get(2)!.unitId;
     const enemy = match.sim.units.get(enemyId)!;
-    // In sight but outside auto reach, so idle defense does not chip the
-    // shield before the snapshot is built.
+    // Keep both champions on the central plaza, in sight but clear of
+    // spawn defences and outside auto reach until the snapshot is built.
+    const plaza = match.sim.map.lanes.mid[1]!;
+    vesk.pos = { x: plaza.x - 4, z: plaza.z };
     enemy.pos = { x: vesk.pos.x + 8, z: vesk.pos.z };
     enemy.statuses.push({ kind: 'shield', until: match.sim.time + 2.5, remaining: 120 });
     match.tick();

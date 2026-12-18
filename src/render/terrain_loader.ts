@@ -1,6 +1,6 @@
 // Loads an authored terrain model (the Star Orchard, docs/star-orchard.md)
 // into the RenderTerrain the renderer draws instead of its procedural
-// dressing: the static scenery batched by material, the painted towers kept
+// dressing: the static scenery batched by material, independent towers kept
 // apart so each one can take damage and fall, a minimap painted from the
 // walkability grid, and the ground height every unit and effect is lifted
 // by. Presentation only; the sim never sees any of it.
@@ -10,13 +10,16 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GameMap } from '../sim/content/map';
-import { COURT_RADIUS } from '../sim/content/orchard_courts';
+import { courtOffset, nexusOffset, ORCHARD_MARGIN } from '../sim/content/orchard_courts';
 import { STAR_ORCHARD_TOWERS } from '../sim/content/star_orchard';
 import type { TerrainNavGrid } from '../sim/terrain_nav';
 import type { TeamId } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import { prepareFoliage } from './foliage';
+import bastionsUrl from './orchard/bastions.glb?url';
+import { dressCourts } from './orchard/courts';
 import { dressGarden, loadGarden } from './orchard/garden';
+import { addLandmarks } from './orchard/landmarks';
 import { crystalBounce, finishDetails, refineOrchard } from './orchard/light';
 import { keepFittings, raisedTrim } from './orchard/paving';
 import {
@@ -25,8 +28,10 @@ import {
   recessMidFooting,
   replacedRailing,
 } from './orchard/railings';
-import { fitCourt, replacedCedar } from './orchard/surfaces';
-import { plantVisibility } from './orchard/visibility';
+import { playerSight } from './orchard/sight';
+import { moveCourts, replacedCamp, replacedCedar } from './orchard/surfaces';
+import { buildCrescents, buildSentinels } from './orchard/towers';
+import { instanceVisibility } from './orchard/visibility';
 import type { RenderTerrain } from './terrain';
 import { bitmapDecoder, sourceSpans, TerrainImages } from './terrain_images';
 
@@ -35,14 +40,7 @@ const TOWER_ROLE = 'defensive_tower';
 
 const TEAM_RING_COLORS = [0x59bdff, 0xff7970];
 
-// The export's astral Sanctum is modeled whole: a dais with a cup at its
-// heart, a spike rising from the cup and four spikes leaning in over it,
-// their tips 5.3 m above the ground. The renderer's own Sanctum, a plinth
-// under a crystal, used to be drawn through it as a second object inside
-// the first; a Sanctum unit now wears only the team ring around the dais,
-// and its bar above the crown.
 const SANCTUM_RING = { inner: 3.4, outer: 3.6 };
-const SANCTUM_BAR_Y = 6;
 const TOWER_RING = { inner: 2.15, outer: 2.35 };
 
 // A narrow inner line and eight compass points set a tower apart from
@@ -82,13 +80,6 @@ function teamRing(team: TeamId, size: { inner: number; outer: number }): THREE.M
   return ring;
 }
 
-function sanctumFigure(team: TeamId): { holder: THREE.Group; barY: number } {
-  const holder = new THREE.Group();
-  holder.userData.authoredTerrain = true;
-  holder.add(teamRing(team, SANCTUM_RING));
-  return { holder, barY: SANCTUM_BAR_Y };
-}
-
 type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 
 // The shipped model is quantized (KHR_mesh_quantization under meshopt):
@@ -123,6 +114,7 @@ function batchByMaterial(
     if (!(object instanceof THREE.Mesh)) return;
     if (Array.isArray(object.material)) throw new Error('multi-material terrain mesh');
     const material = object.material as THREE.MeshStandardMaterial;
+    if (replacedCamp(object.name)) return;
     if (cedars && replacedCedar(material.name)) return;
     if (paving && raisedTrim(material.name)) return;
     if (replaceRails && replacedRailing(material.name)) return;
@@ -148,9 +140,6 @@ function batchByMaterial(
     flat.applyMatrix4(object.matrixWorld);
     if (replaceRails && /web_floor_03 .*\| FortressFace$/.test(material.name))
       recessMidFooting(flat);
-    // Resize just the outer platform in the render copy. The middle
-    // disc, upper spawn terrace and stair sockets keep their own radii.
-    fitCourt(material.name, flat, COURT_RADIUS);
     if (paving) keepFittings(material.name, flat);
     if (!normal) flat.computeVertexNormals();
     const geometry = flat.index ? flat.toNonIndexed() : flat;
@@ -196,8 +185,6 @@ function batchByMaterial(
     result.add(mesh);
     for (const geometry of geometries) geometry.dispose();
   }
-  // The export is glTF Y-up with the sim's z negated.
-  result.scale.z = -1;
   return result;
 }
 
@@ -240,10 +227,11 @@ export async function loadTerrain(
       ? new URLSearchParams(window.location.search)
       : null;
   const previous = preview?.get('orchard') === 'light';
-  const [asset, garden, rails] = await Promise.all([
+  const [asset, garden, rails, bastions] = await Promise.all([
     loader.parseAsync(model, ''),
     previous ? null : loadGarden().catch(() => null),
     previous || preview?.get('rails') === 'legacy' ? null : loadRailings(loader).catch(() => null),
+    loader.loadAsync(bastionsUrl),
   ]);
   const towers: THREE.Object3D[] = [];
   asset.scene.traverse((object) => {
@@ -252,57 +240,86 @@ export async function loadTerrain(
   if (towers.length !== STAR_ORCHARD_TOWERS) {
     throw new Error(`terrain model holds ${towers.length} towers, expected ${STAR_ORCHARD_TOWERS}`);
   }
-  // Bind the four courtyard models to the slots used by the simulation.
-  // Never rely on the order of the nodes in either compression variant.
-  for (const site of map.towers) {
-    if (site.lane !== 'sanctum') continue;
-    const source = towers.find(
-      (o) => Math.hypot(o.position.x - site.x, -o.position.z - site.z) < 3.25,
-    );
-    if (!source) throw new Error('Missing courtyard tower');
-    source.position.x = site.x;
-    source.position.z = -site.z;
-  }
-  for (const tower of towers) {
-    tower.removeFromParent();
-    tower.traverse((object) => {
-      if (object instanceof THREE.Mesh && !Array.isArray(object.material)) {
-        object.material = object.material.clone();
-      }
-    });
-  }
+  // Keep the shipped library model intact. Only the render copy swaps
+  // the old tower nodes for the Blender structures at the simulation sites.
+  for (const tower of towers) tower.removeFromParent();
+  moveCourts(asset.scene, courtOffset, nexusOffset);
   const paving = garden !== null && preview?.get('paving') !== 'legacy';
-  const root = batchByMaterial(asset.scene, rails !== null, paving, !!garden?.cedars);
-  refineOrchard(root);
-  for (const tower of towers) refineOrchard(tower);
+  const scenery = batchByMaterial(asset.scene, rails !== null, paving, !!garden?.cedars);
+  refineOrchard(scenery);
+  addLandmarks(scenery, map.camps, (x, z) => nav.heightAt(x, z));
+  // Position the static scenery in the enlarged map. Structure sites
+  // already use simulation coordinates and stay on the unshifted root.
+  scenery.position.set(ORCHARD_MARGIN, 0, -ORCHARD_MARGIN);
+  const root = new THREE.Group();
+  root.scale.z = -1;
+  root.add(scenery);
+  const walls = bastions.scene;
+  for (const part of [...walls.children]) {
+    if (!(part instanceof THREE.Mesh)) throw new Error('Bad bastion tile');
+    part.receiveShadow = true;
+    if (part.name.startsWith('Esplanade_')) {
+      // Expand the two quantized caps into the space used by the
+      // limestone shader. The rest of the fortifications stay compressed.
+      const geo = part.geometry;
+      geo.setAttribute('position', floatAttribute(geo.getAttribute('position'), 3));
+      part.updateMatrix();
+      geo.applyMatrix4(part.matrix);
+      geo.computeVertexNormals();
+      part.position.set(0, 0, 0);
+      part.scale.setScalar(1);
+      part.quaternion.identity();
+      part.material = new THREE.MeshStandardMaterial({
+        name: `Limestone ${part.name}`,
+        color: 0xb8b4a2,
+        roughness: 0.8,
+      });
+      scenery.add(part);
+    } else if (part instanceof THREE.InstancedMesh) {
+      part.material = part.material.clone();
+      if (garden?.cedars) garden.cedars.add(part);
+      else scenery.add(part);
+    } else {
+      part.material.metalness = 0.39;
+      part.material.roughness = 0.37;
+    }
+  }
   let lightRings: RenderTerrain['lightRings'];
   if (garden) {
-    finishDetails(root);
-    crystalBounce(root);
-    for (const tower of towers) crystalBounce(tower);
-    lightRings = dressGarden(root, garden, paving);
+    finishDetails(scenery);
+    crystalBounce(scenery);
+    lightRings = dressGarden(
+      scenery,
+      garden,
+      paving,
+      map.spawns?.map((s) => ({ ...s, x: s.x - ORCHARD_MARGIN, z: s.z - ORCHARD_MARGIN })),
+    );
+    finishRailings(walls, garden.atlas);
     if (rails) finishRailings(rails, garden.atlas);
   }
-  if (rails) root.add(rails);
+  if (rails) scenery.add(rails);
+  scenery.add(walls);
+  const updateCourts = dressCourts(scenery, map.fountains);
+  buildCrescents(map.fountains, root);
+  const sentinels = buildSentinels(map.towers, root, (x, z) => nav.heightAt(x, z));
+  const sight = playerSight(map.size);
+  sight.dress(root);
+  const instances = new Set<THREE.InstancedMesh>();
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
-  // What is drawn: the batches and the towers. The parsed scene is not
-  // kept past this point, since nothing of it reaches the GPU: its
-  // geometries were copied into the batches, and its textures are the
-  // batches' own or share their pictures with them.
-  for (const source of [root, ...towers]) {
-    source.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return;
-      geometries.add(object.geometry);
-      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-        materials.add(material);
-        for (const value of Object.values(material)) {
-          if (value instanceof THREE.Texture) textures.add(value);
-        }
+  // Static batches include the plinths. Each live tower owns its materials.
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    if (object instanceof THREE.InstancedMesh) instances.add(object);
+    geometries.add(object.geometry);
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+      materials.add(material);
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture) textures.add(value);
       }
-    });
-  }
+    }
+  });
   // The pictures, closed once the renderer has them on the GPU and decoded
   // again from these bytes after a lost context.
   const images = new TerrainImages(
@@ -313,18 +330,20 @@ export async function loadTerrain(
   );
   return {
     root,
+    updateCourts,
+    updateTowers: sentinels.updateTowers,
     lightRings,
-    prepareView: garden ? plantVisibility(garden.plants) : undefined,
+    prepareView: instanceVisibility(scenery),
+    trackPlayer: sight.track,
     minimap: paintMinimap(nav, map),
     heightAt: (x, z) => nav.heightAt(x, z),
     releaseImages: (upload) => images.release(upload),
     restoreImages: () => images.restore(),
     dispose: () => {
       images.dispose();
+      sentinels.dispose();
       garden?.atlas.dispose();
-      garden?.plants.traverse((part) => {
-        if (part instanceof THREE.InstancedMesh) part.dispose();
-      });
+      for (const mesh of instances) mesh.dispose();
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       const bitmaps = new Set<ImageBitmap>();
@@ -334,42 +353,14 @@ export async function loadTerrain(
       }
       for (const bitmap of bitmaps) bitmap.close();
     },
-    // A tower unit wears the painted tower standing at its spot, a Sanctum
-    // is its authored dais already standing there; any other unit keeps the
-    // renderer's own figure.
     structure: (unit: Readonly<Unit>) => {
-      if (unit.kind === 'sanctum') return sanctumFigure(unit.team);
-      if (unit.kind !== 'tower') return null;
-      const tower = towers.find(
-        (o) => Math.hypot(o.position.x - unit.pos.x, -o.position.z - unit.pos.z) < 0.05,
+      if (unit.kind !== 'tower' && unit.kind !== 'sanctum') return null;
+      const structure = sentinels.structure(
+        unit,
+        teamRing(unit.team, unit.kind === 'tower' ? TOWER_RING : SANCTUM_RING),
       );
-      if (!tower) throw new Error(`no painted tower at ${unit.pos.x},${unit.pos.z}`);
-      const holder = new THREE.Group();
-      holder.userData.authoredTerrain = true;
-      // Each tower owns its materials. Carry the team's color up to
-      // the crystal while keeping the amber charge visible at launch.
-      tower.traverse((part) => {
-        if (!(part instanceof THREE.Mesh)) return;
-        const mat = part.material;
-        if (!(mat instanceof THREE.MeshStandardMaterial)) return;
-        if (mat.name.endsWith('Limestone')) mat.color.setRGB(0.72, 0.86, 1);
-        if (mat.name.includes('cristal ambre')) {
-          mat.emissive.setHex(TEAM_RING_COLORS[unit.team] ?? 0xffffff);
-          mat.emissiveMap = null;
-          mat.emissiveIntensity = 0.85;
-          mat.color.setScalar(0.38);
-        }
-      });
-      const reflected = new THREE.Group();
-      reflected.scale.z = -1;
-      reflected.position.set(-unit.pos.x, -nav.heightAt(unit.pos.x, unit.pos.z), -unit.pos.z);
-      reflected.add(tower);
-      holder.add(reflected, teamRing(unit.team, TOWER_RING));
-      const bounds = new THREE.Box3().setFromObject(holder);
-      // The tower's height above its ground: where its bolt is born and
-      // its firing flash lands (src/render/structure_fire.ts).
-      holder.userData.topY = bounds.max.y;
-      return { holder, barY: bounds.max.y + 0.65 };
+      sight.dress(structure.holder);
+      return structure;
     },
   };
 }

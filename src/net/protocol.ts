@@ -161,6 +161,10 @@ export type ClientMsg =
 // Lite fields ride every snapshot; the optional identity block only on the
 // first snapshot after the unit (re)enters this client's vision.
 export interface SnapUnit {
+  // Visible flight only. No destination or return point on a public unit.
+  trail?: 'fenn_Q' | 'fenn_R' | 'ashvyn_W';
+  // Ashvyn's visible second arrow is ready, including after Hunter's Step.
+  twin?: 1;
   // Dain only, while a visible guard or charged attack is active.
   fire?: import('./ember').EmberTimes;
   i: number;
@@ -229,6 +233,8 @@ export interface SnapRing {
 }
 
 export interface SnapMobile {
+  // Expiry of a timed shower in simulation seconds for late observers.
+  until?: number;
   i: number;
   x: number;
   z: number;
@@ -267,6 +273,7 @@ export interface SnapWall {
 }
 
 export interface SelfSnap {
+  recast?: { key: AbilityKey; until: number; origin: Vec2 };
   mana: number;
   maxMana: number;
   // Current attack damage, for the client's last-hit indicator.
@@ -347,6 +354,7 @@ export type SnapEvent =
   // Personal: damage THIS client dealt to another unit, for its own
   // floating combat numbers only.
   | { e: 'dmg'; targetId: number; amount: number }
+  | { e: 'crescent'; team: TeamId; targetId: number; x: number; z: number }
   // A visible unit fired an auto-attack; drives swing animations.
   | { e: 'atk'; unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }
   // Resolved ground contact, including its committed position and area.

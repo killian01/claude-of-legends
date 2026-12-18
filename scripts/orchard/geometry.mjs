@@ -36,6 +36,10 @@ export async function decode(bytes) {
 // Weld through UV seams before keeping the single-sided edges of the deck.
 export function pavingEdges(part) {
   if (!/web_floor_0[2-8] .*Limestone longitudinal$/.test(part.material.name)) return [];
+  return boundaryEdges(part);
+}
+
+export function boundaryEdges(part) {
   const edges = new Map();
   const pos = part.geometry.getAttribute('position');
   const indices = part.geometry.index;
