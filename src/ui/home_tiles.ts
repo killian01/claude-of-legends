@@ -1,10 +1,8 @@
 // What the play tiles on the home are (CONTEXT.md: Home): one per way to
 // get into a match, in the order they stand. Pure data, no DOM, so a test
 // reads the row without a browser; ui/play_tiles.ts draws it.
-//
-import ashvyn from './landing_preview/ashvyn.webp';
-import dain from './landing_preview/dain.webp';
-import korrath from './landing_preview/korrath.webp';
+
+import { versioned } from '../game/asset_version';
 import orchard from './landing_preview/orchard.webp';
 
 export type PlayMode = 'queue' | 'forge-queue' | 'create' | 'practice';
@@ -88,6 +86,8 @@ export const PLAY_TILES: readonly PlayTile[] = [
     hero: false,
   },
 ];
+
 export function tileArtUrl(art: TileId): string {
-  return { ranked: ashvyn, bots: korrath, forge: dain, lobby: orchard, practice: orchard }[art];
+  if (art === 'lobby' || art === 'practice') return orchard;
+  return versioned(`/art/tiles/${art}.webp`);
 }

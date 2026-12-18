@@ -66,8 +66,11 @@ describe('the play tiles', () => {
     expect(PLAY_TILES.some((t) => t.line.toLowerCase().includes('test map'))).toBe(false);
   });
 
-  it('uses current site artwork on every tile and invitation', () => {
-    for (const t of PLAY_TILES) expect(tileArtUrl(t.art)).toMatch(/landing_preview\/.*\.webp$/);
-    expect(tileArtUrl('lobby')).toContain('orchard.webp');
+  it('keeps the original account paintings and the new map on invitations', () => {
+    for (const id of ['ranked', 'bots', 'forge'] as const) {
+      expect(tileArtUrl(id)).toBe(`/art/tiles/${id}.webp`);
+    }
+    expect(tileArtUrl('lobby')).toContain('landing_preview/orchard.webp');
+    expect(tileArtUrl('practice')).toBe(tileArtUrl('lobby'));
   });
 });
