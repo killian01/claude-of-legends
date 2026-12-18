@@ -35,6 +35,11 @@ export const CAST_SOUND_GROUPS = [
       { id: 'explosion', family: 'fire', label: 'Explosion: a blast and its rubble' },
       { id: 'ember', family: 'fire', label: 'Ember: a small flame catching' },
       { id: 'firefist', family: 'fire', label: 'Firefist: a punch thrown in a rush of flame' },
+      {
+        id: 'emberfall',
+        family: 'fire',
+        label: 'Emberfall: a burning rock roaring down from the sky',
+      },
       { id: 'frost', family: 'frost', label: 'Frost: a glassy crystalline ring' },
       { id: 'coldsnap', family: 'frost', label: 'Cold snap: an icy blast' },
       { id: 'shatter', family: 'frost', label: 'Shatter: ice breaking apart' },
@@ -72,6 +77,11 @@ export const CAST_SOUND_GROUPS = [
     sounds: [
       { id: 'life', family: 'life', label: 'Life: a warm double chime' },
       { id: 'bloom', family: 'life', label: 'Bloom: a soft rising cure' },
+      {
+        id: 'wildroot',
+        family: 'life',
+        label: 'Wildroot: a seed calling the roots up from deep ground',
+      },
       { id: 'holy', family: 'life', label: 'Holy: a bell toll under a hymn' },
       { id: 'chime', family: 'life', label: 'Chime: bright bells' },
       { id: 'blessing', family: 'life', label: 'Blessing: a chord of power rising' },

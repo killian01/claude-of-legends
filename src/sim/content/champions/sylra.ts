@@ -112,6 +112,7 @@ export const SYLRA: ChampionDef = {
     },
     R: {
       name: 'Overgrowth',
+      sound: 'wildroot',
       manaCost: 85,
       cooldown: 60,
       castRange: 9,

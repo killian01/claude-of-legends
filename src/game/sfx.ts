@@ -54,6 +54,10 @@ export type SfxName =
   | 'shell_chord'
   | 'grove_impact'
   | 'firefist_hit'
+  // Emberfall's comet landing and the eruption's two seconds after it.
+  | 'emberfall_impact'
+  // Overgrowth's giant roots tearing up, standing and sinking back.
+  | 'wildroot_burst'
   // The basic-attack palette a forged creator picks from
   // (src/sim/content/sounds.ts): swing and gunshot the roster's own, the
   // rest recordings in the bank, synthesized through their family.
@@ -264,6 +268,8 @@ const MIN_INTERVAL_MS: Partial<Record<SfxName, number>> = {
   gong: 400,
   boom: 300,
   firefist_hit: 120,
+  emberfall_impact: 400,
+  wildroot_burst: 400,
   cinder_land: 160,
   cinder_break: 160,
   jade_step: 185,
@@ -518,6 +524,20 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       noise(b, { dur: 0.05, freq: 2400 * j, slideTo: 700, q: 1.2, vol: 0.5 });
       tone(b, { freq: 150 * j, slideTo: 55, dur: 0.22, type: 'sine', vol: 0.7 });
       noise(b, { dur: 0.5, freq: 1600 * j, slideTo: 250, type: 'lowpass', vol: 0.45, verb: 0.3 });
+      break;
+    case 'emberfall_impact':
+      // A deep blast, the ground's thump under it, the fire roaring up and
+      // a low grind as the spikes sink back.
+      noise(b, { dur: 0.08, freq: 1800 * j, slideTo: 400, q: 1, vol: 0.6 });
+      tone(b, { freq: 90 * j, slideTo: 35, dur: 0.6, type: 'sine', vol: 0.9 });
+      noise(b, { dur: 1.3, freq: 1200 * j, slideTo: 180, type: 'lowpass', vol: 0.55, verb: 0.4 });
+      noise(b, { dur: 0.6, freq: 260 * j, slideTo: 120, type: 'lowpass', vol: 0.3, delay: 1.2 });
+      break;
+    case 'wildroot_burst':
+      // The ground heaving, wood tearing up, and a low grind as it sinks.
+      tone(b, { freq: 110 * j, slideTo: 45, dur: 0.4, type: 'sine', vol: 0.8 });
+      noise(b, { dur: 0.45, freq: 900 * j, slideTo: 300, q: 2, vol: 0.5, verb: 0.3 });
+      noise(b, { dur: 0.6, freq: 300 * j, slideTo: 140, type: 'lowpass', vol: 0.3, delay: 1.55 });
       break;
     case 'towershot':
       // A heavy arcane bolt: unmistakably a tower.

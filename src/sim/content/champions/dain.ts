@@ -147,6 +147,7 @@ export const DAIN: ChampionDef = {
     },
     R: {
       name: 'Emberfall',
+      sound: 'emberfall',
       manaCost: 75,
       cooldown: 60,
       castRange: 6,

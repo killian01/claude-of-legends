@@ -31,7 +31,11 @@ Some sounds are built from the bank's own files rather than from a pack
 (the recipes that read `bank:` layers): `cast_firefist_*` and
 `firefist_hit_*` are layered from the fire, fireball, ember, dash,
 punch, crush and explosion sounds above, so they carry the same sources
-and the same dedication.
+and the same dedication. `cast_emberfall_*` and `emberfall_impact_*` are
+layered the same way, from the ember, explosion, cannon, storm, fire,
+crush, rockfall, thunder and earth sounds. `cast_wildroot_*` and
+`wildroot_burst_*` are layered from the growth, bloom, earth, gust,
+stomp, crush and rockfall sounds.
 
 The `cinder_land`, `cinder_break`, `grove_impact`, `jade_step` and
 `shell_chord` variations also use these CC0 layers. Their recipes combine
