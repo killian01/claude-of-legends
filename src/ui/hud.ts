@@ -122,8 +122,10 @@ import {
 import {
   barOverShop,
   closesAfterBuy,
+  closesForMove,
   openingShop,
   openingShopLine,
+  shopAsideLine,
   shopHeightOverBar,
 } from './opening_shop';
 import { HIDE_ARM_S, type HideArm, pressHide, STEPS_HIDE_SURE } from './steps_hide';
@@ -2646,6 +2648,16 @@ export class Hud {
     const shopTop = this.shop.getBoundingClientRect().top - top;
     const barTop = this.bottomEl.getBoundingClientRect().top - top;
     this.rootEl.style.setProperty('--shop-over-bar', `${shopHeightOverBar(shopTop, barTop)}px`);
+  }
+
+  // A move given on the map (game/boot.ts): the opening shop steps aside
+  // for it (ui/opening_shop.ts closesForMove).
+  movedOnMap(): void {
+    const shopOpen = this.shop.classList.contains('open');
+    if (!closesForMove({ openingShopUp: this.openingShopUp, shopOpen })) return;
+    this.setShopOpen(false);
+    this.toast(shopAsideLine(this.coarsePointer));
+    this.update();
   }
 
   toggleShop(): void {

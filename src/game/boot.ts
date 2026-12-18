@@ -518,6 +518,7 @@ export function startPresentation(
       return;
     }
     walkHint.clickOrdered();
+    hud.movedOnMap();
     const feet = project(me.pos.x, 0, me.pos.z, me.pos.y);
     const aim = feet ? keyWalkAim(feet, step.dir) : null;
     const p = aim ? renderer.groundPointAt(aim.x, aim.y) : null;
@@ -526,6 +527,8 @@ export function startPresentation(
   const clickOrder = (p: Vec2, sx: number, sy: number): void => {
     pendingCast = null;
     walkHint.clickOrdered();
+    // The opening shop steps aside for an order on the map (ui/hud.ts).
+    hud.movedOnMap();
     // The genre's cancel: a right-click while aiming drops the cast and
     // the release becomes a no-op; the move or attack order still goes.
     if (aimingKey !== null) {
