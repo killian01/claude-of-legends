@@ -109,7 +109,7 @@ describe('closesForMove', () => {
     expect(closesForMove({ openingShopUp: true, shopOpen: true })).toBe(true);
   });
 
-  it('leaves a shop the player opened again, and a shut one', () => {
+  it('keeps a shop the player opened again, and a shut one', () => {
     expect(closesForMove({ openingShopUp: false, shopOpen: true })).toBe(false);
     expect(closesForMove({ openingShopUp: true, shopOpen: false })).toBe(false);
     expect(closesForMove({ openingShopUp: false, shopOpen: false })).toBe(false);
