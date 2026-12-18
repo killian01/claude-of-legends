@@ -264,9 +264,9 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     },
     // Gestures of his own (scripts/build_dain_body.py). Blazing Jab: the
     // right fist cocked and thrown straight out by 0.21 s, as the dash
-    // sets off, held at full reach until it arrives. Emberfall: both fists
-    // thrown to the sky as the comet is called, the right one driven down
-    // at 1.25 s as it lands. His other keys keep the shared cast.
+    // sets off, held at full reach until just after he stops, as the bell
+    // bursts. Emberfall: both fists thrown to the sky as the comet is
+    // called, the right one driven down at 1.25 s as it lands. His other keys keep the shared cast.
     spellClips: { Q: 'Cast_Q', R: 'Cast_R' },
     // A jab from the guard: the fist is at full reach 0.42 s into the clip
     // (the build's summary), so the blow lands as the arm straightens.

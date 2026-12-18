@@ -1,8 +1,8 @@
 // The blink a body gives when it is hit. It brightens the body in its own
 // colours (the material's colour lifted, the texture and the shading kept)
-// with only a touch of light added on top, so a struck champion flares and
-// still reads as itself. A flat emissive of the same strength washed a
-// painted body to a solid white silhouette for a few frames.
+// and no flat light added on top, so a struck champion flares and still
+// reads as itself: a flat emissive over a dark painted body reads as a flat
+// light-grey silhouette.
 import type * as THREE from 'three';
 
 export const HIT_FLASH_MS = 130;
@@ -21,11 +21,11 @@ const originals = new WeakMap<Flashable, Original>();
 
 export type FlashMat = Flashable;
 
-// The flash at k (1 when struck, 0 when over): how much the colour is lifted
-// and the light added. Pure, so a test holds it.
-export function hitFlashAt(k: number): { gain: number; added: number } {
+// The flash at k (1 when struck, 0 when over): how much the colour is
+// lifted. Pure, so a test holds it.
+export function hitFlashAt(k: number): number {
   const t = Math.min(1, Math.max(0, k));
-  return { gain: 1 + 0.45 * t, added: 0.06 * t };
+  return 1 + 0.6 * t;
 }
 
 // The body's flashable materials, each counted as held until restored.
@@ -47,12 +47,11 @@ export function collectFlashMats(root: THREE.Object3D): FlashMat[] {
 }
 
 export function applyHitFlash(mats: readonly FlashMat[], k: number): void {
-  const { gain, added } = hitFlashAt(k);
+  const gain = hitFlashAt(k);
   for (const mat of mats) {
     const o = originals.get(mat);
     if (!o) continue;
     mat.color.copy(o.color).multiplyScalar(gain);
-    mat.emissive.copy(o.emissive).addScalar(added);
   }
 }
 

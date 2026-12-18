@@ -283,6 +283,18 @@ const FIST = new THREE.Vector3(-0.3, 2.75, 1.35);
 // The bone of the hand that throws the jab (scripts/build_dain_body.py).
 const HAND_BONE = 'R_Hand';
 const handAt = new THREE.Vector3();
+// The fire on the fist: how far ahead of the hand its head rides (the
+// body's own forward, +Z) once the fist is thrown, its size and its
+// strength, so the fist shows inside the fire streaming back along the arm.
+export const RAM_AHEAD = 0.3;
+const RAM_SCALE = 0.75;
+const RAM_OPACITY = 0.62;
+// The gesture throws the fist out by 0.21 s: until then the flame stays on
+// the cocked hand, then slides ahead of the knuckles with the throw.
+const THROWN_MS = 210;
+export function ramAhead(ageMs: number): number {
+  return RAM_AHEAD * Math.min(1, Math.max(0, ageMs / THROWN_MS));
+}
 // The ride ends when he stops: the dash's whole reach at its speed, and a
 // little more for a slow frame.
 const RIDE_MAX_MS = (JAB_REACH / JAB_SPEED) * 1000 + 90;
@@ -482,7 +494,7 @@ export function blazingJab(
   const ram = new THREE.Group();
   ram.name = 'Dain_JabRide';
   ram.position.copy(FIST);
-  // One mesh, three layers: the white-hot heart, the flame, the sheath.
+  // One mesh, two layers: the flame round the knuckles and the sheath.
   const fire = jabPart('Dain_JabRam', 1);
   if (fire) ram.add(fire);
   // The fire sits on his right hand wherever the gesture carries it (the
@@ -495,14 +507,16 @@ export function blazingJab(
       hand.getWorldPosition(handAt);
       rider.holder.worldToLocal(handAt);
       ram.position.copy(handAt);
+      // The head of the flame rides just ahead of the knuckles.
+      ram.position.z += ramAhead(age);
     }
     const after = jabAfterStop(stoppedAt === null ? null : age - stoppedAt);
     // Thrown open over the first tenth of a second, then licking round
     // the fist as it goes.
     const open = Math.min(1, 0.35 + age / 110);
-    ram.scale.setScalar(0.8 * open * (0.6 + 0.4 * after.ram));
+    ram.scale.setScalar(RAM_SCALE * open * (0.6 + 0.4 * after.ram));
     ram.rotation.z = age * 0.012;
-    if (fire) setOpacity(fire, 0.7 * after.ram);
+    if (fire) setOpacity(fire, RAM_OPACITY * after.ram);
     ram.visible = after.ram > 0.01;
   };
   fx.timed.attachTo(rider.holder, ram, RIDE_MAX_MS + 200, sway);

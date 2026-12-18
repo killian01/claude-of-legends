@@ -22,6 +22,8 @@ import {
   JAB_REACH,
   JAB_SPEED,
   jabAfterStop,
+  RAM_AHEAD,
+  ramAhead,
   rideOver,
 } from '../src/render/vfx/dain_fx';
 import { DAIN } from '../src/sim/content/champions/dain';
@@ -273,5 +275,62 @@ describe('the Blazing Jab beats', () => {
 
   it('is fired by the catalog on the cast', () => {
     expect(SPELL_VFX.dain_Q?.castFx).toBeTypeOf('function');
+  });
+});
+
+// Dain's own body (public/models/champions/dain.glb): the jab's gesture.
+describe("Dain's Cast_Q gesture", () => {
+  const path = fileURLToPath(new URL('../public/models/champions/dain.glb', import.meta.url));
+  const buf = readFileSync(path);
+  const jsonLen = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
+    nodes: { name?: string }[];
+    animations: {
+      name: string;
+      samplers: { input: number; output: number }[];
+      channels: { sampler: number; target: { node: number; path: string } }[];
+    }[];
+    accessors: { bufferView: number; byteOffset?: number; count: number; max?: number[] }[];
+    bufferViews: { byteOffset?: number }[];
+  };
+  const bin = 20 + jsonLen + 8;
+  const floats = (accessor: number, size: number): number[][] => {
+    const a = json.accessors[accessor]!;
+    const at = bin + (json.bufferViews[a.bufferView]?.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    return Array.from({ length: a.count }, (_, i) =>
+      Array.from({ length: size }, (_, c) => buf.readFloatLE(at + (i * size + c) * 4)),
+    );
+  };
+  const clip = json.animations.find((a) => a.name === 'Cast_Q');
+  // The right upper arm's rotation at a frame of the clip (24 a second).
+  const armAt = (frame: number): number[] => {
+    const node = json.nodes.findIndex((n) => n.name === 'R_Upperarm');
+    const channel = clip?.channels.find(
+      (c) => c.target.node === node && c.target.path === 'rotation',
+    );
+    const sampler = clip?.samplers[channel?.sampler ?? -1];
+    if (!sampler) throw new Error('no R_Upperarm rotation in Cast_Q');
+    const times = floats(sampler.input, 1).map((t) => t[0]!);
+    const i = times.findIndex((t) => Math.abs(t - frame / 24) < 1e-3);
+    if (i < 0) throw new Error(`no key at frame ${frame}`);
+    return floats(sampler.output, 4)[i]!;
+  };
+  const angle = (a: number[], b: number[]) =>
+    2 * Math.acos(Math.min(1, Math.abs(a.reduce((sum, v, i) => sum + v * (b[i] ?? 0), 0))));
+
+  it('holds the fist at full reach from the throw until after the dash has stopped', () => {
+    // Thrown by frame 5 and still there at frame 13, past the whole dash
+    // (JAB_REACH / JAB_SPEED) and the tick the page takes to see him stop.
+    expect(13 / 24).toBeGreaterThan(JAB_REACH / JAB_SPEED + 0.11);
+    expect(angle(armAt(5), armAt(13))).toBeLessThan(0.05);
+    // And it is a throw: the arm out is far from where the clip starts.
+    expect(angle(armAt(0), armAt(5))).toBeGreaterThan(0.5);
+  });
+
+  it('keeps the fire on the cocked fist until the throw, then ahead of the knuckles', () => {
+    expect(ramAhead(0)).toBe(0);
+    expect(ramAhead(100)).toBeLessThan(RAM_AHEAD);
+    expect(ramAhead(210)).toBe(RAM_AHEAD);
+    expect(ramAhead(600)).toBe(RAM_AHEAD);
   });
 });
