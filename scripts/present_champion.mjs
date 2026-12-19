@@ -9,6 +9,8 @@
 //     [--alone Q=dx,dz,back,near|view] (that key cast with the champion alone,
 //     aimed dx,dz from its spot, from `back` units behind it so a dash ends
 //     there, the lens riding along; repeatable)
+//     [--walk] (also the stride across the frame, every tick, as walk.webp at the
+//     sim's own pace, and walk_sheet.jpg to read the feet frame by frame)
 //
 // Needs the Vite client running (the dev-server skill; CLIENT_PORT, default
 // 5173). Drives present.html (src/dev/present.ts) on a clock of its own, so a
@@ -96,6 +98,51 @@ try {
   // About halfway across: the champion near the frame's middle.
   await page.evaluate(() => window.__present.step(36));
   await shoot(join(outDir, 'stride.png'));
+
+  if (process.argv.includes('--walk')) {
+    // The whole crossing, one frame a tick, the lens held where the stride
+    // picture is taken: the feet are read here, frame by frame.
+    const walkDir = join(outDir, 'walk');
+    rmSync(walkDir, { recursive: true, force: true });
+    mkdirSync(walkDir, { recursive: true });
+    await page.evaluate(() => window.__present.stride());
+    for (let t = 0; t < 80; t++) {
+      await page.evaluate(() => window.__present.step(1));
+      await shoot(join(walkDir, `frame-${String(t).padStart(4, '0')}.png`));
+    }
+    const walkIn = join(walkDir, 'frame-%04d.png');
+    execFileSync('ffmpeg', [
+      '-y',
+      '-loglevel',
+      'error',
+      '-framerate',
+      '20',
+      '-i',
+      walkIn,
+      '-vf',
+      'scale=960:-2',
+      '-vcodec',
+      'libwebp_anim',
+      '-q:v',
+      '70',
+      '-loop',
+      '0',
+      join(outDir, 'walk.webp'),
+    ]);
+    execFileSync('ffmpeg', [
+      '-y',
+      '-loglevel',
+      'error',
+      '-i',
+      walkIn,
+      '-frames:v',
+      '1',
+      '-vf',
+      'scale=400:-2,tile=8x10',
+      join(outDir, 'walk_sheet.jpg'),
+    ]);
+    if (!process.argv.includes('--keep')) rmSync(walkDir, { recursive: true, force: true });
+  }
 
   let frame = 0;
   for (const beat of BEATS) {

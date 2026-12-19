@@ -45,9 +45,11 @@ const AWAY: Vec2 = { x: 75, z: 50 };
 const STAND_AT: Vec2 = { x: 75, z: 83.5 };
 // The standing and the stride show the champion's off-hand side to the lens:
 // a staff or a blade held in the weapon hand then stands beside or beyond the
-// body, never across the face.
-const STRIDE_FROM: Vec2 = { x: 83, z: 76.5 };
-const STRIDE_TO: Vec2 = { x: 69, z: 73.5 };
+// body, never across the face. The stride crosses the pale stone of the stand
+// toward the lens and to its left, so the face reads three quarters on and
+// no bush of the garden stands between.
+const STRIDE_FROM: Vec2 = { x: 80, z: 87 };
+const STRIDE_TO: Vec2 = { x: 68, z: 80.5 };
 
 const { orchard, terrain } = await loadStarOrchardMatch(() => {});
 const sim = orchardSim(orchard, 7);
@@ -197,7 +199,10 @@ const present = {
     lens(true);
     // Where the walk is after the driver's 36 ticks: about the middle.
     const speed = hero.moveSpeed;
-    const len = Math.max(1e-6, Math.abs(STRIDE_TO.x - STRIDE_FROM.x));
+    const len = Math.max(
+      1e-6,
+      Math.sqrt((STRIDE_TO.x - STRIDE_FROM.x) ** 2 + (STRIDE_TO.z - STRIDE_FROM.z) ** 2),
+    );
     const t = Math.min(1, (speed * 1.8) / len);
     aimCamera({
       x: STRIDE_FROM.x + (STRIDE_TO.x - STRIDE_FROM.x) * t,

@@ -13,6 +13,12 @@ but that file, this script:
 - collapses the body to about TARGET_TRIS triangles, its bone weights kept;
 - turns him to face -Y like every body made for the game (+Z once in glTF);
 - keeps the base colour only, at 1024, as JPEG;
+- gives each hand a chain of two finger bones and curls them: the generated
+  rig ends at the wrist, so the fists stand closed in every clip;
+- sets his stance on the idle, a brawler's high guard (the fists up at the
+  chin and the chest, the chest leaning into it, the chin down), the raw
+  idle's breathing and looks about kept over it, and carries the guard on
+  the stride;
 - trims each clip to the beat it plays, starts the attack and the cast where
   the idle stands (the raw cast begins a stride forward) and names each clip
   as the manifest does;
@@ -119,8 +125,42 @@ THROWN = [
 CAST_Q_KEYS = [(2, COCKED), (5, THROWN), (13, THROWN)]
 CAST_Q_END = 21
 
+# His stance: a brawler's high guard. The right fist, the one he leads his
+# jab with, held forward at the chest, the left up by the chin, elbows in
+# front of the ribs, the chest leaning into it and the chin tucked. World
+# directions of each bone, parents first, set on the idle's first frame
+# (own_body.settle). He faces -Y, his right hand on -X.
+GUARD = [
+    ('Spine02', (0, -0.12, 1)),
+    ('Head', (0, -0.06, 1)),
+    ('R_Upperarm', (-0.32, -0.3, -1)),
+    ('R_Forearm', (0.25, -0.85, 0.6)),
+    ('R_Hand', (0.2, -0.75, 0.6)),
+    ('L_Upperarm', (0.32, -0.2, -1)),
+    ('L_Forearm', (-0.3, -0.6, 0.8)),
+    ('L_Hand', (-0.25, -0.5, 0.8)),
+]
+# On the stride the arms keep this share of their swing around the guard:
+# he walks with his fists up, pumping a little.
+ARMS = (
+    'R_Clavicle',
+    'R_Upperarm',
+    'R_Forearm',
+    'R_Hand',
+    'L_Clavicle',
+    'L_Upperarm',
+    'L_Forearm',
+    'L_Hand',
+)
+GUARD_SWING = 0.25
+# The fists: each hand's fingers bend at the knuckles (4.5 cm from the wrist)
+# and again halfway down (7.2 cm), into the palm, which faces down in the
+# generator's T pose. Read from the mesh: the hands are 11 cm long.
+FINGER_JOINTS = [(0.045, 0.016, 115), (0.072, 0.014, 120)]
+PALMS = {'R_Hand': (0, 0, -1), 'L_Hand': (0, 0, -1)}
 
-def clips(rig):
+
+def clips(rig, fingers):
     out = {}
     idle_hip = None
     order = ['idle_Armature'] + [k for k in CLIPS if k != 'idle_Armature']
@@ -134,6 +174,7 @@ def clips(rig):
         frames = ob.trim(action, first, last)
         if name == 'Idle':
             idle_hip = Vector([c.evaluate(0) for c in ob.hip_curves(action)])
+            ob.settle(rig, action, GUARD)
         if name == 'Walk':
             ob.in_place(rig, action, idle_hip)
             ob.close_cycle(action)
@@ -145,6 +186,7 @@ def clips(rig):
                 STRIDE_HIP_LIFT,
                 STRIDE_TEMPO,
             )
+            ob.carry(action, bpy.data.actions['Idle'], ARMS, GUARD_SWING)
         if name in ('Attack', 'Cast'):
             ob.start_over_idle(rig, action, idle_hip)
         ob.name_clip(rig, action, name)
@@ -152,6 +194,8 @@ def clips(rig):
     out['Cast_R'] = ob.gesture(rig, 'Cast_R', 'Idle', CAST_R_KEYS, CAST_R_END)
     out['Cast_Q'] = ob.gesture(rig, 'Cast_Q', 'Idle', CAST_Q_KEYS, CAST_Q_END)
     ob.drop_actions_but(out)
+    for action in bpy.data.actions:
+        ob.key_turns(action, fingers)
     rig.animation_data.action = None
     return out
 
@@ -162,7 +206,8 @@ def main():
     ob.decimate(body, TARGET_TRIS)
     ob.face_minus_y(rig, body)
     ob.material(body, NAME, TEXTURE)
-    summary = {'clips': clips(rig)}
+    fingers = ob.fists(rig, body, PALMS, FINGER_JOINTS)
+    summary = {'clips': clips(rig, fingers)}
     summary.update(ob.standing(rig, body))
     summary['release'] = ob.hand_at(rig, 'Attack', ATTACK_RELEASE_FRAME, 'R_Hand')
     summary['release_left'] = ob.hand_at(rig, 'Attack', ATTACK_RELEASE_FRAME, 'L_Hand')

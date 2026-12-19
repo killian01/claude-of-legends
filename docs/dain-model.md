@@ -11,7 +11,7 @@ fists are his weapons.
 
 | In the file | What it is |
 |---|---|
-| `DainRig` | The 41 bones of the generator's biped rig (`Root`, `Hip`, spine, neck, head, limbs with twist bones, `R_Hand` and `L_Hand`), the same names as Ysmer's and Elowen's. |
+| `DainRig` | The 41 bones of the generator's biped rig (`Root`, `Hip`, spine, neck, head, limbs with twist bones, `R_Hand` and `L_Hand`), the same names as Ysmer's and Elowen's, and four finger bones the build adds (`R_Hand_Finger1`, `R_Hand_Finger2` and the left pair) that close his fists. |
 | `Dain_Body` | The body, one skinned mesh of 26,000 triangles, one material (`Dain_Body`, a 1024 base colour as JPEG). |
 
 He faces -Y in Blender (+Z once in glTF), stands 0.975 source metre to the
@@ -19,8 +19,8 @@ crown of his head with his feet on 0, and the file weighs about 1.7 MB.
 
 | Clip | Length | Plays when |
 |---|---|---|
-| `Idle` | 15.3 s, repeats | Standing: he breathes, rolls his shoulders, looks about. |
-| `Walk` | 0.96 s, repeats, in place | Moving: one cycle of a heavy, purposeful stride, fists low. |
+| `Idle` | 15.3 s, repeats | Standing in his guard: the right fist forward at the chest, the left up by the chin, the chest leaning in and the chin tucked; he breathes, rolls his shoulders and looks about over it. |
+| `Walk` | 0.96 s, repeats, in place | Moving: one cycle of a heavy, purposeful stride, his arms held near the guard, the fists higher than a free swing. |
 | `Attack` | 1.42 s | An auto: a jab from the guard, then a cross; the jab is at full reach 0.42 s in (`authoredTiming`), and the renderer scales the clip so that beat meets the windup. |
 | `Cast` | 1.67 s | Every spell: the fists drawn back, then both driven forward and held. |
 | `Death` | 2.5 s | Struck, he reels, his knees go, and he falls on his side. |
@@ -62,6 +62,20 @@ script builds the shipped file from the raw one and nothing else:
   over one cycle, a foot counts as planted while it lies within 1.2 cm of its
   lowest, and its speed backward under the hips while planted is the speed the
   body must cross the ground at. It is 0.895 source metre a second.
+- closes his fists. The generated rig ends at the wrist, so the hands stood open in
+  every clip. Each hand's axis is read from the mesh (the importer guesses a leaf
+  bone's direction), two finger bones are added along it, at the knuckles (4.5 cm from
+  the wrist) and halfway down the fingers (7.2 cm), and the fingers' share of the
+  hand's weights moves onto them, ramping in over a centimetre and a half so the
+  skin bends smoothly. Each joint is curled into the palm (115 and 120 degrees;
+  the palms face down in the generator's T pose) and keyed so in every clip;
+- sets his stance on the idle (`own_body.settle`): the arms, the chest and the head
+  are aimed into a brawler's high guard on the idle's first frame, and the turn
+  each bone took there is put before every key of the bone, so the raw idle's
+  breathing and looks about play on over the guard. On the stride the arms keep a
+  quarter of what the damped run keeps of their swing around the guard (`own_body.carry`): he walks with his
+  fists up. The legs are not touched, so the stride plants as before. The spell
+  gestures start from the idle's first frame, so they open from the guard too;
 - writes a summary under `art_src/dain/` (`dain.export.json`, gitignored): the clips
   and their lengths, the height, both hands on the attack's release frame, and the
   stride's planted speed.

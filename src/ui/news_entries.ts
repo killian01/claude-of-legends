@@ -42,6 +42,20 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-19',
+    title: 'Dain keeps his guard up',
+    body: [
+      "Dain no longer stands about with his hands hanging open. He waits in a brawler's " +
+        'guard: his burning right fist forward at the chest, the left up by his chin, ' +
+        'his chin tucked, still breathing and looking about between fights.',
+      'His fingers now curl into his palms instead of standing open, in the guard, in ' +
+        'his jabs and crosses, and when he throws his fists to the sky for Emberfall. He ' +
+        'walks with his arms held close to the guard, and his feet still plant at his speed.',
+    ],
+    image: 'dain-guard.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
+    day: '2026-12-19',
     title: 'Sapstride, and every Heartwood painted',
     body: [
       'A new Heartwood grows in the battle royale. Sapstride turns every spell you cast ' +
