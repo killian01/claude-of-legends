@@ -5,7 +5,10 @@
 // lights. Prints the card's box in CSS pixels for the crop.
 //
 //   node scripts/news_graft_offer.mjs <outDir> --card Sapstride [--champion Sylra]
-//     [--size 1280x720] [--scale 2]
+//     [--size 1280x720] [--scale 2] [--clean]
+//
+// --clean hides the interface but the cards, and every body with its bars,
+// plates and rings: the frame is the whole offer over the map.
 //
 // Needs the dev stack (the dev-server skill; CLIENT_PORT, default 5173). To
 // meet a Heartwood at once, the stack is started over a local, reverted
@@ -15,8 +18,8 @@
 // the change once it answers; never commit it.
 //
 // Sapstride's news picture (src/ui/news_art/sapstride-heartwoods.webp):
-//   node scripts/news_graft_offer.mjs /dev/shm --card Sapstride --scale 2
-//   ffmpeg -i /dev/shm/offer.png -vf "crop=960:540:800:236,scale=1280:720:flags=lanczos" \
+//   node scripts/news_graft_offer.mjs /dev/shm --card Sapstride --scale 2 --clean
+//   ffmpeg -i /dev/shm/offer.png -vf "crop=1616:909:472:0,scale=1280:720:flags=lanczos" \
 //     -c:v libwebp -quality 86 src/ui/news_art/sapstride-heartwoods.webp
 // Chrome's profile goes to /dev/shm: on a full root disk the tab dies at
 // the capture.
@@ -109,6 +112,30 @@ try {
         }
       }
     });
+    // A clean frame of the offer alone: every piece of the interface but the
+    // cards goes, and so do the bodies with their bars, plates and rings, so
+    // the cards stand whole over the map.
+    if (process.argv.includes('--clean')) {
+      await page.evaluate(() => {
+        const offer = document.querySelector('.br-grafts');
+        for (let el = offer; el && el !== document.body; el = el.parentElement) {
+          for (const sib of el.parentElement?.children ?? []) {
+            if (sib !== el && !(sib instanceof HTMLCanvasElement) && !sib.querySelector('canvas')) {
+              sib.style.visibility = 'hidden';
+            }
+          }
+        }
+        // The renderer sets these every frame: pin them hidden.
+        const pin = (o) => {
+          if (o) Object.defineProperty(o, 'visible', { get: () => false, set() {} });
+        };
+        for (const t of window.__match?.renderer?.tracked?.values() ?? []) {
+          pin(t.overhead);
+          pin(t.mesh);
+        }
+      });
+      await sleep(2500);
+    }
     const box = await page.evaluate((name) => {
       const c = [...document.querySelectorAll('.br-grafts .br-graft')].find((e) =>
         (e.textContent ?? '').includes(name),
@@ -119,7 +146,18 @@ try {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await sleep(800);
     await page.screenshot({ path: join(outDir, 'offer.png') });
+    const offer = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.br-grafts .br-graft')].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      const x = Math.min(...cards.map((r) => r.left));
+      const y = Math.min(...cards.map((r) => r.top));
+      const right = Math.max(...cards.map((r) => r.right));
+      const bottom = Math.max(...cards.map((r) => r.bottom));
+      return { x, y, width: right - x, height: bottom - y };
+    });
     console.log(`card box (css px): ${JSON.stringify(box)}`);
+    console.log(`all cards box (css px): ${JSON.stringify(offer)}`);
     shot = true;
   }
   if (!shot) console.error(`no offer with ${card} came`);
