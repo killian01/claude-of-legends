@@ -167,3 +167,19 @@ export const LODESTAR_PIECES = 1;
 export const SNUFF_RUN_PER_PIECE = 3;
 export const SNUFF_MAX_PIECES = 3;
 export const SNUFF_RESPAWN_SCORE = 1;
+
+// The Fevertide (CONTEXT.md, docs/design/fevertide.md): once a Respawn
+// match, the Wanderseed's sap runs hot and every spell a champion casts
+// comes back in FEVERTIDE_COOLDOWN_SCALE of its time and gives back
+// FEVERTIDE_MANA_BACK of its mana, for FEVERTIDE_LASTS_S. Called
+// FEVERTIDE_CALL_S ahead; it runs under the Dusk's first closing, as the
+// Seedfall that lands at 3:10 is called. Behind its release switch until the
+// slice that gives it its banner, its look and its bots' answer.
+export const FEVERTIDE_RELEASED = false;
+export const FEVERTIDE_AT_S = 150;
+export const FEVERTIDE_CALL_S = 20;
+export const FEVERTIDE_LASTS_S = 30;
+export const FEVERTIDE_COOLDOWN_SCALE = 0.5;
+// Without it the halved cooldowns ran the mana dry: eight house bots cast
+// 30% more in the window, their mana under 60 eighty times as often.
+export const FEVERTIDE_MANA_BACK = 0.5;

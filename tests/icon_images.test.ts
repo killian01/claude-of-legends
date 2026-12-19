@@ -51,11 +51,11 @@ describe('painted icon manifest', () => {
     expect(listed(GRAFT_ICON_IMAGES)).toEqual(paintingsIn('grafts'));
   });
 
-  it('paints every Bough the drop offers', () => {
-    // The Boughs come first (the drop offers one to every seat); the
-    // Sprouts and Heartwoods join this line as their paintings land.
+  it('paints every Bough and Heartwood the drop offers', () => {
+    // The Boughs and Heartwoods are painted; the Sprouts join this line as
+    // their paintings land.
     for (const g of Object.values(GRAFTS)) {
-      if (g.grade !== 'bough') continue;
+      if (g.grade === 'sprout') continue;
       expect(GRAFT_ICON_IMAGES.has(g.id), g.id).toBe(true);
     }
   });

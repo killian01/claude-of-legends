@@ -132,7 +132,8 @@ export type SimEvent =
   // A hidden pod burst under an enemy champion (traps.ts).
   | { type: 'trap'; zoneId: number; unitId: number; sourceId: number }
   | { type: 'death'; unitId: number; killerId: number }
-  | { type: 'cast'; unitId: number; key: AbilityKey }
+  // A recast's second press (ADR 0005) says so: it paid no mana and no cooldown.
+  | { type: 'cast'; unitId: number; key: AbilityKey; recast?: true }
   | { type: 'sigil'; unitId: number; slot: number }
   | { type: 'gold'; unitId: number; amount: number }
   // A bot's active play changed (ADR 0013): the trace behind the overlay

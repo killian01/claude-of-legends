@@ -25,7 +25,7 @@ import { addStatus, cancelRecall } from '../combat/status';
 import { ROYALE_SKILL_RANK, type RoyaleSkillId } from '../content/bots/royale_skills';
 import type { BoutKind, BoutSeedfalls, BoutSystem } from '../content/bouts/types';
 import { duskBurnOf, quakestepLanding, recoveryOf, takedownHealOf } from '../content/grafts';
-import { RING_RISE_AT_S, WARDEN_RISE_AT_S } from '../content/royale_events';
+import { FEVERTIDE_RELEASED, RING_RISE_AT_S, WARDEN_RISE_AT_S } from '../content/royale_events';
 import { planetTuning } from '../content/royale_tuning';
 import { outOfCombat } from '../favors';
 import { copy, dist2, type Vec3 } from '../geo';
@@ -58,6 +58,7 @@ import {
 } from './crews';
 import { dealEscorts, ESCORTS, escortLandings, normalizePick, resolveLandings } from './drop';
 import { type DuskSchedule, drawDusk, duskAt, insideCap } from './dusk';
+import { stepFevertide } from './fevertide';
 import { arrive, beginGrace, type Grace, observeGrace, stepGraces } from './grace';
 import {
   clearOffers,
@@ -140,6 +141,8 @@ export interface RoyaleOptions {
   // A Thornfray's bout (ADR 0035): the match runs its kind's rules; a
   // battle royale when absent. Its variant is the kind's base.
   bout?: BoutOptions;
+  // The Fevertide (fevertide.ts): its release switch when absent.
+  fevertide?: boolean;
 }
 
 // What a bout's Sim is built with (src/net/replay.ts buildBoutSim): its
@@ -218,6 +221,9 @@ export class RoyaleMode {
   readonly variant: RoyaleVariant;
   // A Thornfray's bout and its plan, null in a battle royale.
   readonly bout: BoutOptions | null;
+  // Whether the Fevertide runs (fevertide.ts): a battle royale's, by its
+  // release switch unless the options say.
+  readonly fevertide: boolean;
   readonly plan: BoutPlan | null;
   // The bout's Seedfalls, null in a battle royale (the variant's) and in a
   // bout with none.
@@ -300,6 +306,7 @@ export class RoyaleMode {
   constructor(rng: Rng, ground: Ground, options: RoyaleOptions) {
     this.seed = rng.state;
     this.bout = options.bout ?? null;
+    this.fevertide = this.bout === null && (options.fevertide ?? FEVERTIDE_RELEASED);
     this.variant = this.bout ? this.bout.kind.base : options.variant;
     this.crew = this.bout ? 1 : (options.crew ?? 1);
     this.layout = options.layout;
@@ -1046,6 +1053,7 @@ export class RoyaleMode {
     stepClamors(this, sim);
     stepGrafts(this, sim);
     stepLastLight(this, sim);
+    stepFevertide(this, sim);
     // A bout: its count and goals fed the tick's events, then its own end.
     if (this.bout) {
       stepSweep(this, sim);

@@ -296,6 +296,8 @@ export interface BoutState {
 // Respawn's Last light as its events tell it (last_light.ts): the double
 // takedowns beginning.
 export type LastLightStep = 'double';
+// The Fevertide's steps (fevertide.ts): called ahead, then it begins and ends.
+export type FevertideStep = 'called' | 'begins' | 'ends';
 
 export interface RoyaleState {
   variant: RoyaleVariant;
@@ -385,4 +387,5 @@ export type RoyaleEvent =
   | { type: 'royale_reprieve'; unitId: number; backAt: number }
   | { type: 'royale_dusk_hastens'; by: number; alive: number }
   | { type: 'royale_last_light'; step: LastLightStep }
+  | { type: 'royale_fevertide'; step: FevertideStep; endsAt: number }
   | { type: 'royale_pad_slam'; unitId: number; at: Vec3; hit: number[] };

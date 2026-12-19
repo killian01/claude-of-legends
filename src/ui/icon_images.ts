@@ -119,6 +119,11 @@ export const GRAFT_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'hunters_eye',
   'last_rush',
   'reaping_graft',
+  'chainsap',
+  'overgrowth',
+  'rootbound',
+  'thornburst',
+  'sapstride',
 ]);
 
 export function abilityImageUrl(championId: string | null | undefined, key: string): string | null {
