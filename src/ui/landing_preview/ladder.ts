@@ -28,36 +28,9 @@ export function previewLadder(
   local.onclick = () => show(false);
   show(true);
   function display(list: HTMLElement, page: LandingPage, isLive: boolean): void {
-    const { rows, total } = page.ladder;
     renderLandingLadder(list, page, play);
-    const title = list.querySelector('h2')!;
-    const lead = list.querySelector('.pg-ladder-lead')!;
-    if (isLive) {
-      title.textContent = rows.length ? `Global top ${rows.length}` : 'No scores yet';
-      const first = rows[0];
-      if (first) {
-        const leader = el('div', 'board-leader');
-        const badge = el('img', '');
-        badge.src = '/icons/tiers/legend.webp';
-        badge.alt = '';
-        badge.loading = 'lazy';
-        leader.append(
-          badge,
-          el('small', '', 'Rank 1'),
-          el('b', '', first.name),
-          el('span', '', `${first.points.toLocaleString('en-US')} points`),
-        );
-        list.append(leader);
-      } else list.querySelector('.ghost')?.remove();
-      lead.textContent = `${total.toLocaleString('en-US')} players · Ranked by points`;
-      list.querySelector('.pg-ladder-join')?.remove();
-    } else {
-      title.textContent = 'Local scores';
-      const button = list.querySelector('.pg-ladder-join button');
-      if (button) button.textContent = 'Play 5v5';
-      lead.textContent = total ? 'Matches on this test server' : 'No matches scored here yet.';
-      list.querySelector('.ghost')?.remove();
-    }
+    list.querySelector('h2')!.textContent = isLive ? 'World rankings' : 'Local scores';
+    if (isLive) list.querySelector('.pg-ladder-join')?.remove();
   }
   void localPage.then((page) => {
     if (page) display(localList, page, false);

@@ -22,7 +22,7 @@ describe('the presence line', () => {
     const royale = { playing: 0, joinable: true, endsInS: 72 };
     expect(compactPresence({ ...off, royale })).toBe('Battle Royale · 1:12 left');
     expect(compactPresence({ ...off, royale: { ...royale, joinable: false } })).toBeNull();
-    expect(compactPresence({ ...off, queued: 2 })).toBe('5v5 · 2 in queue');
+    expect(compactPresence({ ...off, queued: 2 })).toBe('5v5 · Join queue');
     expect(compactPresence(off)).toBeNull();
   });
 

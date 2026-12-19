@@ -516,12 +516,6 @@
 .menu:has(.br-pick, .br-join, .tf-gather) .menu-backdrop-art img {
   content: var(--wanderseed);
 }
-.pg.land.landing-preview .pg-ladder ol li:nth-child(-n + 3) {
-  background: linear-gradient(90deg, #d9aa5321, transparent);
-}
-.pg.land.landing-preview > .pg-inner > .pg-ladder {
-  background: var(--surface);
-}
 .site-view .fe-embers:empty + .fe-back {
   margin-left: auto;
 }

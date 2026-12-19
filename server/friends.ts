@@ -64,8 +64,7 @@ export function recentTeam(records: readonly MatchRecord[], me: number): number[
     const player = match.players.find((p) => p.accountId === me && !p.way);
     if (!player) continue;
     for (const p of match.players) {
-      if (p.team === player.team && p.accountId && p.accountId !== me && !p.way)
-        ids.add(p.accountId);
+      if (p.accountId && p.accountId !== me && !p.way) ids.add(p.accountId);
     }
   }
   return [...ids].slice(0, 8);

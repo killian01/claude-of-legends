@@ -27,7 +27,7 @@ export const END_SCREEN_CSS = `
    only the dimmed match shows. The pause menu and the turn wall keep
    their places over it, and a replay its bar (ui/replay_bar.ts), so a
    replay played to its end still rewinds. */
-.hud.ended > :not(${END_ROOT}):not(.hud-pause):not(.hud-turn), .hud.ended ~ :not(.replay-bar) {
+.hud.ended > :not(${END_ROOT}):not(.hud-pause):not(.hud-turn):not(.community-match), .hud.ended ~ :not(.replay-bar) {
   visibility: hidden; transition: none;
 }
 ${R}, ${RC} {

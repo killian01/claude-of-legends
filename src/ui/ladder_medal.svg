@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 106">
+  <title>Leaderboard medal</title>
+  <defs>
+    <g id="branch">
+      <path d="M56 96Q13 85 17 42" stroke="white" fill="none" stroke-width="1.7"/>
+      <path d="M17 51Q9 40 20 29Q23 39 17 51M18 61Q7 57 4 43Q14 46 18 61M21 71Q9 70 4 58Q16 60 21 71M27 81Q13 82 7 73Q20 72 27 81M38 89Q24 95 15 85Q25 83 38 89M52 96Q40 104 28 96Q39 91 52 96M18 61Q16 50 26 43Q28 52 18 61M22 72Q19 63 28 54Q31 65 22 72M29 81Q25 73 32 67Q37 74 29 81M40 89Q33 84 38 76Q44 82 40 89M52 95Q44 92 45 84Q52 87 52 95" fill="white"/>
+    </g>
+  </defs>
+  <use href="#branch"/>
+  <use href="#branch" transform="translate(120 0) scale(-1 1)"/>
+  <path d="M60 91l5 6-5 7-5-7zM60 3l8 13 13-7-6 17H45L39 9l13 7zm-14 26h28v3H46z" fill="white"/>
+  <path d="M38 29a35 35 0 1 0 44 0" fill="none" stroke="white" stroke-width="1.1"/>
+</svg>

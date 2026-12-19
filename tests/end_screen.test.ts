@@ -27,7 +27,7 @@ describe('the end screen', () => {
     // down; the replay's bar stays, so a replay played to its end still
     // rewinds, as it did before the end screen covered the screen.
     expect(END_SCREEN_CSS).toContain(
-      '.hud.ended > :not(.end-screen):not(.hud-pause):not(.hud-turn), .hud.ended ~ :not(.replay-bar) {',
+      '.hud.ended > :not(.end-screen):not(.hud-pause):not(.hud-turn):not(.community-match), .hud.ended ~ :not(.replay-bar) {',
     );
   });
 

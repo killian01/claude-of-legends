@@ -34,7 +34,7 @@ when the landing opens, gives you your seat back if the page reloads
 mid-match, puts you back on your side of a private lobby after its match,
 and keeps your line when you come back. It lasts a year, and is set again
 on each visit and each time you press Play, or open or join a private
-lobby. Until you complete a public match, score a point or choose a name (on the ladder, on the
+lobby. Until you exchange a friend request, complete a public match, score a point or choose a name (on the ladder, on the
 invitation to a lobby or in the lobby: it is one name), the server keeps
 what it points at, a handed-out name like `Wanderer 4821`, in memory only,
 for a day after you last used it, and a restart forgets it. Once you do,
@@ -104,14 +104,41 @@ ladder of every human, which anyone can read on the landing, shows a name,
 its points and whether it is a Guest's or an account's, and no id
 (`server/points_ladder.ts`).
 
-Friend requests and accepted friendships store the two account IDs until
-cancelled, declined or removed. Accepted friends see each other's name,
-ladder points and online status. The server uses a live game connection
-or a recent check from the visible home screen to report presence. These
-checks stay in memory for up to a minute between periodic cleanups. Lobby
-invitations share a code with the selected friend for two minutes and
-stay in memory. Players can see the names of recent teammates and the
-quarterly rated standings from the match records.
+## Playing together
+
+The social panel works for Guests and accounts. The game stores a random
+profile reference, the chosen avatar and banner, badges, honors and clan
+membership. A new account created from a Guest takes over its social profile.
+The social database (`community.sqlite3`) also links encounters and requests
+to internal player numbers. The game displays names and public profiles,
+including rank, points, most played champions, milestones, results and honors.
+
+The panel lists recent teammates and opponents. Each pair can see their
+head-to-head totals and last five outcomes from public 5v5 matches and
+accepted challenges. These records expire 90 days after the last encounter.
+We keep up to 20 public finishes per player for up to 90 days. The profile
+shows the last five. The home feed shows public scores, personal bests,
+first victories and event badges from the last 48 hours.
+
+Friend requests and friendships last until declined, cancelled or removed.
+Friends can see each other's online status. Recent activity and pending
+match invitations are held in memory. If you choose to be available for 5v5, other players can see your name and challenge you for up to five minutes. A challenge lasts 90 seconds.
+Accepting it opens a private 5v5 lobby. Clan invitations expire after a week.
+
+Ordinary chat goes to the team in 5v5 and Crews. In solo modes and
+Thornfray it goes to the match. Quick greetings and `/all` messages go
+to everyone playing in the same match. The game does not archive match
+chat. The server stores private messages between friends for up to seven
+days, with a limit of 50 per direction. Removing or blocking a friend
+clears the conversation. Blocking also stops messages and invitations
+until unblocked. Reports record the people involved, category, time and,
+when available, the encounter reference for up to 30 days. Expired records
+are removed in periodic cleanup. Calendar reminders are downloaded locally.
+If you choose a Discord reminder for an event, the server stores your
+account number and the event time until delivery or cancellation. Ten
+minutes before the event the bot uses your linked Discord identity to
+send one direct message. It never includes game chat or other players'
+names. You can cancel from Events before the ten-minute window.
 
 ## What a private lobby holds
 
@@ -336,10 +363,8 @@ counter.
 
 ## Getting your data out, or deleted
 
-Ask. There is one maintainer and a small number of files; the account
-record, or a Guest's line in `guests.json`, is the whole of what is held
-about you, beside what a lobby you were in remembers of you while it
-stands, in memory only (above). Open an issue, say hello on
+The maintainer can locate records across the account or Guest store,
+the social database, match history and any active lobby. Open an issue, say hello on
 [Discord](https://discord.gg/uURYY5qYJE), or write to the address in
 `SECURITY.md` if it is sensitive.
 

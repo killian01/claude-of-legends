@@ -280,6 +280,7 @@ function randomCode(): string {
 export class Matchmaker {
   private readonly queue: QueueGroup[] = [];
   private readonly lobbies = new Map<string, Lobby>();
+  private readonly duels = new WeakSet<Lobby>();
   private readonly selects: SelectSession[] = [];
   private readonly maxLobbies: number;
 
@@ -487,6 +488,46 @@ export class Matchmaker {
     this.broadcastQueue(now);
   }
 
+  // Mutually accepted challenges reserve both identities before either socket reconnects.
+  reserveDuel(
+    a: { id: number; name: string },
+    b: { id: number; name: string },
+    key: string,
+    now: number,
+  ): string | null {
+    if (a.id === b.id || this.lobbies.size >= this.maxLobbies) return null;
+    const code = this.codeGen();
+    if (this.lobbies.has(code)) return null;
+    const lobby = openLobby(code, { clientId: null, accountId: a.id, name: a.name }, now, key);
+    addMember(lobby, { clientId: null, accountId: b.id, name: b.name, team: 1 });
+    for (const member of lobby.members) member.awayUntil = now + DROP_GRACE_MS;
+    this.duels.add(lobby);
+    this.lobbies.set(code, lobby);
+    return code;
+  }
+
+  // The accepted challenge is the first round only. Later lobby rounds are ordinary private games.
+  isDuel(code: string): boolean {
+    const lobby = this.lobbies.get(code);
+    return !!lobby && this.duels.has(lobby) && lobby.round === 1 && lobby.members.length === 2;
+  }
+
+  startDuel(code: string, now: number): void {
+    const lobby = this.lobbies.get(code);
+    if (
+      !lobby ||
+      !this.duels.has(lobby) ||
+      lobby.phase !== 'open' ||
+      lobby.round !== 0 ||
+      lobby.members.length !== 2 ||
+      !lobby.members.every(isPresent)
+    )
+      return;
+
+    const host = hostOf(lobby, now);
+    if (host?.clientId != null) this.startLobby(host.clientId, now);
+  }
+
   // Opens a private lobby for this client, who hosts it, and returns its
   // code; null when refused (the cap). key: the opener's connection key
   // (server/code_guess.ts budgetKey), for the per-connection count.
@@ -539,6 +580,10 @@ export class Matchmaker {
       return 'unknown';
     }
     const accountId = this.accountOf(clientId);
+    if (this.duels.has(lobby) && lobby.round === 0 && !memberOfAccount(lobby, accountId)) {
+      this.send(clientId, { t: 'error', message: NOT_FOUND });
+      return 'refused';
+    }
     const first = admit(lobby, clientId, accountId);
     if (first.kind === 'already') {
       this.broadcastLobby(lobby, now);
@@ -746,7 +791,11 @@ export class Matchmaker {
     let count = 0;
     for (const lobby of this.lobbies.values()) {
       const opener = lobby.members[0];
-      if (lobby.createdBy !== key || !opener || opener.clientId === null) continue;
+      if (lobby.createdBy !== key || !opener) continue;
+      if (opener.clientId === null) {
+        if (this.duels.has(lobby) && lobby.round === 0) count++;
+        continue;
+      }
       if (opener.clientId !== exceptClientId) count++;
     }
     return count;

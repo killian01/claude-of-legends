@@ -19,6 +19,7 @@ import { updateSettings } from '../game/settings';
 import { loadLanding, untilLanded } from '../net/landing';
 import { type AuthedAccount, type AuthFormControl, buildAuthForm } from './auth';
 import { setPortrait } from './champion_art';
+import { mountCommunity } from './community';
 import type { DiscordResult } from './discord_entry';
 import { type InviteCard, mountInviteCard } from './invite_card';
 import {
@@ -237,36 +238,6 @@ const CSS = `
    page behind. Its place is kept for when the news closes. */
 .pg.land.pg-news-open { overflow-y: hidden; }
 
-/* The ladder of every human (ui/landing_ladder.ts), a band of its own: the
-   heading, the count and the button at the left, the names at the right in
-   a box that scrolls. Stacked on a narrow screen, in the order it is
-   drawn: heading, count, names, button. */
-.pg.land .pg-ladder { display: grid; align-items: start; width: auto; margin: 0;
-  padding: clamp(44px, 7vw, 92px) var(--pad); border: 0; border-radius: 0; box-shadow: none;
-  background: #070b14; column-gap: clamp(32px, 7vw, 140px); row-gap: 16px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: auto auto auto 1fr; }
-.pg.land .pg-ladder[hidden] { display: none; }
-.pg.land .pg-ladder h2 { font-weight: 700; font-size: clamp(28px, 4vw, 58px); line-height: 1.04;
-  letter-spacing: 0.5px; text-transform: none; color: #f6ecd0; }
-.pg.land .pg-ladder .pg-ladder-lead { margin: 0; max-width: 46ch;
-  font-size: clamp(14px, 1.4vw, 19px); line-height: 1.5; color: #b6c0d4; }
-.pg.land .pg-ladder .pg-ladder-join { grid-column: 1; grid-row: 3; margin: 6px 0 0; }
-.pg.land .pg-ladder .pg-ladder-join .menu-btn { min-height: 52px; padding: 0 28px;
-  border-radius: 4px; border: 0; background: #d9b45a; color: #14100a; font-size: 14px;
-  font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; text-shadow: none; }
-.pg.land .pg-ladder .pg-ladder-join .menu-btn:hover { background: #f0d27e; }
-.pg.land .pg-ladder ol { grid-column: 2; grid-row: 1 / 5; margin: 0; max-height: 492px;
-  border-bottom: 1px solid var(--hair); }
-.pg.land .pg-ladder li { grid-template-columns: 52px minmax(0, 1fr) auto; padding: 11px 0;
-  font-size: 16px; border-top: 1px solid var(--hair); }
-.pg.land .pg-ladder .pg-ladder-rank { font-family: Cinzel, Georgia, serif; color: #d9b45a; }
-@media (max-width: 900px) {
-  .pg.land .pg-ladder { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .pg.land .pg-ladder ol, .pg.land .pg-ladder .pg-ladder-join { grid-column: 1; grid-row: auto; }
-  .pg.land .pg-ladder ol { max-height: 348px; }
-  .pg.land .pg-ladder li { padding: 8px 0; font-size: 14.5px; }
-}
-
 /* The account: the form at the left, and at the right the three paintings
    of what it opens, the same the home stands at full height, upright and
    edge to edge. Not buttons: all three are account features (ADR 0006), so
@@ -442,6 +413,8 @@ export async function showLanding(
       const leave = (): void => {
         stopReveal();
         stopEmbers();
+        stopHero();
+        social.stop();
         root.remove();
         resolve(result);
       };
@@ -477,7 +450,10 @@ export async function showLanding(
     const thornfrayLive = el('span', 'pg-way-live');
     thornfrayLive.append(el('i', ''), el('span', ''));
     thornfrayLive.hidden = true;
-    const presence = el('div', 'pg-presence');
+    const presence = el('button', 'pg-presence');
+    presence.type = 'button';
+    presence.onclick = () =>
+      play(door(presence.dataset.mode === 'respawn' ? 'respawn' : 'classic'));
     presence.append(el('i', ''), el('span', ''));
     mountPresence(presence, thornfrayLive, compactPresence);
 
@@ -489,7 +465,16 @@ export async function showLanding(
     const ownHost = el('div', 'own own-wait');
     ownBar.appendChild(ownHost);
     inner.appendChild(ownBar);
-    inner.append(progressPanel(pagePromise));
+    const activity = el('div', 'co-strip');
+    inner.append(progressPanel(pagePromise), activity);
+    const social = mountCommunity(root, {
+      guest: true,
+      landed: pagePromise,
+      strip: activity,
+      join: (code) => finish({ kind: 'guest', play: { to: 'lobby', code } }),
+      create: () => play(door('lobby')),
+      play: (mode) => play(door(mode)),
+    });
 
     const waysSec = el('section', 'pg-sec pg-ways-sec');
     const waysHead = el('div', 'pg-sec-head');
@@ -740,7 +725,7 @@ export async function showLanding(
     barPlay.type = 'button';
     barPlay.addEventListener('click', () => scrollTo(waysSec));
     bar.right.append(toSign, barPlay);
-    mountHero({
+    const stopHero = mountHero({
       compareScores,
       root,
       hero,

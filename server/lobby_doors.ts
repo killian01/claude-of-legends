@@ -56,6 +56,7 @@ export interface LobbyDoorDeps {
     createLobby(clientId: number, name: string, now: number, key: string | null): string | null;
     joinLobby(clientId: number, name: string, code: string, now: number): string;
     setLobbyTeam(clientId: number, team: unknown, now: number): void;
+    startDuel?(code: string, now: number): void;
     startLobby(clientId: number, now: number): void;
     queuePartyFromLobby(clientId: number, now: number): void;
     refuseStart(clientId: number, message: string, now: number): void;
@@ -111,7 +112,9 @@ export function lobbyDoor(
         return;
       }
       deps.leaveOthers(id, now);
-      if (lobbies.joinLobby(id, client.name, code, now) === 'unknown') guard.miss(key, code, now);
+      const result = lobbies.joinLobby(id, client.name, code, now);
+      if (result === 'unknown') guard.miss(key, code, now);
+      if (result === 'joined' && !atCapacity) lobbies.startDuel?.(code, now);
       return;
     }
     case 'lobby_team':

@@ -416,7 +416,11 @@ export function buildHomePanels(o: HomePanelsOptions): HomePanels {
     for (const r of l.rows) {
       const tier = tierOf(r.rating);
       const row = rowEl(r, emblem(tier, 22), tier.name, winPct(r.wins, r.losses));
-      row.addEventListener('click', () => o.openLadder('hand'));
+      row.addEventListener('click', () =>
+        row.dispatchEvent(
+          new CustomEvent('col:profile', { bubbles: true, detail: { name: r.name } }),
+        ),
+      );
       ladder.body.append(row);
     }
   };

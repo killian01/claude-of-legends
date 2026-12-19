@@ -17,6 +17,8 @@ const icons = {
   swords:
     'M14 11 6 3 2 2l1 4 8 8m2 2 4 4 3-3-4-4M2 22l5-5m-4-1 5 5M22 22l-5-5m4-1-5 5M4 17 18 3l4-1-1 4L7 20Z',
   globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20Z',
+  pause: 'M8 5v14M16 5v14',
+  resume: 'M7 4v16l12-8Z',
   next: 'm9 5 7 7-7 7',
   prev: 'm15 5-7 7 7 7',
   menu: 'M3 5h18M3 12h18M3 19h18',
@@ -33,15 +35,35 @@ function icon(name: keyof typeof icons): SVGSVGElement {
   return svg;
 }
 
-function spotlight(hero: HTMLElement): void {
+const SLIDE_MS = 6000;
+
+function spotlight(hero: HTMLElement): () => void {
   const controls = el('div', 'spotlight');
   controls.setAttribute('role', 'group');
   controls.setAttribute('aria-label', 'Featured champions');
   const caption = el('div', 'spotlight-caption');
-  caption.setAttribute('aria-live', 'polite');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const toggle = el('button', 'spotlight-toggle');
+  toggle.type = 'button';
+  let paused = motion.matches;
+  let visible = false;
+  let timer: number | undefined;
+  function schedule(): void {
+    window.clearTimeout(timer);
+    if (!paused && visible && !document.hidden)
+      timer = window.setTimeout(() => show(active + 1), SLIDE_MS);
+  }
+  function setPaused(value: boolean): void {
+    paused = value;
+    toggle.setAttribute('aria-label', paused ? 'Resume slideshow' : 'Pause slideshow');
+    toggle.replaceChildren(icon(paused ? 'resume' : 'pause'));
+    caption.setAttribute('aria-live', paused ? 'polite' : 'off');
+    schedule();
+  }
+  toggle.onclick = () => setPaused(!paused);
   const portraits = el('div', 'spotlight-portraits');
   let active = 0;
-  const slides = Object.entries({ korrath, dain, ashvyn }).map(([id, src], i) => {
+  const slides = Object.entries({ ashvyn, korrath, dain }).map(([id, src], i) => {
     const champion = splitName(CHAMPIONS[id]!.name);
     const art = el('img', 'spotlight-art');
     art.src = src;
@@ -50,6 +72,7 @@ function spotlight(hero: HTMLElement): void {
     hero.prepend(art);
     const choose = el('button', '');
     choose.type = 'button';
+    choose.dataset.champion = id;
     choose.setAttribute('aria-label', champion.name);
     const portrait = el('img', '');
     portrait.src = src;
@@ -67,6 +90,7 @@ function spotlight(hero: HTMLElement): void {
       if (active === i)
         caption.replaceChildren(el('b', '', champion.name), el('small', '', champion.epithet));
     });
+    schedule();
   }
   const arrow = (step: number): HTMLButtonElement => {
     const button = el('button', 'spotlight-skip');
@@ -76,9 +100,24 @@ function spotlight(hero: HTMLElement): void {
     button.onclick = () => show(active + step);
     return button;
   };
-  controls.append(caption, arrow(-1), portraits, arrow(1));
+  controls.append(caption, arrow(-1), portraits, arrow(1), toggle);
   hero.append(controls);
+  setPaused(paused);
   show(0);
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = !!entry?.isIntersecting;
+    schedule();
+  });
+  const motionChanged = () => setPaused(motion.matches);
+  document.addEventListener('visibilitychange', schedule);
+  motion.addEventListener('change', motionChanged);
+  observer.observe(hero);
+  return () => {
+    observer.disconnect();
+    document.removeEventListener('visibilitychange', schedule);
+    motion.removeEventListener('change', motionChanged);
+    window.clearTimeout(timer);
+  };
 }
 
 interface Hero {
@@ -173,7 +212,7 @@ function navigation({ root, bar, sections, toSign }: Hero): void {
   update();
 }
 
-export function mountHero(page: Hero): void {
+export function mountHero(page: Hero): () => void {
   const { root, hero, playBtn, presence, royale } = page;
   root.classList.add('landing-preview');
   navigation(page);
@@ -196,5 +235,5 @@ export function mountHero(page: Hero): void {
     presence,
   );
   hero.append(intro);
-  spotlight(hero);
+  return spotlight(hero);
 }

@@ -87,8 +87,8 @@ describe('party invitations', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-  it('lists only teammates who played by hand once', () =>
-    expect(recentTeam([match(1), match(2)], 1)).toEqual([2]));
+  it('lists teammates and opponents who played by hand once', () =>
+    expect(recentTeam([match(1), match(2)], 1)).toEqual([2, 4]));
 });
 describe('weekend, season and identity', () => {
   it('scores rated hand seats only, ties and restarts in January', () => {

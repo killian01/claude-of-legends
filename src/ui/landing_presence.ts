@@ -50,12 +50,13 @@ function clock(seconds: number): string {
 
 export function compactPresence(p: PresenceState): string | null {
   const match = p.royale;
+  if (match?.joinable && match.playing) return 'Battle Royale · Join now';
+  if (p.joinable && p.playing) return '5v5 · Join now';
+  if (p.queued > 0) return '5v5 · Join queue';
   if (match?.joinable && match.endsInS !== null && match.endsInS > 0) {
     return `Battle Royale · ${clock(match.endsInS)} left`;
   }
-  if (match?.joinable && match.playing) return 'Battle Royale · Live';
-  if (p.joinable && p.playing) return '5v5 · Live';
-  return p.queued > 0 ? `5v5 · ${p.queued} in queue` : null;
+  return null;
 }
 
 export function presenceLine(p: PresenceState): string | null {
@@ -174,7 +175,11 @@ export function mountPresence(
   if (thornfrayInto) thornfrayInto.hidden = true;
   let read: { p: PresenceState; at: number } | null = null;
   const show = (): void => {
-    say(into, read ? format(presenceAfter(read.p, Date.now() - read.at)) : null);
+    const state = read ? presenceAfter(read.p, Date.now() - read.at) : null;
+    const line = state ? format(state) : null;
+    say(into, line);
+    if (into.tagName === 'BUTTON')
+      into.dataset.mode = line?.startsWith('Battle Royale') ? 'respawn' : 'classic';
     if (thornfrayInto) say(thornfrayInto, read ? thornfrayLine(read.p) : null);
   };
   const refresh = (): void => {

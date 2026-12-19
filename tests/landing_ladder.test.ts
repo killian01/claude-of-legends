@@ -1,15 +1,11 @@
-// The ladder on the landing (src/ui/landing_ladder.ts): the ladder of every
-// human (ADR 0027), the words a visitor reads over the rows, and the button
-// under them. The reader's own place is the own panel's (ui/own_panel.ts).
-
 import { describe, expect, it } from 'vitest';
-import * as ladderModule from '../src/ui/landing_ladder';
 import {
   CLIMB_CALL,
   JOIN_CALL,
   joinCall,
   ladderLead,
   pointsText,
+  rankGoal,
   rowPoints,
 } from '../src/ui/landing_ladder';
 
@@ -36,8 +32,20 @@ describe('the ladder on the landing', () => {
     expect(ladderLead({ total: 37 })).not.toMatch(/account|guest/i);
   });
 
-  it('leaves the reader its place to the own panel', () => {
-    expect('meLine' in ladderModule).toBe(false);
+  const player = { name: 'Starling', guest: true, named: true, points: 240, rank: 501 };
+  const above = { name: 'Dawn', rank: 500, points: 240, gap: 1 };
+
+  it('uses the server tie-break gap even outside the first 500 rows', () => {
+    expect(rankGoal(player, above)).toBe('1 point to #500');
+    expect(rankGoal(player, { ...above, points: 1440, gap: 1201 })).toBe('1,201 points to #500');
+  });
+
+  it('does not guess the next goal for missing or inconsistent data', () => {
+    expect(rankGoal(player)).toBe('240 points');
+    expect(rankGoal(player, { ...above, rank: 499 })).toBe('240 points');
+    expect(rankGoal({ ...player, rank: 1 })).toBe('You lead the ladder');
+    expect(rankGoal({ ...player, rank: null })).toBe('Earn points in public matches.');
+    expect(rankGoal(null)).toBe('Earn points in public matches.');
   });
 
   it('asks a line not on it yet to take its place, and one on it to climb', () => {

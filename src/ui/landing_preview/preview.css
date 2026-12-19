@@ -299,6 +299,20 @@
   cursor: pointer;
   color: #f9d99d;
 }
+.pg.land.landing-preview .spotlight .spotlight-toggle {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #efcb8466;
+  background: #070f1caa;
+  border-radius: 50%;
+}
+.landing-preview .spotlight-toggle svg {
+  width: 17px;
+  stroke-width: 3;
+}
+.pg.land.landing-preview .spotlight-toggle:hover {
+  border-color: var(--gold);
+}
 .landing-preview .spotlight-skip {
   width: 32px;
   height: 46px;
@@ -326,11 +340,11 @@
   top: -19%;
   left: -421%;
 }
-.pg.land.landing-preview .spotlight-portraits button:nth-child(2) img {
+.pg.land.landing-preview .spotlight-portraits button[data-champion="dain"] img {
   left: -414%;
   top: -15%;
 }
-.pg.land.landing-preview .spotlight-portraits button:nth-child(3) img {
+.pg.land.landing-preview .spotlight-portraits button[data-champion="ashvyn"] img {
   left: -440%;
   top: -31%;
 }

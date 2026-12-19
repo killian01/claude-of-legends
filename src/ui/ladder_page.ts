@@ -1,3 +1,4 @@
+import { playerLink } from './community';
 // The ladder page (CONTEXT.md: Ladder): a full page from the home screen.
 // First the ladder of every human (ADR 0027), the accounts and the Guests
 // ranked by their points, with the reader's own place; then one tab per
@@ -517,7 +518,10 @@ export function openLadderPage(
     tr.append(el('td', 'lp-rank', String(r.rank)));
     const name = el('td', 'lp-name');
     const line = el('div', 'lp-name-line');
-    line.append(emblem(tier, 20), document.createTextNode(r.name), el('span', 'tier', tier.name));
+    const player =
+      way === 'hand' || way === 'forge' ? playerLink(r.name) : document.createTextNode(r.name);
+    player.addEventListener('click', (e) => e.stopPropagation());
+    line.append(emblem(tier, 20), player, el('span', 'tier', tier.name));
     name.append(line);
     // A bot row names whose bot it is; by hand the name is the account's
     // own and there is nothing to add.
@@ -686,7 +690,8 @@ export function openLadderPage(
     table.append(hr);
     for (const r of page.rows) {
       const tr = el('tr', r.rank === page.me?.rank ? 'me' : '');
-      const name = el('td', 'lp-name', r.name);
+      const name = el('td', 'lp-name');
+      name.append(playerLink(r.name, r.rank));
       if (r.guest) name.append(el('span', 'lp-guest', 'Guest'));
       tr.append(el('td', 'lp-rank', String(r.rank)), name, el('td', 'num', pointsCount(r.points)));
       table.append(tr);

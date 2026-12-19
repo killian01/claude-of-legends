@@ -85,9 +85,7 @@ export function friendPanel(
     const pending = incoming.length + friends.filter((f) => f.invite).length;
     heading.textContent =
       (lobby ? 'Invite friends' : 'Friends') +
-      ' · ' +
-      friends.filter((f) => f.online).length +
-      ' online' +
+      (friends.some((f) => f.online) ? ` · ${friends.filter((f) => f.online).length} online` : '') +
       (pending ? ` · ${pending} new` : '');
     const active = document.activeElement;
     if (active && list.contains(active) && !busy) return;
@@ -131,7 +129,7 @@ export function friendPanel(
     for (const name of outgoing) row(`${name} · Pending`, act('Cancel', 'remove', name));
     if (recent.length) {
       const label = document.createElement('strong');
-      label.textContent = 'Recent teammates';
+      label.textContent = 'Recently played';
       list.append(label);
       for (const name of recent) row(name, act('Add friend', 'request', name));
     }

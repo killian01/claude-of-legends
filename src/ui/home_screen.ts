@@ -15,11 +15,11 @@ import type { TeamId } from '../sim/types';
 import { openAcademy } from './academy';
 import { openAccountDrawer } from './account_drawer';
 import type { AuthedAccount } from './auth';
+import { mountCommunity } from './community';
 import type { DiscordResult } from './discord_entry';
 import { buildDiscordWelcome } from './discord_welcome';
 import { buildEmailNotice, type ConfirmResult } from './email_status';
 import { openForgeEditor } from './forge_editor';
-import { friendPanel } from './friends';
 import { openGallery } from './gallery';
 import { startBackdrop } from './home_backdrop';
 import { type HomeSection, mountHomeBar } from './home_bar';
@@ -157,7 +157,7 @@ export function showHome(
 
     // --- teardown, shared by every way off this page ---
     const leave = (): void => {
-      friends.stop();
+      social.stop();
       window.removeEventListener('loc:replay', onWatchReplay);
       window.removeEventListener('loc:spectate', onSpectate);
       window.removeEventListener('loc:forge-test', onForgeTest);
@@ -355,11 +355,15 @@ export function showHome(
     roster.onclick = () => sections.open('champions', spending(openRosterBrowser));
     banner.append(art, el('h1', '', 'Choose your battlefield'), roster);
     main.append(banner, buildPlayTiles(onTile, onRoyale, join), join);
-    const friends = friendPanel(
-      (code) => done('join', code),
-      () => done('create'),
-    );
-    col.append(main, progressPanel(), friends.panel, seasonPanel());
+    const activity = el('div', 'co-strip');
+    const social = mountCommunity(root, {
+      guest: false,
+      strip: activity,
+      join: (code) => done('join', code),
+      create: () => done('create'),
+      play: (mode) => (mode === 'classic' ? done('queue') : onRoyale(mode)),
+    });
+    col.append(main, progressPanel(), activity, seasonPanel());
 
     // --- the panels: the reader, the ladder, the bots, the Forge ---
     const panels = buildHomePanels({

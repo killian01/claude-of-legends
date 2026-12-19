@@ -202,7 +202,7 @@ export class RoyaleService {
         if (step !== null) entry.match.noteStep(client.id, step);
         return true;
       }
-      // No chat or ping on the planet yet, Crews included (ADR 0034).
+      // Chat is handled centrally before dispatch. Map pings stay private to 5v5.
       case 'chat':
       case 'ping':
         return true;

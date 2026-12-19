@@ -306,6 +306,11 @@ export class GuestStore {
     this.dirty = !this.saves.save(() => saveJsonAtomic(file, state));
   }
 
+  // Never reuse an id already referenced in the community store after a restart.
+  reserveThrough(id: number): void {
+    if (id < 0) this.nextId = Math.min(this.nextId, id - 1);
+  }
+
   issue(now: number): { token: string; guest: Guest } {
     this.sweep(now);
     let spare = 0;

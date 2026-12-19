@@ -97,6 +97,7 @@ import { clientAddress, edgeConfig, originAllowed } from './edge';
 import { emailErrorMessage } from './email_address';
 import { CLAIM_TTL_MS } from './email_claim';
 import { EMBER_PRICES, EMBERS_PER_WEEK, IMAGE_PRICE_RESOLD } from './embers';
+import { sendEventReminder } from './event_reminder';
 import { FeedbackStore, parseFeedback } from './feedback';
 import {
   animateChampion,
@@ -112,7 +113,7 @@ import {
 import { briefChampion } from './forge_brief';
 import { CHAT_JSON_MAX, chatsOf, saveChat } from './forge_chats';
 import { ForgeStore } from './forge_store';
-import { FriendService } from './friends';
+import { changeContacts, FriendService, recentTeam } from './friends';
 import { canPlayForged, listGallery, reportForged, setVisibility, toggleLike } from './gallery';
 import { catalogRoles } from './generation/house_clips';
 import { MockProvider } from './generation/mock';
@@ -170,7 +171,12 @@ import { passwordErrorMessage, validatePassword } from './password';
 import { planet } from './planet';
 import { type CoachDeps, coachPlaybook } from './playbook_suggest';
 import { bankAwards, humanSeats, MatchPoints } from './points';
-import { buildPointsLadder, type PointsEntry, type PointsReader } from './points_ladder';
+import {
+  buildPointsLadder,
+  type PointsEntry,
+  type PointsReader,
+  placedLines,
+} from './points_ladder';
 import { PracticeReportStore, parsePracticeReport } from './practice_reports';
 import { buildProfile } from './profile';
 import { complete, type Finish, history, unlock } from './progress';
@@ -204,6 +210,7 @@ import {
 import { leaveAbsentToBots } from './select_absent';
 import { COOKIE_NAME, SESSION_TTL_MS, SessionStore } from './sessions';
 import { pacedEvents, SnapPace } from './snap_pace';
+import { CommunityService, chatLine, SocialError } from './social';
 import { MessageBudget, ProbeClock } from './socket_budget';
 import { BOOT_OPEN_RETRY, openWithRetry } from './sqlite_open';
 import { starOrchard } from './star_orchard';
@@ -348,6 +355,7 @@ interface MatchEntry {
   // A public classic-queue match, the only kind a newcomer drops into
   // (ADR 0025).
   publicQueue: boolean;
+  challenge: boolean;
   // Who took a bot's seat after the start (ADR 0025): never rated for it,
   // never recorded under it, never a leaver.
   dropIns: Set<number>;
@@ -934,6 +942,7 @@ async function sendConfirmation(account: Account): Promise<void> {
 function send(clientId: number, msg: ServerMsg): void {
   const c = clients.get(clientId);
   if (!c || c.ws.readyState !== c.ws.OPEN) return;
+  if (msg.t === 'match_start') queueMicrotask(() => recordSocial(() => meetPlayers(c)));
   const text = JSON.stringify(msg);
   meter.sent(text.length);
   c.textBytes += text.length;
@@ -1007,6 +1016,11 @@ function onMatchReady(forge: boolean) {
       forge,
       botSeats,
       publicQueue: source === 'queue' && !forge,
+      challenge:
+        source === 'lobby' &&
+        picks.length === 2 &&
+        !!picks[0]?.lobby &&
+        matchmaker.isDuel(picks[0].lobby),
       dropIns: new Set(),
       queue: forge ? 'forge' : source === 'queue' ? 'public' : 'lobby',
       reported: new Set(),
@@ -1061,8 +1075,10 @@ function finishProgress(owner: number, result: Finish): void {
   const player = store.findById(owner);
   if (!player) return;
   const progress = player.progress ?? history(matchLog, owner);
-  complete(progress, result, Date.now());
+  const now = Date.now();
+  complete(progress, result, now);
   store.setProgress(owner, progress);
+  recordSocial(() => community.finish(owner, result, now, progress.last));
 }
 
 // Points land on the account or the Guest behind the seat (ADR 0027).
@@ -1525,6 +1541,118 @@ const friends = new FriendService(
   (id) => Array.from(clients.values()).some((c) => c.accountId === id),
 );
 
+const community = new CommunityService(path.join(DATA_DIR, 'community.sqlite3'), {
+  find: (id) => (id < 0 ? guests.findById(id) : registry.findById(id)),
+  ladder: () => placedLines(pointsEntries()),
+  accountByName: (name) => registry.byCurrentName(foldName(name))?.id,
+  remindersAllowed: (id) => !!DISCORD?.guild && !!registry.findById(id)?.discord,
+  keepGuest: (id) => {
+    const player = guests.findById(id);
+    if (player && !player.progress) guests.setProgress(id, { champions: {} });
+  },
+  transferLink: (a, b, accepted) => {
+    const from = registry.findById(a),
+      to = registry.findById(b);
+    if (!from || !to || !changeContacts(from, to, 'request')) return false;
+    const ok = !accepted || changeContacts(to, from, 'accept');
+    if (!ok) changeContacts(from, to, 'remove');
+    registry.contactsChanged();
+    return ok;
+  },
+  accountFriends: (id, now) => {
+    const a = registry.findById(id);
+    return a ? friends.view(a, now, true) : undefined;
+  },
+  accountAction: (id, other, action, now) => {
+    const a = registry.findById(id),
+      b = registry.findById(other);
+    return !!a && !!b && friends.update(a, { action, name: b.name }, now);
+  },
+  playing: (id) => playsClassic(id) || royale.playing(id) || thornfray.holds(id),
+  reserve: (a, b, key, now) => {
+    if (
+      matches.size + royale.load() + thornfray.load() >= MAX_MATCHES ||
+      !codeGuard.mayCreate(key, now, matchmaker.openLobbiesFrom(key, null))
+    )
+      return null;
+    const code = matchmaker.reserveDuel(a, b, key, now);
+    if (code) codeGuard.issued(code, now);
+    return code;
+  },
+  recentAccounts: (id) => recentTeam(matchLog, id),
+});
+guests.reserveThrough(community.minimumId());
+if (DISCORD?.guild) {
+  const token = DISCORD.guild.botToken;
+  let sending = false;
+  setInterval(async () => {
+    if (sending) return;
+    sending = true;
+    try {
+      const reminder = community.takeReminder(Date.now());
+      if (!reminder) return;
+      const target = registry.findById(reminder.owner)?.discord?.id;
+      if (target && !(await sendEventReminder(token, target, reminder.event, ORIGIN)))
+        console.warn('An event reminder could not be delivered.');
+    } catch {
+      console.warn('Event reminders unavailable.');
+    } finally {
+      sending = false;
+    }
+  }, 5000).unref();
+}
+const roomPrefix = `${randomBytes(12).toString('hex')}-`;
+function roomSeats(id: number) {
+  const m =
+    matches.get(id)?.match ?? royale.matches.get(id)?.match ?? thornfray.entries.get(id)?.match;
+  return m
+    ? [...m.players.values()].flatMap((p) => {
+        const c = clients.get(p.clientId);
+        return c && c.matchId === id
+          ? [{ id: c.accountId, cid: c.id, name: c.name, team: p.team }]
+          : [];
+      })
+    : [];
+}
+// Community storage failures must never interrupt a match or its rewards.
+function recordSocial(write: () => void) {
+  try {
+    write();
+  } catch {
+    console.error('Community update unavailable');
+  }
+}
+function meetPlayers(c: Client) {
+  if (c.matchId === null) return;
+  const seats = roomSeats(c.matchId);
+  if (!seats.some((s) => s.cid === c.id)) return;
+  community.meet(
+    roomPrefix + c.matchId,
+    c.accountId,
+    seats.map((s) => s.id),
+    Date.now(),
+  );
+}
+function talk(c: Client, raw: unknown, now: number) {
+  if (c.matchId === null || !community.allow(c.accountId, 'chat', now, 1000)) return;
+  const seats = roomSeats(c.matchId);
+  const own = seats.find((s) => s.cid === c.id);
+  if (!own) return;
+  const solo = royale.matches.get(c.matchId)?.match.crew === 1 || thornfray.entries.has(c.matchId);
+  const line = chatLine(raw, solo);
+  if (!line) return;
+  for (const seat of seats) {
+    if (!line.all && seat.team !== own.team) continue;
+    if (community.blocked(c.accountId, seat.id)) continue;
+    send(seat.cid, {
+      t: 'chat',
+      from: c.name,
+      team: own.team,
+      text: line.all ? `[All] ${line.text}` : line.text,
+    });
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = (req.url ?? '/').split('?')[0]!;
@@ -1586,6 +1714,7 @@ const server = http.createServer(async (req, res) => {
         }
         for (const key of keys) logins.recordSuccess(key);
         if (guest) {
+          recordSocial(() => community.claim(guest.id, created.value.id));
           guests.retire(guest.id);
           addCookie(res, clearCookie(GUEST_COOKIE, { secure: cookieSecure(req) }));
           // Its private lobbies know the person under the new account.
@@ -1839,6 +1968,31 @@ const server = http.createServer(async (req, res) => {
     // top, names and numbers, and the reader's own place when the request
     // carries an account or a Guest. What the end screen, the pause menu
     // and the home's ladder read.
+    if (url === '/api/community') {
+      if (
+        req.method !== 'POST' ||
+        crossSiteRequest(req.headers['sec-fetch-site']) ||
+        !req.headers['content-type']?.startsWith('application/json')
+      ) {
+        sendJson(res, 403, { error: 'Request refused.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const now = Date.now();
+      const reader = pointsReader(req, now);
+      if (!reader || !body) {
+        sendJson(res, 401, { error: 'Session unavailable.' });
+        return;
+      }
+      const key = budgetKey(clientAddress(req.headers, req.socket.remoteAddress, EDGE));
+      try {
+        sendJson(res, 200, community.handle(reader.key, body, now, key));
+      } catch (err) {
+        if (!(err instanceof SocialError)) throw err;
+        sendJson(res, 409, { error: err.message });
+      }
+      return;
+    }
     if (url === '/api/public/ladder') {
       sendJson(res, 200, buildPointsLadder(pointsEntries(), pointsReader(req, Date.now())));
       return;
@@ -1943,6 +2097,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (guest) {
+        recordSocial(() => community.claim(guest.id, created.value.id));
         guests.retire(guest.id);
         addCookie(res, clearCookie(GUEST_COOKIE, { secure: cookieSecure(req) }));
         matchmaker.renameMember(guest.id, created.value.id, now);
@@ -2088,7 +2243,15 @@ const server = http.createServer(async (req, res) => {
         }
         const body = await readJsonBody(req);
         const now = Date.now();
-        if (!body || (body.action !== 'list' && !friends.update(me, body, now))) {
+        const other =
+          typeof body?.name === 'string'
+            ? registry.byCurrentName(foldName(body.name.trim()))
+            : undefined;
+        if (
+          !body ||
+          (other && community.blocked(me.id, other.id)) ||
+          (body.action !== 'list' && !friends.update(me, body, now))
+        ) {
           sendJson(res, 409, {
             error: 'Could not complete the request. Check the name or try again later.',
           });
@@ -3200,6 +3363,7 @@ wss.on('connection', (ws, req) => {
     if (!msg) return;
 
     if (msg.t === 'hello') {
+      community.leaveMenu(client.accountId);
       // Identity was settled on the upgrade, so hello carries none: it
       // only asks whether a live match is still holding this account's
       // seat. If it is, hand it back (the bot stand-in steps aside); the
@@ -3245,6 +3409,10 @@ wss.on('connection', (ws, req) => {
     }
     // A Thornfray's own messages, and every message of a seat in one or of
     // a person in its gathering; then the battle royale's.
+    if (msg.t === 'chat') {
+      talk(client, msg.text, now);
+      return;
+    }
     if (thornfray.handle(client, msg)) return;
     // The battle royale's own messages, and every message of a seat in one.
     if (royale.handle(client, msg)) return;
@@ -3377,23 +3545,13 @@ wss.on('connection', (ws, req) => {
       case 'lane':
         for (const mm of matchmakers) mm.setLane(id, msg.lane);
         break;
-      case 'chat':
       case 'ping': {
         if (client.matchId === null) break;
         const entry = matches.get(client.matchId);
         const player = entry?.match.players.get(id);
         if (!entry || !player) break;
-        // Team-scoped, like the snapshots: a chat line or a ping must never
-        // hand the enemy a position (review: cross-team ping leak).
-        if (msg.t === 'chat') {
-          const text = String(msg.text ?? '')
-            .trim()
-            .slice(0, 200);
-          if (!text) break;
-          for (const cid of entry.match.teamRecipients(id)) {
-            send(cid, { t: 'chat', from: player.name, team: player.team, text });
-          }
-        } else if (isFiniteVec(msg.x, msg.z)) {
+        // Position-bearing pings always stay within a team.
+        if (isFiniteVec(msg.x, msg.z)) {
           for (const cid of entry.match.teamRecipients(id)) {
             send(cid, {
               t: 'ping',
@@ -3555,6 +3713,9 @@ setInterval(() => {
           // A private lobby playing it reopens at once, so Back to the
           // lobby from the end screen finds it open.
           for (const mm of matchmakers) mm.matchOver(matchId, now);
+          const winner = entry.match.sim.winner;
+          if (entry.publicQueue || entry.challenge)
+            recordSocial(() => community.settle(roomPrefix + matchId, roomSeats(matchId), winner));
           for (const p of entry.match.players.values()) {
             const c = clients.get(p.clientId);
             if (c) reportSeat(c, entry, 'ended');
@@ -3799,6 +3960,7 @@ setInterval(() => {
   // anyway; swept here so nothing is left holding a state from last week.
   discordFlows.purge(now);
   friends.prune(now);
+  recordSocial(() => community.prune(now));
   // A Guest's line a year unseen leaves the ladder (ADR 0027).
   guests.purgeExpired(now);
   // Rate-limit windows are a minute long; addresses idle past one go.

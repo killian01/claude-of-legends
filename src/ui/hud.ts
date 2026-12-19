@@ -8,6 +8,7 @@ import './armory.css';
 import { announceVoice } from '../game/announcer';
 import type { PostMatchAction } from '../game/flow';
 import { requestGameFullscreen, toggleGameFullscreen } from '../game/fullscreen';
+import { readLobby, rememberLobby, tabStore } from '../game/lobby_memory';
 import { pointOnStage, rectOnStage, stageSizeOf } from '../game/match_stage';
 import type { MatchCover } from '../game/practice_clock';
 import { activeRecast } from '../game/recast';
@@ -20,6 +21,7 @@ import { followThumbScale, followUiScale, SETTINGS_EVENT } from '../game/ui_scal
 import type { PointsReason } from '../net/protocol';
 import { ownGraceFloor, type RoyaleNote } from '../net/royale_client';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
+import { QUICK_CHAT } from '../net/social';
 import { trackAgain } from '../net/stats';
 import { aspectColor, WRATH_COLOR } from '../render/aspect_colors';
 import { championPortraitUrl } from '../render/portraits';
@@ -71,6 +73,7 @@ import {
 } from './chip_text';
 import { seatShops } from './coach_bar';
 import { COMBAT_HUD_CSS } from './combat_hud';
+import { mountCommunity, playerLink } from './community';
 import { COMPACT_ROW_GAP, COMPACT_SCALE, compactTapsCss } from './compact_taps';
 import { abilityDuration, paintCooldown } from './cooldown_dial';
 import { setText } from './dom_write';
@@ -1398,6 +1401,7 @@ export class Hud {
   private readonly endStats: HTMLElement;
   private readonly escapeOverlay: HTMLElement;
   private readonly feed: HTMLElement;
+  private social?: ReturnType<typeof mountCommunity>;
   private readonly chatLog: HTMLElement;
   private readonly chatInput: HTMLInputElement;
   private readonly announceEl: HTMLElement;
@@ -2135,7 +2139,9 @@ export class Hud {
     this.chatLog = el('div', '');
     this.chatInput = el('input', 'hud-chat-input') as HTMLInputElement;
     this.chatInput.maxLength = 200;
-    this.chatInput.placeholder = 'Press Enter to send, Esc to cancel';
+    this.chatInput.placeholder = royale
+      ? 'Chat · /all for everyone'
+      : 'Team chat · /all for everyone';
     this.chatInput.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') {
@@ -2152,6 +2158,42 @@ export class Hud {
       }
     });
     chat.append(this.chatLog, this.chatInput);
+    if (mode === 'online' && guide === 'play') {
+      this.social = mountCommunity(root, {
+        guest,
+        match: true,
+        royale: !!royale,
+        greet: () => this.netHooks.sendChat?.('/all 👋 Hello!'),
+        ended: () => this.endScreenUp(),
+        join: (code) => {
+          if (!this.endScreenUp()) return;
+          const store = tabStore();
+          rememberLobby(store, code);
+          if (readLobby(store) === code) window.location.reload();
+          else window.location.assign(`/?join=${encodeURIComponent(code)}`);
+        },
+      });
+      const quick = el('details', 'co-quick');
+      const toggle = el('summary', '', 'Chat');
+      quick.append(toggle);
+      for (const word of QUICK_CHAT) {
+        const b = el('button', '', word);
+        b.onclick = () => {
+          quick.open = false;
+          this.netHooks.sendChat?.(`/all ${word}`);
+        };
+        quick.append(b);
+      }
+      const people = el('button', '', 'Players');
+      people.onclick = () => {
+        quick.open = false;
+        this.social?.open();
+      };
+      quick.append(people);
+      for (const kind of ['pointerdown', 'mousedown', 'touchstart', 'click'])
+        quick.addEventListener(kind, (e) => e.stopPropagation());
+      root.append(quick);
+    }
 
     this.announceEl = el('div', 'hud-announce');
     this.spotEl = el('div', 'hud-spot');
@@ -2575,6 +2617,7 @@ export class Hud {
     this.stopThumbScale();
     window.removeEventListener(SETTINGS_EVENT, this.onSettings);
     window.removeEventListener('pointerdown', this.onGroundTap, true);
+    this.social?.stop();
     this.rootEl.remove();
     this.styleEl.remove();
   }
@@ -3029,7 +3072,7 @@ export class Hud {
   }
 
   isChatOpen(): boolean {
-    return this.chatInput.style.display === 'block';
+    return this.chatInput.style.display === 'block' || !!this.social?.active();
   }
 
   // A battle royale Graft card picked by its key (game/input.ts, 1 to 3):
@@ -3093,12 +3136,12 @@ export class Hud {
   pushChat(from: string, team: TeamId, text: string): void {
     const line = document.createElement('div');
     line.className = 'hud-chat-line';
-    const name = document.createElement('span');
-    name.textContent = `${from}: `;
+    const name = this.social ? playerLink(from) : document.createElement('span');
+    name.textContent = from;
     name.style.color = TEAM_TEXT_COLORS[this.look(team)] ?? '#c9d8ae';
     const body = document.createElement('span');
     body.textContent = text;
-    line.append(name, body);
+    line.append(name, ': ', body);
     this.chatLog.appendChild(line);
     while (this.chatLog.children.length > 6) this.chatLog.firstChild?.remove();
     window.setTimeout(() => line.remove(), 12000);
@@ -3107,6 +3150,7 @@ export class Hud {
   // A seat changing hands (ui/seat_lines.ts): a line of the kill feed, the
   // battle royale's or the 5v5's, the name in its team's color.
   pushSeatLine(line: SeatLine): void {
+    if (line.kind === 'joined') this.social?.welcome(line.name);
     if (this.royale) {
       this.royale.seatLine(line);
       return;
