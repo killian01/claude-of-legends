@@ -124,6 +124,7 @@ export const GRAFT_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'rootbound',
   'thornburst',
   'sapstride',
+  'keen_edge',
 ]);
 
 export function abilityImageUrl(championId: string | null | undefined, key: string): string | null {
