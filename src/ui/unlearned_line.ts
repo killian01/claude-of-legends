@@ -24,6 +24,14 @@ export function unlearnedLine(
     : `${name} needs a skill point: Alt+${key} or click the +.`;
 }
 
+// What the HUD says when a spell's key learned it (game/boot.ts): a key
+// pressed on a spell not learned yet, while a skill point waits for it,
+// spends the point the way a tap on its slot does (ui/slot_tap.ts), and the
+// next press casts.
+export function learnedLine(name: string, key: AbilityKey): string {
+  return `${name} learned. Press ${key} again to cast it.`;
+}
+
 // What the HUD says when a flight (a dash) is aimed where its straight line
 // is blocked: the sim refuses it before anything is paid, so the press costs
 // nothing, and the way out is to aim along open ground.

@@ -71,6 +71,21 @@ export const NEWS: readonly NewsEntry[] = [
     link: { label: 'Play Respawn', to: 'play' },
   },
   {
+    day: '2026-12-19',
+    title: 'The 5v5 starts at your first key and your first click',
+    body: [
+      'A Classic 5v5 opens at level 1 with one skill point and no spell learned. Pressing ' +
+        'Q, W or E now learns that spell on the spot, and the next press casts it. The + over ' +
+        'each spell still works as before.',
+      'Spells you have not learned yet now stand grey on the bar, so the one you just ' +
+        'learned lights up and you can see at a glance which keys are ready.',
+      'The shop that opens by itself at the start also steps aside the moment you click the ' +
+        'map beside it, and your champion walks there. P opens it again whenever you like.',
+    ],
+    image: 'first-spell-key.webp',
+    link: { label: 'Play a match', to: 'play' },
+  },
+  {
     day: '2026-12-18',
     title: 'The Star Orchard, rebuilt from base to base',
     body: [

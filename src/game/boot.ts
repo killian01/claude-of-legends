@@ -42,7 +42,7 @@ import type { SeatLine } from '../ui/seat_lines';
 import { slotTap } from '../ui/slot_tap';
 import { buildThumbStickView } from '../ui/thumb_stick_view';
 import { buildTouchBar, drinkButton } from '../ui/touch_bar';
-import { blockedFlightLine, unlearnedLine } from '../ui/unlearned_line';
+import { blockedFlightLine, learnedLine, unlearnedLine } from '../ui/unlearned_line';
 import { WALK_HINT_HOLD_MS, WalkHint, walkHintLine } from '../ui/walk_hint';
 import type { IWorld } from '../world_api';
 import type { AttackNote, CrescentShot } from './attack_notes';
@@ -353,9 +353,10 @@ export function startPresentation(
   // The level-up command, whoever asks for it (Alt+key, a tap on a spell
   // not learned yet): the one the slot's + sends, recorded and replayed
   // like any command, with a sound that says whether it took.
-  const learnAbility = (key: AbilityKey): void => {
-    if (world.levelAbility(selfId, key)) playSfx('buy');
-    else playSfx('deny');
+  const learnAbility = (key: AbilityKey): boolean => {
+    const took = world.levelAbility(selfId, key);
+    playSfx(took ? 'buy' : 'deny');
+    return took;
   };
   // A spell not learned yet, pressed on its slot (a finger in either touch
   // scheme, or a click): learned while a skill point waits for it, refused
@@ -531,6 +532,7 @@ export function startPresentation(
       return;
     }
     walkHint.clickOrdered();
+    hud.movedOnMap();
     const feet = project(me.pos.x, 0, me.pos.z, me.pos.y);
     const aim = feet ? keyWalkAim(feet, step.dir) : null;
     const p = aim ? renderer.groundPointAt(aim.x, aim.y) : null;
@@ -539,6 +541,8 @@ export function startPresentation(
   const clickOrder = (p: Vec2, sx: number, sy: number): void => {
     pendingCast = null;
     walkHint.clickOrdered();
+    // The opening shop steps aside for an order on the map (ui/hud.ts).
+    hud.movedOnMap();
     // The genre's cancel: a right-click while aiming drops the cast and
     // the release becomes a no-op; the move or attack order still goes.
     if (aimingKey !== null) {
@@ -703,6 +707,14 @@ export function startPresentation(
       const u = world.units.get(selfId);
       const def = u?.championId ? world.championDef(u.championId) : null;
       const ab = def?.abilities[key];
+      // A spell not learned yet, its key pressed while a skill point waits
+      // for it: the press learns it, as a tap on its slot does
+      // (ui/slot_tap.ts), and the next press casts. It used to raise an aim
+      // for a cast the sim refuses.
+      if (u && ab && slotTap(u, key) === 'learn') {
+        if (learnAbility(key)) hud.toast(learnedLine(ab.name, key));
+        return;
+      }
       if (u && !u.dead && ab) {
         aimingKey = key;
         // A recast returns to a fixed point or the sworn target. Keep the

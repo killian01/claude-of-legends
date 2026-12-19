@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ULT_RANK_LEVELS } from '../src/sim/stats';
-import { blockedFlightLine, unlearnedLine } from '../src/ui/unlearned_line';
+import { blockedFlightLine, learnedLine, unlearnedLine } from '../src/ui/unlearned_line';
 
 describe('the unlearned spell line', () => {
   it('tells a mouse the key and the click', () => {
@@ -46,5 +46,11 @@ describe('blockedFlightLine', () => {
     const line = blockedFlightLine('Blazing Jab');
     expect(line).toContain('Blazing Jab');
     expect(line).toContain('clear line');
+  });
+});
+
+describe('the learned spell line', () => {
+  it('says the key learned the spell and the next press casts it', () => {
+    expect(learnedLine('Thorn Bolt', 'Q')).toBe('Thorn Bolt learned. Press Q again to cast it.');
   });
 });

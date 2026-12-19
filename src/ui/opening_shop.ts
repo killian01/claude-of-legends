@@ -44,7 +44,7 @@ export function openingShopLine(learned: boolean, touch: boolean): string {
   if (learned) return OPENING_SHOP_LINE;
   return touch
     ? `${OPENING_SHOP_LINE} Then tap the + on a spell to learn it.`
-    : `${OPENING_SHOP_LINE} Then click the + on Q, W or E to learn your first spell.`;
+    : `${OPENING_SHOP_LINE} Then press Q, W or E to learn your first spell.`;
 }
 
 // Whether the spell bar stands above the open shop, the shop drawn short
@@ -61,4 +61,19 @@ export function barOverShop(at: { shopOpen: boolean; compact: boolean; points: n
 // Never under `least`, so a very short window keeps a shop to read.
 export function shopHeightOverBar(shopTop: number, barTop: number, gap = 10, least = 240): number {
   return Math.max(least, Math.floor(barTop - shopTop - gap));
+}
+
+// A move given on the map while the opening shop still stands over it (a
+// click on the ground beside the shop, the arrow keys): the player chose
+// to go, so the shop steps aside and the order goes through. A practice
+// match held its clock behind that shop (game/practice_clock.ts), so the
+// click used to walk nowhere until Close was found. The shop opened again
+// later is the player's own and stays.
+export function closesForMove(at: { openingShopUp: boolean; shopOpen: boolean }): boolean {
+  return at.openingShopUp && at.shopOpen;
+}
+
+// What the toast says once it has: where the shop went.
+export function shopAsideLine(touch: boolean): string {
+  return `Shop closed. ${touch ? 'Tap Shop' : 'Press P'} to open it again.`;
 }
