@@ -284,7 +284,7 @@ export const STEPS_TITLE = 'First steps';
 export const STEPS_HIDE = 'Hide guide';
 
 const MOUSE: Readonly<Record<StepId, string>> = {
-  learn: 'Learn your first spell: click the + on Q, W or E.',
+  learn: 'Learn your first spell: press Q, W or E.',
   low_health: 'Low health: back off, or press B to recall home and heal.',
   spell: 'An enemy champion: press Q, W or E to cast at your cursor.',
   last_hit: 'Hit enemy minions as their health runs out: the last hit pays gold and points.',

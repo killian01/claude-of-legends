@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { practiceHeld } from '../src/game/practice_clock';
 import { ITEMS } from '../src/sim/content/items';
 import {
   barOverShop,
   closesAfterBuy,
+  closesForMove,
   OPENING_SHOP_LINE,
   openingShop,
   openingShopLine,
+  shopAsideLine,
   shopHeightOverBar,
 } from '../src/ui/opening_shop';
 
@@ -66,12 +69,12 @@ describe('closesAfterBuy', () => {
     expect(OPENING_SHOP_LINE).toMatch(/closes/);
   });
 
-  it('names the + while no spell is learned, in the words of the hands', () => {
+  it('says how to learn a spell while none is, in the words of the hands', () => {
     expect(openingShopLine(true, false)).toBe(OPENING_SHOP_LINE);
     expect(openingShopLine(true, true)).toBe(OPENING_SHOP_LINE);
     const mouse = openingShopLine(false, false);
     expect(mouse.startsWith(OPENING_SHOP_LINE)).toBe(true);
-    expect(mouse).toMatch(/click the \+ on Q, W or E/);
+    expect(mouse).toMatch(/press Q, W or E to learn/);
     const touch = openingShopLine(false, true);
     expect(touch).toMatch(/tap the \+/);
     expect(touch).not.toMatch(/click|Q, W/);
@@ -98,5 +101,29 @@ describe('shopHeightOverBar', () => {
 
   it('keeps a shop to read on a very short window', () => {
     expect(shopHeightOverBar(12, 150)).toBe(240);
+  });
+});
+
+describe('closesForMove', () => {
+  it('steps the opening shop aside for a move on the map', () => {
+    expect(closesForMove({ openingShopUp: true, shopOpen: true })).toBe(true);
+  });
+
+  it('keeps a shop the player opened again, and a shut one', () => {
+    expect(closesForMove({ openingShopUp: false, shopOpen: true })).toBe(false);
+    expect(closesForMove({ openingShopUp: true, shopOpen: false })).toBe(false);
+    expect(closesForMove({ openingShopUp: false, shopOpen: false })).toBe(false);
+  });
+
+  it('lets a practice match run once it has: the click walks at once', () => {
+    const cover = { turnWall: false, pauseMenu: false, openingShop: true };
+    expect(practiceHeld(cover)).toBe(true);
+    const aside = !closesForMove({ openingShopUp: true, shopOpen: true });
+    expect(practiceHeld({ ...cover, openingShop: aside })).toBe(false);
+  });
+
+  it('says where the shop went, in the words of the hands', () => {
+    expect(shopAsideLine(false)).toContain('Press P');
+    expect(shopAsideLine(true)).toContain('Tap Shop');
   });
 });

@@ -76,7 +76,7 @@ export function rangeStepsFinished(s: RangeStepsState): boolean {
 }
 
 const MOUSE: Readonly<Record<RangeStepId, string>> = {
-  learn: 'Learn your first spell: click the + on Q, W or E.',
+  learn: 'Learn your first spell: press Q, W or E.',
   range_cast: 'Press Q, W or E with your cursor on a Strikepost: the numbers show what it deals.',
   range_plated: 'The plated post takes less damage, like a tank: see how your kit fares on each.',
 };

@@ -207,3 +207,4 @@ describe('a news in a few words', () => {
     for (const e of NEWS) expect(newsTeaser(e.body[0] ?? '').length).toBeLessThanOrEqual(173);
   });
 });
+
