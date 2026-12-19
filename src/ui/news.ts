@@ -92,4 +92,3 @@ export function countdownText(at: string, now: number): string {
 export function allNews(): readonly NewsEntry[] {
   return NEWS;
 }
-

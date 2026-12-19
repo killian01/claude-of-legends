@@ -7,7 +7,10 @@
 // Needs the local stack (the dev-server skill; CLIENT_PORT, default 5173).
 // Takes a few frames after the press (the toast lasts about two seconds and
 // a software-drawn match runs at 1 to 3 fps); pick one, then make it WebP:
-//   ffmpeg -i <outDir>/q-1.png -c:v libwebp -quality 80 src/ui/news_art/<name>.webp
+//   ffmpeg -i <outDir>/q-1.png -vf scale=1280:720 -c:v libwebp -quality 80 \
+//     src/ui/news_art/<name>.webp
+// With --crop the frames hold only the line and the spell bar under it (16 by
+// 9, drawn at twice the pixels), so the learned key is the picture's subject.
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,6 +27,7 @@ const arg = (name, fallback) => {
 };
 const [width, height] = arg('--size', '1280x720').split('x').map(Number);
 const champion = arg('--champion', 'Fenn');
+const crop = process.argv.includes('--crop');
 const port = process.env.CLIENT_PORT ?? '5173';
 const chrome =
   process.env.CHROME ?? '/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome';
@@ -46,6 +50,24 @@ async function press(page, re) {
   throw new Error(`no button ${re}`);
 }
 
+// The spell bar from the portrait to the way home, and the line above it,
+// widened to 16 by 9 upward from the bar's foot.
+function cropBox(w, h) {
+  const q = document.querySelector('.hud-slot[data-key="Q"]')?.getBoundingClientRect();
+  const home = document.querySelector('.hud-slot.recall')?.getBoundingClientRect();
+  const foot = document.querySelector('.hud-bottom')?.getBoundingClientRect();
+  if (!q || !home || !foot) return { x: 0, y: 0, width: w, height: h };
+  const left = q.left - 2.85 * q.width;
+  const cw = Math.min(w, home.right + 0.2 * q.width - left);
+  const ch = (cw * 9) / 16;
+  return {
+    x: Math.max(0, left),
+    y: Math.max(0, Math.min(h, foot.bottom) - ch),
+    width: cw,
+    height: ch,
+  };
+}
+
 mkdirSync(outDir, { recursive: true });
 const browser = await puppeteer.launch({
   executablePath: chrome,
@@ -54,11 +76,11 @@ const browser = await puppeteer.launch({
 });
 try {
   const page = await browser.newPage();
-  await page.setViewport({ width, height });
+  await page.setViewport({ width, height, deviceScaleFactor: crop ? 2 : 1 });
   page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
   await sleep(3000);
-  await press(page, /Play the 5v5/);
+  await press(page, /Play (the )?5v5/);
   await press(page, /Start now/);
   await sleep(3000);
   await page.evaluate((name) => {
@@ -84,8 +106,22 @@ try {
   // The cursor over the base's floor, so the next press has ground to aim at.
   await page.mouse.move(width * 0.62, height * 0.42);
   await page.keyboard.press('q');
-  for (let i = 1; i <= 3; i++) {
-    await page.screenshot({ path: join(outDir, `q-${i}.png`), type: 'png' });
+  if (crop) {
+    // The line lasts two seconds and a software-drawn match takes about one
+    // per frame: hold it once it reads, while the slot under it lights.
+    for (let i = 0; i < 40; i++) {
+      const t = await page.evaluate(() => document.querySelector('.hud-toast')?.textContent);
+      if (t?.includes('learned')) break;
+      await sleep(100);
+    }
+    await page.addStyleTag({
+      content: '.hud-toast { opacity: 1 !important; transition: none !important; }',
+    });
+    await sleep(3000);
+  }
+  for (let i = 1; i <= 6; i++) {
+    const clip = crop ? await page.evaluate(cropBox, width, height) : undefined;
+    await page.screenshot({ path: join(outDir, `q-${i}.png`), type: 'png', clip });
   }
 } finally {
   await browser.close();

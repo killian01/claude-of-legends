@@ -218,6 +218,7 @@ import { buildSettingsPanel } from './settings_panel';
 import { shopSections } from './shop_sections';
 import { suggestedItem } from './shop_suggestion';
 import { followShortBar, followShortWindow, shortBarCss, shortWindowCss } from './short_window';
+import { unlearnedFace } from './slot_face';
 import { rankable } from './slot_tap';
 import { SpellCall } from './spell_call';
 import { targetBadge } from './target_badge';
@@ -350,6 +351,10 @@ const CSS = `
 }
 @keyframes hud-call-pulse { from { filter: brightness(0.95); } to { filter: brightness(1.35); } }
 /* A two-step touch cast is armed on this slot: tap the ground to fire. */
+.hud-slot.unlearned::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: rgba(12, 16, 10, 0.5); backdrop-filter: grayscale(1);
+}
 .hud-slot.armed { border-color: #5fb8e8; box-shadow: 0 0 10px rgba(95, 184, 232, 0.75); }
 /* The passive: smaller and rounder than the castable keys, aligned to the
    bottom of the row, so it reads as innate rather than as a sixth button. */
@@ -3851,6 +3856,8 @@ export class Hud {
       );
       const recast = activeRecast(u, key, this.world.time);
       slot.root.classList.toggle('recast', !!recast);
+      // A spell not learned yet stands grey, so the first one learned lights up.
+      slot.root.classList.toggle('unlearned', rank <= 0);
       const remaining = recast ? 0 : face.remaining;
       const showCount = face.count !== null && rank > 0;
       slot.charges.style.display = showCount ? 'flex' : 'none';
@@ -3858,10 +3865,11 @@ export class Hud {
       if (rank <= 0) {
         // R waits on champion level; basics wait on a skill point, which a
         // coach seat leaves to its bot (game/seat_casts.ts).
-        const separateButton = offer && !this.coarsePointer;
-        const waits = seatCasts(this.guideMode) && !separateButton ? '+' : '';
-        const lock =
-          key === 'R' && u.level < ULT_RANK_LEVELS[0]! ? `Lv${ULT_RANK_LEVELS[0]}` : waits;
+        const lock = unlearnedFace({
+          ultWaitsLevel: key === 'R' && u.level < ULT_RANK_LEVELS[0]! ? ULT_RANK_LEVELS[0]! : null,
+          offer,
+          separateButton: offer && !this.coarsePointer,
+        });
         paintCooldown(slot.cd, 0, 0, lock);
       } else if (recast) {
         paintCooldown(
