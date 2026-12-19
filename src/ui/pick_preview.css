@@ -134,14 +134,9 @@
   outline: 2px solid #fff4bd;
   outline-offset: -2px;
 }
-.pick-moves,
 .pick-spells {
   display: flex;
   gap: 8px;
-}
-.pick-moves button {
-  border-radius: 18px;
-  padding: 6px 14px;
 }
 .pick-spells button {
   width: 48px;
@@ -310,17 +305,16 @@
     font-size: 16px;
   }
   .pick-controls {
-    align-self: start;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 7px;
     padding: 6px 3px;
     border-top: 0;
   }
-  .pick-spells,
-  .pick-moves {
-    gap: 4px;
+  .pick-description {
+    height: auto;
   }
-  .pick-moves button {
-    padding: 6px 8px;
+  .pick-spells {
+    gap: 4px;
   }
   .pick-spells button {
     width: clamp(33px, 5.4vw, 44px);

@@ -1,23 +1,15 @@
 # Sound
 
-Two layers make the game's sound.
+**Effects**. The game plays mono Vorbis takes on a shared WebAudio bus.
+The settings control the dry mix and its room send together. A local
+synthesizer covers missing or undecoded clips, including at the first
+interaction. Music and the continuous Dusk wind use their own generators.
 
-**Synthesis** (`src/game/sfx.ts`, `src/game/music.ts`): every sound has a
-procedural version over WebAudio, built from enveloped oscillators and
-filtered noise on one shared bus (compressor, reverb send). It needs no
-asset, plays from the first frame, and covers the interface (buy, deny,
-ping, level up, kill, victory) and every sound the bank has no recording
-for.
-
-**The recorded bank** (`src/game/sfx_bank.ts`, `public/sfx/`): the combat
-sounds and the spell palette play short recordings once the bank has
-decoded (it starts decoding when the Forge editor opens or a match
-loads; the synthesis covers the seconds before). Playtest, 2026-09-02:
-the synthesized palette read as cheap next to the rest of the game; real
-recordings do not. The bank is data-as-code: the manifest lists, per
-sound id, its variant files, and `tests/sfx_bank.test.ts` keeps the
-manifest, the files on disk, the palette coverage and the size budget in
-step.
+**Loading**. Four workers fetch and decode effects at low priority.
+Each family gets a first take before the queue reaches the variations.
+A playable take becomes available as soon as it decodes. Swing and cast
+sounds fade with distance and the camera controls the stereo pan.
+Quiet effects below 0.42 gain skip the extra room send.
 
 **The announcer** (`src/game/announcer.ts`, `public/voice/`): the event
 lines (first blood, a tower falling, the Warden waking, victory) are
@@ -42,107 +34,70 @@ plays for the pick while the bank has no recording of it.
 - Casts are keyed `cast_<id>`; plus `cast`, the shared whoosh of sigils.
 - Combat: `hit` (a body thud), `impact` (your damage landing), `towershot`.
 
-Several variants per id; the player picks one at random with a touch of
-pitch jitter, so rapid fire never reads as one looped sample.
+Repeated strikes alternate takes with a small pitch variation.
+Single-take cues and releases timed to a cast animation stay at their
+authored pitch. Ascendants use a lower version of their own call.
+
+The followed champion hears a light knock below 4% of maximum health
+lost in one update, a body blow from 4% and a heavier chest impact from
+12%. Each tier has its own cooldown so chip damage cannot mask a larger
+hit. Other visible units use the quieter, spatial `hit` cue.
+
+Vesk's rifle reports on the attack's strike frame. Piercing Round and
+Horizon Shot play only the action of the rifle during their windups.
+Their separate reports fire with the release animation.
 
 ## Building the bank
 
-`scripts/build_sfx.mjs` renders `public/sfx/*.ogg` from the source packs
-listed in `public/sfx/CREDITS.md`, all published under CC0 (a public
-domain dedication, so nothing here is borrowed IP in the sense of ADR
-0004: the recordings are free for any use and the rendered sounds are
-the game's own layering of them). Point `SFX_SRC` at a directory holding
-the packs unpacked under these names:
+Run `OPENBLAS_NUM_THREADS=1 python3 scripts/build_game_sfx.py --out public/sfx`
+with NumPy and FFmpeg installed. For a small audition, add
+`--only warden_rise pyrefang_rise voidmaul_rise` and choose a separate
+output directory. The generator reads the take counts from
+`src/game/sfx_bank.ts`, the roster recipes in `scripts/build_spell_sfx.py`
+and the seeded noise and resonators in `scripts/build_duel_sfx.py`.
+The latter alone renders the earlier duel
+palette, and `scripts/build_sfx.mjs` contains the historic CC0 recipes.
 
-| Directory | Pack |
-|---|---|
-| `kenney_impact-sounds/Audio` | Kenney, Impact Sounds |
-| `kenney_rpg-audio/Audio` | Kenney, RPG Audio |
-| `kenney_sci-fi-sounds/Audio` | Kenney, Sci-Fi Sounds |
-| `kenney_digital-audio/Audio` | Kenney, Digital Audio |
-| `rpg80` | rubberduck, 80 CC0 RPG SFX |
-| `sfx100` | rubberduck, 100 CC0 SFX #2 |
-| `swishes/swishes` | artisticdude, Swishes Sound Pack |
-| `freeze.wav` | artisticdude, Freeze Spell |
-| `rpg_sound_pack/RPG Sound Pack` | artisticdude, RPG Sound Pack |
-| `sword_starninjas`, `sword_clash_starninjas` | starninjas, 20 Sword Sound Effects |
-| `tinysized/sfx-cc0` | vehicle, Fantasy Sound Effects (tinysized) |
-| `curemagic` | someoneman, Cure Magic |
-| `magical_1.ogg` to `magical_7.ogg` | jaggedstone, Magic Spell SFX |
-| `powerdrain.ogg` | qubodup, Energy Drain |
-| `whoosh2_0.wav` | pyranostudios, Air whoosh |
-| `pistol22.wav`, `magnum22.wav` | kurt, Gunshots |
-| `gunsounds/sounds` | tabasco, Gunshot Sounds |
-| `blackpowder.wav` | kurt, Gunshots (the black-powder shot) |
-| `earth_spell.flac`, `sand_spell.flac`, `ghostbreath.flac` | qubodup, Earth element magic spell, Sand spell, Ghost breath |
-| `fantasy_magic_button_1.mp3` | Almitory, Fantasy magic spell |
-| `icespells` | bart, Ice spells |
-| `teleport.wav` | Ogrebane, Teleport Spell |
-| `flame_0.ogg` | themightyglider, Catching fire |
-| `flight_sound.mp3` | pauliuw, Flight or spell sound |
-| `health_restore.wav`, `magic_words.wav` | Spring Spring, Magic Words + Healing Sound Effect |
-| `gravity_inverter.ogg` | fvcalderan, Gravity Inverter |
-| `ghostvoices/Ghost and Lich Voice Pack` | Sorth, Ghost Voice Pack |
-| `randomsfx/SFX` | Ecrivain, Random SFX |
+Each voice has a loudest 60 ms target, short fades and a soft peak limit.
+Check the decoded files and audition a crowded fight at normal speed.
+`tests/sfx_bank.test.ts` checks the manifest, mono layout, size budget
+and ultimate timings. `tests/duel_audio.test.ts` checks loading,
+alternation, routing and the priority given to the player's own hits.
 
-Then:
+## Objective calls
 
-```
-SFX_SRC=<dir> node scripts/build_sfx.mjs [--only <id>] [--list] [--manifest]
-```
+The Warden has a jade chord, Pyrefang a hot breath over crackling coals
+and Voidmaul a low growl over breaking rock. The global cue only plays
+on a change of state in a team match. The team's acquisition rises in
+pitch, an opponent's falls. The existing announcer remains independent.
+Local swing warnings use the attack note. The spatial Voidmaul impact
+uses the visible slam's contact callback and skips stale snapshots.
 
-`--manifest` prints the bank manifest for `src/game/sfx_bank.ts` from the
-recipes, one line per id with its variant count.
+## Champion spells
 
-Each recipe in the script is a list of layers (a recording, trimmed,
-pitched, filtered, delayed and gained) mixed through ffmpeg, a
-convolution reverb from a synthesized impulse response on top, then RMS
-normalization capped by the peak, and a limiter, encoded to mono Ogg
-Vorbis. Recipes are the sound design: a heavy attack is a slowed swish,
-a wood impact 90 ms later and a sub thump under it; frost is the freeze
-recording with glass on the attack; thunder is a crunch, the roll of a
-real thunder clap and a low explosion.
+Each of the 52 roster casts has its own sound and at least two takes.
+`castSoundOf` uses an explicit `sound` first, then the roster entry in
+`src/game/spell_audio.ts`, then the spell school. The Forge keeps its
+palette. Sound choices stay outside the replay fingerprint.
 
-A recipe's layer may also read the bank itself (`B(...)`, a `bank:`
-path under `public/sfx/`). Those recipes need no `SFX_SRC`, sit at the
-end of the list so a full rebuild renders their sources first, and are
-how a sound is made on a machine without the packs:
+The cast starts the charge. The renderer plays `releaseSfx` only when
+the windup resolves. Korrath and Torv land on the distance-dependent
+beats in the visual catalog. The end of a visible projectile trail
+can play even at maximum range. Damage confirmation still comes from
+the simulation. Nisk's pod opens audibly when its visible cloud forms.
+The selection stage uses the same cast, release and trail sounds on
+request, with a quiet wooden contact for the training target.
 
-```
-node scripts/build_sfx.mjs --only cast_firefist
-```
-
-## A made spell's own sound
-
-A spell built with its own look gets a sound of its own on the same
-beats as its effect file (`src/render/vfx/<champion>_fx.ts`). The cast
-(the gather and the release) is a palette id the ability picks
-(`sound:` on its def), played when the cast is seen; the hit and what stays
-behind is a bank id the effect file plays at the moment it draws the hit,
-through `VfxSystem.onSound`, faded with the distance like every other
-combat sound. The synthesis has a case for each such id, for a browser
-without the bank. `tests/sfx_bank.test.ts` holds that every id an effect
-plays has recordings and that no other roster spell picks a made spell's
-own cast sound (it stays in the Forge's palette, where a forged spell may
-pick it). A spell's `sound` is presentation: the content fingerprint
-omits it, so a new sound never stops an older replay playing.
+`tests/sfx_bank.test.ts` checks unique takes, charge lengths, trail
+coverage and the bank size. `tests/pick_preview.test.ts` checks interrupted
+shots and movement on the isolated stage. Examples of timed effects follow.
 
 | Spell | Cast (palette id) | Hit (bank id) |
 |---|---|---|
-| Dain, Blazing Jab (Q) | `firefist`: a bright flare as the fist catches, the flame flung over a low lunge, a crackle riding the dash (0.56 to 0.8 s) | `firefist_hit`: a knuckle crack on the beat, the fire bursting off it, a thump in the ground, the furrow's crackle dying away (1.1 s) |
-| Dain, Emberfall (R) | `emberfall`: a flare as he calls it, then the comet's roar swelling out of the sky over the fuse (a blast played backwards, the wind it tears through, its crackle), ending at 1.28 s, before the 1.3 s fuse | `emberfall_impact`, played by the zone's detonation: a blast a third lower than a plain explosion, a thump in the ground, the spikes tearing up and their shards, the roll, the column's crackle, and a grind as the spikes sink back from 1.25 s (2 s, the eruption's length) |
-| Sylra, Overgrowth (R) | `wildroot`: a creak of wood as she calls, then a green shimmer swelling over the ground stirring below, the sap drawn in, ending at 1.2 s, before the 1.25 s fuse | `wildroot_burst`, played by the detonation: the ground heaving, the giant roots tearing up in three beats, earth thrown, the pollen bursting up over a low rumble while they stand, and a grind as they sink back from 1.6 s (2.4 s, the eruption's length) |
-
-A recipe's layer may swell (`swell`, a slow cubic fade-in) so a sound
-builds toward a beat instead of starting on it. `tests/sfx_bank.test.ts`
-reads each made ultimate's file lengths from their last Ogg page and holds
-the call shorter than the sim's fuse and the impact as long as the eruption.
-
-Each was built by measure against the bank's peers of its kind (length,
-peak, loudness, attack, tail, spectrum), not by ear.
-
-The bank ships as Ogg Vorbis; a browser that cannot decode it (Safari)
-plays the synthesis.
+| Dain, Blazing Jab (Q) | `firefist` airs the fist and a short flare | `firefist_hit` layers two impacts with embers |
+| Dain, Emberfall (R) | `emberfall` layers a descending whistle over a growing roar of air for 1.28 s before the 1.30 s detonation | `emberfall_impact` sustains the eruption for 1.95 s |
+| Sylra, Overgrowth (R) | `wildroot` gathers over 1.20 s ahead of the 1.25 s detonation | `wildroot_burst` splinters and settles over 2.35 s |
+| Ashvyn, Eclipse Rain (R) | `eclipse` releases the string at 320 ms | `eclipse_break` lands at 500 ms, then `moon_rain` follows selected individual arrows |
 
 ## The announcer
 

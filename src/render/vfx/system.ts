@@ -18,6 +18,8 @@ import { TimedEffects } from './timed';
 
 const LIGHT_POOL = 3;
 const MAX_BEATS = 48;
+const LOCAL_BURST = 64;
+const LOCAL_RECOVERY_MS = 240;
 
 interface LightSlot {
   light: THREE.PointLight;
@@ -54,6 +56,8 @@ export class VfxSystem {
   private readonly frame: SpawnFrame = { map: null };
   private firing: number | null = null;
   private reduced = false;
+  // A small fixed pool, one budget per cluster of overlapping impacts.
+  private readonly bursts = Array.from({ length: 16 }, () => ({ x: 0, z: 0, used: 0 }));
 
   get reducedEffects() {
     return this.reduced;
@@ -65,6 +69,7 @@ export class VfxSystem {
     if (on === this.reduced) return;
     this.reduced = on;
     this.particles.setReduced(on);
+    for (const burst of this.bursts) burst.used = 0;
     this.debris.reduced = on;
     if (on) {
       for (const s of this.lights) {
@@ -113,6 +118,7 @@ export class VfxSystem {
   // The planet's chart moved: everything alive carried with the ground.
   rechart(map: ChartRemap): void {
     this.particles.rechart(map);
+    for (const burst of this.bursts) burst.used = 0;
     this.debris.rechart(map);
     this.bolts.rechart(map);
     for (const s of this.lights) {
@@ -134,15 +140,33 @@ export class VfxSystem {
 
   lightPulse(x: number, z: number, color: number, intensity: number, durationMs: number): void {
     if (this.reduced || this.lights.length === 0) return;
-    let slot = this.lights.find((s) => !s.active);
-    // Steal the dimmest pulse so the biggest moment always shows.
-    if (!slot) slot = this.lights.reduce((a, b) => (a.peak <= b.peak ? a : b));
+    ({ x, z } = framed(this.frame, x, z));
+    const now = performance.now();
+    // Nearby hits should share one flash. Keep the strongest attack and
+    // let it decay even when the windup requests another pulse each frame.
+    let slot = this.lights[0]!;
+    let weakest = Infinity;
+    for (const s of this.lights) {
+      const age = (now - s.bornAt) / s.duration;
+      const strength = !s.active || age >= 1 ? 0 : age < 0.12 ? s.peak : s.light.intensity;
+      const dx = x - s.light.position.x;
+      const dz = z - s.light.position.z;
+      if (s.active && age < 1 && dx * dx + dz * dz < 4) {
+        slot = s;
+        weakest = strength;
+        break;
+      }
+      if (strength < weakest) {
+        weakest = strength;
+        slot = s;
+      }
+    }
+    if (weakest >= intensity) return;
     slot.active = true;
-    slot.bornAt = performance.now();
+    slot.bornAt = now;
     slot.duration = durationMs;
     slot.peak = intensity;
     slot.light.color.set(color);
-    ({ x, z } = framed(this.frame, x, z));
     slot.light.position.set(x, 3 + (this.groundHeight?.(x, z) ?? 0), z);
   }
 
@@ -189,6 +213,33 @@ export class VfxSystem {
     }
   }
 
+  // The quality ladder and a crowded particle pool thin only garnish.
+  // Stop before allocating spawn data so busy fights also cost less CPU.
+  lean = false;
+  private garnish(x: number, z: number, count: number): number {
+    if (!this.particles.roomForTrails) count = Math.ceil(count / 4);
+    else if (this.lean) count = Math.ceil(count / 2);
+    ({ x, z } = framed(this.frame, x, z));
+    let cluster = this.bursts[0]!;
+    for (const b of this.bursts) {
+      const dx = x - b.x;
+      const dz = z - b.z;
+      if (b.used > 0 && dx * dx + dz * dz < 9) {
+        cluster = b;
+        break;
+      }
+      if (b.used < cluster.used) cluster = b;
+    }
+    if (cluster.used === 0 || (cluster.x - x) ** 2 + (cluster.z - z) ** 2 >= 9) {
+      cluster.x = x;
+      cluster.z = z;
+      cluster.used = 0;
+    }
+    const n = Math.min(count, Math.floor(LOCAL_BURST - cluster.used));
+    cluster.used += n;
+    return n;
+  }
+
   // A radial burst of hot sparks; the workhorse impact garnish.
   sparkBurst(
     x: number,
@@ -199,7 +250,8 @@ export class VfxSystem {
     speed: number,
     opts?: { life?: number; size?: number; gravity?: number; up?: number; sprite?: number },
   ): void {
-    for (let i = 0; i < count; i++) {
+    const n = this.garnish(x, z, count);
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = speed * (0.35 + Math.random() * 0.65);
       this.particles.spawn({
@@ -243,7 +295,8 @@ export class VfxSystem {
 
   // Lazy smoke puffs drifting up; reads as aftermath, tint dim.
   smokePuffs(x: number, z: number, color: number, count: number, radius: number): void {
-    for (let i = 0; i < count; i++) {
+    const n = this.garnish(x, z, count);
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * radius;
       this.particles.spawn({
@@ -289,6 +342,8 @@ export class VfxSystem {
     this.bolts.update(now, camDir);
     this.decals.update(now);
     this.debris.update(dtS);
+    const recovered = (Math.max(0, dtMs) * LOCAL_BURST) / LOCAL_RECOVERY_MS;
+    for (const b of this.bursts) b.used = Math.max(0, b.used - recovered);
     for (const s of this.lights) {
       if (!s.active) continue;
       const t = (now - s.bornAt) / s.duration;

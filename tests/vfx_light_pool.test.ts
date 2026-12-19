@@ -101,3 +101,61 @@ describe('the pooled lights', () => {
     expect(() => fx.lightPulse(1, 2, 0xffffff, 4, 300)).not.toThrow();
   });
 });
+
+it('reduces decorative particles first without switching off ability effects', () => {
+  const fx = new VfxSystem(new THREE.Scene());
+  const spawn = vi.spyOn(fx.particles, 'spawn');
+  const burst = () => {
+    spawn.mockClear();
+    fx.sparkBurst(1, 1, 1, 0xffffff, 16, 2);
+    fx.smokePuffs(1, 1, 0x444444, 8, 1);
+    return spawn.mock.calls.length;
+  };
+  expect(burst()).toBe(24);
+  fx.lean = true;
+  expect(burst()).toBe(12);
+  vi.spyOn(fx.particles, 'roomForTrails', 'get').mockReturnValue(false);
+  expect(burst()).toBe(6);
+  expect(fx.reducedEffects).toBe(false);
+  fx.timed.dispose();
+});
+
+it('bounds overlapping impacts locally and recovers after the fight', () => {
+  const fx = new VfxSystem(new THREE.Scene());
+  const dir = new THREE.Vector3(0, -1, 0);
+  const spawn = vi.spyOn(fx.particles, 'spawn');
+  const impact = (x: number) => {
+    fx.sparkBurst(x, 1, 0, 0xffffff, 16, 5);
+    fx.smokePuffs(x, 0, 0x666666, 8, 1);
+  };
+  for (let i = 0; i < 10; i++) impact(i / 5);
+  expect(spawn).toHaveBeenCalledTimes(64);
+  spawn.mockClear();
+  impact(20);
+  expect(spawn).toHaveBeenCalledTimes(24);
+  spawn.mockClear();
+  fx.contact(0, 0, 1, 0, 0xff8800);
+  expect(spawn).toHaveBeenCalledTimes(7);
+  const now = performance.now();
+  for (let i = 1; i <= 3; i++) fx.update(now + i * 90, 90, dir);
+  spawn.mockClear();
+  impact(0);
+  expect(spawn).toHaveBeenCalledTimes(24);
+  fx.timed.dispose();
+});
+
+it('keeps the strongest flash in a cluster and protects distant impacts', () => {
+  const fx = new VfxSystem(new THREE.Scene());
+  const dir = new THREE.Vector3(0, -1, 0);
+  fx.lightPulse(0, 0, 0xcc0000, 4, 500);
+  fx.lightPulse(1, 0, 0xff8800, 15, 500);
+  fx.lightPulse(0, 0, 0x444444, 3, 500);
+  fx.lightPulse(9, 0, 0x00ff00, 6, 500);
+  fx.update(performance.now() + 55, 16, dir);
+  const active = () => fx.pooledLights().filter((l) => l.intensity > 0);
+  expect(active().map((l) => l.position.x)).toEqual([1, 9]);
+  expect(active()[0]!.color.getHex()).toBe(0xff8800);
+  fx.update(performance.now() + 600, 16, dir);
+  expect(active()).toHaveLength(0);
+  fx.timed.dispose();
+});

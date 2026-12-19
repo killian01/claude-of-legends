@@ -1,17 +1,13 @@
-// Sound over WebAudio. Combat and the spell palette play recordings from
-// the bank (sfx_bank.ts, public/sfx/) once it has decoded; everything
-// else, and every sound until then or without a recording, is synthesized
-// here (playtest: the synthesis alone read as cheap). All sounds run
-// through one shared bus (dry -> compressor -> speakers) with a
-// feedback-delay reverb send for space. Layered tones plus filtered noise
-// bursts read far less "beepy" than raw oscillators. The AudioContext
-// resumes on the first user gesture per browser policy.
-
+// Shared WebAudio bus. Mono takes cover game effects, with procedural
+// fallbacks while loading or if decoding fails. The AudioContext resumes
+// on the first user gesture.
 import { type AttackSoundId, attackFamilyOf, castFamilyOf } from '../sim/content/sounds';
 import { playSfxBank, preloadSfxBank } from './sfx_bank';
+import { beatFallback, castFallback, type SpellBeat } from './spell_audio';
 import { preloadVoiceBank } from './voice_bank';
 
 export type SfxName =
+  | SpellBeat
   | 'cast'
   | 'kill'
   | 'multikill'
@@ -35,9 +31,20 @@ export type SfxName =
   | 'eclipse_break'
   | 'moon_rain'
   | 'hurt'
+  | 'hurt_light'
+  | 'hurt_heavy'
   | 'weapon_air'
   | 'cast_barb'
   | 'towershot'
+  | 'warden_rise'
+  | 'pyrefang_rise'
+  | 'voidmaul_rise'
+  | 'objective_won'
+  | 'objective_lost'
+  | 'warden_swing'
+  | 'pyrefang_snap'
+  | 'voidmaul_lift'
+  | 'voidmaul_slam'
   // The battle royale's loud moments (ui/royale_moments.ts): a cache
   // flipping open, the opening's rising ticks, an opening broken, an item
   // finished, the Dusk's toll, a landing's thud, a Seedfall's rush, a
@@ -89,7 +96,9 @@ let noiseBuffer: AudioBuffer | null = null;
 const lastPlay = new Map<SfxName, number>();
 const lastAmbient = new Map<SfxName, number>();
 function throttled(name: SfxName, gain: number): boolean {
-  const min = MIN_INTERVAL_MS[name] ?? (attackFamilyOf(name) ? MIN_ATTACK_INTERVAL_MS : 0);
+  const min =
+    MIN_INTERVAL_MS[name] ??
+    (Object.hasOwn(beatFallback, name) || attackFamilyOf(name) ? MIN_ATTACK_INTERVAL_MS : 0);
   if (!min) return false;
   const now = performance.now();
   const ambient = gain < 0.85;
@@ -292,9 +301,17 @@ const MIN_INTERVAL_MS: Partial<Record<SfxName, number>> = {
   eclipse_break: 220,
   moon_rain: 90,
   hurt: 134,
+  hurt_light: 205,
+  hurt_heavy: 150,
   weapon_air: 86,
   cast_barb: 80,
   towershot: 120,
+  warden_swing: 180,
+  pyrefang_snap: 180,
+  voidmaul_lift: 300,
+  voidmaul_slam: 280,
+  objective_won: 400,
+  objective_lost: 400,
   tick: 60,
   clash: 140,
   chime: 200,
@@ -320,27 +337,40 @@ const MIN_ATTACK_INTERVAL_MS = 90;
 // family. gain < 1 for other units' casts, by distance.
 export function playCastSfx(school: string, gain = 1, pan = 0): void {
   const b = audioBus();
-  if (!b || b.ctx.state === 'suspended' || gain <= 0.02) return;
+  if (!b || b.ctx.state === 'suspended' || gain <= 0.02 || sfxVolume === 0) return;
   if (throttled('cast', gain)) return;
   if (playSfxBank(b, `cast_${school}`, gain, 0.15, { pan })) return;
   callPan = pan;
   callGain = Math.min(1.5, gain);
   const j = 0.94 + Math.random() * 0.12;
-  const fallback =
-    school === 'twin'
-      ? 'steel'
-      : school === 'eclipse'
-        ? 'shadow'
-        : ['draw', 'barb', 'shroud'].includes(school)
-          ? 'wind'
-          : school;
-  switch (castFamilyOf(fallback)) {
+  switch (castFallback.get(school) ?? castFamilyOf(school)) {
     case 'steel':
+      if (school === 'piercing_round' || school === 'horizon_shot') {
+        // The mechanism alone is heard if the shot is interrupted.
+        const delay = school === 'horizon_shot' ? 0.18 : 0.1;
+        noise(b, { dur: 0.042, freq: 3300, q: 0.81, vol: 0.34, attack: 0.001 });
+        noise(b, { delay, dur: 0.067, freq: 1270, q: 0.63, vol: 0.53, attack: 0.001 });
+        break;
+      }
       // A metallic schwing.
       noise(b, { dur: 0.12, freq: 1400 * j, slideTo: 3800 * j, q: 2.2, vol: 0.5 });
       tone(b, { freq: 2300 * j, dur: 0.1, type: 'triangle', vol: 0.18, verb: 0.3 });
       break;
     case 'fire':
+      if (school === 'emberfall') {
+        // Keep the approach audible until just before the separate 1.30 s detonation.
+        noise(b, { dur: 1.28, freq: 1750 * j, slideTo: 420, q: 8, attack: 1.16, vol: 1 });
+        noise(b, {
+          delay: 0.62,
+          dur: 0.66,
+          freq: 1250,
+          slideTo: 280,
+          q: 0.65,
+          attack: 0.62,
+          vol: 1.4,
+        });
+        break;
+      }
       // A crackling roar.
       noise(b, { dur: 0.3, freq: 1500 * j, slideTo: 300, type: 'lowpass', vol: 0.65, verb: 0.3 });
       tone(b, { freq: 110 * j, slideTo: 65, dur: 0.25, type: 'sawtooth', vol: 0.3, lpf: 500 });
@@ -431,9 +461,11 @@ export interface SfxPlace {
 // without the whole map playing at your ear.
 export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
   const b = audioBus();
-  if (!b || b.ctx.state === 'suspended' || gain <= 0.02) return;
+  if (!b || b.ctx.state === 'suspended' || gain <= 0.02 || sfxVolume === 0) return;
   if (throttled(name, gain)) return;
-  if (playSfxBank(b, name, gain, 0.12, place)) return;
+  // Low-level swings and distant impacts stay dry and leave the centre
+  // free for local hits. No extra send node for each minion in a wave.
+  if (playSfxBank(b, name, gain, gain < 0.42 ? 0 : 0.1, place)) return;
   callGain = Math.min(1.5, gain);
   callPan = place.pan ?? 0;
   callPitch = place.pitch ?? 1;
@@ -443,7 +475,11 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
   const j = 0.92 + Math.random() * 0.16;
 
   // An attack from the wider palette synthesizes as its family.
-  switch (attackFamilyOf(name) ?? name) {
+  switch (
+    Object.hasOwn(beatFallback, name)
+      ? beatFallback[name as SpellBeat]
+      : (attackFamilyOf(name) ?? name)
+  ) {
     case 'cast':
       // Pure air, no oscillator: a body whoosh, a bright breath above it,
       // and a low push underneath.
@@ -465,6 +501,14 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
         verb: 0.5,
       });
       tone(b, { freq: 95 * j, slideTo: 55, dur: 0.16, type: 'sine', vol: 0.35 });
+      break;
+    case 'hurt_light':
+      noise(b, { dur: 0.075, freq: 1440 * j, slideTo: 320, q: 0.62, vol: 0.42 });
+      break;
+    case 'hurt_heavy':
+      noise(b, { dur: 0.105, freq: 2150 * j, slideTo: 380, q: 0.5, vol: 0.76 });
+      tone(b, { freq: 145 * j, slideTo: 49, dur: 0.215, vol: 0.83, attack: 0.002 });
+      noise(b, { delay: 0.031, dur: 0.31, freq: 474, slideTo: 121, vol: 0.49 });
       break;
     case 'hurt':
     case 'hit':
@@ -542,6 +586,7 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       noise(b, { dur: 0.23, freq: 4900 * j, slideTo: 620, q: 1.25, vol: 0.39, verb: 0.22 });
       tone(b, { freq: 226, slideTo: 48, dur: 0.2, type: 'sine', vol: 0.46 });
       break;
+    case 'warden_swing':
     case 'jade_step':
       tone(b, { freq: 127 * j, slideTo: 42, dur: 0.24, type: 'sine', vol: 0.6 });
       noise(b, { dur: 0.13, freq: 670, slideTo: 185, q: 0.6, vol: 0.26 });
@@ -555,6 +600,7 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
         verb: 0.31,
       });
       break;
+    case 'pyrefang_snap':
     case 'grove_impact':
       noise(b, { dur: 0.089, freq: 1580 * j, slideTo: 530, q: 1.16, vol: 0.21 });
       tone(b, { freq: 235 * j, slideTo: 111, dur: 0.11, type: 'triangle', vol: 0.27 });
@@ -650,11 +696,13 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       for (const [i, f] of [440, 349.23, 293.66, 220].entries())
         tone(b, { freq: f, dur: 0.6, type: 'sine', delay: i * 0.22, vol: 0.4, verb: 0.6 });
       break;
+    case 'objective_lost':
     case 'deny':
       // The classic double buzz: "you cannot do that".
       tone(b, { freq: 138, dur: 0.07, type: 'square', vol: 0.4, lpf: 520 });
       tone(b, { freq: 118, dur: 0.09, type: 'square', delay: 0.1, vol: 0.4, lpf: 520 });
       break;
+    case 'objective_won':
     case 'levelup':
       // A bright ascending arpeggio with shimmer.
       for (const [i, f] of [392, 523.25, 659.25, 783.99].entries())
@@ -716,6 +764,7 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       tone(b, { freq: 90, slideTo: 32, dur: 0.45, type: 'sine', vol: 1.0 });
       noise(b, { dur: 0.5, freq: 900, slideTo: 140, type: 'lowpass', vol: 0.6, verb: 0.4 });
       break;
+    case 'voidmaul_lift':
     case 'whoosh':
       // Something big falling through the sky.
       noise(b, { dur: 0.9, freq: 300, slideTo: 2600, q: 0.7, vol: 0.55, attack: 0.5, verb: 0.5 });
@@ -729,6 +778,9 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       tone(b, { freq: 2650, dur: 0.2, type: 'sine', delay: 0.11, vol: 0.12, verb: 0.6 });
       noise(b, { dur: 0.18, freq: 500, slideTo: 160, type: 'lowpass', vol: 0.4, delay: 0.1 });
       break;
+    case 'warden_rise':
+    case 'pyrefang_rise':
+    case 'voidmaul_rise':
     case 'gong':
       // A Seedfall called: a struck bronze gong, brighter and shorter than
       // the Dusk's toll, its partials shimmering apart.
@@ -745,6 +797,7 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       });
       noise(b, { dur: 0.05, freq: 1400, q: 1.2, vol: 0.35, attack: 0.001 });
       break;
+    case 'voidmaul_slam':
     case 'boom':
       // A seed's impact: a deep detonation, the ground's rumble after it,
       // and a crack of splinters on top.

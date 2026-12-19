@@ -42,6 +42,17 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-19',
+    title: 'Hear Emberfall coming',
+    body: [
+      "Listen for the rush of Dain's meteor just before it hits. Vesk's rifle clicks as he lines up Horizon Shot, then cracks when the bullet leaves the barrel. All 52 champion spells have their own sounds, and you can hear them in champion select.",
+      'A glancing hit sounds different from a heavy blow. When the Warden, Pyrefang or Voidmaul falls, a rising note means your team took the objective. A falling note means the other team got it.',
+      'In a crowded fight, nearby impacts now share a flash and throw fewer sparks. Health bars stay above the flashes, and the edges of ordinary spell circles hold still while the ground inside pulses.',
+    ],
+    image: 'dain-emberfall.webp',
+    link: { label: 'Play a match', to: 'play' },
+  },
+  {
+    day: '2026-12-19',
     title: 'Dain keeps his guard up',
     body: [
       "Dain no longer stands about with his hands hanging open. He waits in a brawler's " +

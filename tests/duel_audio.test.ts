@@ -3,6 +3,7 @@ import {
   attackSoundOf,
   castSoundOf,
   contactSoundOf,
+  receivedDamageSound,
   windupSoundOf,
 } from '../src/game/champion_sounds';
 import { audioBus, playCastSfx, playSfx } from '../src/game/sfx';
@@ -16,6 +17,17 @@ afterEach(() => {
 });
 
 describe('duel audio', () => {
+  it('scales incoming hits with the share of maximum health lost', () => {
+    expect(receivedDamageSound(39, 1000)).toBe('hurt_light');
+    expect(receivedDamageSound(40, 1000)).toBe('hurt');
+    expect(receivedDamageSound(119, 1000)).toBe('hurt');
+    expect(receivedDamageSound(120, 1000)).toBe('hurt_heavy');
+    expect(receivedDamageSound(120, 4000)).toBe('hurt_light');
+    for (const id of ['hurt_light', 'hurt', 'hurt_heavy']) {
+      expect(SFX_BANK[id]?.length).toBeGreaterThan(1);
+    }
+  });
+
   it('each weapon, contact and cast has a recorded voice', () => {
     for (const c of CHAMPION_LIST) {
       const weapon = attackSoundOf(c, false);
@@ -108,4 +120,28 @@ describe('duel audio', () => {
     expect(recordings[1]?.playbackRate.value).toBeCloseTo(1.2 * 0.96);
     expect(pans.map((p) => p.value)).toEqual([-0.49, 0.55, -0.21]);
   });
+});
+
+it('bounds concurrent SFX loads, survives a missing take and exposes first takes immediately', async () => {
+  let active = 0,
+    peak = 0;
+  let early = false;
+  const { sfxBankReady, SFX_WORKERS } = await import('../src/game/sfx_bank');
+  vi.stubGlobal('fetch', async (url: string) => {
+    peak = Math.max(peak, ++active);
+    await Promise.resolve();
+    active--;
+    if (url.endsWith('warden_swing_1.ogg')) throw new Error('unavailable');
+    if (url.endsWith('warden_swing_2.ogg')) early = sfxBankReady('gold');
+    return new Response(url);
+  });
+  const bus = {
+    ctx: { decodeAudioData: async (data: ArrayBuffer) => data },
+  } as unknown as NonNullable<ReturnType<typeof audioBus>>;
+  const loading = preloadSfxBank(bus);
+  expect(preloadSfxBank(bus)).toBe(loading);
+  await loading;
+  expect(peak).toBe(SFX_WORKERS);
+  expect(early).toBe(true);
+  expect(sfxBankReady('warden_swing')).toBe(true);
 });

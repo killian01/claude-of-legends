@@ -31,7 +31,7 @@ import {
 import { playerSight } from './orchard/sight';
 import { moveCourts, replacedCamp, replacedCedar } from './orchard/surfaces';
 import { buildCrescents, buildSentinels } from './orchard/towers';
-import { instanceVisibility } from './orchard/visibility';
+import { sceneryVisibility } from './orchard/visibility';
 import type { RenderTerrain } from './terrain';
 import { bitmapDecoder, sourceSpans, TerrainImages } from './terrain_images';
 
@@ -87,18 +87,32 @@ type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 // through their node's transform. A float copy, read through the
 // attribute's own denormalization, is what a world-space merge can work
 // on; writing transformed meters back into an int16 array is not.
-function floatAttribute(attribute: Attribute, itemSize: number): THREE.Float32BufferAttribute {
+function floatAttribute(attribute: Attribute, itemSize: number): THREE.BufferAttribute {
   const out = new Float32Array(attribute.count * itemSize);
   for (let i = 0; i < attribute.count; i++) {
     out[i * itemSize] = attribute.getX(i);
     if (itemSize > 1) out[i * itemSize + 1] = attribute.getY(i);
     if (itemSize > 2) out[i * itemSize + 2] = attribute.getZ(i);
   }
-  return new THREE.Float32BufferAttribute(out, itemSize);
+  return new THREE.BufferAttribute(out, itemSize);
 }
 
-// One mesh per material: 259 authored objects become a few dozen draw
-// calls. Every geometry is flattened into world space first (the export
+// Preserve indexed normals and UV seams. Only expand when trimming left
+// many unused vertices or indexing would cost more than the saved vertices.
+// All four attributes together take 11 floats per vertex.
+export function mergeScenery(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const vertices = parts.reduce((n, g) => n + g.getAttribute('position').count, 0);
+  const corners = parts.reduce((n, g) => n + (g.index?.count ?? 0), 0);
+  const bytes = vertices >= 65535 ? 4 : 2;
+  const indexed =
+    parts.every((g) => g.index !== null) && (corners - vertices) * 44 > corners * bytes;
+  const ready = indexed ? parts : parts.map((g) => (g.index ? g.toNonIndexed() : g));
+  const merged = ready.length === 1 ? ready[0] : mergeGeometries(ready, false);
+  if (!merged) throw new Error('terrain batch could not be merged');
+  return merged;
+}
+
+// One mesh per material. Every geometry is flattened into world space first (the export
 // nests nothing the renderer needs to keep), and only the attributes the
 // materials read survive the merge: position, normal, the uv channel the
 // color map reads, and a vertex color (white where the export has none).
@@ -121,31 +135,29 @@ function batchByMaterial(
     const src = object.geometry as THREE.BufferGeometry;
     const count = src.getAttribute('position').count;
     const flat = new THREE.BufferGeometry();
-    if (src.index) flat.setIndex(src.index.clone());
+    if (src.index) flat.setIndex(src.index);
     flat.setAttribute('position', floatAttribute(src.getAttribute('position'), 3));
     const normal = src.getAttribute('normal');
     if (normal) flat.setAttribute('normal', floatAttribute(normal, 3));
     const uv = src.getAttribute(material.map?.channel ? `uv${material.map.channel}` : 'uv');
     flat.setAttribute(
       'uv',
-      uv ? floatAttribute(uv, 2) : new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2),
+      uv ? floatAttribute(uv, 2) : new THREE.BufferAttribute(new Float32Array(count * 2), 2),
     );
     const color = src.getAttribute('color');
     flat.setAttribute(
       'color',
       color
         ? floatAttribute(color, 3)
-        : new THREE.Float32BufferAttribute(new Float32Array(count * 3).fill(1), 3),
+        : new THREE.BufferAttribute(new Float32Array(count * 3).fill(1), 3),
     );
     flat.applyMatrix4(object.matrixWorld);
     if (replaceRails && /web_floor_03 .*\| FortressFace$/.test(material.name))
       recessMidFooting(flat);
     if (paving) keepFittings(material.name, flat);
     if (!normal) flat.computeVertexNormals();
-    const geometry = flat.index ? flat.toNonIndexed() : flat;
-    if (geometry !== flat) flat.dispose();
     const batch = batches.get(material) ?? [];
-    batch.push(geometry);
+    batch.push(flat);
     batches.set(material, batch);
   });
   const result = new THREE.Group();
@@ -177,13 +189,11 @@ function batchByMaterial(
       batched.bumpMap = batched.map;
       batched.bumpScale = batched.name.includes('Limestone') ? 1.25 : 2;
     }
-    const merged = mergeGeometries(geometries, false);
-    if (!merged) throw new Error('terrain batch could not be merged');
+    const merged = mergeScenery(geometries);
     prepareFoliage(merged, batched.name);
     const mesh = new THREE.Mesh(merged, batched);
     mesh.receiveShadow = true;
     result.add(mesh);
-    for (const geometry of geometries) geometry.dispose();
   }
   return result;
 }
@@ -333,7 +343,7 @@ export async function loadTerrain(
     updateCourts,
     updateTowers: sentinels.updateTowers,
     lightRings,
-    prepareView: instanceVisibility(scenery),
+    prepareView: sceneryVisibility(scenery),
     trackPlayer: sight.track,
     minimap: paintMinimap(nav, map),
     heightAt: (x, z) => nav.heightAt(x, z),
@@ -344,7 +354,6 @@ export async function loadTerrain(
       sentinels.dispose();
       garden?.atlas.dispose();
       for (const mesh of instances) mesh.dispose();
-      for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       const bitmaps = new Set<ImageBitmap>();
       for (const texture of textures) {

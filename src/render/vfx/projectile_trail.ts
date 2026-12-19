@@ -12,6 +12,7 @@ export function projectileTrail(
   carried: number,
   colors: SchoolColors,
   spell: boolean,
+  sparse = false,
 ): number {
   const dx = endX - from.x;
   const dy = endY - from.y;
@@ -19,7 +20,10 @@ export function projectileTrail(
   const distance = Math.hypot(dx, dy, dz);
   if (distance === 0) return carried;
   if (distance > 8) return 0;
-  const spacing = spell ? 0.34 : 0.52;
+  const spacing = (spell ? 0.34 : 0.52) * (sparse ? 2 : 1);
+  // A change of quality can leave a remainder longer than the new step.
+  // Never emit those missed drops behind the start of this segment.
+  if (carried >= spacing) carried %= spacing;
   const length = carried + distance;
   const count = Math.floor(length / spacing);
   for (let step = count; step > Math.max(0, count - 8) && particles.roomForTrails; step--) {

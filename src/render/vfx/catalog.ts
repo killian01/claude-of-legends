@@ -273,6 +273,9 @@ export function buildBulletMesh(color: number): THREE.Object3D {
 
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ...DUEL_SPELLS,
+  rhoka_W: { releaseSfx: 'claw_arc' },
+  torv_W: { releaseSfx: 'challenge_call' },
+  korrath_Q: { releaseSfx: 'shield_wave' },
   // Dain Q: Blazing Jab, built in Blender (dain_fx.ts). The fist catches fire
   // as it is thrown, a ram of flame rides it down the dash, a bell of fire
   // bursts where he stops, and the furrow it burnt glows on behind him.
@@ -384,6 +387,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // flight: rock shrapnel, cracked earth, a staggered double ring at the
   // moment the mountain actually lands.
   korrath_R: {
+    releaseSfx: 'stone_leap',
     windupTick: (fx, x, z, progress) => {
       genericWindupTick(fx, x, z, progress, EARTH);
     },
@@ -392,6 +396,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       fx.smokePuffs(fromX, fromZ, 0xb09878, 3, 1.2);
       const flightMs = (Math.hypot(aimX - fromX, aimZ - fromZ) / 14) * 1000;
       fx.schedule(flightMs, () => {
+        fx.onSound('earthbreak_land', aimX, aimZ);
         fx.glowFlash(aimX, 1, aimZ, 5, EARTH.glow, 0.26);
         fx.sparkBurst(aimX, 0.6, aimZ, 0xd8b890, 18, 9, { life: 0.5, gravity: 24 });
         fx.debris.burst(aimX, aimZ, 0x6a5a48, 14, { speed: 8, up: 11 });
@@ -410,6 +415,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // and dust march along the path in time with the run; the landing burst
   // fires where and when the horn actually arrives.
   torv_Q: {
+    releaseSfx: 'horn_run',
     release: (fx, fromX, fromZ, aimX, aimZ) => {
       const dx = aimX - fromX;
       const dz = aimZ - fromZ;
@@ -426,6 +432,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
         });
       }
       fx.schedule(flightMs, () => {
+        fx.onSound('horn_land', aimX, aimZ);
         fx.sparkBurst(aimX, 0.7, aimZ, EARTH.main, 10, 8, { life: 0.4, gravity: 22 });
         fx.debris.burst(aimX, aimZ, 0x6a5a48, 6, { speed: 6, up: 9, size: 0.16 });
         fx.rings.spawn(aimX, aimZ, 2.4, EARTH.main, 440, { alpha: 0.6 });
@@ -451,7 +458,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     release: (fx, fromX, fromZ) => {
       fx.glowFlash(fromX, 1.4, fromZ, 1.5, 0xfff0b0, 0.1);
     },
-    releaseSfx: 'gunshot',
+    releaseSfx: 'rifle_crack',
     projectile: () => buildBulletMesh(GOLD.main),
     impact: (fx, x, z) => {
       fx.sparkBurst(x, 1.1, z, GOLD.main, 10, 8, { life: 0.3, size: 0.3 });
@@ -468,7 +475,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       genericWindupTick(fx, x, z, progress, GOLD);
       fx.glowFlash(x, 1.3, z, 0.6 + progress * 2.2, 0xfff0b0, 0.08);
     },
-    releaseSfx: 'gunshot',
+    releaseSfx: 'horizon_blast',
     projectile: () => {
       const holder = new THREE.Group();
       holder.userData.stretch = false;
@@ -522,6 +529,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Maera R: a wall of water. The crest is a real curved shell, the wake
   // sprays droplets, and the hit is a foaming splash.
   maera_R: {
+    releaseSfx: 'wave_crest',
     projectilePalette: WATER,
     windupTick: (fx, x, z, progress) => {
       genericWindupTick(fx, x, z, progress, WATER);
@@ -798,7 +806,8 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
 
   // Torv E: a stomp that kicks dust and gravel.
   torv_E: {
-    castFx: (fx, x, z) => {
+    releaseSfx: 'stomp_wave',
+    release: (fx, x, z) => {
       fx.rings.spawn(x, z, 3.2, EARTH.main, 480, { alpha: 0.6 });
       fx.debris.burst(x, z, 0x6a5a48, 6, { speed: 5, up: 8, size: 0.16 });
       fx.smokePuffs(x, z, 0xb09878, 4, 1.8);

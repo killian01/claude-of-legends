@@ -1,27 +1,119 @@
-// The recorded sound bank (playtest: the synthesized palette read as
-// cheap). public/sfx/ holds short recordings rendered by
-// scripts/build_sfx.mjs from CC0 sources (docs/design/sound.md); this
-// manifest is data-as-code listing, per sound id, its variant files, so
-// rapid fire never reads as one looped sample. sfx.ts asks here first and
-// falls back to its synthesis when a sound has no recording, or until
-// the bank has decoded (the first seconds of a session) or on a browser
-// that cannot decode the files. Nothing here touches the sim; Math.random
-// picks variants and jitters pitch, presentation only.
-
+// Original mono effects rendered by scripts/build_game_sfx.py. The WebAudio
+// voices in sfx.ts cover undecoded or missing files.
 import { versioned } from './asset_version';
 import type { AudioBus, SfxPlace } from './sfx';
 
-// Sound id to variant files under /sfx/, <id>_<n>.ogg. Attack ids are
-// the SfxName the renderer plays; casts are keyed cast_<id> over the cast
-// palette (src/sim/content/sounds.ts). Printed by
-// scripts/build_sfx.mjs --manifest from its recipes.
 const files = (id: string, n: number): readonly string[] =>
   Array.from({ length: n }, (_, i) => `${id}_${i + 1}.ogg`);
 
 export const SFX_BANK: Readonly<Record<string, readonly string[]>> = {
-  // Generated from scratch by scripts/build_duel_sfx.py.
+  // Global cues and objective calls.
+  warden_rise: files('warden_rise', 1),
+  pyrefang_rise: files('pyrefang_rise', 1),
+  voidmaul_rise: files('voidmaul_rise', 1),
+  objective_won: files('objective_won', 1),
+  objective_lost: files('objective_lost', 1),
+  warden_swing: files('warden_swing', 2),
+  pyrefang_snap: files('pyrefang_snap', 2),
+  voidmaul_lift: files('voidmaul_lift', 2),
+  voidmaul_slam: files('voidmaul_slam', 2),
+  kill: files('kill', 2),
+  multikill: files('multikill', 1),
+  death: files('death', 1),
+  gold: files('gold', 2),
+  ping: files('ping', 1),
+  tower: files('tower', 1),
+  victory: files('victory', 1),
+  defeat: files('defeat', 1),
+  deny: files('deny', 1),
+  levelup: files('levelup', 1),
+  buy: files('buy', 2),
+  chest: files('chest', 1),
+  tick: files('tick', 2),
+  crack: files('crack', 1),
+  completed: files('completed', 1),
+  toll: files('toll', 1),
+  land: files('land', 2),
+  whoosh: files('whoosh', 1),
+  clash: files('clash', 2),
+  chime: files('chime', 1),
+  gong: files('gong', 1),
+  boom: files('boom', 1),
+  lastlight: files('lastlight', 1),
+  // Weapon and spell voices.
   hurt: files('hurt', 2),
+  hurt_light: files('hurt_light', 2),
+  hurt_heavy: files('hurt_heavy', 2),
   weapon_air: files('weapon_air', 2),
+  // Roster casts, releases and ends of projectile trails.
+  cast_hunters_step: files('cast_hunters_step', 2),
+  cast_lunge: files('cast_lunge', 2),
+  cast_shadow_flurry: files('cast_shadow_flurry', 2),
+  cast_cinder_guard: files('cast_cinder_guard', 2),
+  cast_ember_flurry: files('cast_ember_flurry', 2),
+  cast_thorn_bolt: files('cast_thorn_bolt', 2),
+  cast_brambles: files('cast_brambles', 2),
+  cast_verdant_shell: files('cast_verdant_shell', 2),
+  cast_tide_surge: files('cast_tide_surge', 2),
+  cast_spring: files('cast_spring', 2),
+  cast_undertow: files('cast_undertow', 2),
+  cast_great_wave: files('cast_great_wave', 2),
+  cast_mist_lance: files('cast_mist_lance', 2),
+  cast_mist_veil: files('cast_mist_veil', 2),
+  cast_drifting_step: files('cast_drifting_step', 2),
+  cast_whiteout: files('cast_whiteout', 2),
+  cast_shield_slam: files('cast_shield_slam', 2),
+  cast_iron_wall: files('cast_iron_wall', 2),
+  cast_earthgrip: files('cast_earthgrip', 2),
+  cast_earthbreak: files('cast_earthbreak', 2),
+  cast_horn_charge: files('cast_horn_charge', 2),
+  cast_challenge: files('cast_challenge', 2),
+  cast_tremor: files('cast_tremor', 2),
+  cast_faultline: files('cast_faultline', 2),
+  cast_pounce: files('cast_pounce', 2),
+  cast_savage_sweep: files('cast_savage_sweep', 2),
+  cast_primal_howl: files('cast_primal_howl', 2),
+  cast_frenzy: files('cast_frenzy', 2),
+  cast_piercing_round: files('cast_piercing_round', 2),
+  cast_caltrops: files('cast_caltrops', 2),
+  cast_backstep: files('cast_backstep', 2),
+  cast_horizon_shot: files('cast_horizon_shot', 2),
+  cast_lance_drive: files('cast_lance_drive', 2),
+  cast_standard: files('cast_standard', 2),
+  cast_gauntlet: files('cast_gauntlet', 2),
+  cast_oathfield: files('cast_oathfield', 2),
+  cast_wick_shot: files('cast_wick_shot', 2),
+  cast_hung_lantern: files('cast_hung_lantern', 2),
+  cast_changeling: files('cast_changeling', 2),
+  cast_exchange: files('cast_exchange', 2),
+  shield_wave: files('shield_wave', 2),
+  stone_leap: files('stone_leap', 2),
+  horn_run: files('horn_run', 2),
+  challenge_call: files('challenge_call', 2),
+  stomp_wave: files('stomp_wave', 2),
+  claw_arc: files('claw_arc', 2),
+  rifle_crack: files('rifle_crack', 2),
+  horizon_blast: files('horizon_blast', 2),
+  wave_crest: files('wave_crest', 2),
+  earthbreak_land: files('earthbreak_land', 2),
+  horn_land: files('horn_land', 2),
+  sourpod_burst: files('sourpod_burst', 2),
+  barb_tail: files('barb_tail', 1),
+  fang_tail: files('fang_tail', 1),
+  thorn_tail: files('thorn_tail', 1),
+  surge_tail: files('surge_tail', 1),
+  undertow_tail: files('undertow_tail', 1),
+  wave_break: files('wave_break', 2),
+  ice_tail: files('ice_tail', 1),
+  grip_tail: files('grip_tail', 1),
+  fault_crack: files('fault_crack', 2),
+  round_tail: files('round_tail', 1),
+  horizon_tail: files('horizon_tail', 1),
+  pepper_tail: files('pepper_tail', 1),
+  lance_tail: files('lance_tail', 1),
+  gauntlet_tail: files('gauntlet_tail', 1),
+  wick_tail: files('wick_tail', 1),
+  spark_tail: files('spark_tail', 1),
   cast_draw: files('cast_draw', 2),
   cast_barb: files('cast_barb', 2),
   cast_shroud: files('cast_shroud', 2),
@@ -135,28 +227,32 @@ export function sfxBankUrl(file: string): string {
 const decoded = new Map<string, AudioBuffer[]>();
 let loading: Promise<void> | null = null;
 
-// Fetches and decodes the whole bank once, in the background; sounds
-// play from the bank as each id lands. Safe to call any time: before the
-// first user gesture the context still decodes, it only refuses to run.
+// Keep loading off the critical path of the map and champion models.
+// One playable take per voice before extra variations. A slow or broken
+// file only occupies one worker and never holds back the other voices.
+export const SFX_WORKERS = 4;
 export function preloadSfxBank(b: AudioBus): Promise<void> {
   if (loading) return loading;
-  loading = (async () => {
-    await Promise.all(
-      Object.entries(SFX_BANK).map(async ([id, files]) => {
-        const buffers: AudioBuffer[] = [];
-        for (const file of files) {
-          try {
-            const res = await fetch(sfxBankUrl(file));
-            if (!res.ok) continue;
-            buffers.push(await b.ctx.decodeAudioData(await res.arrayBuffer()));
-          } catch {
-            // A missing or undecodable file leaves the synthesis in place.
-          }
-        }
-        if (buffers.length > 0) decoded.set(id, buffers);
-      }),
-    );
-  })();
+  const entries = Object.entries(SFX_BANK);
+  const queue = entries.flatMap(([id, files]) => files.map((file, take) => ({ id, file, take })));
+  queue.sort((a, b) => a.take - b.take);
+  let next = 0;
+  async function load() {
+    while (next < queue.length) {
+      const { id, file } = queue[next++]!;
+      try {
+        const res = await fetch(sfxBankUrl(file), { priority: 'low' });
+        if (!res.ok) continue;
+        const buffer = await b.ctx.decodeAudioData(await res.arrayBuffer());
+        const buffers = decoded.get(id);
+        if (buffers) buffers.push(buffer);
+        else decoded.set(id, [buffer]);
+      } catch {
+        // Leave the procedural fallback in place.
+      }
+    }
+  }
+  loading = Promise.all(Array.from({ length: SFX_WORKERS }, load)).then(() => undefined);
   return loading;
 }
 
@@ -165,6 +261,24 @@ export function sfxBankReady(id: string): boolean {
 }
 
 const previous = new Map<string, number>();
+const FIXED_TIMING = new Set([
+  'cast_shadow_flurry',
+  'cast_great_wave',
+  'cast_shield_slam',
+  'cast_earthbreak',
+  'cast_horn_charge',
+  'cast_challenge',
+  'cast_tremor',
+  'cast_savage_sweep',
+  'cast_piercing_round',
+  'cast_horizon_shot',
+  'cast_eclipse',
+  'cast_emberfall',
+  'cast_wildroot',
+  'cast_draw',
+  'emberfall_impact',
+  'wildroot_burst',
+]);
 
 // Test seam.
 export function resetSfxBank(): void {
@@ -194,8 +308,8 @@ export function playSfxBank(
   if (!buffer) return false;
   const src = b.ctx.createBufferSource();
   src.buffer = buffer;
-  // Keep the greatbow's string release at 320 ms on both takes.
-  const rate = id === 'cast_eclipse' ? 1 : 0.96 + Math.random() * 0.08;
+  // Keep the scripted releases in time and single-take signals in tune.
+  const rate = SFX_BANK[id]?.length === 1 || FIXED_TIMING.has(id) ? 1 : 0.96 + Math.random() * 0.08;
   src.playbackRate.value = (place.pitch ?? 1) * rate;
   const out = b.ctx.createGain();
   out.gain.value = Math.min(1.5, gain);

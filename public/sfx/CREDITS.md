@@ -1,14 +1,15 @@
-# Recorded sound bank
+# Game sound effects
 
-The weapon swings, damage cues, impacts and the archery and shadow
-effects listed in `scripts/build_duel_sfx.py` are original procedural
-sounds. Generate these 38 takes with NumPy and FFmpeg by running
-`python3 scripts/build_duel_sfx.py --out public/sfx`. They use no samples.
+The current effects are original procedural sounds. Rebuild them with
+`python3 scripts/build_game_sfx.py --out public/sfx` using NumPy and
+FFmpeg. The generator combines the champion recipes in
+`scripts/build_spell_sfx.py` with noise, string and material models in
+`scripts/build_duel_sfx.py`. No source recordings are required.
 
-The source bank is rendered by `scripts/build_sfx.mjs` from recordings
-published under CC0 (public domain dedication): layered, trimmed,
-pitched, filtered and mixed into the game's own sounds. The source
-packs, all CC0:
+## Earlier recorded bank
+
+These credits describe the legacy recipes in `scripts/build_sfx.mjs`
+and preserve the provenance of the former game files.
 
 - Kenney (kenney.nl): Impact Sounds, RPG Audio, Sci-Fi Sounds, Digital Audio.
 - rubberduck (opengameart.org): 80 CC0 RPG SFX, 100 CC0 SFX #2.
@@ -31,22 +32,3 @@ packs, all CC0:
 - fvcalderan (opengameart.org): Gravity Inverter.
 - Sorth (opengameart.org): Ghost Voice Pack.
 - Ecrivain (opengameart.org): Random SFX.
-
-Some sounds are built from the bank's own files rather than from a pack
-(the recipes that read `bank:` layers): `cast_firefist_*` and
-`firefist_hit_*` are layered from the fire, fireball, ember, dash,
-punch, crush and explosion sounds above, so they carry the same sources
-and the same dedication. `cast_emberfall_*` and `emberfall_impact_*` are
-layered the same way, from the ember, explosion, cannon, storm, fire,
-crush, rockfall, thunder and earth sounds. `cast_wildroot_*` and
-`wildroot_burst_*` are layered from the growth, bloom, earth, gust,
-stomp, crush and rockfall sounds.
-
-The `cinder_land`, `cinder_break`, `grove_impact`, `jade_step` and
-`shell_chord` variations also use these CC0 layers. Their recipes combine
-the bank’s stomp, ember, shatter, explosion, fire, blunt, growth, crush,
-chime and blessing recordings.
-
-CC0 asks for no attribution; these credits are kept out of respect for
-the recordists. docs/design/sound.md explains how the bank is built and
-which game sound each recording feeds.

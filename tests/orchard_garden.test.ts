@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { fogDimTree, fogDimUniforms } from '../src/render/fog_dim';
 import { FOG_LIFT, fogSheetGeometry } from '../src/render/fog_sheet';
 import { dressGarden } from '../src/render/orchard/garden';
-import { instanceVisibility } from '../src/render/orchard/visibility';
+import { sceneryVisibility } from '../src/render/orchard/visibility';
 
 describe('Star Orchard scenery', () => {
   it('keeps only the visible transforms and restores them on a return pan', () => {
@@ -15,7 +15,7 @@ describe('Star Orchard scenery', () => {
       mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i * 10, 0, -5));
     group.add(mesh);
     group.updateMatrixWorld(true);
-    const cull = instanceVisibility(group);
+    const cull = sceneryVisibility(group);
     const camera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
     for (const x of [10, 0, 20, 50, 10]) {
       camera.position.x = x;
@@ -23,7 +23,10 @@ describe('Star Orchard scenery', () => {
       cull(camera);
       expect(mesh.count).toBe(x === 50 ? 0 : 1);
       expect(mesh.visible).toBe(x !== 50);
-      if (mesh.visible) expect(mesh.instanceMatrix.array[12]).toBe(x);
+      if (mesh.visible) {
+        expect(mesh.instanceMatrix.array[12]).toBe(x);
+        expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 16 }]);
+      }
       const version = mesh.instanceMatrix.version;
       cull(camera);
       expect(mesh.instanceMatrix.version).toBe(version);

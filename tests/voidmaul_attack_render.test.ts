@@ -47,7 +47,7 @@ describe('authoritative Voidmaul swing presentation', () => {
       [1.75, undefined],
     ]);
     expect(playSfx).toHaveBeenLastCalledWith(
-      expect.any(String),
+      'voidmaul_lift',
       expect.any(Number),
       expect.objectContaining({ pan: 0.25 }),
     );

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { Foliage, prepareFoliage } from '../src/render/foliage';
+import { prepareFoliage, tintFoliage } from '../src/render/foliage';
 import { duskMaterial } from '../src/render/planet_dusk';
 import { PlanetCuller } from '../src/render/planet_tiles';
 
@@ -15,7 +15,7 @@ function compile(material: THREE.Material, lib: 'standard' | 'depth') {
 }
 
 describe('foliage', () => {
-  it('pins the base and only moves foliage on the Orchard', () => {
+  it('shades only leaves on the Orchard', () => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       'position',
@@ -48,16 +48,12 @@ describe('foliage', () => {
       const east = batch.geometry.getAttribute('position').getX(index);
       expect(heights.getX(index)).toBeCloseTo((east - 80) / 4);
     }
-    const foliage = new Foliage(root, true);
+    tintFoliage(root);
     const visible = compile(material, 'standard');
-    const shadow = compile(batch.customDepthMaterial!, 'depth');
+    expect(batch.customDepthMaterial).toBeUndefined();
     expect(visible.fragmentShader).toContain('colDuskOn');
     expect(visible.fragmentShader).toContain('diffuseColor.rgb *= leafTint');
-    for (const shader of [visible, shadow]) {
-      expect(shader.uniforms.leafTime).toBe(foliage.time);
-      expect(shader.vertexShader).toContain('#define LEAF_PLANET');
-      expect(shader.vertexShader).toContain('transformed += breeze');
-    }
-    foliage.dispose();
+    expect(visible.uniforms.leafTime).toBeUndefined();
+    expect(visible.vertexShader).not.toContain('transformed += breeze');
   });
 });

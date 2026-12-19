@@ -1,8 +1,8 @@
 import { getSettings } from '../game/settings';
-import type { PickMove } from '../render/pick_spell';
 import type { PickStage } from '../render/pick_stage';
 import type { ChampionDef } from '../sim/content/champions';
 import { skinOf } from '../sim/content/skins';
+import type { AbilityKey } from '../sim/types';
 import { abilityIconUrl } from './ability_icons';
 import { describeCast } from './describe';
 import { setRichLine } from './rich_text';
@@ -32,27 +32,26 @@ export function pickPreview(teamColor: number) {
   portrait.alt = '';
   host.append(portrait, hint);
   const controls = element('div', 'pick-controls');
-  const moves = element('div', 'pick-moves');
   const spells = element('div', 'pick-spells');
   const title = element('strong', 'pick-title');
   const line = element('div', 'pick-line');
   const description = element('div', 'pick-description');
   description.setAttribute('aria-live', 'polite');
   description.append(title, line);
-  controls.append(moves, spells, description);
+  controls.append(spells, description);
   panel.append(top, host, controls);
   let stage: PickStage | undefined;
   let generation = 0;
   let timeout = 0;
   let drag: number | undefined;
-  let move: PickMove = 'Idle';
+  let selectedSpell: AbilityKey | undefined;
   let ready = false;
   const report = (ok: boolean) => {
     if (ok === ready && ok) return;
     ready = ok;
     host.classList.toggle('ready', ok);
     hint.textContent = ok ? '↔  Drag to rotate' : '3D unavailable';
-    if (ok && move !== 'Idle') stage?.play(move);
+    if (ok && selectedSpell) stage?.play(selectedSpell);
   };
   function dispose() {
     generation++;
@@ -61,11 +60,12 @@ export function pickPreview(teamColor: number) {
     stage = undefined;
     panel.hidden = true;
   }
-  close.onclick = () => {
+  function closePreview() {
     const selected = panel.parentElement?.querySelector<HTMLButtonElement>('.menu-champ.picked');
     dispose();
     selected?.focus();
-  };
+  }
+  close.onclick = closePreview;
   host.onpointerdown = (e) => {
     if (!ready || !e.isPrimary || e.button !== 0) return;
     host.setPointerCapture(e.pointerId);
@@ -97,46 +97,33 @@ export function pickPreview(teamColor: number) {
     portrait.hidden = !art;
     if (art) portrait.src = art;
     const look = skinOf(c.id, skin);
-    moves.replaceChildren();
+    selectedSpell = undefined;
     spells.replaceChildren();
-    const buttons = new Map<PickMove, HTMLButtonElement>();
-    function choose(key: PickMove) {
-      move = key;
-      for (const [k, b] of buttons) b.setAttribute('aria-pressed', String(k === key));
-      if (key === 'Idle' || key === 'Run' || key === 'Attack') {
-        title.textContent =
-          key === 'Idle' ? `${c.role} · ${look.name}` : key === 'Run' ? 'Run' : 'Basic attack';
-        line.textContent =
-          key === 'Idle'
-            ? c.blurb
-            : key === 'Run'
-              ? `Movement speed · ${c.base.moveSpeed}`
-              : `Range · ${c.base.attackRange}   /   Attack damage · ${c.base.ad}`;
-      } else {
-        const ab = c.abilities[key];
+    title.textContent = `${c.role} · ${look.name}`;
+    line.textContent = c.blurb;
+    description.scrollTop = 0;
+    for (const key of ['Q', 'W', 'E', 'R'] as const) {
+      const ab = c.abilities[key];
+      const b = element('button', '');
+      b.type = 'button';
+      const icon = element('img', '');
+      icon.src = abilityIconUrl(key, ab, c.id);
+      icon.alt = '';
+      b.title = ab.name;
+      b.setAttribute('aria-label', `${key} · ${ab.name}`);
+      b.setAttribute('aria-pressed', 'false');
+      b.append(icon, element('span', '', key));
+      b.onclick = () => {
+        selectedSpell = key;
+        for (const button of spells.querySelectorAll('button'))
+          button.setAttribute('aria-pressed', String(button === b));
         title.textContent = ab.name;
         setRichLine(line, describeCast(ab.spec, ab.castRange).join(' '));
-      }
-      description.scrollTop = 0;
-      if (ready) stage?.play(move);
+        description.scrollTop = 0;
+        if (ready) stage?.play(key);
+      };
+      spells.append(b);
     }
-    for (const k of ['Idle', 'Run', 'Attack', 'Q', 'W', 'E', 'R'] as const) {
-      const b = element('button', '', k);
-      if (k === 'Idle' || k === 'Run' || k === 'Attack') moves.append(b);
-      else {
-        const ab = c.abilities[k];
-        const icon = element('img', '');
-        icon.src = abilityIconUrl(k, ab, c.id);
-        icon.alt = '';
-        b.title = ab.name;
-        b.setAttribute('aria-label', `${k} · ${ab.name}`);
-        b.replaceChildren(icon, element('span', '', k));
-        spells.append(b);
-      }
-      b.onclick = () => choose(k);
-      buttons.set(k, b);
-    }
-    choose('Idle');
     if (opening && window.innerWidth <= 1100) {
       host.focus({ preventScroll: true });
       panel.scrollIntoView({ block: 'nearest' });
@@ -157,5 +144,5 @@ export function pickPreview(teamColor: number) {
       }
     }, 110);
   }
-  return { panel, show, dispose };
+  return { panel, show, close: closePreview, dispose };
 }

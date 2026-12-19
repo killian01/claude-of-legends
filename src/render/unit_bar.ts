@@ -8,12 +8,13 @@ const TRACK = 88;
 const WIDTH = TRACK + 8;
 const HEIGHT = 18;
 
-export function objectiveFace(hp: number, maxHp: number, trailEdge: number) {
+export function objectiveFace(hp: number, maxHp: number, trailEdge: number, epic = false) {
   const fill = maxHp > 0 && hp > 0 ? Math.max(1, Math.round(TRACK * Math.min(1, hp / maxHp))) : 0;
   return {
     fill,
     trail: Math.max(0, Math.round(TRACK * Math.min(1, trailEdge)) - fill),
-    segments: Math.max(1, Math.min(12, Math.round(maxHp / 300))),
+    critical: epic && hp > 0 && hp <= maxHp * 0.25,
+    segments: epic ? 4 : Math.max(1, Math.min(12, Math.round(maxHp / 300))),
     label: hp > 0 && hp < maxHp ? String(Math.ceil(hp)) : '',
   };
 }
@@ -68,6 +69,7 @@ export function buildUnitBar(
   height: number,
 ): UnitBar {
   if (unit.kind === 'minion' || unit.kind === 'camp') return smallBar(holder, unit, barY);
+  const epic = unit.kind === 'warden' || unit.kind === 'creature';
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH * 2;
   canvas.height = HEIGHT * 2;
@@ -91,7 +93,7 @@ export function buildUnitBar(
   sprite.renderOrder = 2;
   holder.add(sprite);
   const resize = (viewHeight: number) => {
-    const scale = plateScale(viewHeight) / (unit.kind === 'post' ? 32 : 24);
+    const scale = plateScale(viewHeight) / (unit.kind === 'post' ? 32 : epic ? 21 : 24);
     sprite.scale.set(WIDTH * scale, HEIGHT * scale, 1);
   };
   resize(height);
@@ -106,11 +108,12 @@ export function buildUnitBar(
         damage.reset();
         return;
       }
-      const face = objectiveFace(current.hp, current.maxHp, damage.update(current, now));
+      const face = objectiveFace(current.hp, current.maxHp, damage.update(current, now), epic);
       const color = objectiveColor(current, allied);
       if (
         last &&
         color === lastColor &&
+        face.critical === last.critical &&
         face.label === last.label &&
         face.fill === last.fill &&
         face.trail === last.trail &&
@@ -134,8 +137,10 @@ function drawObjective(
   context.fillStyle = '#070e18';
   context.fillRect(0, 1, WIDTH, HEIGHT - 2);
   context.fillRect(1, 0, WIDTH - 2, HEIGHT);
-  context.strokeStyle = '#bfa375';
-  context.lineWidth = 1;
+  // A solid frame and corner brackets mark the last quarter even with
+  // flashes disabled. Keep the aspect colour and exact HP unobstructed.
+  context.strokeStyle = face.critical ? '#ffdb83' : '#bfa375';
+  context.lineWidth = face.critical ? 2 : 1;
   context.strokeRect(1.5, 1.5, WIDTH - 3, HEIGHT - 3);
   context.fillStyle = '#202b38';
   context.fillRect(4, 3, TRACK, 12);
@@ -152,6 +157,10 @@ function drawObjective(
   context.fillStyle = '#051225b0';
   for (let index = 1; index < face.segments; index++) {
     context.fillRect(4 + Math.round((TRACK * index) / face.segments), 3, 1, 5);
+  }
+  if (face.critical) {
+    context.fillStyle = '#ffdb83';
+    for (const x of [0, WIDTH - 3]) context.fillRect(x, 5, 3, 8);
   }
   if (!face.label) return;
   context.font = 'bold 12px system-ui, sans-serif';

@@ -52,7 +52,7 @@ export const PAUSE_MENU_CSS = `
 }
 ${M} {
   justify-content: flex-start; align-items: stretch; gap: 0; overflow-y: auto;
-  background: radial-gradient(ellipse at 50% 45%, rgba(6, 10, 4, 0.58), rgba(2, 4, 1, 0.8));
+  background: radial-gradient(ellipse at 50% 40%, #10273eab, #030916ed);
   text-shadow: none; scrollbar-width: thin; scrollbar-color: #6e5a24 transparent;
 }
 ${C} { justify-content: flex-start; overflow-y: auto; gap: 0; }
@@ -61,8 +61,18 @@ ${M} .hud-pause-head { display: flex; align-items: center; gap: 16px; min-width:
 /* The title in the menus' display face, like the battle royale's. */
 ${M} .hud-pause-title {
   font-family: Cinzel, Georgia, serif; font-size: 30px; font-weight: 700; letter-spacing: 2px;
-  line-height: 1; color: #f2e6c0; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); white-space: nowrap;
+  line-height: 1; color: #ffebbe; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); white-space: nowrap;
 }
+${M} .hud-pause-title { display:flex; align-items:center; gap:12px; }
+${M} .hud-pause-title::before {
+  content: ''; width: .44em; height: .62em; box-sizing:border-box;
+  border-inline: .14em solid #eac57b;
+}
+${M} .hud-pause-live {
+  flex:none; border: 1px solid #ca924b88; border-radius: 4px; background:#201b1a;
+  color:#ffdaa4; padding: 4px 8px; font: 700 11px system-ui; letter-spacing:.04em;
+}
+${M} .hud-pause-head:has(.hud-pause-wait:not([hidden])) .hud-pause-live { display:none; }
 /* The wait's line beside the title: one line, cut short before it wraps. */
 ${M} .hud-pause-wait {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -74,35 +84,51 @@ ${M} .hud-pause-head::after {
 }
 ${M} .hud-pause-card {
   pointer-events: auto; min-width: 0; margin: 0; width: auto; border-style: solid;
-  border-color: #3c5228; border-radius: 12px; color: #d8e6c0; text-align: left;
-  background: linear-gradient(180deg, rgba(24, 35, 16, 0.97), rgba(13, 19, 9, 0.97));
+  border-color: #91764b9c; border-radius: 8px; color: #dce8f8; text-align: left;
+  background: linear-gradient(155deg, #172d44fa, #0b182afa 58%, #07101efc);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 ${M} .hud-pause-label {
   display: flex; align-items: flex-start; gap: 10px; font-size: 11px; font-weight: 800;
-  letter-spacing: 1.6px; text-transform: uppercase; color: #c9a84a;
+  letter-spacing: 1.6px; text-transform: uppercase; color: #f6d794;
 }
 ${M} .hud-pause-label::after {
   content: ''; flex: 1; height: 1px; margin-top: 7px; background: rgba(201, 168, 74, 0.22);
 }
 /* The actions: Resume first and lit, Leave match at the foot in a
    warning's color. */
-${M} .hud-pause-actions { display: flex; flex-direction: column; }
+${M} .hud-pause-actions {
+  display:flex; flex-direction:column; position:relative; isolation:isolate; overflow:hidden;
+  border-color: #b39356;
+}
+${M} .hud-pause-portrait {
+  position:absolute; bottom:0; left:0; width:100%; height:68%; object-fit:cover; object-position:50% 24%;
+  pointer-events:none; z-index:-1; mask-image:linear-gradient(transparent, #000e 18%, #000d 48%, transparent 98%);
+}
+${M} .hud-pause-btn, ${M} .hud-feedback-row .hud-menu-btn {
+  background:#0b1829; border:1px solid #a68b57; color:#ffe4ac; border-radius:5px;
+  cursor:pointer; transition: background-color .15s, border-color .15s;
+}
+${M} .hud-pause-btn:hover, ${M} .hud-feedback-row .hud-menu-btn:hover {
+  background:#1b3249; border-color:#ffdc91; color:#fff1cf;
+}
 ${M} .hud-pause-btn {
   margin: 0; width: 100%; flex: none; padding: 0 14px; display: flex; align-items: center;
-  justify-content: center; font-size: 14px; font-weight: 700; border-radius: 8px;
+  justify-content: center; font-size: 14px; font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 ${M} .hud-pause-btn.resume {
-  border-color: #8fb860; color: #f4f9e8;
-  background: linear-gradient(180deg, #44692a, #2d4a1b);
+  border-color: #f0deae; color: #241a08; font-weight:800;
+  background: linear-gradient(115deg,#ffedb9,#e0ad5b);
 }
-${M} .hud-pause-btn.resume:hover { border-color: #c9e09a; }
+${M} .hud-pause-btn.resume:hover { filter:brightness(1.09); }
 ${M} .hud-pause-btn.leave {
-  margin-top: auto; border-color: #6e3a2c; color: #f0cbbf; background: #2a1611;
+  margin-top: auto; border-color: #ad6456; color: #ffb6a8; background: #291721;
 }
-${M} .hud-pause-btn.leave:hover { border-color: #c0604a; }
-${M} .hud-menu-btn:focus-visible { outline: 2px solid #c9a84a; outline-offset: 2px; }
+${M} .hud-pause-btn.leave:hover { border-color: #f49074; background:#47202b; }
+${M} :is(.hud-menu-btn, input, select, textarea):focus-visible {
+  outline: 2px solid #ffdc91; outline-offset: 2px;
+}
 /* The settings: their rows, scrolled inside the box when the screen is
    shorter than the list. */
 ${M} .hud-pause-settings {
@@ -111,15 +137,25 @@ ${M} .hud-pause-settings {
 }
 ${M} .hud-pause-settings .set-panel { margin: 0; flex: none; }
 ${M} .hud-pause-settings .set-row { font-size: 13px; }
-${M} .hud-pause-settings .set-row label { color: #c9d8ae; }
+${M} .hud-pause-settings .set-row,
+${M} .hud-pause-settings .set-row label { color: #d9e7fa; }
+${M} .set-row .set-val { color: #ffe3a2; }
+${M} .set-row input { accent-color: #eabe6a; }
+${M} .set-row select, ${M} .hud-feedback-field {
+  color-scheme: dark; background:#071222; border-color:#48627e; color:#e4eeff;
+}
+${M} .set-row select:hover, ${M} .hud-feedback-field:focus { border-color: #e3b764; }
+${M} .hud-feedback-field::placeholder {color:#9baec7}
+${M} .hud-feedback-words b, ${M} .hud-feedback-thanks {color:#ffebbe}
+${M} .hud-feedback-words span, ${M} .hud-ladder-level {color:#bdcee5}
 ${M} .hud-pause-settings .set-row select { min-height: 26px; min-width: 0; }
 ${M} .hud-pause-settings .set-row input[type='range'] { min-width: 0; }
 /* The ladder box over the feedback box; the feedback field takes the
    height the ladder leaves. */
 ${M} .hud-pause-stack { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 ${M} .hud-ladder {
-  flex: none; border-color: #6e5c26;
-  background: linear-gradient(180deg, rgba(44, 37, 15, 0.97), rgba(26, 22, 10, 0.97));
+  flex: none; border-color: #ab8a52;
+  background: linear-gradient(115deg, #283044, #121d30 70%);
 }
 ${M} .hud-feedback { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 /* Send at the field's foot, a button's height, rather than stretched
@@ -152,6 +188,8 @@ function ensureCss(): void {
 }
 
 export interface PauseMenuParts {
+  online: boolean;
+  portrait?: HTMLImageElement;
   settings: HTMLElement;
   ladder: HTMLElement;
   feedback: HTMLElement;
@@ -198,9 +236,19 @@ export function fillPauseMenu(overlay: HTMLElement, parts: PauseMenuParts): void
 
   const head = div('hud-pause-head');
   parts.wait.classList.add('hud-pause-wait');
-  head.append(div('hud-pause-title', PAUSE_TITLE), parts.wait);
+  const title = div('hud-pause-title', PAUSE_TITLE);
+  title.id = 'pause-title';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-labelledby', title.id);
+  head.append(title, parts.wait);
+  if (parts.online) head.append(div('hud-pause-live', 'Match in progress'));
 
   const actions = div('hud-pause-card hud-pause-actions');
+  if (parts.portrait) {
+    parts.portrait.classList.add('hud-pause-portrait');
+    parts.portrait.alt = '';
+    actions.append(parts.portrait);
+  }
   actions.append(
     button('resume', PAUSE_RESUME, parts.onResume),
     button('fullscreen', PAUSE_FULLSCREEN, parts.onFullscreen),

@@ -11,7 +11,9 @@ import numpy as np
 RATE = 32000
 # family: variants, length in seconds, target RMS in the loudest 60 ms
 VOICES = {
-    "hurt": (2, 0.252, -20.5),
+    "hurt_light": (2, 0.135, -24),
+    "hurt": (2, 0.248, -19.5),
+    "hurt_heavy": (2, 0.426, -17.5),
     "weapon_air": (2, 0.213, -21.2),
     "cut_hit": (3, 0.286, -17.5),
     "crush_hit": (3, 0.326, -17.6),
@@ -138,11 +140,24 @@ class Sound:
         if name == "weapon_air":
             self.gust(0.078, 0.047, 1, 0.89)
             self.gust(0.11, 0.031, 0.18, 2.1)
-        elif name == "hurt":
-            # Armour and fabric heard from inside the helmet.
-            self.wood(0, 0.66, 1.53)
-            self.burst(0.006, 0.003, 0.052, 82, 188, 0.72 * self.body)
-            self.burst(0.012, 0.006, 0.04, 322, 966, 0.28)
+        elif name in ("hurt_light", "hurt", "hurt_heavy"):
+            # Cloth tearing over a short, close knock. The low pressure
+            # and expelled breath belong only to substantial health loss.
+            self.burst(0, 0.0004, 0.011, 1180, 4890, 0.94)
+            self.burst(0.002, 0.001, 0.024, 285, 865, 1.03)
+            self.burst(0.008, 0.006, 0.029, 815, 2530, 0.42)
+            if name != "hurt_light":
+                heavy = name == "hurt_heavy"
+                self.burst(0.003, 0.001, 0.046, 85, 276, 1.42)
+                self.burst(0.024, 0.008, 0.065, 432, 1660, 0.59)
+                # Falling chest resonance with a rough, non-tonal attack.
+                decay = 0.105 if heavy else 0.054
+                phase = 2 * np.pi * (61 * self.t + 3.2 * (1 - np.exp(-self.t / 0.023)))
+                self.mix += 0.56 * np.sin(phase * self.pitch) * np.exp(-self.t / decay)
+                if heavy:
+                    self.burst(0.032, 0.003, 0.052, 152, 568, 1.14)
+                    self.burst(0.073, 0.017, 0.082, 254, 697, 0.66)
+                    self.burst(0.081, 0.022, 0.078, 1040, 2110, 0.39)
         elif name == "cut_hit":
             self.wood(0, 0.69)
             self.steel(0.002, 0.57)

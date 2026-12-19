@@ -201,6 +201,10 @@ export class ParticleCloud {
     this.material.uniforms.uMax!.value = MAX_POINT_PX * pixelScale;
   }
 
+  get crowded(): boolean {
+    return this.count >= CAP / 2;
+  }
+
   get roomForTrails(): boolean {
     return this.count < CAP - 512;
   }

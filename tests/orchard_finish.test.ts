@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { describe, expect, it, vi } from 'vitest';
 import { starOrchard } from '../server/star_orchard';
 import { fogDimTree, fogDimUniforms } from '../src/render/fog_dim';
-import { Foliage } from '../src/render/foliage';
+import { tintFoliage } from '../src/render/foliage';
 import { dressGarden } from '../src/render/orchard/garden';
 import { keepFittings, raisedTrim } from '../src/render/orchard/paving';
 import {
@@ -14,7 +14,7 @@ import {
   recessMidFooting,
   replacedRailing,
 } from '../src/render/orchard/railings';
-import { instanceVisibility } from '../src/render/orchard/visibility';
+import { sceneryVisibility } from '../src/render/orchard/visibility';
 import { ORCHARD_MARGIN } from '../src/sim/content/orchard_courts';
 import { TerrainNavGrid } from '../src/sim/terrain_nav';
 
@@ -121,7 +121,7 @@ describe('Orchard inlaid paving and balustrades', () => {
     expect(shader.uniforms.colFogMap).toBe(fog.colFogMap);
   });
 
-  it('animates six tree variants and keeps the new slate ledges still and off paths', async () => {
+  it('tints six tree variants and keeps the new slate ledges still and off paths', async () => {
     const bytes = readFileSync('src/render/orchard/cedars.glb');
     const { scene: cedars } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
     const root = new THREE.Group(),
@@ -131,7 +131,7 @@ describe('Orchard inlaid paving and balustrades', () => {
       root,
       fogDimUniforms(new THREE.Texture(), 156, () => 0.08),
     );
-    const breeze = new Foliage(root, false);
+    tintFoliage(root);
     const nav = new TerrainNavGrid(starOrchard().navigation);
     const matrix = new THREE.Matrix4();
     const point = new THREE.Vector3();
@@ -171,13 +171,12 @@ describe('Orchard inlaid paving and balustrades', () => {
       const weights = part.geometry.getAttribute('leafHeight');
       expect(Math.min(...weights.array)).toBe(0);
       expect(Math.max(...weights.array)).toBe(255);
-      expect(shader.uniforms.leafTime?.value).toBe(breeze.time.value);
-      expect(shader.vertexShader).toContain('instanceMatrix[3].xyz');
+      expect(shader.uniforms.leafTime).toBeUndefined();
+      expect(shader.vertexShader).toContain('leafTint = mix');
     });
     expect(variants).toEqual({ cedar: 3, broadleaf: 3, ledge: 2 });
     expect(counts).toEqual({ cedar: 246, broadleaf: 212, ledge: 89 });
     expect(triangles).toBeLessThanOrEqual(458 * 2038); // Previous all-cedar forest.
-    breeze.dispose();
   });
 
   it('keeps jungle spikes off paths and out from under the objective terraces', async () => {
@@ -200,7 +199,7 @@ describe('Orchard inlaid paving and balustrades', () => {
     rails.updateMatrixWorld(true);
     const fittings = rails.children.filter((part) => part instanceof THREE.InstancedMesh);
     expect(fittings).toHaveLength(8);
-    const cull = instanceVisibility(rails);
+    const cull = sceneryVisibility(rails);
     const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 40);
     camera.up.set(0, 0, -1);
     // Authored coordinates before the terrain mirror and map margin.

@@ -4,6 +4,7 @@
 import { schoolTagOf } from '../render/ability_vfx';
 import type { AbilityDef } from '../sim/combat/casting';
 import type { AttackSoundId } from '../sim/content/sounds';
+import { rosterCast } from './spell_audio';
 
 const weapons: Record<string, AttackSoundId> = {
   ashvyn: 'bow',
@@ -12,6 +13,7 @@ const weapons: Record<string, AttackSoundId> = {
   fenn: 'dagger',
   korrath: 'heavy',
   maera: 'staff',
+  nisk: 'throw',
   ostrand: 'blade',
   rhoka: 'claw',
   sylra: 'whip',
@@ -20,19 +22,16 @@ const weapons: Record<string, AttackSoundId> = {
   ysmer: 'bolt',
 };
 
-const spells: Record<string, string> = {
-  fenn_Q: 'shroud',
-  fenn_W: 'twin',
-  fenn_E: 'shroud',
-  fenn_R: 'shroud',
-  ashvyn_Q: 'draw',
-  ashvyn_W: 'shroud',
-  ashvyn_E: 'barb',
-  ashvyn_R: 'eclipse',
-};
-
 export function castSoundOf(ability: AbilityDef, tag = ''): string {
-  return ability.sound ?? spells[tag] ?? schoolTagOf(ability.spec);
+  return ability.sound ?? rosterCast(tag) ?? schoolTagOf(ability.spec);
+}
+
+// Use the same threshold as the champion flinch. Small periodic ticks
+// should leave the next substantial hit audible, even on the same frame.
+export function receivedDamageSound(lost: number, maxHp: number) {
+  const fraction = lost / Math.max(1, maxHp);
+  if (fraction < 0.04) return 'hurt_light';
+  return fraction < 0.12 ? 'hurt' : 'hurt_heavy';
 }
 
 export function attackSoundOf(

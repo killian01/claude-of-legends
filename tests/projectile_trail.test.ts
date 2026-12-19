@@ -94,3 +94,20 @@ describe('pooled projectile trails', () => {
     expect(first.x * first.vx! + first.z * first.vz!).toBeLessThan(0);
   });
 });
+
+it('thins trails under pressure without drawing backwards when quality recovers', () => {
+  const drops: ParticleSpawn[] = [];
+  const cloud = { roomForTrails: true, spawn: (drop: ParticleSpawn) => drops.push(drop) };
+  const from = new THREE.Vector3();
+  const carry = projectileTrail(cloud, from, 2.5, 0, 0, 0, colors, true, true);
+  expect(drops).toHaveLength(3);
+  expect(carry).toBeGreaterThan(0.34);
+  drops.length = 0;
+  from.x = 2.5;
+  projectileTrail(cloud, from, 3, 0, 0, carry, colors, true);
+  expect(drops.length).toBeGreaterThan(0);
+  for (const drop of drops) {
+    expect(drop.x).toBeGreaterThan(2.5);
+    expect(drop.x).toBeLessThanOrEqual(3);
+  }
+});

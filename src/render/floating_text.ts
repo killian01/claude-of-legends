@@ -6,8 +6,6 @@ import type { GroundHeight } from './terrain';
 
 interface Entry {
   sprite: THREE.Sprite;
-  material: THREE.SpriteMaterial;
-  texture: THREE.CanvasTexture;
   bornAt: number;
   baseY: number;
   baseX: number;
@@ -18,6 +16,8 @@ interface Entry {
 
 const LIFETIME_MS = 900;
 const MAX_ACTIVE = 48;
+// Cap the grey, third-party numbers before they crowd out personal hits.
+const BACKGROUND_LIMIT = 16;
 const SIDES = [0, -1, 1] as const;
 
 // Two rows of three around the impact. Once a number has risen clear,
@@ -38,6 +38,21 @@ function freeSlot(entries: readonly Entry[], x: number, z: number, now: number):
   return oldest;
 }
 
+function drawLabel(canvas: HTMLCanvasElement, text: string, color: string, fontPx: number) {
+  const g = canvas.getContext('2d');
+  if (!g) return false;
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.font = `bold ${fontPx}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+  g.lineWidth = 6;
+  g.strokeText(text, canvas.width / 2, 24);
+  g.fillStyle = color;
+  g.fillText(text, canvas.width / 2, 24);
+  return true;
+}
+
 export function makeTextSprite(
   text: string,
   color: string,
@@ -48,16 +63,7 @@ export function makeTextSprite(
   const canvas = document.createElement('canvas');
   canvas.width = widthPx;
   canvas.height = 48;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
-  g.font = `bold ${fontPx}px system-ui, sans-serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-  g.lineWidth = 6;
-  g.strokeText(text, widthPx / 2, 24);
-  g.fillStyle = color;
-  g.fillText(text, widthPx / 2, 24);
+  if (!drawLabel(canvas, text, color, fontPx)) return null;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.generateMipmaps = false;
@@ -78,6 +84,7 @@ export function makeTextSprite(
 export class FloatingText {
   private readonly scene: THREE.Scene;
   private readonly entries: Entry[] = [];
+  private readonly pool: THREE.Sprite[] = [];
 
   constructor(
     scene: THREE.Scene,
@@ -86,19 +93,36 @@ export class FloatingText {
     this.scene = scene;
   }
 
+  spawnAmbient(amount: number, x: number, y: number, z: number): void {
+    if (this.entries.length >= BACKGROUND_LIMIT) return;
+    this.spawn(`-${Math.round(amount)}`, '#ded7c8', x, y, z, 0.7);
+  }
+
   spawn(text: string, color: string, x: number, y: number, z: number, scale = 1): void {
-    y += this.groundHeight?.(x, z) ?? 0;
     if (this.entries.length >= MAX_ACTIVE) return;
-    const sprite = makeTextSprite(text, color, scale);
-    if (!sprite) return;
+    y += this.groundHeight?.(x, z) ?? 0;
+    let sprite = this.pool.pop();
+    if (sprite) {
+      const texture = sprite.material.map!;
+      if (!drawLabel(texture.image as HTMLCanvasElement, text, color, 30)) {
+        this.pool.push(sprite);
+        return;
+      }
+      texture.needsUpdate = true;
+      sprite.material.opacity = 1;
+      sprite.center.set(0.5, 0.5);
+      sprite.scale.set(3.2 * scale, 1.2 * scale, 1);
+    } else {
+      const made = makeTextSprite(text, color, scale);
+      if (!made) return;
+      sprite = made;
+    }
     const bornAt = performance.now();
     sprite.position.set(x, y, z);
     sprite.renderOrder = 7;
     this.scene.add(sprite);
     this.entries.push({
       sprite,
-      material: sprite.material as THREE.SpriteMaterial,
-      texture: (sprite.material as THREE.SpriteMaterial).map as THREE.CanvasTexture,
       bornAt,
       baseY: y,
       baseX: x,
@@ -106,6 +130,19 @@ export class FloatingText {
       slot: freeSlot(this.entries, x, z, bornAt),
       scale,
     });
+  }
+
+  dispose(): void {
+    for (const { sprite } of this.entries) {
+      this.scene.remove(sprite);
+      this.pool.push(sprite);
+    }
+    for (const sprite of this.pool) {
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+    }
+    this.entries.length = 0;
+    this.pool.length = 0;
   }
 
   // The planet's chart moved (vfx/chart_shift.ts): every number carried
@@ -124,8 +161,7 @@ export class FloatingText {
       const age = Math.max(0, now - e.bornAt) / LIFETIME_MS;
       if (age >= 1) {
         this.scene.remove(e.sprite);
-        e.material.dispose();
-        e.texture.dispose();
+        this.pool.push(e.sprite);
         this.entries.splice(i, 1);
         continue;
       }
@@ -138,7 +174,7 @@ export class FloatingText {
       e.sprite.scale.set(3.2 * size, 1.2 * size, 1);
       e.sprite.center.set(0.5 - (side * (0.76 + 0.18 * rise)) / e.scale, -0.05 - row / e.scale);
       e.sprite.position.set(e.baseX, e.baseY + rise * 2.4, e.baseZ);
-      e.material.opacity = 1 - Math.max(0, (age - 0.35) / 0.65) ** 2;
+      e.sprite.material.opacity = 1 - Math.max(0, (age - 0.35) / 0.65) ** 2;
     }
   }
 }

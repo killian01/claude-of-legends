@@ -1,6 +1,7 @@
 // A short visual demonstration on a flat stage. The catalog owns the
 // artwork and the kit owns timings. There is no match, input or damage.
 import * as THREE from 'three';
+import { trailEnd } from '../game/spell_audio';
 import type { ChampionDef } from '../sim/content/champions';
 import { STRIKEPOSTS } from '../sim/content/strikeposts';
 import type { AbilityKey } from '../sim/types';
@@ -9,16 +10,12 @@ import { schoolColorOf } from './ability_vfx';
 import { disposeDeep } from './dispose';
 import { buildPostMesh } from './post_shapes';
 import { genericDetonate, genericImpact, type SpellVisual, spellVisualOf } from './vfx/catalog';
-import { meleeCut } from './vfx/duel';
 import { lookVisual } from './vfx/looks';
 import { flatRing } from './vfx/shapes';
 import { VfxSystem } from './vfx/system';
 
-export type PickMove = 'Idle' | 'Run' | 'Attack' | AbilityKey;
-
 // Keep both ends of a shot in frame even on a narrow selection panel.
-export function pickAim(c: ChampionDef, key: AbilityKey | 'Attack') {
-  if (key === 'Attack') return { reach: Math.min(5, c.base.attackRange + 1), radius: 0 };
+export function pickAim(c: ChampionDef, key: AbilityKey) {
   const { spec, castRange } = c.abilities[key];
   switch (spec.kind) {
     case 'zone':
@@ -42,34 +39,37 @@ export function pickAim(c: ChampionDef, key: AbilityKey | 'Attack') {
 
 export function previewSpell(
   c: ChampionDef,
-  key: AbilityKey | 'Attack',
+  key: AbilityKey,
   body: THREE.Object3D,
   reduced: boolean,
   onRelease?: () => void,
+  onSound?: VfxSystem['onSound'],
 ) {
   const { reach, radius } = pickAim(c, key);
-  const ability = key === 'Attack' ? null : c.abilities[key];
-  const spec = ability?.spec;
-  const tag = `${c.id}_${key === 'Attack' ? 'A' : key}`;
-  const vis = spellVisualOf(tag) ?? (ability?.look ? lookVisual(ability.look) : null);
-  const colors =
-    vis?.projectilePalette ??
-    (ability ? schoolColorOf(ability.spec, ability.look) : { main: 0xffba70, glow: 0xffefcd });
-  const wind = (ability?.windup ?? 0) * 1000;
+  const ability = c.abilities[key];
+  const spec = ability.spec;
+  const tag = `${c.id}_${key}`;
+  const vis = spellVisualOf(tag) ?? (ability.look ? lookVisual(ability.look) : null);
+  const colors = vis?.projectilePalette ?? schoolColorOf(ability.spec, ability.look);
+  const wind = (ability.windup ?? 0) * 1000;
   const scene = new THREE.Scene();
   const fx = new VfxSystem(scene, undefined, 0);
   fx.setReducedEffects(reduced);
+  if (onSound) fx.onSound = onSound;
   const target = new THREE.Group();
   const dummy = createStrikepost(1, STRIKEPOSTS.bare, { x: reach, z: 0 });
   const { post } = buildPostMesh(dummy, target);
   target.position.x = reach;
   target.rotation.y = Math.PI / 2;
   target.scale.setScalar(0.7);
-  target.visible = reach > 0 && spec?.kind !== 'zone' && spec?.kind !== 'trap';
+  target.visible = reach > 0 && spec.kind !== 'zone' && spec.kind !== 'trap';
   scene.add(target);
-  if (spec?.kind === 'dash' && spec.toAlly) target.add(flatRing(0.85, 1.05, 0x68ffd9, 1, 0.05));
+  if (spec.kind === 'dash' && spec.toAlly) target.add(flatRing(0.85, 1.05, 0x68ffd9, 1, 0.05));
   const hit = () => {
-    if (target.visible) post.sync(dummy, 1, performance.now(), fx);
+    if (target.visible && (spec.kind !== 'dash' || spec.onLand?.some((e) => e.kind === 'damage')))
+      post.sync(dummy, 1, performance.now(), fx);
+    const tail = trailEnd(tag);
+    if (tail) fx.onSound(tail, reach, 0);
     if (vis?.impact) vis.impact(fx, reach, 0, colors);
     else genericImpact(fx, reach, 0, colors, 1, 0);
   };
@@ -85,35 +85,36 @@ export function previewSpell(
   let dt = 0;
   function release() {
     onRelease?.();
+    if (wind && vis?.releaseSfx) fx.onSound(vis.releaseSfx, 0, 0);
     vis?.release?.(fx, 0, 0, reach, 0, colors);
     vis?.castFx?.(fx, 0, 0, 1, 0, colors, 0, 0, {
       holder: body,
       at: () => ({ x: body.position.x, z: 0 }),
     });
-    if (spec?.kind === 'zone') zone(vis, radius, spec.duration, spec.detonateDelay);
-    else if (spec?.kind === 'trap') {
+    if (spec.kind === 'zone') zone(vis, radius, spec.duration, spec.detonateDelay);
+    else if (spec.kind === 'trap') {
       zone(spellVisualOf(`${tag}_trap`), spec.radius, spec.armDelay);
-      fx.schedule(spec.armDelay * 1000, () => zone(vis, radius, spec.burst.duration));
-    } else if (spec?.kind === 'skillshot' || (!spec && c.base.attackRange > 3)) {
+      fx.schedule(spec.armDelay * 1000, () => {
+        if (tag === 'nisk_R') fx.onSound('sourpod_burst', reach, 0);
+        zone(vis, radius, spec.burst.duration);
+      });
+    } else if (spec.kind === 'skillshot') {
       const bolt =
-        vis?.projectile?.(spec?.radius ?? 0.25, colors) ??
+        vis?.projectile?.(spec.radius, colors) ??
         new THREE.Mesh(
           new THREE.IcosahedronGeometry(0.2),
           new THREE.MeshBasicMaterial({ color: colors.glow }),
         );
-      const duration = Math.max(270, (1000 * reach) / (spec?.speed ?? 15));
+      const duration = Math.max(270, (1000 * reach) / spec.speed);
       fx.timed.attach(bolt, duration, (age) => {
         const x = (reach * age) / duration;
         bolt.position.set(x, 1, 0);
         vis?.projectileTick?.(fx, x, 0, dt, colors, performance.now(), bolt);
       });
       fx.schedule(duration, hit);
-    } else if (spec?.kind === 'dash') {
+    } else if (spec.kind === 'dash') {
       const duration = spec.speed ? (reach / spec.speed) * 1000 : 0;
       fx.schedule(duration, hit);
-    } else if (!spec) {
-      meleeCut(fx, body, c.id, 210, reach, () => true);
-      fx.schedule(210, hit);
     } else if (spec.kind === 'oathfield') zone(vis, radius, 2);
     else if (vis?.shield) {
       const shell = vis.shield();
@@ -131,7 +132,7 @@ export function previewSpell(
     reach,
     radius,
     finished: (now: number) =>
-      now - start > wind + (spec?.kind === 'zone' || spec?.kind === 'trap' ? 4600 : 2600),
+      now - start > wind + (spec.kind === 'zone' || spec.kind === 'trap' ? 4600 : 2600),
     update(now: number, delta: number, camera: THREE.PerspectiveCamera, px: number) {
       dt = delta;
       const age = now - start;
@@ -140,7 +141,7 @@ export function previewSpell(
         fired = true;
         release();
       }
-      if (fired && spec?.kind === 'dash') {
+      if (fired && spec.kind === 'dash') {
         const t = spec.speed ? Math.min(1, ((age - wind) * spec.speed) / (1000 * reach)) : 1;
         body.position.x = t * (reach - 0.84);
         if (t < 1) fx.glowFlash(body.position.x, 0.75, 0, 1, colors.main, 0.15);

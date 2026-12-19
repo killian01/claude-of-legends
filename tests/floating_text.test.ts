@@ -6,7 +6,9 @@ describe('combat numbers', () => {
   beforeEach(() => {
     vi.spyOn(performance, 'now').mockReturnValue(1000);
     vi.stubGlobal('document', {
-      createElement: () => ({ getContext: () => ({ strokeText() {}, fillText() {} }) }),
+      createElement: () => ({
+        getContext: () => ({ clearRect() {}, strokeText() {}, fillText() {} }),
+      }),
     });
   });
   afterEach(() => {
@@ -27,7 +29,7 @@ describe('combat numbers', () => {
     expect(centers[3]).toBe(0.5);
   });
 
-  it('keeps the number anchored through a planet chart shift and frees it on expiry', () => {
+  it('keeps the number anchored through a chart shift and reuses its texture until teardown', () => {
     const scene = new THREE.Scene();
     const text = new FloatingText(scene, () => 2);
     text.spawn('+30g', '#ffe299', 10, 4, 10);
@@ -41,6 +43,27 @@ describe('combat numbers', () => {
     const dispose = vi.spyOn(sprite.material.map!, 'dispose');
     text.update(1900);
     expect(scene.children).toHaveLength(0);
+    expect(dispose).not.toHaveBeenCalled();
+    const version = sprite.material.map!.version;
+    text.spawn('-8', '#f00', 5, 0, 3);
+    expect(scene.children[0]).toBe(sprite);
+    expect(sprite.material.map!.version).toBeGreaterThan(version);
+    expect(sprite.material.opacity).toBe(1);
+    text.dispose();
     expect(dispose).toHaveBeenCalledOnce();
+    expect(scene.children).toHaveLength(0);
+  });
+
+  it('reserves the rest of the pool for personal hits in a crowded fight', () => {
+    const scene = new THREE.Scene();
+    const text = new FloatingText(scene);
+    for (let i = 0; i < 60; i++) text.spawnAmbient(15, 1, 1, 1);
+    expect(scene.children).toHaveLength(16);
+    text.spawn('-300', '#fff', 1, 1, 1);
+    expect(scene.children).toHaveLength(17);
+    text.update(2000);
+    const dispose = vi.spyOn(THREE.SpriteMaterial.prototype, 'dispose');
+    text.dispose();
+    expect(dispose).toHaveBeenCalledTimes(17);
   });
 });

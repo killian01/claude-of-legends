@@ -11,6 +11,7 @@ import type { Projectile } from '../sim/projectiles';
 import type { SpellLook } from '../sim/spell_look';
 import type { Zone } from '../sim/zones';
 import type { IWorld } from '../world_api';
+import { zoneBorder } from './vfx/shapes';
 
 interface School {
   main: number;
@@ -163,48 +164,31 @@ export function buildProjectileMesh(
   return holder;
 }
 
-// Zones: a school-colored fill, a glowing rim, and a slow ring of marks
-// (the renderer spins holder.userData.marks each frame).
-export function buildZoneMesh(z: Readonly<Zone>, world: IWorld, teamColor: number): THREE.Object3D {
+// Generic zones pulse only inside the fixed gameplay radius. The same
+// contrast border works for effects without a spell tag, too.
+export function buildZoneMesh(
+  z: Pick<Zone, 'radius' | 'vfx'>,
+  world: IWorld,
+  teamColor: number,
+  hostile: boolean,
+): THREE.Group {
   const spec = resolveSpec(z.vfx, world);
-  if (!spec) {
-    const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(z.radius, z.radius, 0.15, 24),
-      new THREE.MeshLambertMaterial({ color: teamColor, transparent: true, opacity: 0.3 }),
-    );
-    return mesh;
-  }
-  // Team-tinted like projectiles: your zone and theirs never match.
-  const school = schoolOf(spec);
-  const main = new THREE.Color(school.main).lerp(new THREE.Color(teamColor), 0.35);
+  const main = new THREE.Color(teamColor);
+  if (spec) main.lerp(new THREE.Color(schoolOf(spec).main), 0.65);
   const holder = new THREE.Group();
   const fillMat = new THREE.MeshBasicMaterial({
     color: main,
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.14,
     depthWrite: false,
+    toneMapped: false,
   });
-  fillMat.toneMapped = false;
-  const fill = new THREE.Mesh(new THREE.CircleGeometry(z.radius, 28), fillMat);
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(z.radius, 48), fillMat);
   fill.rotation.x = -Math.PI / 2;
-  fill.position.y = 0.1;
-  holder.add(fill);
-  const rimMat = new THREE.MeshBasicMaterial({ color: main });
-  rimMat.toneMapped = false;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(z.radius, 0.13, 6, 36), rimMat);
-  rim.rotation.x = -Math.PI / 2;
-  rim.position.y = 0.12;
-  holder.add(rim);
-  const marks = new THREE.Group();
-  const markMat = new THREE.MeshBasicMaterial({ color: school.glow });
-  markMat.toneMapped = false;
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const mark = new THREE.Mesh(new THREE.TetrahedronGeometry(0.22), markMat);
-    mark.position.set(Math.cos(a) * z.radius * 0.82, 0.22, Math.sin(a) * z.radius * 0.82);
-    marks.add(mark);
-  }
-  holder.add(marks);
-  holder.userData.marks = marks;
+  fill.position.y = 0.08;
+  fill.renderOrder = 4;
+  holder.renderOrder = 4;
+  holder.userData.fill = fillMat;
+  holder.add(fill, zoneBorder(z.radius, hostile, 0x68ddff));
   return holder;
 }

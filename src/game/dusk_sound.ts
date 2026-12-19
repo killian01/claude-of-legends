@@ -8,7 +8,7 @@
 import { type AudioBus, audioBus } from './sfx';
 
 // The bed's level at full depth, and how fast it follows, seconds.
-const WIND_MAX = 0.11;
+const WIND_MAX = 0.085;
 const FOLLOW_S = 0.35;
 
 interface Wind {
@@ -33,7 +33,14 @@ function build(b: AudioBus): Wind {
     data[i] = last * 3.5;
   }
   const src = ctx.createBufferSource();
+  // Blend the tail back into the onset to avoid a click on each loop.
+  const seam = Math.round(ctx.sampleRate * 0.08);
+  for (let i = 0; i < seam; i++) {
+    const mix = i / seam;
+    data[i] = data[len - seam + i]! * (1 - mix) + data[i]! * mix;
+  }
   src.buffer = buf;
+  src.loopEnd = (len - seam) / ctx.sampleRate;
   src.loop = true;
   const filter = ctx.createBiquadFilter();
   filter.type = 'bandpass';
@@ -41,9 +48,9 @@ function build(b: AudioBus): Wind {
   filter.Q.value = 0.7;
   // Gusts: the band sweeps slowly.
   const lfo = ctx.createOscillator();
-  lfo.frequency.value = 0.13;
+  lfo.frequency.value = 0.091;
   const lfoGain = ctx.createGain();
-  lfoGain.gain.value = 220;
+  lfoGain.gain.value = 168;
   lfo.connect(lfoGain);
   lfoGain.connect(filter.frequency);
   const gain = ctx.createGain();

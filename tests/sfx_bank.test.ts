@@ -5,10 +5,14 @@
 // here, along with the palette coverage (every cast and attack sound a
 // forged creator can pick has a recording) and the size budget.
 
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { castSoundOf } from '../src/game/champion_sounds';
 import { SFX_BANK } from '../src/game/sfx_bank';
+import { beatFallback, trailEnd } from '../src/game/spell_audio';
+import { spellVisualOf } from '../src/render/vfx/catalog';
 import { ERUPTION_MS } from '../src/render/vfx/dain_fx';
 import { OVERGROWTH_MS } from '../src/render/vfx/sylra_fx';
 import { CHAMPION_LIST } from '../src/sim/content/champions';
@@ -18,7 +22,50 @@ const DIR = join(process.cwd(), 'public', 'sfx');
 const FILE_MAX_KB = 80;
 const BANK_MAX_KB = 3000;
 
+// Duration in the Ogg end-of-stream granule, without a decoder.
+function seconds(file: string) {
+  const bytes = readFileSync(join(DIR, file));
+  let at = bytes.lastIndexOf(Buffer.from('OggS'));
+  while (at > 0 && (bytes[at + 5]! & 0x04) === 0)
+    at = bytes.lastIndexOf(Buffer.from('OggS'), at - 1);
+  expect(at, file).toBeGreaterThan(0);
+  const rate = bytes.readUInt32LE(bytes.indexOf(Buffer.from('vorbis')) + 11);
+  return Number(bytes.readBigUInt64LE(at + 6)) / rate;
+}
+
 describe('the recorded sound bank', () => {
+  it('gives each roster cast distinct takes and leaves explicit picks in control', () => {
+    const calls = new Set<string>();
+    const recordings = new Set<string>();
+    for (const c of CHAMPION_LIST) {
+      for (const [key, ability] of Object.entries(c.abilities)) {
+        const tag = `${c.id}_${key}`;
+        const call = castSoundOf(ability, tag);
+        expect(castSoundOf({ ...ability, sound: 'ward' }, tag)).toBe('ward');
+        expect(calls.has(call), tag).toBe(false);
+        calls.add(call);
+        const takes = SFX_BANK[`cast_${call}`] ?? [];
+        expect(takes.length, tag).toBeGreaterThanOrEqual(2);
+        for (const file of takes) {
+          const hash = createHash('sha256')
+            .update(readFileSync(join(DIR, file)))
+            .digest('hex');
+          expect(recordings.has(hash), file).toBe(false);
+          recordings.add(hash);
+          if (ability.windup) expect(seconds(file), file).toBeLessThanOrEqual(ability.windup);
+        }
+        if (ability.windup) {
+          const firing = spellVisualOf(tag)?.releaseSfx;
+          expect(firing && SFX_BANK[firing]?.length, tag).toBeGreaterThan(0);
+        }
+        expect(!!trailEnd(tag), tag).toBe(ability.spec.kind === 'skillshot');
+      }
+    }
+    for (const beat of Object.keys(beatFallback)) expect(SFX_BANK[beat], beat).toBeDefined();
+    expect(trailEnd('ashvyn_A')).toBeUndefined();
+    expect(trailEnd(null)).toBeUndefined();
+  });
+
   it('lists exactly the recordings on disk', () => {
     const listed = Object.values(SFX_BANK).flat().sort();
     const onDisk = readdirSync(DIR)
@@ -86,17 +133,6 @@ describe('the recorded sound bank', () => {
     ['dain', 'emberfall', 'emberfall_impact', ERUPTION_MS],
     ['sylra', 'wildroot', 'wildroot_burst', OVERGROWTH_MS],
   ])('fits %s R to its beats: %s before the fuse, %s with the eruption', (id, cast, hit, ms) => {
-    // An Ogg file's last page (its end-of-stream flag, 0x04, set) carries
-    // its length in samples (its granule).
-    const seconds = (file: string) => {
-      const bytes = readFileSync(join(DIR, file));
-      let at = bytes.lastIndexOf(Buffer.from('OggS'));
-      while (at > 0 && (bytes[at + 5]! & 0x04) === 0)
-        at = bytes.lastIndexOf(Buffer.from('OggS'), at - 1);
-      expect(at, file).toBeGreaterThan(0);
-      const rate = bytes.readUInt32LE(bytes.indexOf(Buffer.from('vorbis')) + 11);
-      return Number(bytes.readBigUInt64LE(at + 6)) / rate;
-    };
     const spec = CHAMPION_LIST.find((c) => c.id === id)?.abilities.R.spec;
     const fuse = spec?.kind === 'zone' ? (spec.detonateDelay ?? 0) : 0;
     expect(fuse).toBeGreaterThan(1);
@@ -110,6 +146,25 @@ describe('the recorded sound bank', () => {
     for (const file of hits) {
       expect(seconds(file), file).toBeGreaterThan(ms / 1000 - 0.2);
       expect(seconds(file), file).toBeLessThanOrEqual(ms / 1000 + 0.01);
+    }
+  });
+});
+
+describe('the game mix', () => {
+  it('covers every event and cast with a mono take', () => {
+    const source = readFileSync('src/game/sfx.ts', 'utf8');
+    const names = source.slice(
+      source.indexOf('export type SfxName'),
+      source.indexOf('export interface AudioBus'),
+    );
+    for (const [, name] of names.matchAll(/\| '([a-z_]+)'/g)) {
+      expect(SFX_BANK[name!], name).toBeDefined();
+    }
+    for (const file of Object.values(SFX_BANK).flat()) {
+      const bytes = readFileSync(join(DIR, file));
+      const info = bytes.indexOf(Buffer.from('vorbis'));
+      expect(info, file).toBeGreaterThan(0);
+      expect(bytes[info + 10], file).toBe(1);
     }
   });
 });

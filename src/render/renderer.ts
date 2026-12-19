@@ -5,7 +5,13 @@
 
 import * as THREE from 'three';
 import type { CrescentShot } from '../game/attack_notes';
-import { attackSoundOf, castSoundOf, contactSoundOf, windupSoundOf } from '../game/champion_sounds';
+import {
+  attackSoundOf,
+  castSoundOf,
+  contactSoundOf,
+  receivedDamageSound,
+  windupSoundOf,
+} from '../game/champion_sounds';
 import {
   ladderOverride,
   type RenderQuality,
@@ -15,6 +21,7 @@ import {
 import { pointOnStage, rectOnStage, stageSizeOf } from '../game/match_stage';
 import { getSettings } from '../game/settings';
 import { playCastSfx, playSfx } from '../game/sfx';
+import { trailEnd } from '../game/spell_audio';
 import type { SwapNote } from '../game/swap_notes';
 import { SETTINGS_EVENT } from '../game/ui_scale';
 import type { VoidmaulSlamNote } from '../game/voidmaul_slam_notes';
@@ -89,9 +96,10 @@ import {
   fogSheetGeometry,
   fogSheetMaterial,
 } from './fog_sheet';
-import { Foliage } from './foliage';
+import { tintFoliage } from './foliage';
 import { courtFocus, FollowCamera } from './follow_camera';
 import { FrameMemo } from './frame_memo';
+import { showFrameMeter } from './frame_meter';
 import {
   applyHitFlash,
   collectFlashMats,
@@ -365,7 +373,7 @@ interface TrackedZone {
   bornAt: number;
   // A delayed zone's despawn IS its detonation.
   hasDetonate: boolean;
-  // Catalog-built meshes animate themselves; only defaults pulse and spin.
+  // Catalog-built meshes animate themselves. Only generic fills pulse.
   custom: boolean;
 }
 
@@ -406,7 +414,6 @@ export class Renderer {
   });
   private readonly tracked = new Map<number, TrackedUnit>();
   private readonly contacts = new ContactShadows();
-  private readonly foliage: Foliage;
   // Rigged GLB visuals for champions whose asset has arrived; champions
   // absent here still animate through the procedural AnimParts path.
   private readonly championVisuals = new Map<number, ChampionVisual>();
@@ -563,6 +570,7 @@ export class Renderer {
   // (quality_dial.ts): the canvas's ratio and the ground's shadows, with
   // the context's antialiasing and the effects' lights chosen at its start.
   private readonly dial: QualityDial;
+  private readonly frameMeter?: ReturnType<typeof showFrameMeter>;
   // Whether the last frame was the planet's drop or dive, which the dial
   // does not judge.
   private viewingDrop = false;
@@ -634,6 +642,10 @@ export class Renderer {
     void preloadVoidmaul();
     this.gl.toneMappingExposure = 1.18;
     container.appendChild(this.gl.domElement);
+    if (new URLSearchParams(window.location.search).get('fps') === '1') {
+      this.frameMeter = showFrameMeter(container);
+      this.cleanups.push(this.frameMeter.dispose);
+    }
     this.scene.background = new THREE.Color(COLOR_BACKGROUND);
     this.scene.fog = new THREE.Fog(COLOR_BACKGROUND, 120, 300);
     this.scene.add(this.unitLayer, this.contacts.mesh);
@@ -718,7 +730,8 @@ export class Renderer {
     this.voidmaulImpacts = new VoidmaulImpacts(
       this.scene,
       this.terrain.heightAt,
-      (at) =>
+      (at) => {
+        this.vfx.onSound('voidmaul_slam', at.x, at.z);
         voidmaulAttackFeedback(at, {
           vfx: this.vfx,
           camera: this.camera,
@@ -726,7 +739,8 @@ export class Renderer {
           toScene: (point) => this.toScene(point),
           gain: (x, z) => this.sfxGain(x, z),
           shake: (strength) => this.addShake(strength),
-        }),
+        });
+      },
       (root) => this.holdShaders(root),
     );
     this.vfx.onShake = (k) => this.addShake(k);
@@ -766,6 +780,7 @@ export class Renderer {
     // A hidden tab draws nothing; back in front, its first seconds are
     // not judged.
     const onVisibility = (): void => {
+      this.frameMeter?.reset();
       if (!document.hidden) this.dial.pause(performance.now());
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -914,7 +929,7 @@ export class Renderer {
 
     this.buildLights();
     this.buildMap();
-    this.foliage = new Foliage(this.terrain.root, this.planet !== null);
+    tintFoliage(this.terrain.root);
     // Every terrain picture goes up to the GPU now, before the first frame
     // (the loading card is still what the screen shows), rather than as
     // the camera first meets it on the walk to lane, and its decoded copy
@@ -1615,17 +1630,56 @@ export class Renderer {
         attacker?.kind === 'champion' && attacker.championId
           ? this.world.championDef(attacker.championId)
           : null;
-      const swing = windupSoundOf(attackerDef, firearm);
-      playSfx(
-        swing.name,
-        atk.unitId === this.followId
-          ? 1
-          : (attacker?.kind === 'champion' ? 0.59 : 0.24) * this.sfxGain(t.curr.x, t.curr.z),
-        {
-          pan: atk.unitId === this.followId ? 0 : this.sfxPan(t.curr.x, t.curr.z),
-          pitch: swing.pitch,
-        },
-      );
+      // Buildings have a firing cue. Epic creatures have a warning of their own.
+      if (!isStill(t.kind)) {
+        const epic = attacker?.kind === 'warden' || attacker?.kind === 'creature';
+        const swing = windupSoundOf(attackerDef, firearm);
+        // The attack note starts the animation. Fire on its strike frame,
+        // even at point-blank range where a tracer may last under one tick.
+        if (firearm && swing.name === 'gunshot') {
+          const shooter = atk.unitId;
+          const release = t.swingUntil;
+          this.vfx.schedule(
+            t.swingWindup,
+            () => {
+              const u = this.world.units.get(shooter);
+              const current = this.tracked.get(shooter);
+              if (
+                !u ||
+                u.dead ||
+                !current?.mesh.visible ||
+                current.swingUntil !== release ||
+                isStunned(u, this.world.time) ||
+                isFumbled(u, this.world.time)
+              )
+                return;
+              const { x, z } = current.curr;
+              const own = shooter === this.followId;
+              playSfx('gunshot', own ? 1 : 0.59 * this.sfxGain(x, z), {
+                pan: own ? 0 : this.sfxPan(x, z),
+              });
+            },
+            true,
+          );
+        } else
+          playSfx(
+            attacker?.kind === 'warden'
+              ? 'warden_swing'
+              : attacker?.creatureId === 'pyrefang'
+                ? 'pyrefang_snap'
+                : attacker?.creatureId === 'voidmaul'
+                  ? 'voidmaul_lift'
+                  : swing.name,
+            atk.unitId === this.followId
+              ? 1
+              : (epic ? 0.78 : attacker?.kind === 'champion' ? 0.59 : 0.2) *
+                  this.sfxGain(t.curr.x, t.curr.z),
+            {
+              pan: atk.unitId === this.followId ? 0 : this.sfxPan(t.curr.x, t.curr.z),
+              pitch: swing.pitch,
+            },
+          );
+      }
       // Melee autos never reach the projectile-impact path; schedule the
       // contact spark on the sim's own strike beat (the attack windup), so
       // the flash lands exactly when the damage does.
@@ -1670,6 +1724,9 @@ export class Renderer {
               this.vfx.onSound('jade_step', px, pz);
               this.vfx.sparkBurst(px, 0.59, pz, 0x93f1cf, 7, 3.8, { life: 0.29, size: 0.27 });
               this.vfx.rings.spawn(px, pz, 1.02, 0xc3acff, 250, { width: 0.13, alpha: 0.67 });
+            } else if (attacker.creatureId === 'pyrefang') {
+              this.vfx.onSound('cinder_land', px, pz);
+              this.vfx.rings.spawn(px, pz, 1.12, 0xff963a, 260, { width: 0.13, alpha: 0.68 });
             } else if (attacker.kind === 'camp') {
               this.vfx.onSound('grove_impact', px, pz);
             }
@@ -2509,6 +2566,9 @@ export class Renderer {
       if (!t) {
         const { holder, barY, pose, post } = this.buildBody(u);
         const overhead = new THREE.Group();
+        // Keep plates above transparent spell layers, even over a bright hit.
+        if (u.kind === 'champion' || u.kind === 'warden' || u.kind === 'creature')
+          overhead.renderOrder = 10;
         holder.add(overhead);
         const plate = u.kind === 'champion' ? new ChampionPlate(barY, this.viewHeight) : null;
         if (plate) overhead.add(plate.sprite);
@@ -2636,7 +2696,7 @@ export class Renderer {
         }
         if (id === this.followId) {
           this.fct.spawn(`-${Math.round(dhp)}`, '#ff6a5e', u.pos.x, t.barY + 1.4, u.pos.z);
-          playSfx('hurt');
+          playSfx(receivedDamageSound(dhp, u.maxHp));
           if (dhp >= u.maxHp * 0.05) this.addShake(0.28);
         } else if (
           u.kind === 'champion' ||
@@ -3119,6 +3179,8 @@ export class Renderer {
     }
     for (const [id, t] of this.trackedProjectiles) {
       if (!this.world.projectiles.has(id)) {
+        const tail = trailEnd(t.tag);
+        if (tail && t.mesh.visible) this.vfx.onSound(tail, t.curr.x, t.curr.z);
         // Authored impact where the bolt ended; tagged spells burst in
         // their own school; auto-attack bolts without authored art (the
         // '_A' tags and the untagged minion bolts) land a real contact
@@ -3160,7 +3222,7 @@ export class Renderer {
         const hostile = z.team !== this.viewerTeam;
         const mesh = vis?.zone
           ? vis.zone(z.radius, colors, hostile)
-          : buildZoneMesh(z, this.world, TEAM_COLORS[this.look(z.team)] ?? 0xffffff);
+          : buildZoneMesh(z, this.world, TEAM_COLORS[this.look(z.team)] ?? 0xffffff, hostile);
         mesh.position.set(z.pos.x, this.groundHeight(z.pos.x, z.pos.z) + 0.1, z.pos.z);
         mesh.visible = !this.world.zoneSeen || this.world.zoneSeen(this.viewerTeam, z);
         // Telegraphs must never lose the draw-order lottery against the
@@ -3172,6 +3234,15 @@ export class Renderer {
         }
         this.scene.add(mesh);
         const spec = resolveSpec(z.vfx, this.world);
+        // Only a freshly triggered, visible cloud. A planted pod has the
+        // separate _trap tag and revealing an older cloud must stay silent.
+        if (
+          mesh.visible &&
+          z.vfx === 'nisk_R' &&
+          spec?.kind === 'trap' &&
+          z.until - this.world.time >= spec.burst.duration - 0.2
+        )
+          this.vfx.onSound('sourpod_burst', z.pos.x, z.pos.z);
         this.trackedZones.set(id, {
           mesh,
           tag: z.vfx,
@@ -3612,6 +3683,7 @@ export class Renderer {
     }
     const dtMs = Math.min(100, now - this.lastFrameAt);
     this.lastFrameAt = now;
+    this.vfx.lean = !this.dial.rung.shadows;
     // The planet: its stage first (the drop, the landing), then the chart
     // re-centered on the focus, everything already placed carried along.
     if (this.planet) {
@@ -3632,10 +3704,10 @@ export class Renderer {
         const t = this.tracked.get(p.unitId);
         if (!u || !t?.mesh.visible) continue;
         if (!t.post)
-          playSfx('hurt', 0.33 * this.sfxGain(u.pos.x, u.pos.z), {
+          playSfx('hit', 0.33 * this.sfxGain(u.pos.x, u.pos.z), {
             pan: this.sfxPan(u.pos.x, u.pos.z),
           });
-        this.fct.spawn(`-${Math.round(p.amount)}`, '#ded7c8', u.pos.x, t.barY + 1.1, u.pos.z, 0.7);
+        this.fct.spawnAmbient(p.amount, u.pos.x, t.barY + 1.1, u.pos.z);
       }
       this.pendingDamage.length = 0;
     }
@@ -3906,6 +3978,7 @@ export class Renderer {
           t.trailDistance,
           t.colors,
           !!t.tag && !t.tag.endsWith('_A'),
+          this.vfx.lean || this.vfx.particles.crowded,
         );
       }
       t.mesh.position.set(px, py, pz);
@@ -3947,10 +4020,8 @@ export class Renderer {
       tz.mesh.visible = !zone || !this.world.zoneSeen || this.world.zoneSeen(this.viewerTeam, zone);
       if (!tz.mesh.visible) continue;
       if (!tz.custom) {
-        const s = 1 + 0.05 * Math.sin(now * 0.006 + id);
-        tz.mesh.scale.set(s, 1, s);
-        const marks = tz.mesh.userData.marks as THREE.Object3D | undefined;
-        if (marks) marks.rotation.y = now * 0.0012;
+        const fill = tz.mesh.userData.fill as THREE.MeshBasicMaterial;
+        fill.opacity = 0.14 + 0.04 * Math.sin(now * 0.006 + id);
       }
       tz.vis?.zoneTick?.(
         this.vfx,
@@ -4064,10 +4135,7 @@ export class Renderer {
       this.vignette.style.visibility = '';
     }
 
-    if (draw) {
-      this.contacts.finish();
-      this.foliage.time.value = now / 1000;
-    }
+    if (draw) this.contacts.finish();
     // Use the same point for the first frame of an edge pan and for follow.
     // Manual looks, the death camera and the planet keep their own targets.
     const tracking =
@@ -4157,6 +4225,7 @@ export class Renderer {
   // was the planet's drop or dive (a view of its own, only glanced at for a
   // page far too slow), and starts afresh on the ground after them.
   private drew(began: number, frameAt: number | undefined): void {
+    this.frameMeter?.draw(performance.now());
     const drop = this.planet !== null && (this.planet.droppingNow || this.planet.divingNow);
     if (drop) {
       this.viewingDrop = true;
@@ -4331,7 +4400,7 @@ export class Renderer {
     this.moveGeometry.dispose();
     this.markerGeometry.dispose();
     this.contacts.dispose();
-    this.foliage.dispose();
+    this.fct.dispose();
     this.fogTexture.dispose();
     this.fogDim?.colFogGround.value.dispose();
     this.fogMesh.geometry.dispose();

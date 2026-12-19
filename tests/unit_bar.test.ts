@@ -13,6 +13,17 @@ describe('objective health', () => {
     expect(objectiveFace(0, 0, 0)).toMatchObject({ fill: 0, trail: 0, label: '' });
   });
 
+  it('marks the last quarter for living epic objectives alone', () => {
+    expect(objectiveFace(250, 1000, 0, true)).toMatchObject({
+      label: '250',
+      segments: 4,
+      critical: true,
+    });
+    expect(objectiveFace(250.1, 1000, 0, true).critical).toBe(false);
+    expect(objectiveFace(0, 1000, 0, true).critical).toBe(false);
+    expect(objectiveFace(100, 1000, 0).critical).toBe(false);
+  });
+
   it('keeps damage behind the fill and within the track', () => {
     const full = objectiveFace(1800, 1800, 0).fill;
     expect(objectiveFace(900, 1800, 0.75)).toMatchObject({ fill: full / 2, trail: full / 4 });

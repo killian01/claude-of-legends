@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { versioned } from '../game/asset_version';
+import { castSoundOf } from '../game/champion_sounds';
+import { playCastSfx, playSfx, preloadSfx } from '../game/sfx';
 import type { ChampionDef } from '../sim/content/champions';
 import { skinOf } from '../sim/content/skins';
+import type { AbilityKey } from '../sim/types';
 import {
   type ChampionVisual,
   championVisualDef,
@@ -11,7 +14,7 @@ import {
 } from './champions';
 import { preloadChampion } from './champions/assets';
 import { disposeDeep } from './dispose';
-import { type PickMove, previewSpell } from './pick_spell';
+import { previewSpell } from './pick_spell';
 import { preloadDainEffects } from './vfx/dain_fx';
 import { preloadElowenEffects } from './vfx/elowen_fx';
 import { flatDisc } from './vfx/shapes';
@@ -45,7 +48,6 @@ export class PickStage {
   private effect?: ReturnType<typeof previewSpell>;
   private height = 2;
   private angle = 0;
-  private running = false;
   private frame = 0;
   private last = 0;
   private generation = 0;
@@ -114,6 +116,7 @@ export class PickStage {
     this.hide();
     const generation = this.generation;
     preloadChampion(c.id, this.gl);
+    preloadSfx();
     if (c.id === 'dain') void preloadDainEffects();
     if (c.id === 'sylra') void preloadSylraEffects();
     if (c.id === 'elowen') void preloadElowenEffects();
@@ -137,7 +140,7 @@ export class PickStage {
     this.height = def ? def.height + (def.yOffset ?? 0) : (forgedBarY(c.id) ?? 3) - 0.7;
     this.shadow.scale.setScalar(this.height);
     this.angle = 0;
-    this.play('Idle');
+    this.rest();
     actor.update(180, { dead: false, moving: false, windingUp: false });
     this.last = performance.now();
     this.dirty = true;
@@ -146,20 +149,27 @@ export class PickStage {
   rotate(radians: number) {
     this.angle += radians;
   }
-  play(move: PickMove) {
-    if (!this.actor || !this.champion) return;
+  private rest() {
     this.effect?.dispose();
     this.effect = undefined;
-    this.running = move === 'Run';
-    if (move !== 'Idle' && move !== 'Run') {
-      this.effect = previewSpell(this.champion, move, this.body, this.reduced, () => {
-        if (move === 'Attack') this.actor?.playAttack();
-        else this.actor?.playCast(move);
-      });
-      this.scene.add(this.effect.scene);
-    }
-    const facing = poses[this.champion.id]?.yaw ?? -0.28;
-    this.body.rotation.y = this.effect?.reach ? Math.PI / 2 : facing;
+    this.body.rotation.y = (this.champion && poses[this.champion.id]?.yaw) ?? -0.28;
+  }
+
+  play(key: AbilityKey) {
+    if (!this.actor || !this.champion) return;
+    this.rest();
+    const ability = this.champion.abilities[key];
+    playCastSfx(castSoundOf(ability, `${this.champion.id}_${key}`));
+    this.effect = previewSpell(
+      this.champion,
+      key,
+      this.body,
+      this.reduced,
+      () => this.actor?.playCast(key),
+      (name, x) => playSfx(name, name === 'blunt' ? 0.32 : 0.8, { pan: Math.min(0.55, x / 14) }),
+    );
+    this.scene.add(this.effect.scene);
+    if (this.effect.reach) this.body.rotation.y = Math.PI / 2;
   }
 
   private draw = (now: number) => {
@@ -182,7 +192,7 @@ export class PickStage {
       }
       const dt = Math.min(100, now - this.last);
       this.last = now;
-      if (this.effect?.finished(now)) this.play('Idle');
+      if (this.effect?.finished(now)) this.rest();
       const h = this.height;
       const reach = this.effect?.reach ?? 0,
         radius = this.effect?.radius ?? 0;
@@ -214,9 +224,8 @@ export class PickStage {
       const windingUp =
         this.effect?.update(now, dt, this.camera, this.gl.domElement.height) ?? false;
       this.actor.update(dt, {
-        moving: this.running,
-        stowAfterShot: this.champion.id === 'ashvyn',
-        speed: this.champion.base.moveSpeed,
+        moving: false,
+        stowAfterShot: true,
         windingUp,
         dead: false,
       });

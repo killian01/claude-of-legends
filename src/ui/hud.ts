@@ -2379,7 +2379,11 @@ export class Hud {
     this.pauseWait = el('div', '');
     this.pauseWait.hidden = true;
     // Its boxes laid over the screen (ui/pause_menu.ts).
+    const pauseArt = def ? el('img', '') : undefined;
+    if (def && pauseArt) setPortrait(pauseArt, def.id, TEAM_PORTRAIT_COLORS[selfTeam] ?? 0x4a7dd6);
     fillPauseMenu(this.escapeOverlay, {
+      online: mode === 'online',
+      portrait: pauseArt,
       settings: buildSettingsPanel(),
       ladder: this.pauseLadder.root,
       feedback: this.pauseFeedback.root,
@@ -3188,7 +3192,7 @@ export class Hud {
       if (was !== undefined && up !== was) {
         if (up) {
           this.announce(`The ${name} has risen`, aspectColor(clock.aspect, clock.ascendant).css);
-          playSfx('tower');
+          playSfx(`${clock.creature}_rise`, 0.82, { pitch: clock.ascendant ? 0.81 : 1 });
           announceVoice(
             clock.ascendant ? `${clock.creature}_ascendant_risen` : `${clock.creature}_risen`,
             true,
@@ -3197,11 +3201,11 @@ export class Hud {
           // An Ascendant fell: whose Wrath moved forward this frame holds it.
           if (mineWrath > this.lastWrathMineUntil) {
             this.announce('Your team holds the Wrath', WRATH_COLOR.css);
-            playSfx('levelup');
+            playSfx('objective_won', 0.85);
             announceVoice('wrath_ours', true);
           } else if (enemyWrath > this.lastWrathEnemyUntil) {
             this.announce('The enemy holds the Wrath', '#f5a3a3');
-            playSfx('deny');
+            playSfx('objective_lost', 0.85);
             announceVoice('wrath_theirs', true);
           }
         } else {
@@ -3211,14 +3215,14 @@ export class Hud {
               `Your team claims the ${favorClaimText(clock.creature, aspect)}`,
               '#ffd94a',
             );
-            playSfx('levelup');
+            playSfx('objective_won', 0.85);
             announceVoice('favor_ours', true);
           } else if (enemySum > this.lastFavorSum[1]) {
             this.announce(
               `The enemy claims the ${favorClaimText(clock.creature, aspect)}`,
               '#f5a3a3',
             );
-            playSfx('deny');
+            playSfx('objective_lost', 0.85);
             announceVoice('favor_theirs', true);
           }
         }
@@ -3786,18 +3790,18 @@ export class Hud {
           pit ? `The Warden has awoken at the ${pit.name}` : 'The Warden has awoken',
           '#d8a6f5',
         );
-        playSfx('tower');
+        playSfx('warden_rise', 0.82);
         announceVoice('warden_awoken', true);
       } else if (mineBoon && mineBoon.until > this.lastBoonMineUntil) {
         // Whoever's expiry jumped forward this frame made the kill; the old
         // heuristic (mine still long-lived) misread a refreshed own Boon as
         // OUR claim when the enemy took the pit.
         this.announce("Your team claims the Warden's Boon", '#ffd94a');
-        playSfx('levelup');
+        playSfx('objective_won', 0.85);
         announceVoice('boon_ours', true);
       } else {
         this.announce("The enemy claims the Warden's Boon", '#f5a3a3');
-        playSfx('deny');
+        playSfx('objective_lost', 0.85);
         announceVoice('boon_theirs', true);
       }
     }

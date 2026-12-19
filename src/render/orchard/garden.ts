@@ -227,7 +227,7 @@ export function dressGarden(
   });
   if (garden.cedars) {
     // The Blender export shares one default material. Separate the slate
-    // before foliage animation attaches its shader to the tree material.
+    // before the canopy tint attaches its shader to the tree material.
     let ledge: THREE.MeshStandardMaterial | undefined;
     garden.cedars.traverse((part) => {
       if (!(part instanceof THREE.InstancedMesh)) return;

@@ -16,13 +16,51 @@ describe('the standalone champion stage', () => {
     vi.restoreAllMocks();
   });
   const cam = new PerspectiveCamera(34, 1, 0.05, 110);
+  it('only fires a charged shot on release and ends its trail once', () => {
+    const sounds: string[] = [];
+    const aim = () =>
+      previewSpell(CHAMPIONS.vesk!, 'R', new Group(), false, undefined, (id) => sounds.push(id));
+    const cancelled = aim();
+    time += 550;
+    cancelled.update(time, 50, cam, 384);
+    cancelled.dispose();
+    expect(sounds).toEqual([]);
+    const shot = aim();
+    time += 600;
+    shot.update(time, 50, cam, 384);
+    expect(sounds).toEqual(['horizon_blast']);
+    for (let i = 0; i < 20; i++) {
+      time += 50;
+      shot.update(time, 50, cam, 384);
+    }
+    expect(sounds.filter((id) => id !== 'blunt')).toEqual(['horizon_blast', 'horizon_tail']);
+    shot.dispose();
+  });
+
+  it.each(['ashvyn', 'vesk', 'elowen'])('keeps %s movement free of dummy hits', (id) => {
+    const played = vi.fn();
+    const preview = previewSpell(
+      CHAMPIONS[id]!,
+      id === 'ashvyn' ? 'W' : 'E',
+      new Group(),
+      true,
+      undefined,
+      played,
+    );
+    for (let i = 0; i < 15; i++) {
+      time += 50;
+      preview.update(time, 50, cam, 384);
+    }
+    expect(played.mock.calls.map(([id]) => id)).not.toContain('blunt');
+    preview.dispose();
+  });
   it.each(CHAMPION_LIST.map((c) => [c.id] as const))(
-    'finishes every %s move and detaches effects on a new pick',
+    'finishes every %s spell and detaches effects on a new pick',
     (id) => {
       const stage = new Scene();
       const body = new Group();
       stage.add(body);
-      for (const action of ['Attack', 'Q', 'W', 'E', 'R'] as const) {
+      for (const action of ['Q', 'W', 'E', 'R'] as const) {
         const preview = previewSpell(CHAMPIONS[id]!, action, body, false);
         stage.add(preview.scene);
         for (let frame = 0; frame < 100; frame++) {
