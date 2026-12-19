@@ -41,6 +41,22 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-19',
+    title: 'Sapstride, and every Heartwood painted',
+    body: [
+      'A new Heartwood grows in the battle royale. Sapstride turns every spell you cast ' +
+        'into a burst of speed: thirty percent faster for two seconds, and the next spell ' +
+        'starts the two seconds over. Cast, step, cast again, and nobody keeps up.',
+      'Champions who carry it wear a pale sky blue aura, so you can tell who will slip ' +
+        'away from you after their next spell.',
+      'Chainsap, Overgrowth, Rootbound, Thornburst and Sapstride now have paintings of ' +
+        'their own on the Graft cards, like the Boughs before them. Every Heartwood you ' +
+        'are offered now shows you what it is at a glance.',
+    ],
+    image: 'sapstride-heartwoods.webp',
+    link: { label: 'Play Respawn', to: 'play' },
+  },
+  {
     day: '2026-12-18',
     title: 'The Star Orchard, rebuilt from base to base',
     body: [
