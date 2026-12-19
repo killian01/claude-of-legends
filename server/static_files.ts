@@ -37,6 +37,7 @@ export interface StaticRequest {
   search: string;
   acceptEncoding?: string | undefined;
   ifNoneMatch?: string | undefined;
+  range?: string | undefined;
 }
 
 export interface StaticFile {
@@ -51,7 +52,8 @@ export interface StaticFile {
 }
 
 export interface StaticPlan {
-  status: 200 | 304;
+  status: 200 | 206 | 304 | 416;
+  range?: { start: number; end: number };
   // Send the twin rather than the file.
   gzip: boolean;
   headers: Record<string, string>;
@@ -151,13 +153,32 @@ export function planStatic(
     return { status: 200, gzip: false, headers };
   }
   // A twin older than its file was not written from it: the file wins.
-  const twin = file.gzip !== null && file.gzip.mtimeMs >= file.mtimeMs ? file.gzip : null;
+  const movie = contentType === 'video/mp4';
+  const twin = !movie && file.gzip !== null && file.gzip.mtimeMs >= file.mtimeMs ? file.gzip : null;
   const gzip = twin !== null && acceptsGzip(req.acceptEncoding);
   // Both answers name the header they depend on, so a cache between here
   // and the browser keeps them apart.
   if (twin !== null) headers.vary = 'Accept-Encoding';
   headers.etag = etagFor(file.size, file.mtimeMs, gzip);
   if (etagMatches(req.ifNoneMatch, headers.etag)) return { status: 304, gzip, headers };
+  if (movie) {
+    // Mobile players probe the first bytes before requesting the rest.
+    // A malformed or multipart request falls back to the whole film.
+    headers['accept-ranges'] = 'bytes';
+    const bytes = /^bytes=(\d*)-(\d*)$/i.exec(req.range ?? '');
+    if (bytes && (bytes[1] || bytes[2])) {
+      const start = bytes[1] ? Number(bytes[1]) : Math.max(0, file.size - Number(bytes[2]));
+      const end = bytes[1] && bytes[2] ? Math.min(file.size - 1, Number(bytes[2])) : file.size - 1;
+      if (start > end) {
+        headers['content-range'] = `bytes */${file.size}`;
+        headers['content-length'] = '0';
+        return { status: 416, gzip: false, headers };
+      }
+      headers['content-range'] = `bytes ${start}-${end}/${file.size}`;
+      headers['content-length'] = String(end - start + 1);
+      return { status: 206, range: { start, end }, gzip: false, headers };
+    }
+  }
   if (gzip && twin !== null) {
     headers['content-encoding'] = 'gzip';
     headers['content-length'] = String(twin.size);

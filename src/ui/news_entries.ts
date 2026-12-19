@@ -28,6 +28,8 @@ export interface NewsEntry {
   // A file under src/ui/news_art/, 1280 wide (news_images.ts ships it).
   // Every entry from NEWS_PICTURES_FROM on has one.
   image?: string;
+  // Short films are served from public/films. The image doubles as a poster.
+  video?: string;
   link?: { label: string; to: NewsDestination };
   // An event's time, an ISO instant. While it is ahead, the entry is
   // pinned at the top (src/ui/news.ts).
@@ -40,6 +42,21 @@ export interface NewsEntry {
 export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
+  {
+    day: '2026-12-19',
+    title: 'Watch Ashvyn under the eclipse',
+    body: [
+      'Two bolts cut through the trees. By the time they reach Ashvyn, only his shadow is left. ' +
+        'Watch him return fire with Twinshot in our new short film.',
+      'Look closely at his bow hand as he draws, then follow the last arrow up through the ' +
+        'branches. What comes down is Eclipse Rain.',
+      'This is a first look at a new model and animations for Ashvyn. You still play with his ' +
+        'current model in matches.',
+    ],
+    image: 'ashvyn-eclipse.webp',
+    video: 'ashvyn-eclipse.mp4',
+    link: { label: 'Meet the champions', to: 'champions' },
+  },
   {
     day: '2026-12-19',
     title: 'Hear Emberfall coming',

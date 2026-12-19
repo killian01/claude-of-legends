@@ -297,6 +297,7 @@ const MIME: Record<string, string> = {
   '.wasm': 'application/wasm',
   // The recorded sound bank (public/sfx/).
   '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4',
 };
 
 interface Client {
@@ -3161,6 +3162,8 @@ const server = http.createServer(async (req, res) => {
       search: (req.url ?? '').slice(url.length),
       acceptEncoding: req.headers['accept-encoding'],
       ifNoneMatch: req.headers['if-none-match'],
+      // The file validator is weak, so it cannot satisfy If-Range.
+      range: req.method === 'GET' && !req.headers['if-range'] ? req.headers.range : undefined,
     };
     const contentType = MIME[path.extname(filePath)] ?? 'application/octet-stream';
     if (isEntry) {
@@ -3187,12 +3190,16 @@ const server = http.createServer(async (req, res) => {
       FILE_STAMPS,
     );
     res.writeHead(plan.status, plan.headers);
-    if (plan.status === 304) {
+    if (plan.status === 304 || plan.status === 416 || req.method === 'HEAD') {
       res.end();
       return;
     }
     // Streamed, and past the headers a failed read can only cut the reply.
-    pipeline(createReadStream(plan.gzip ? `${filePath}.gz` : filePath), res, () => undefined);
+    pipeline(
+      createReadStream(plan.gzip ? `${filePath}.gz` : filePath, plan.range),
+      res,
+      () => undefined,
+    );
   } catch (err) {
     const url = (req.url ?? '/').split('?')[0]!;
     const reply = failureReply(url, err);

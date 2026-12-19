@@ -4,6 +4,7 @@
 // landing for a visitor with no account. Reads no request: the table
 // ships with the build, and the build reloads every open tab.
 
+import { versioned } from '../game/asset_version';
 import { el } from './menu';
 import { allNews, countdownText, dayText, isPinned, orderNews } from './news';
 import type { NewsDestination, NewsEntry } from './news_entries';
@@ -54,6 +55,8 @@ const CSS = `
 .nw-entry.pinned { border-color: #e8c46c;
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5), 0 0 44px rgba(232, 196, 108, 0.28); }
 .nw-entry img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain;
+  border-bottom: 1px solid #6b5a2e; }
+.nw-entry video { display: block; width: 100%; height: auto; background: #050711;
   border-bottom: 1px solid #6b5a2e; }
 .nw-body { padding: 18px 22px 20px; }
 .nw-when { font-size: 11.5px; font-weight: 700; color: #c9a84a; letter-spacing: 1.2px;
@@ -114,7 +117,16 @@ function buildEntry(e: NewsEntry, now: number, o: NewsOptions): HTMLElement {
   const pinned = isPinned(e, now);
   const card = el('article', `nw-entry${pinned ? ' pinned' : ''}`);
   const src = e.image ? newsImageUrl(e.image) : null;
-  if (src) {
+  if (e.video && src) {
+    const film = el('video', '');
+    film.controls = true;
+    film.playsInline = true;
+    film.preload = 'none';
+    film.poster = src;
+    film.setAttribute('aria-label', e.title);
+    film.src = versioned(`/films/${e.video}`);
+    card.appendChild(film);
+  } else if (src) {
     const img = el('img', '');
     img.src = src;
     img.alt = '';
@@ -167,6 +179,7 @@ export function openNews(container: HTMLElement, o: NewsOptions = {}): () => voi
 
   const close = (): void => {
     window.removeEventListener('keydown', onKey);
+    for (const film of root.querySelectorAll('video')) film.pause();
     root.remove();
   };
   const leave = (): void => {

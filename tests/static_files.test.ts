@@ -141,6 +141,46 @@ describe("the build's table off the disk", () => {
   });
 });
 
+describe('film playback', () => {
+  const film = (range?: string, ifNoneMatch?: string) =>
+    planStatic(
+      ask({ pathname: '/films/a.mp4', range, ifNoneMatch }),
+      map({ size: 100 }),
+      BUILD,
+      'video/mp4',
+    );
+
+  it('streams the player probe, seeks, and suffixes in uncompressed byte offsets', () => {
+    expect(film('bytes=0-1')).toMatchObject({
+      status: 206,
+      gzip: false,
+      range: { start: 0, end: 1 },
+      headers: {
+        'accept-ranges': 'bytes',
+        'content-range': 'bytes 0-1/100',
+        'content-length': '2',
+      },
+    });
+    for (const range of ['bytes=80-', 'bytes=-20', 'bytes=80-230']) {
+      expect(film(range).range).toEqual({ start: 80, end: 99 });
+    }
+    expect(film('bytes=0-1', film().headers.etag).status).toBe(304);
+    expect(planStatic(ask({ range: 'bytes=0-1' }), map(), BUILD, GLB).status).toBe(200);
+  });
+
+  it('rejects unsatisfiable ranges and ignores malformed or multipart ones', () => {
+    for (const range of ['bytes=100-', 'bytes=-0', 'bytes=40-8']) {
+      expect(film(range)).toMatchObject({
+        status: 416,
+        headers: { 'content-range': 'bytes */100' },
+      });
+    }
+    for (const range of [undefined, 'bytes=-', 'bytes=0-3,7-8', 'bytes=no']) {
+      expect(film(range)).toMatchObject({ status: 200, headers: { 'content-length': '100' } });
+    }
+  });
+});
+
 describe('the gzip twin', () => {
   it('goes out to a browser that takes gzip, with its own length', () => {
     const plan = planStatic(ask(), map(), BUILD, GLB);

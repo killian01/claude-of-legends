@@ -91,6 +91,15 @@ describe('the table', () => {
     expect(bare.map((e) => `${e.day} ${e.title}`)).toEqual([]);
   });
 
+  it('pairs each film with a poster and a local MP4', () => {
+    for (const e of NEWS) {
+      if (e.video === undefined) continue;
+      expect(e.image).toBeTruthy();
+      expect(e.video).toMatch(/^[a-z0-9-]+\.mp4$/);
+      expect(existsSync(path.join(ROOT, 'public', 'films', e.video))).toBe(true);
+    }
+  });
+
   it('links only where the page can go', () => {
     for (const e of NEWS) {
       if (e.link === undefined) continue;
