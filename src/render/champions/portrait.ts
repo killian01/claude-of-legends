@@ -174,3 +174,96 @@ export async function cinematicPortraitUrl(
   cache.set(key, url);
   return url;
 }
+
+// Frame the posed silhouette, including the weapon. In camera space
+// each vertex needs its depth plus enough distance to clear both edges.
+// This is sampled once, after the final animation and grip updates.
+function resultCamera(root: THREE.Object3D, won: boolean) {
+  const camera = new THREE.PerspectiveCamera(26, 1.35, 0.05, 100);
+  camera.rotation.x = won ? 0.053 : -0.17;
+  const inverse = camera.quaternion.clone().invert();
+  const bounds = new THREE.Box3();
+  const p = new THREE.Vector3();
+  const vertical = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.93;
+  const horizontal = vertical * camera.aspect;
+  // The maximum of each of the four frustum plane constraints.
+  let left = -Infinity,
+    right = -Infinity,
+    top = -Infinity,
+    bottom = -Infinity;
+  root.updateMatrixWorld(true);
+  root.traverseVisible((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (let i = 0; i < mesh.geometry.attributes.position!.count; i++) {
+      mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld).applyQuaternion(inverse);
+      bounds.expandByPoint(p);
+      left = Math.max(left, p.z - p.x / horizontal);
+      right = Math.max(right, p.z + p.x / horizontal);
+      top = Math.max(top, p.z + p.y / vertical);
+      bottom = Math.max(bottom, p.z - p.y / vertical);
+    }
+  });
+  const center = bounds.getCenter(new THREE.Vector3());
+  center.z = Math.max(
+    left + center.x / horizontal,
+    right - center.x / horizontal,
+    top - center.y / vertical,
+    bottom + center.y / vertical,
+  );
+  camera.position.copy(center.applyQuaternion(camera.quaternion));
+  return camera;
+}
+
+// A single render from the played skin. Keep the final scoreboard cheap:
+// no new frame loop, no terrain and no WebGL context per match.
+export async function resultPortrait(
+  id: string,
+  skin: number,
+  teamColor: number,
+  won: boolean,
+): Promise<string | null> {
+  const template = await whenChampionTemplateReady(id);
+  if (!template) return null;
+  const r = ensureRig();
+  const {
+    root,
+    rig: body,
+    anchors,
+  } = instantiateChampion(id, template, teamColor, skin, { ring: false });
+  const mixer = new THREE.AnimationMixer(body);
+  try {
+    const idle = template.clips.get(template.def.clips.idle);
+    if (idle) {
+      mixer.clipAction(idle).play();
+      mixer.update(idle.duration * 0.35);
+    }
+    // The local joint axes differ between rigs. Pitch in character space,
+    // lifting the chin on a win or lowering head and shoulders on a loss.
+    const tip = (names: string[], radians: number) => {
+      const joint = names.map((name) => body.getObjectByName(name)).find((n) => n?.parent);
+      if (!joint?.parent) return;
+      const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(
+        joint.parent.getWorldQuaternion(new THREE.Quaternion()).invert(),
+      );
+      joint.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, radians));
+    };
+    tip(['chest', 'Spine02', 'DEF-spine003', 'Body', 'Neck'], won ? -0.07 : 0.15);
+    tip(['head', 'Head', 'DEF-spine006'], won ? -0.1 : 0.32);
+    syncPropAnchors(root, anchors);
+    root.rotation.y =
+      id === 'rhoka' ? (won ? -0.91 : -1.08) : (id === 'ysmer' ? 1 : -1) * (won ? 0.36 : 0.66);
+    r.mount.add(root);
+    r.rim.color.setHex(won ? 0xffcc79 : 0x91bcff);
+    const camera = resultCamera(root, won);
+    r.gl.setSize(Math.round(H * camera.aspect), H);
+    r.gl.render(r.scene, camera);
+    return r.gl.getContext().isContextLost() ? null : r.gl.domElement.toDataURL();
+  } finally {
+    r.gl.setSize(W, H);
+    r.mount.remove(root);
+    mixer.stopAllAction();
+    mixer.uncacheRoot(body);
+    disposeInstance(root);
+  }
+}

@@ -152,12 +152,19 @@ ${S} .hud-feedback-row .hud-menu-btn { color:#ffde9a; background:#0b1528; border
 ${S} .hud-score-row + .hud-score-row { border-color:#34456088; }
 ${S} .hud-score-row.self { color:#ffedc5; background:#bc8e3f22; }
 ${S} .hud-score-row.head { color:#d2bc98; }
-${S}.teams .end-head:has(.match-honors) {
-  position:relative; isolation:isolate; justify-content:flex-end; overflow:hidden;
+${S} .end-head:has(.result-hero) {position:relative; isolation:isolate; justify-content:flex-end; overflow:hidden}
+${S} .end-head .result-hero {
+  --halo:#658fcc80;
+  position:relative; display:grid;place-items:center; flex:1 1 152px; min-height:96px;
+  max-height:240px; background:radial-gradient(ellipse closest-side,var(--halo),transparent);
 }
-${S}.teams .end-head .end-art {
-  position:absolute; inset:0; z-index:-1; width:100%; height:100%; object-fit:cover;
-  object-position:50% 20%; mask-image:linear-gradient(#000c,#0004 46%, transparent 85%);
+${S} .end-head.won .result-hero {--halo:#f2bc5780}
+${S} .result-hero img {position:absolute;height:100%;width:100%;object-fit:cover;object-position:50% 25%;mask-image:linear-gradient(transparent,black 15%,black 78%,transparent)}
+${S} .result-hero.rendered img {object-fit:contain; object-position:center;mask-image:none;filter:drop-shadow(0 6px 6px #000b)}
+${S} .result-hero.rendered:before {content:'';position:absolute;inset:5% auto;height:88%;aspect-ratio:1;border:1px solid #e6c58760;border-radius:50%;box-shadow:0 0 0 5px #ffe2a212}
+@media (max-height:620px) {
+  ${S} .end-head .result-hero.rendered img {object-position:center top}
+  ${S} .end-head .result-hero {position:absolute;inset:0;max-height:none;z-index:-1;opacity:.72;mask-image:linear-gradient(black 15%,transparent 75%)}
 }
 ${S}.teams .end-title { text-shadow:0 2px 6px black,0 0 20px #000; }
 ${S}.teams .match-honors { background:#081427dc; border-radius:3px; }

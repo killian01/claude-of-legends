@@ -276,7 +276,17 @@ export function buildSnapshot(
   for (const u of sim.units.values()) {
     if (!sim.isVisible(team, u.id)) continue;
     visibleNow.add(u.id);
-    units.push(unitRecord(u, sim.time, team, known));
+    const rec = unitRecord(u, sim.time, team, known);
+    if (
+      u.kind === 'champion' &&
+      u.dead &&
+      u.team === team &&
+      u.id !== selfUnitId &&
+      Number.isFinite(u.respawnAt)
+    ) {
+      rec.backAt = round2(u.respawnAt);
+    }
+    units.push(rec);
   }
 
   const gone: number[] = [];

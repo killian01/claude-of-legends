@@ -5,6 +5,34 @@ import { WIDE_DECK_PX } from './royale_layout';
 // for the portrait, the inventory and the minimap.
 export const COMBAT_HUD_CSS = `
 .hud.keyboard { container-type: inline-size; }
+/* Above the minimap, or alongside it when the stick moves it to the top. */
+.hud-allies {
+  --face: 38px; position: absolute; display: flex; gap: 6px; pointer-events: none;
+  right: calc(12px + var(--safe-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(190px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+}
+.compact .hud-allies { --face: 25px; gap: 4px; bottom: calc(132px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+.thumbs .hud-allies {
+  flex-direction: column; bottom: auto; top: calc(58px + var(--safe-top, env(safe-area-inset-top, 0px)));
+  right: calc(132px + var(--safe-right, env(safe-area-inset-right, 0px)));
+}
+.hud-allies > div {
+  position: relative; width: var(--face); height: var(--face); border-radius: 50%;
+  background: #091525; box-shadow: 0 0 0 1px #ddbd77, 0 0 0 3px #08101b, 0 3px 8px #000b;
+}
+.hud-allies img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; border-radius: inherit; }
+.hud-allies i, .hud-allies > div::before {
+  content: ''; position: absolute; z-index: 1; bottom: -1px; left: 3%; width: 94%; height: 4px;
+  background: #80ecc5; transform-origin: left center; border-radius: 1px;
+}
+.hud-allies > div::before { background: #192c37; box-shadow: 0 0 0 1px #050c16; }
+.hud-allies .critical { box-shadow: 0 0 0 2px #ff875c, 0 0 8px #ac2814; }
+.hud-allies .critical i { background: #ff8c56; }
+.hud-allies .down img { filter: grayscale(1) brightness(.42); }
+.hud-allies b {
+  position: absolute; inset: 0; display: grid; place-items: center; color: #ffedc8;
+  font: 800 calc(var(--face) * .5) system-ui; text-shadow: 0 1px 3px #000;
+}
 .hud .hud-teamscore, .hud .hud-kda, .hud .hud-target,
 .keyboard .hud-deck, .keyboard .hud-meta {
   background: linear-gradient(180deg, #162e3bf5, #080f1bf7);

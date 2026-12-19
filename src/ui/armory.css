@@ -1,0 +1,92 @@
+/* The shop shares the selection screen's ink, brass and warm paper. */
+.hud .hud-shop {
+  background: linear-gradient(165deg, #172e47fa, #081220fc 43%, #060d18fc);
+  border: 1px solid #b39761;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 4px #dcbf7c0c,
+    0 20px 56px #000b;
+  scrollbar-color: #866f4a #08111e;
+}
+.hud .hud-shop :is(.hud-shop-head, .hud-shop-grid h4) {
+  background: linear-gradient(115deg, #112339, #0b1729);
+  border-color: #b397615c;
+}
+.hud .hud-shop :is(h3, .hud-detail-name) {
+  font-family: Cinzel, Georgia, serif;
+  color: #ffebbe;
+}
+.hud .hud-shop :is(h4, .hud-shop-close, .hud-build-label, .hud-card-cost, .hud-detail-cost .pay) {
+  color: #f6d794;
+}
+.hud .hud-shop :is(.hud-shop-status, .hud-detail-tier, .hud-buy-why) {
+  color: #b6c8de;
+}
+.hud .hud-shop .hud-shop-detail {
+  background: #060e1bb0;
+  border-color: #96795088;
+}
+.hud .hud-shop .hud-card {
+  border-radius: 5px;
+  background: linear-gradient(145deg, #172940, #0a1422);
+  border-color: #445c78;
+}
+.hud .hud-shop .hud-card.tier2 {
+  border-color: #668abb;
+}
+.hud .hud-shop .hud-card.tier3 {
+  border-color: #ad8e58;
+  background: linear-gradient(130deg, #302634, #151c2d);
+}
+.hud .hud-shop .hud-card:hover {
+  background: #263e59;
+}
+.hud .hud-shop .hud-card.cant {
+  opacity: 0.68;
+}
+.hud .hud-shop .hud-card.suggested {
+  border-color: #f6cb74;
+  box-shadow: 0 0 8px #f4b54343;
+}
+.hud .hud-shop .hud-card.sel {
+  border-color: #ffe8b5;
+  box-shadow: inset 0 0 0 1px #ffdf97;
+  background: #34303a;
+  opacity: 1;
+}
+.hud .hud-shop :is(.hud-detail-stats, .hud-card-name) {
+  color: #ebf3ff;
+}
+.hud .hud-shop .hud-card-own {
+  color: #8bf2c0;
+}
+.hud .hud-shop .hud-shop-close {
+  border-radius: 5px;
+  background: #0b1528;
+  border-color: #aa8956;
+}
+.hud .hud-shop .hud-buy,
+.menu .menu-card.select .menu-btn.primary {
+  background: linear-gradient(115deg, #ffedb9, #e0ad5b);
+  color: #241a08;
+  border: 1px solid #f0deae;
+  text-shadow: none;
+  border-radius: 5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.hud .hud-shop .hud-buy:disabled {
+  background: #38465a;
+  color: #c2d0e0;
+  border-color: #63738e;
+  opacity: 1;
+}
+.hud .hud-shop :is(.hud-buy, .hud-card, .hud-shop-close):focus-visible,
+.menu-card.select button:focus-visible {
+  outline: 2px solid #ffe3a2;
+  outline-offset: 2px;
+}
+.hud .hud-shop .hud-buy:hover:not(:disabled),
+.menu .menu-card.select .menu-btn.primary:hover:not(:disabled) {
+  filter: brightness(1.09);
+}

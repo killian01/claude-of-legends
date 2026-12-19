@@ -197,9 +197,10 @@ export class ChampionVisual {
     // of the breathing idle.
     const fighting = input.windingUp || this.combatShot;
     if (fighting) this.armedUntilMs = this.ageMs + WEAPON_STOW_DELAY_MS;
-    const armed = fighting || this.ageMs < this.armedUntilMs;
+    const combatReady = !input.stowAfterShot && this.ageMs < this.armedUntilMs;
+    const armed = fighting || combatReady;
     let desired = desiredBaseState(input);
-    if (desired === 'idle' && armed && this.combatIdles) desired = 'windup';
+    if (desired === 'idle' && combatReady && this.combatIdles) desired = 'windup';
     if (desired !== this.base) {
       if (desired === 'dead') {
         // Death edge: override any one-shot with the fall, then clamp.

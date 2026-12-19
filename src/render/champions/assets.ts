@@ -13,7 +13,13 @@ import { skinOf } from '../../sim/content/skins';
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
-import { CHAMPION_VISUALS, type ChampionVisualDef, propMaterialRole } from './manifest';
+import { adjustGrip, blowgunShot } from './grips';
+import {
+  CHAMPION_VISUALS,
+  type ChampionPropDef,
+  type ChampionVisualDef,
+  propMaterialRole,
+} from './manifest';
 import { pinTrackToFirstKey } from './tracks';
 
 export interface ChampionTemplate {
@@ -153,18 +159,15 @@ export function normalizeProp(scene: THREE.Group, size: number, anchor?: 'origin
   return holder;
 }
 
-// Starts every champion GLB loading, once per page; every later call is a
-// no-op. KTX2 support is read off a live WebGL context: the renderer hands
+let sharedLoader: GLTFLoader | undefined;
+let rosterStarted = false;
+
+// A pick can get ahead of match warm-up without building a second copy.
+// KTX2 support is read off a live WebGL context. The renderer hands
 // its own, and a host with none yet (the select screen, the loading card)
 // lets a throwaway context answer and go.
-export function preloadChampionAssets(renderer?: THREE.WebGLRenderer): void {
-  // The authored spell effects load beside the models: every champion
-  // with a module of her own under src/render/vfx/ is named here, and
-  // tests/champion_readiness.test.ts holds this list to that folder.
-  void preloadSylraEffects();
-  void preloadElowenEffects();
-  void preloadDainEffects();
-  if (pending.size > 0) return;
+function modelLoader(renderer?: THREE.WebGLRenderer) {
+  if (sharedLoader) return sharedLoader;
   const ktx2 = new KTX2Loader().setTranscoderPath('/vendor/basis/');
   if (renderer) ktx2.detectSupport(renderer);
   else {
@@ -177,65 +180,84 @@ export function preloadChampionAssets(renderer?: THREE.WebGLRenderer): void {
       console.warn('champion assets: no WebGL context to probe, loading without KTX2:', err);
     }
   }
-  const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
-  for (const [championId, def] of Object.entries(CHAMPION_VISUALS)) {
-    // GLB props load alongside the champion; one failing never blocks the
-    // rig, the prop is just absent from the template.
-    const propDefs = def.props ?? [];
-    const propScenes = Promise.all(
-      propDefs.map((p) =>
-        loader
-          .loadAsync(p.url)
-          .then((g) => ({
-            url: p.url,
-            scene: g.scene,
-            size: p.size ?? 1,
-            anchor: p.anchor,
-          }))
-          .catch(() => null),
-      ),
-    );
-    const promise = Promise.all([loader.loadAsync(def.url), propScenes])
-      .then(([gltf, loadedProps]) => {
-        const scene = gltf.scene;
-        const box = measureScene(scene);
-        const height = Math.max(0.001, box.max.y - box.min.y);
-        const scale = def.height / height;
-        toLambert(scene, def);
-        const clips = new Map(
-          gltf.animations.map((clip) => [clip.name, stripRootRotation(toInPlace(clip, def), def)]),
-        );
-        const props = new Map<string, THREE.Group>();
-        for (const p of loadedProps) {
-          if (!p) continue;
-          // A prop keeps its authored colors (no body tint or recolor) and
-          // fades with its champion.
-          toLambert(p.scene, { fades: def.fades });
-          props.set(p.url, normalizeProp(p.scene, p.size, p.anchor));
-        }
-        const template: ChampionTemplate = {
-          def,
-          scene,
-          clips,
-          scale,
-          groundY: -box.min.y * scale,
-          props,
-        };
-        templates.set(championId, template);
-        return template;
-      })
-      .catch((err) => {
-        console.warn(`champion visual ${championId} failed to load, keeping figure:`, err);
-        return null;
-      });
-    pending.set(championId, promise);
-  }
+  sharedLoader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+  return sharedLoader;
+}
+
+export function preloadChampionAssets(renderer?: THREE.WebGLRenderer): void {
+  if (rosterStarted) return;
+  rosterStarted = true;
+  // The authored spell effects load beside the models: every champion
+  // with a module of her own under src/render/vfx/ is named here, and
+  // tests/champion_readiness.test.ts holds this list to that folder.
+  void preloadSylraEffects();
+  void preloadElowenEffects();
+  void preloadDainEffects();
+  for (const id of Object.keys(CHAMPION_VISUALS)) preloadChampion(id, renderer);
+}
+
+export function preloadChampion(championId: string, renderer?: THREE.WebGLRenderer): void {
+  const def = CHAMPION_VISUALS[championId];
+  if (!def || pending.has(championId)) return;
+  const loader = modelLoader(renderer);
+  // GLB props load alongside the champion; one failing never blocks the
+  // rig, the prop is just absent from the template.
+  const propDefs = def.props ?? [];
+  const propScenes = Promise.all(
+    propDefs.map((p) =>
+      loader
+        .loadAsync(p.url)
+        .then((g) => ({
+          url: p.url,
+          scene: g.scene,
+          size: p.size ?? 1,
+          anchor: p.anchor,
+        }))
+        .catch(() => null),
+    ),
+  );
+  const promise = Promise.all([loader.loadAsync(def.url), propScenes])
+    .then(([gltf, loadedProps]) => {
+      const scene = gltf.scene;
+      const box = measureScene(scene);
+      const height = Math.max(0.001, box.max.y - box.min.y);
+      const scale = def.height / height;
+      toLambert(scene, def);
+      const clips = new Map(
+        gltf.animations.map((clip) => [clip.name, stripRootRotation(toInPlace(clip, def), def)]),
+      );
+      const attack = clips.get(def.clips.attack);
+      if (championId === 'nisk' && attack) clips.set(attack.name, blowgunShot(attack));
+      const props = new Map<string, THREE.Group>();
+      for (const p of loadedProps) {
+        if (!p) continue;
+        // A prop keeps its authored colors (no body tint or recolor) and
+        // fades with its champion.
+        toLambert(p.scene, { fades: def.fades });
+        props.set(p.url, normalizeProp(p.scene, p.size, p.anchor));
+      }
+      const template: ChampionTemplate = {
+        def,
+        scene,
+        clips,
+        scale,
+        groundY: -box.min.y * scale,
+        props,
+      };
+      templates.set(championId, template);
+      return template;
+    })
+    .catch((err) => {
+      console.warn(`champion visual ${championId} failed to load, keeping figure:`, err);
+      return null;
+    });
+  pending.set(championId, promise);
 }
 
 // Whether preloadChampionAssets has begun: the cache warm-up from the
 // landing (src/game/model_warmup.ts) stands down from then on.
 export function championAssetsStarted(): boolean {
-  return pending.size > 0;
+  return rosterStarted;
 }
 
 // The template when it is already loaded, else null: for a host that has
@@ -284,9 +306,10 @@ export interface PropAnchor {
   // Position-only follow: the prop never inherits the hand rotation delta
   // (see the manifest's fixedPose).
   fixedPose: boolean;
+  grip?: ChampionPropDef['grip'];
   // Muzzle point in the prop's local space (the +Y tip of a GLB weapon),
-  // for spawning projectiles at the barrel's actual end. Null where a
-  // host mounts a prop of its own (the workshop's preview).
+  // for spawning projectiles at the barrel's actual end. Null for props
+  // without a barrel, even those with a fixed pose such as a shield.
   tip: THREE.Vector3 | null;
   restInv: THREE.Quaternion | null;
 }
@@ -356,6 +379,7 @@ export function syncPropAnchors(
     } else {
       a.holder.quaternion.identity();
     }
+    if (inHand && a.grip) adjustGrip(a, a.grip);
   }
 }
 
@@ -460,7 +484,8 @@ export function instantiateChampion(
       // Champions spawn at rest: a prop with a stowed mount starts on it.
       armed: false,
       fixedPose: propDef.fixedPose ?? false,
-      tip: new THREE.Vector3(0, (propDef.size ?? 1) / 2, 0),
+      grip: propDef.grip,
+      tip: propDef.muzzleY === undefined ? null : new THREE.Vector3(0, propDef.muzzleY, 0),
       restInv: null,
     };
     applyMountPose(anchor);

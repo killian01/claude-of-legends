@@ -133,7 +133,7 @@ export class Minimap {
     return SIZE_PX - z * this.scale;
   }
 
-  update(): void {
+  update(view: { corners: readonly Vec2[]; yaw?: number } | null): void {
     const g = this.g;
     g.drawImage(this.background, 0, 0, SIZE_PX, SIZE_PX);
 
@@ -164,6 +164,24 @@ export class Minimap {
     }
 
     this.drawLaneGuide();
+    if (view) {
+      g.save();
+      g.beginPath();
+      for (const [i, p] of view.corners.entries()) {
+        if (i === 0) g.moveTo(this.px(p.x), this.pz(p.z));
+        else g.lineTo(this.px(p.x), this.pz(p.z));
+      }
+      g.closePath();
+      g.fillStyle = 'rgba(195,232,255,0.07)';
+      g.fill();
+      g.strokeStyle = '#041120bb';
+      g.lineWidth = 2.7;
+      g.stroke();
+      g.strokeStyle = '#fff4d7db';
+      g.lineWidth = 1.2;
+      g.stroke();
+      g.restore();
+    }
 
     // Champions must stay readable above minion waves. Keep the viewer
     // on top even when several teammates share the same position.
@@ -242,6 +260,23 @@ export class Minimap {
       const x = this.px(u.pos.x);
       const z = this.pz(u.pos.z);
       const own = u === self;
+      if (own && view?.yaw !== undefined) {
+        // Simulation +Z is up. Positive yaw turns towards +X.
+        g.save();
+        g.translate(x, z);
+        g.rotate(view.yaw);
+        g.beginPath();
+        g.moveTo(0, -14);
+        g.lineTo(4.5, -6);
+        g.lineTo(-4.5, -6);
+        g.closePath();
+        g.strokeStyle = '#041b18';
+        g.lineWidth = 2.5;
+        g.stroke();
+        g.fillStyle = '#b8ffbd';
+        g.fill();
+        g.restore();
+      }
       const blue = teamLook(u.team, this.viewerTeam, this.world.teamCount) === 0;
       g.beginPath();
       g.arc(x, z, own ? 6.5 : 5.5, 0, Math.PI * 2);

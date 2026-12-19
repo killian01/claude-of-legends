@@ -126,8 +126,6 @@ export class PinChains extends THREE.Group {
       }
     }
     this.removeFromParent();
-    this.links.dispose();
-    this.stakes.dispose();
     disposeEffect(this);
   }
 }

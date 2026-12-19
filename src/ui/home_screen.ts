@@ -26,6 +26,7 @@ import { type HomeSection, mountHomeBar } from './home_bar';
 import { buildHomePanels } from './home_panels';
 import type { PlayTile } from './home_tiles';
 import { type LadderTab, openLadderPage } from './ladder_page';
+import fortress from './landing_preview/korrath.webp';
 import { el, ensureMenuCss } from './menu';
 import { allNews, isFresh } from './news';
 import { openNews } from './news_section';
@@ -345,7 +346,15 @@ export function showHome(
     const level = goalLineView('wraps');
     level.root.hidden = true;
     join.append(level.root);
-    main.append(buildPlayTiles(onTile, onRoyale, join), join);
+    const banner = el('header', 'home-banner');
+    const art = el('img', '');
+    art.src = fortress;
+    art.alt = '';
+    const roster = el('button', 'menu-btn', 'Explore champions');
+    roster.type = 'button';
+    roster.onclick = () => sections.open('champions', spending(openRosterBrowser));
+    banner.append(art, el('h1', '', 'Choose your battlefield'), roster);
+    main.append(banner, buildPlayTiles(onTile, onRoyale, join), join);
     const friends = friendPanel(
       (code) => done('join', code),
       () => done('create'),

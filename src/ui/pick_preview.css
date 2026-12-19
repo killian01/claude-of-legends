@@ -1,0 +1,333 @@
+.menu-champ[hidden],
+.pick-preview[hidden] {
+  display: none;
+}
+.pick-roster {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+}
+.pick-roster select {
+  border: 1px solid #73603a;
+  background: #0f1b28;
+  color: #ffedc5;
+  border-radius: 5px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.pick-preview {
+  display: flex;
+  flex: 0 0 clamp(295px, 27vw, 448px);
+  flex-direction: column;
+  min-width: 0;
+  background: linear-gradient(180deg, #0d1d2d, #080f19);
+  border-radius: 12px;
+  border: 1px solid #73613f;
+  overflow: hidden;
+  color: #e8d8ae;
+}
+.pick-head,
+.pick-controls {
+  padding: 12px 16px;
+}
+.pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #b191543b;
+}
+.pick-head h2 {
+  margin: 0;
+  font:
+    700 21px Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 1px;
+  color: #ffe7a7;
+  overflow-wrap: anywhere;
+}
+.pick-stage {
+  position: relative;
+  height: clamp(218px, 40vh, 472px);
+  min-height: 0;
+  background: radial-gradient(ellipse at 50% 44%, #456e82, #1b374b 42%, #0b1725 76%);
+  touch-action: pan-y;
+  user-select: none;
+  isolation: isolate;
+  overflow: hidden;
+}
+.pick-stage::before {
+  content: "";
+  position: absolute;
+  inset: 8% 10% 12%;
+  margin: auto;
+  aspect-ratio: 1;
+  max-height: 90%;
+  max-width: 90%;
+  border-radius: 50%;
+  border: 1px solid #ffe7bb45;
+  box-shadow:
+    0 0 0 5px #ffe7bb0c,
+    0 0 0 6px #ffe7bb1f;
+}
+.pick-stage canvas,
+.pick-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.pick-art {
+  object-position: center 25%;
+}
+.pick-stage:not(.ready) canvas,
+.pick-stage.ready .pick-art {
+  visibility: hidden;
+}
+.pick-stage.ready {
+  cursor: grab;
+}
+.pick-stage.ready:active {
+  cursor: grabbing;
+}
+.pick-hint {
+  position: absolute;
+  z-index: 1;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 9px;
+  border-radius: 12px;
+  background: #08131cce;
+  color: #b8d5e1;
+  font: 600 11px system-ui;
+}
+.pick-controls {
+  border-top: 1px solid #ad8d5359;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  min-width: 0;
+  grid-template-columns: 1fr;
+}
+.pick-controls button {
+  border: 1px solid #496071;
+  background: #111f2e;
+  color: #b7cde0;
+  cursor: pointer;
+  font: 600 12px system-ui;
+}
+.pick-controls button:is(:hover, [aria-pressed="true"]) {
+  border-color: #f8d587;
+  color: #ffe9b3;
+  background: #42361f;
+  box-shadow: 0 0 8px #deb95238;
+}
+.pick-controls button:focus-visible,
+.pick-stage:focus-visible {
+  outline: 2px solid #fff4bd;
+  outline-offset: -2px;
+}
+.pick-moves,
+.pick-spells {
+  display: flex;
+  gap: 8px;
+}
+.pick-moves button {
+  border-radius: 18px;
+  padding: 6px 14px;
+}
+.pick-spells button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.pick-spells button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #efc767;
+}
+.pick-spells img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pick-spells span {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: #030a13df;
+  border-radius: 6px 0 0;
+  color: #ffecbe;
+  padding: 1px 5px;
+}
+.pick-description {
+  width: 100%;
+  height: 99px;
+  overflow: auto;
+  line-height: 1.45;
+  text-align: center;
+  scrollbar-width: thin;
+}
+.pick-title {
+  color: #ffe7a7;
+  font:
+    700 15px Georgia,
+    serif;
+}
+.pick-line {
+  font-size: 12px;
+  color: #c5d5e1;
+  margin-top: 3px;
+}
+.menu-select-layout:has(.pick-preview:not([hidden])) .menu-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.menu-select-layout:has(.pick-preview:not([hidden])) :is(.menu-champ-blurb, .menu-champ-title) {
+  display: none;
+}
+.menu-select-layout:has(.pick-preview:not([hidden])) .menu-champ-name {
+  font-size: 14px;
+}
+@media (min-width: 1101px) and (max-width: 1220px) {
+  .menu-select-layout:has(.pick-preview:not([hidden])) .menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px), (max-height: 500px) {
+  .menu-select-layout .menu-champ-title {
+    display: none;
+  }
+}
+@media (min-width: 1101px) {
+  .menu .menu-card.select {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 18px 22px;
+  }
+  .menu-card.select .menu-select-layout {
+    min-height: 0;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .menu-select-main,
+  .menu-select-side,
+  .pick-preview {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .menu-select-side {
+    display: flex;
+    flex-direction: column;
+  }
+  .menu-select-actions {
+    position: sticky;
+    bottom: 0;
+    background: #080e18;
+    margin-top: auto;
+    padding-bottom: 4px;
+  }
+  .pick-stage {
+    flex: 1 0 195px;
+  }
+  .menu-select-layout .menu-select-main {
+    padding: 0 4px 4px;
+  }
+  .menu-select-layout:has(.pick-preview:not([hidden])) {
+    height: calc(96vh - 84px);
+  }
+}
+@media (max-width: 1100px) {
+  .menu-select-layout:has(.pick-preview:not([hidden])) .menu-select-main {
+    display: none;
+  }
+  .pick-preview {
+    flex: 1 0 auto;
+  }
+  .menu .menu-card.select:has(.pick-preview:not([hidden])) {
+    padding: 10px 12px;
+  }
+  .menu .menu-card.select:has(.pick-preview:not([hidden])) .menu-title {
+    font-size: 17px;
+    margin-bottom: 6px;
+  }
+  .menu-select-layout:has(.pick-preview:not([hidden])) {
+    gap: 10px;
+  }
+  .pick-stage {
+    height: clamp(186px, 25vh, 326px);
+  }
+  .pick-description {
+    height: 78px;
+  }
+  .pick-head,
+  .pick-controls {
+    padding: 8px 10px;
+  }
+  .menu-card.select:has(.pick-preview:not([hidden])) .menu-select-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    position: sticky;
+    bottom: 0;
+    background: #080e18;
+  }
+  .menu-card.select:has(.pick-preview:not([hidden])) .menu-select-actions .menu-btn {
+    flex: 1;
+    margin-top: 4px;
+  }
+  .menu-card.select:has(.pick-preview:not([hidden])) .menu-select-actions .menu-status {
+    flex-basis: 100%;
+    margin: 0;
+    order: 2;
+  }
+  .menu-card.select:has(.pick-preview:not([hidden])) .menu-status:empty {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .pick-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(48%, 228px);
+    grid-template-rows: auto minmax(0, 1fr);
+    flex: 1 1 0;
+    overflow: auto;
+  }
+  .pick-head {
+    grid-column: span 2;
+    padding: 4px 8px;
+  }
+  .pick-head h2 {
+    font-size: 16px;
+  }
+  .pick-controls {
+    align-self: start;
+    gap: 7px;
+    padding: 6px 3px;
+    border-top: 0;
+  }
+  .pick-spells,
+  .pick-moves {
+    gap: 4px;
+  }
+  .pick-moves button {
+    padding: 6px 8px;
+  }
+  .pick-spells button {
+    width: clamp(33px, 5.4vw, 44px);
+    height: clamp(33px, 5.4vw, 44px);
+  }
+  .pick-stage {
+    height: 100%;
+    min-height: 168px;
+  }
+}

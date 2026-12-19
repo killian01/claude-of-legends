@@ -30,6 +30,7 @@ import { stoneArena, voidmaulStones } from '../sim/combat/voidmaul_stones';
 import { heartwoodOf } from '../sim/content/grafts';
 import { creatureOfRing, WRATH_EXECUTE_FRAC } from '../sim/content/rings';
 import type { VoidmaulAttackKind } from '../sim/content/voidmaul_slam';
+import { onFountain } from '../sim/fountain';
 import { copy } from '../sim/geo';
 import type { Projectile } from '../sim/projectiles';
 import { otherTeam } from '../sim/teams';
@@ -78,6 +79,7 @@ import {
   VOIDMAUL_SCALE,
   VoidmaulVisual,
 } from './creatures/voidmaul_visual';
+import { disposeDeep } from './dispose';
 import { blessing } from './figures/spellwork';
 import { FloatingText, makeTextSprite } from './floating_text';
 import { type FogDimUniforms, fogDimBody, fogDimTree, fogDimUniforms } from './fog_dim';
@@ -88,7 +90,7 @@ import {
   fogSheetMaterial,
 } from './fog_sheet';
 import { Foliage } from './foliage';
-import { FollowCamera } from './follow_camera';
+import { courtFocus, FollowCamera } from './follow_camera';
 import { FrameMemo } from './frame_memo';
 import {
   applyHitFlash,
@@ -99,7 +101,7 @@ import {
 } from './hit_flash';
 import { LOW_HEALTH_STYLE, lowHealthOpacity } from './low_health';
 import { buildMinionMesh } from './minion_shapes';
-import { moveMarkerGeometry } from './move_marker';
+import { facingRingGeometry, moveMarkerGeometry } from './move_marker';
 import {
   estimatedMuzzleOffset,
   muzzleSpawnOffset,
@@ -196,30 +198,6 @@ function collectSpinners(holder: THREE.Object3D): void {
     if (c.userData.spin) spinners.push(c);
   });
   if (spinners.length > 0) holder.userData.spinners = spinners;
-}
-
-// Releases the GPU resources of a removed object tree; geometries flagged
-// userData.sharedGeo are pooled and survive.
-function disposeDeep(obj: THREE.Object3D): void {
-  obj.traverse((child) => {
-    const c = child as THREE.Mesh & THREE.Sprite & { isMesh?: boolean; isSprite?: boolean };
-    if (c.isMesh) {
-      if (child instanceof THREE.InstancedMesh) child.dispose();
-      if (!child.userData.sharedGeo) (c.geometry as THREE.BufferGeometry | undefined)?.dispose();
-      const mat = c.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) for (const m of mat) m.dispose();
-      else mat?.dispose();
-    } else if (c.isSprite) {
-      const mat = c.material as THREE.SpriteMaterial | undefined;
-      // Sprites flagged sharedMap ride a pooled texture (mark pips).
-      if (!child.userData.sharedMap) mat?.map?.dispose();
-      mat?.dispose();
-    }
-    // Rigged champion clones carry per-clone skeletons whose bone textures
-    // the material/geometry sweep above never reaches.
-    const skinned = child as THREE.SkinnedMesh;
-    if (skinned.isSkinnedMesh) skinned.skeleton.dispose();
-  });
 }
 
 interface UnitFigure {
@@ -876,11 +854,17 @@ export class Renderer {
       : fogDimUniforms(this.fogTexture, this.world.map.size, this.terrain.heightAt);
 
     this.fct = new FloatingText(this.scene, this.terrain.heightAt);
+    const orchard = !this.planet && world.map.fountains.some((f) => f.crescent);
     this.selfRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.85, 1.05, 28),
-      new THREE.MeshBasicMaterial({ color: 0x86e06d, transparent: true, opacity: 0.8 }),
+      orchard ? facingRingGeometry() : new THREE.RingGeometry(0.85, 1.05, 28),
+      new THREE.MeshBasicMaterial({
+        color: orchard ? 0xffffff : 0x86e06d,
+        vertexColors: orchard,
+        transparent: true,
+        opacity: orchard ? 0.92 : 0.8,
+      }),
     );
-    this.selfRing.rotation.x = -Math.PI / 2;
+    this.selfRing.rotation.set(-Math.PI / 2, 0, 0, 'YXZ');
     this.selfRing.position.y = 0.07;
     this.selfRing.visible = false;
     this.scene.add(this.selfRing);
@@ -1963,6 +1947,14 @@ export class Renderer {
   // A ring creature first seen faces its lane; any other unit starts at 0.
   private restYawOf(id: number, u: Unit): number {
     if (u.kind === 'warden') return Math.PI;
+    if (u.kind === 'champion' && !this.planet) {
+      const { fountains, sanctums } = this.world.map;
+      const pad = fountains.find((f) => f.team === u.team);
+      if (pad?.crescent && onFountain(pad, u.pos)) {
+        const exit = sanctums.find((s) => s.team === u.team);
+        if (exit) return Math.atan2(exit.x - u.pos.x, exit.z - u.pos.z);
+      }
+    }
     if (u.kind !== 'creature' || !u.creatureId) return 0;
     const rest = creatureRest(this.world.map, u.creatureId);
     if (!rest) return 0;
@@ -2603,6 +2595,7 @@ export class Renderer {
         }
       } else if (!u.dead && t.wasDead) {
         this.lens.respawn(id);
+        if (u.kind === 'champion' && !this.planet) t.yaw = this.restYawOf(id, u);
         t.prev = { ...t.curr };
         t.deadUntil = 0;
         t.pulseUntil = nowMs + 320;
@@ -4022,18 +4015,20 @@ export class Renderer {
 
     this.fct.update(now, plateScale(this.viewHeight));
 
-    if (followPos) {
+    const followed = this.followId !== null ? this.tracked.get(this.followId) : undefined;
+    if (followPos && followed) {
+      if (!this.planet) this.selfRing.rotation.y = followed.yaw;
       this.selfRing.position.x = followPos.x;
       this.selfRing.position.z = followPos.z;
       this.selfRing.position.y = this.groundHeight(followPos.x, followPos.z) + 0.07;
     }
     const selfUnit = this.followId !== null ? this.world.units.get(this.followId) : undefined;
-    this.selfRing.visible = selfUnit !== undefined && !selfUnit.dead;
+    this.selfRing.visible = !!followPos && !!followed?.mesh.visible && !!selfUnit && !selfUnit.dead;
     this.terrain.trackPlayer?.(
       selfUnit?.kind === 'champion' &&
         !selfUnit.dead &&
         selfUnit.team === this.viewerTeam &&
-        this.tracked.get(selfUnit.id)?.mesh.visible
+        followed?.mesh.visible
         ? followPos
         : null,
     );
@@ -4073,11 +4068,24 @@ export class Renderer {
       this.contacts.finish();
       this.foliage.time.value = now / 1000;
     }
-    this.updateFreeCam(dtMs, watchPos ?? followPos);
+    // Use the same point for the first frame of an edge pan and for follow.
+    // Manual looks, the death camera and the planet keep their own targets.
+    const tracking =
+      watchPos ??
+      (!this.planet && !this.freeCam && followPos && selfUnit?.team === this.viewerTeam
+        ? courtFocus(
+            this.world.map,
+            this.viewerTeam,
+            followPos,
+            this.zoom,
+            this.camera.aspect,
+            this.viewHeight,
+          )
+        : followPos);
+    this.updateFreeCam(dtMs, tracking);
     const destination =
       this.freeCam ??
-      watchPos ??
-      followPos ??
+      tracking ??
       new THREE.Vector3(this.world.map.size / 2, 0, this.world.map.size / 2);
     const subject = this.freeCam
       ? null
@@ -4238,6 +4246,25 @@ export class Renderer {
       this.hoverTargetId !== this.attackTargetId && place(this.hoverRing, this.hoverTargetId);
   }
 
+  // Same rays as a click, without a second DOM measurement or any
+  // dependency on page rotation. The mini-map clips at its canvas edges.
+  minimapView(selfId?: number) {
+    if (this.planet || this.camera.position.y <= 0) return null;
+    const corners: Vec2[] = [];
+    for (const [x, y] of [
+      [-1, 1],
+      [1, 1],
+      [1, -1],
+      [-1, -1],
+    ] as const) {
+      this.raycaster.setFromCamera(new THREE.Vector2(x, y), this.camera);
+      const hit = this.groundHit();
+      if (!hit) return null;
+      corners.push(hit);
+    }
+    return { corners, yaw: selfId === undefined ? undefined : this.tracked.get(selfId)?.yaw };
+  }
+
   // Unprojects a screen point, in the stage's pixels (a pointer mapped by
   // game/match_stage.ts), onto the ground plane. On the planet, onto the
   // sphere: the point carries y (null through the drop, whose taps pick
@@ -4257,6 +4284,10 @@ export class Renderer {
       return p ? this.planet.toLocal(p) : null;
     }
     this.setRayFrom(screenX, screenY);
+    return this.groundHit();
+  }
+
+  private groundHit(): Vec2 | null {
     const hit = new THREE.Vector3();
     if (this.raycaster.ray.intersectPlane(this.groundPlane, hit)) {
       for (let iteration = 0; iteration < 5; iteration++) {

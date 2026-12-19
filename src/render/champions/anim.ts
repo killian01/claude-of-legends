@@ -9,6 +9,8 @@ export interface ChampionAnimInput {
   moving: boolean;
   windingUp: boolean;
   dead: boolean;
+  // An isolated preview returns to its resting pose after a single shot.
+  stowAfterShot?: boolean;
   // Actual ground speed, world units per second; drives the run clip's time
   // scale so feet stay planted through slows and speed buffs. Optional so
   // poses can be selected without motion data.

@@ -31,11 +31,12 @@ import {
   takePendingJoin,
 } from './game/lobby_memory';
 import { makeWarmup, readLineHints } from './game/map_warmup';
+import { onlineLineup, practiceLineup } from './game/match_lineup';
 import { CHAMPION_GRACE_MS, withinGrace } from './game/model_grace';
 import { warmModelFiles } from './game/model_warmup';
 import { appNav, installNav, sectionFromHash } from './game/nav';
 import { loadPlanetRecords, planetWalk } from './game/planet_records';
-import { type PracticeBots, practiceOpponents } from './game/practice_bots';
+import type { PracticeBots } from './game/practice_bots';
 import { advancePracticeClock, type PracticeClock, practiceHeld } from './game/practice_clock';
 import { practiceSeed } from './game/practice_seed';
 import { reenterAsAccount } from './game/reentry';
@@ -99,7 +100,7 @@ import { loadPlanetTerrain } from './render/planet_terrain';
 import type { RenderTerrain } from './render/terrain';
 import { installVersionedLoading } from './render/versioned_loading';
 import { attachBot } from './sim/content/bots';
-import { type HouseSeat, houseSeats } from './sim/content/bots/house';
+import type { HouseSeat } from './sim/content/bots/house';
 import { CHAMPION_LIST } from './sim/content/champions';
 import { contentFingerprint } from './sim/content/fingerprint';
 import type { GameMap } from './sim/content/map';
@@ -109,7 +110,6 @@ import { SKINS } from './sim/content/skins';
 import type { StarOrchard } from './sim/content/star_orchard';
 import type { ForgedChampionDef } from './sim/forge/forged_def';
 import type { LanePreference } from './sim/playbook/types';
-import { Rng } from './sim/rng';
 import { planetGameMap } from './sim/royale/planet_map';
 import type { RoyaleVariant } from './sim/royale/types';
 import type { Sim } from './sim/sim';
@@ -134,6 +134,7 @@ import {
   lobbyVerdict,
   sessionBackAction,
 } from './ui/lobby_view';
+import { showLineup } from './ui/match_lineup';
 import {
   type BotPick,
   type CommunityPick,
@@ -220,7 +221,10 @@ function errorText(err: unknown): string {
 // a short grace to: only a line too slow for them shows the procedural
 // figure, and only until each model lands. forgedIds: the forged
 // champions this match brought, waited on beside the roster's.
-async function loadOrchard(forgedIds: readonly string[] = []): Promise<LoadedOrchard | null> {
+async function loadOrchard(
+  forgedIds: readonly string[] = [],
+  decorate?: (card: HTMLElement) => void,
+): Promise<LoadedOrchard | null> {
   const { root, card } = screen(container);
   const line = el('p', 'menu-sub', 'Loading the terrain');
   // The terrain is most of the wait, the champions the rest.
@@ -231,6 +235,7 @@ async function loadOrchard(forgedIds: readonly string[] = []): Promise<LoadedOrc
     fill.style.width = `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`;
   };
   card.append(el('h1', 'menu-title', 'Star Orchard'), line, bar);
+  decorate?.(card);
   // A phone held upright is asked to turn while it waits, not once the
   // match has opened behind the wall (ui/turn_ask.ts).
   const stopTurnAsk = attachTurnAsk(card);
@@ -370,12 +375,17 @@ async function fetchBots(): Promise<BotPick[]> {
 // the player chose.
 // `guest` when no account is behind it.
 async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAction> {
-  const loaded = await loadOrchard(pick.forged ? [pick.forged.id] : []);
+  const seed = practiceSeed();
+  const seats = practiceLineup(
+    seed,
+    { championId: pick.championId, role: pick.forged?.role, lane: pick.lane },
+    pick.bots,
+  );
+  const loaded = await loadOrchard(pick.forged ? [pick.forged.id] : [], (card) =>
+    showLineup(card, seats.lineup),
+  );
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
-    // A new seed every match (src/game/practice_seed.ts): a new lineup,
-    // new styles, new rolls.
-    const seed = practiceSeed();
     // None at select is the Range (CONTEXT.md): the champion alone in its
     // base with the Strikeposts, no bots, no winner and no report.
     const range = pick.bots === 'range';
@@ -397,8 +407,6 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
     // (src/game/practice_bots.ts); a Forge test drive meets Normal, since
     // its creator came to see the champion fight.
     const champions = [self];
-    const rng = new Rng(seed);
-    const held = [{ championId: pick.championId, role: pick.forged?.role, lane: pick.lane }];
     const seat = (team: TeamId, i: number, house: HouseSeat): void => {
       const unit = sim.addChampion(team, undefined, house.championId, i % 3);
       sim.pickLanes(unit.id, [house.lane]);
@@ -406,8 +414,8 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
       champions.push(unit);
     };
     if (!range) {
-      for (const [i, house] of houseSeats(held, rng).entries()) seat(0, i, house);
-      for (const [i, house] of practiceOpponents(houseSeats([], rng), pick.bots).entries()) {
+      for (const [i, house] of seats.allies.entries()) seat(0, i, house);
+      for (const [i, house] of seats.rivals.entries()) {
         seat(1, i, house);
       }
     }
@@ -1075,8 +1083,27 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
     // The latest points message (ADR 0027), for a presentation that opens
     // after it arrived: a drop-in can score while the map still loads.
     let pendingPoints: Extract<ServerMsg, { t: 'points' }> | null = null;
+    // The scoreboard can arrive either side of the first snapshot.
+    let loadingCard: HTMLElement | null = null;
+    const showLoadingTeams = () => {
+      if (!loadingCard || !world.scoreboard().length) return;
+      showLineup(
+        loadingCard,
+        onlineLineup(
+          world.scoreboard(),
+          world.selfUnitId,
+          world.selfTeam,
+          world.units.get(world.selfUnitId)?.lane ?? null,
+        ),
+      );
+      loadingCard = null;
+    };
     const openPresentation = async (): Promise<void> => {
-      const loaded = await loadOrchard(forgedIds);
+      const loaded = await loadOrchard(forgedIds, (card) => {
+        loadingCard = card;
+        showLoadingTeams();
+      });
+      loadingCard = null;
       if (finished) return;
       if (!loaded) {
         finish('menu');
@@ -1446,6 +1473,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
           break;
         case 'score':
           world.applyServer(msg);
+          showLoadingTeams();
           break;
         case 'match_result':
           pres?.setMatchResult(msg.rated, msg.delta, msg.rating, msg.queue, msg.way);

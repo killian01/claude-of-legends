@@ -6,6 +6,12 @@ media assets, and the one directory of vendored files at the end. Every asset
 under `public/` must have a row in this file before it ships (ADR 0004:
 original naming, no third-party IP; CC0 packs are original art and satisfy it).
 
+## Champion selection
+
+| File | Source | License |
+|---|---|---|
+| `public/models/select-dais.glb` | Original vertex-painted selection pedestal built with `scripts/build_select_dais.py` | Repository LICENSE |
+
 ## Champion models (`public/models/champions/`)
 
 Rigged, animated GLB characters. All CC0 1.0 (public domain): redistribute
@@ -18,7 +24,9 @@ of CC0 source art.
 |---|---|---|---|
 | `knight.glb`, `barbarian.glb`, `mage.glb`, `rogue_hooded.glb` | KayKit Character Pack: Adventurers (https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) | Kay Lousberg (KayKit) | CC0 1.0 |
 | `skeleton_rogue.glb` | KayKit Character Pack: Skeletons (https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) | Kay Lousberg (KayKit) | CC0 1.0 |
-| `ghost.glb`, `goblin.glb`, `glubevolved.glb`, `demonalt.glb`, `velociraptor.glb` | Quaternius animated creature packs (https://quaternius.com, https://poly.pizza/u/Quaternius); `goblin.glb` is Nisk, his dart tube from the Armory (below) | Quaternius | CC0 1.0 |
+| `ghost.glb`, `goblin.glb`, `glubevolved.glb`, `demonalt.glb`, `velociraptor.glb` | Quaternius animated creature packs (https://quaternius.com, https://poly.pizza/u/Quaternius) | Quaternius | CC0 1.0 |
+| `fenn.glb`, `ashvyn.glb`, `ostrand.glb` | Original vertex-painted geometry built by `scripts/build_roster.mjs`, with retargeted KayKit Adventurers and Skeletons motion | Project artwork, Kay Lousberg (animation source) | Repository LICENSE for original geometry, CC0 1.0 source motion |
+| `nisk.glb`, `torv.glb`, `maera.glb`, `rhoka.glb` | Original vertex-painted geometry built by `scripts/build_roster.mjs` using the creature skeletons and motion above | Project artwork, Quaternius (animation source) | Repository LICENSE for original geometry, CC0 1.0 source motion |
 | `vesk.glb`, `vesk_lite.glb`, `vesk_rifle.glb` | Generated with Meshy AI (https://meshy.ai) from original Vesk concept art, rigged and animated in the Meshy workspace; the light body collapsed from the shipped one by `scripts/build_body_rungs.py` | killian01 via Meshy AI | Per the Meshy plan's asset terms (CC BY 4.0 on the free plan) |
 | `korrath.glb`, `korrath_lite.glb`, `korrath_shield.glb`, `korrath_maul.glb` | Generated with Meshy AI (https://meshy.ai) from original Korrath concept art (docs/design/portrait-prompts.md), rigged and animated in the Meshy workspace; the light body collapsed from the shipped one by `scripts/build_body_rungs.py`; combat clips re-baked in place (horizontal hip travel removed) and the weapon GLBs re-authored in Blender with the grip at the origin | killian01 via Meshy AI | Per the Meshy plan's asset terms (CC BY 4.0 on the free plan) |
 | `ostrand_blade.glb`, `fenn_dagger.glb`, `ashvyn_bow.glb`, `nisk_blowgun.glb`, `ysmer_lantern.glb` | The Armory: held weapons modelled from nothing in Blender by `scripts/build_armory.py`, the grip at the origin, the skin's accent on a material named `accent` | killian01 | The repository's `LICENSE` |

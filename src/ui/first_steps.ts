@@ -271,6 +271,14 @@ export function stepSteps(s: StepsState, v: StepsView): StepsState {
   return advanceGuide(FIVE, s, v);
 }
 
+// Give the first skill point a moment of its own. If a newcomer has not
+// spent it yet, let them walk to lane and resume the same tip afterwards.
+// The step still observes actions while the lane card has the slot.
+export function showMatchStep(s: StepsState, v: StepsView, lanePending: boolean): boolean {
+  if (!guideShows(FIVE, s, v)) return false;
+  return s.current !== 'learn' || !lanePending || v.time - s.shownAt < 6;
+}
+
 // The player hid the guide.
 export function hideSteps(s: StepsState): StepsState {
   return hideGuide(s);

@@ -33,6 +33,7 @@ import { boutCardWords } from './bout_card';
 import { setPortrait } from './champion_art';
 import { setClassName, setData, setHidden } from './dom_write';
 import { fillEndScreen } from './end_screen';
+import { resultHero } from './result_hero';
 import { goalBar } from './royale_goal_bar';
 import { prizeSubtitle } from './royale_grafts';
 import { RoyaleHudBout } from './royale_hud_bout';
@@ -881,6 +882,11 @@ export class RoyaleHud {
   // The result: the mode, the title, the lines and the ways on.
   private endCard(model: RoyaleEndModel, result: RoyaleResult): HTMLElement {
     const card = el('div', `br-end-card${model.won ? ' won' : ''}`);
+    const own = this.host.world.units.get(this.host.selfId);
+    const id =
+      own?.championId ??
+      this.host.world.scoreboard().find((r) => r.unitId === this.host.selfId)?.championId;
+    if (id) card.append(resultHero(id, own?.skin ?? 0, this.host.selfTeam, model.won));
     const lines = el('div', 'end-lines');
     for (const line of model.lines) lines.appendChild(el('p', 'br-end-line', line));
     card.append(

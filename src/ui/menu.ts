@@ -82,6 +82,7 @@ import {
   OWN_FIELD_LABEL,
   OWN_SAVE,
 } from './own_panel';
+import { pickPreview } from './pick_preview';
 import { NAME_FIELD_MAX } from './points_text';
 import { queueText } from './queue_text';
 import { attachTooltip, hideTooltip } from './tooltips';
@@ -986,9 +987,15 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
 
   // Skin picker: cosmetic variants of the picked champion (CONTEXT.md).
   const teamCss = team === 0 ? '#4a7dd6' : '#d65c5c';
+  const preview = pickPreview(team === 0 ? 0x4a7dd6 : 0xd65c5c);
   const skinRow = el('div', 'menu-skins');
   const renderSkins = (): void => {
     skinRow.textContent = '';
+    const chosen = championId && CHAMPIONS[championId];
+    if (chosen) {
+      const art = champButtons.get(chosen.id)?.querySelector('img')?.src;
+      preview.show(chosen, skinIndex, art);
+    }
     const list = championId ? (SKINS[championId] ?? []) : [];
     for (const [i, s] of list.entries()) {
       const btn = el('button', 'menu-skin', s.name) as HTMLButtonElement;
@@ -1017,7 +1024,10 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     portrait.alt = '';
     btn.appendChild(portrait);
     const body = el('div', 'menu-champ-body');
-    body.appendChild(el('div', 'menu-champ-name', c.name));
+    const [short, ...rest] = c.name.split(',');
+    const name = el('div', 'menu-champ-name', short);
+    if (rest.length) name.append(el('span', 'menu-champ-title', `,${rest.join(',')}`));
+    body.appendChild(name);
     const role = el('div', 'menu-champ-role', c.role);
     role.style.color = ROLE_COLORS[c.role] ?? '#c9d8ae';
     body.appendChild(role);
@@ -1194,6 +1204,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
       skinIndex = 0;
       renderSkins();
       for (const [id, b] of champButtons) b.classList.toggle('picked', id === def.id);
+      preview.show(resolved, skinIndex, btn.querySelector('img')?.src);
       laneFor(def.role, def.name);
       lock.disabled = false;
     });
@@ -1243,13 +1254,27 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     ];
   }
 
+  const toolbar = el('div', 'pick-roster');
+  const filter = el('select', '');
+  filter.setAttribute('aria-label', 'Filter champions by role');
+  filter.add(new Option('All roles', ''));
+  for (const role of new Set(CHAMPION_LIST.map((c) => c.role))) filter.add(new Option(role, role));
+  const matchesRole = (c: (typeof CHAMPION_LIST)[number]) =>
+    !filter.value || c.role === filter.value;
+  filter.onchange = () => {
+    wallNote.textContent = '';
+    for (const c of CHAMPION_LIST) champButtons.get(c.id)!.hidden = !matchesRole(c);
+  };
+  toolbar.append(el('div', 'menu-label', 'Pick your champion'), filter);
+
   const randomBtn = el('button', 'menu-btn', 'Random champion');
   randomBtn.addEventListener('click', () => {
     const free = CHAMPION_LIST.filter(
-      (c) => !takenSet.has(c.id) && playable(collection ?? null, c.id),
+      (c) => matchesRole(c) && !takenSet.has(c.id) && playable(collection ?? null, c.id),
     );
     const pick = free[Math.floor(Math.random() * free.length)];
     if (pick) champButtons.get(pick.id)?.click();
+    else wallNote.textContent = 'No available champions for this role. Try another role.';
   });
 
   // Full-width layout: the champion cards own the screen; team rosters,
@@ -1258,11 +1283,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
   const main = el('div', 'menu-select-main');
   const side = el('div', 'menu-select-side');
   const champPane = el('div', 'menu-pane');
-  champPane.append(
-    el('div', 'menu-label', 'Pick your champion (hover for the kit)'),
-    wallNote,
-    grid,
-  );
+  champPane.append(toolbar, wallNote, grid);
   champPane.append(...forgedBlock, ...communityBlock, randomBtn);
   if (botsBlock.length > 0) {
     // Your bots on their own tab (ADR 0013); the pick machinery is shared,
@@ -1313,7 +1334,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     actions.appendChild(back);
   }
   side.append(laneBlock, looks, actions);
-  layout.append(main, side);
+  layout.append(main, preview.panel, side);
   card.appendChild(layout);
 
   let timer: number | null = null;
@@ -1358,6 +1379,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     },
     remove() {
       if (timer !== null) window.clearInterval(timer);
+      preview.dispose();
       hideTooltip();
       root.remove();
     },

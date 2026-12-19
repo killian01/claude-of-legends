@@ -4,26 +4,35 @@ Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) o
 
 ## What it is
 
-Six champions stand on bodies made for the game: Korrath and Vesk (generated and
-rigged elsewhere), Sylra, Elowen (finished in Blender by hand) and, from slices 1 and 2,
-Ysmer and Dain. The other seven still wear bodies from free packs, small, chunky and in
-another style:
+Each roster champion now has a dedicated body. The six textured characters are
+Korrath, Vesk, Sylra, Elowen, Ysmer and Dain. On 2026-12-18 seven local models
+joined them. Their shapes and colours are authored in `scripts/build_roster.mjs`.
+The original motion libraries remain available to reproduce these files.
 
-| Champion | Body today |
+| Champion | Source rig and motion |
 |---|---|
 | Fenn | `rogue_hooded.glb` (KayKit) |
 | Ashvyn | `skeleton_rogue.glb` (KayKit) |
-| Maera | `glubevolved.glb` (Quaternius) |
-| Torv | `demonalt.glb` (Quaternius) |
-| Rhoka | `velociraptor.glb` (Quaternius) |
-| Nisk | `goblin.glb` (Quaternius) |
 | Ostrand | `knight.glb` (KayKit) |
+| Nisk | `goblin.glb` (Quaternius) |
+| Torv | `demonalt.glb` (Quaternius) |
+| Maera | `glubevolved.glb` (Quaternius) |
+| Rhoka | `velociraptor.glb` (Quaternius) |
 
-The body a person steers is on screen for the whole match. This project gives each of
-them a body of its own, generated from the champion's portrait and finished by a
-committed Blender script, one champion a slice.
+Run `node scripts/build_roster.mjs` from the repository root to regenerate the
+seven GLBs, or pass champion ids to rebuild a subset. This uses the installed
+Three.js version and local assets. The builder removes the library meshes,
+adjusts biped limb lengths and motion tracks, binds the new pieces in idle
+space and samples ground clearance during the fall. The two skinned draws
+separate the painted geometry from the team or skin colour. Each body fits
+within the 8,000 triangle budget of the light models.
 
-## How a slice plays out
+The next visual review on a PC should check ground contact, spell timing,
+silhouette and weapon clearance together on the actual terrain. The local
+versions reuse existing clips. The higher-detail textured workflow below
+remains available for future iterations.
+
+## Textured model workflow
 
 1. Ask the harness for a rigged biped from `public/portraits/<id>.webp` (a body that is not
    a biped, such as Rhoka, is asked without a rig and rigged in Blender). The clips fit the
@@ -86,5 +95,5 @@ finished only once the champion before it has all six.
    `tests/body_stance.test.ts`. The stage's stride now crosses the pale stone toward
    the lens, and `--walk` writes the crossing frame by frame.
 5. Ysmer's four keys, the ultimate first.
-6. onward: Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera, Rhoka, each body as the credits
-   allow, each followed by its gestures and spells before the next.
+6. Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera and Rhoka (2026-12-18) now use local
+   vertex-painted models. Dedicated gestures per ability remain future work.

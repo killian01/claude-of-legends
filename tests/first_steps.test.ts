@@ -19,6 +19,7 @@ import {
   SAY_S,
   type StepsState,
   type StepsView,
+  showMatchStep,
   stepLine,
   stepSteps,
   stepsFinished,
@@ -53,6 +54,22 @@ function run(s: StepsState, views: readonly StepsView[]): StepsState {
 }
 
 describe('the first steps', () => {
+  it('lets the lane take over without losing a lesson or hiding danger', () => {
+    const tip = stepSteps(stepsStart(false, []), START);
+    expect(showMatchStep(tip, START, true)).toBe(true);
+    const later = { ...START, time: START.time + 6 };
+    expect(showMatchStep(tip, later, true)).toBe(false);
+    expect(showMatchStep(tip, later, false)).toBe(true);
+    expect(showMatchStep(tip, { ...later, covered: true }, false)).toBe(false);
+    const learned = stepSteps(tip, { ...later, learned: true, skillPoints: 0 });
+    expect(learned.done).toContain('learn');
+    expect(showMatchStep(learned, later, false)).toBe(false);
+    const hurt = { ...later, hpFrac: 0.1 };
+    const alert = stepSteps(tip, hurt);
+    expect(alert.current).toBe('low_health');
+    expect(showMatchStep(alert, hurt, true)).toBe(true);
+  });
+
   it('tell a newcomer to learn a spell first, and leave once it is learned', () => {
     let s = stepSteps(stepsStart(false, []), START);
     expect(s.current).toBe('learn');

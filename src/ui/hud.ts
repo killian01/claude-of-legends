@@ -4,6 +4,7 @@
 // screens, and the Escape menu. Reads the world through IWorld only; content
 // data (items, sigils, champions) is data-as-code it may read directly.
 
+import './armory.css';
 import { announceVoice } from '../game/announcer';
 import type { PostMatchAction } from '../game/flow';
 import { requestGameFullscreen, toggleGameFullscreen } from '../game/fullscreen';
@@ -54,6 +55,7 @@ import type { AbilityKey, TeamId, Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { IWorld } from '../world_api';
 import { abilityIconUrl, passiveIconUrl, sigilIconUrl } from './ability_icons';
+import { Allies } from './allies';
 import { AnnounceLine } from './announce_line';
 import { setPortrait } from './champion_art';
 import { chargeFace } from './charge_face';
@@ -92,6 +94,7 @@ import {
   type StepsInput,
   type StepsState,
   type StepsView,
+  showMatchStep,
   stepLine,
   stepSteps,
   stepsFinished,
@@ -130,6 +133,7 @@ import {
   shopAsideLine,
   shopHeightOverBar,
 } from './opening_shop';
+import { resultHero } from './result_hero';
 import { HIDE_ARM_S, type HideArm, pressHide, STEPS_HIDE_SURE } from './steps_hide';
 import { thumbClusterCss } from './thumb_cluster';
 
@@ -223,7 +227,7 @@ import { rankable } from './slot_tap';
 import { SpellCall } from './spell_call';
 import { targetBadge } from './target_badge';
 import { teamLook } from './team_look';
-import { TeamScore } from './team_score';
+import { firstWaveIn, TeamScore } from './team_score';
 import { attachTooltip, hideTooltip, LONG_PRESS_MS } from './tooltips';
 import { TURN_ASK, TURN_LOCK_LINE } from './turn_ask';
 
@@ -673,9 +677,8 @@ const CSS = `
 }
 .hud.compact .hud-nudge-words b, .hud.compact .hud-lane-words b { font-size: 12px; }
 .hud.compact .hud-nudge-words span, .hud.compact .hud-lane-words span { font-size: 11px; }
-/* The first steps (ui/first_steps.ts): one line for a newcomer in the slot
-   of the lane card and the feedback line, under them while one is up, gold
-   edged on the left like a margin note, and the button that hides it. */
+/* A single instruction and a button to hide the guide. In 5v5 this
+   takes the place of the lane card or the feedback line. */
 .hud-steps {
   position: absolute; top: calc(150px + env(safe-area-inset-top, 0px));
   left: 50%; transform: translateX(-50%);
@@ -811,6 +814,21 @@ const CSS = `
 .hud-teamscore-clock {
   font-size: 13px; font-weight: 700; color: #d8e6c0; min-width: 42px; text-align: right;
   font-variant-numeric: tabular-nums; padding-left: 10px; border-left: 1px solid #3a4f28;
+}
+.hud-teamscore-wave {
+  color: #ffdc8d; font-size: 12px; font-weight: 700; min-width: 84px;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+  border-left: 1px solid #9c8057; padding-left: 10px;
+}
+.hud-teamscore-wave:empty { display: none; }
+.hud.compact .hud-teamscore:has(.hud-teamscore-wave:not(:empty)) { gap: 5px; padding-inline: 6px; }
+/* Make room for a single prompt. An outgoing card stops taking clicks immediately. */
+.hud.lanes > :is(.hud-steps, .hud-lane-card, .hud-nudge):not(.on),
+.hud.lanes.announce-cover > :is(.hud-steps, .hud-lane-card, .hud-nudge) {
+  visibility: hidden; opacity: 0; pointer-events: none; transition: none;
+}
+.hud.lanes:not(:has(> .hud-target.open)) > :is(.hud-steps, .hud-lane-card, .hud-nudge) {
+  top: calc(50px + var(--safe-top, env(safe-area-inset-top, 0px)));
 }
 .hud-target {
   position: absolute; top: 46px; left: 50%; transform: translateX(-50%);
@@ -1317,6 +1335,7 @@ export class Hud {
   private readonly selfTeam: TeamId;
   private readonly metaText: HTMLElement;
   private readonly teamScore: TeamScore;
+  private readonly allies: Allies | null;
   private readonly statusRow: HTMLElement;
   private readonly auraWatch = new AuraWatch();
   private readonly health: HudHealthBar;
@@ -1627,11 +1646,12 @@ export class Hud {
       this.openedOpeningShop = true;
       this.sawBattleBegin = true;
     }
-    // Nor do any in the Range, whose shop waits to be asked for.
-    if (range) this.sawBattleBegin = true;
+    // Skip the first-wave call in the Range and on a late join.
+    if (range || firstWaveIn(this.world.time) === 0) this.sawBattleBegin = true;
     this.stepsInput = !coarsePointer ? 'mouse' : thumbs ? 'thumbs' : 'tap';
     root.className = coarsePointer ? `hud compact${thumbs ? ' thumbs' : ''} turn-needed` : 'hud';
     if (royale) root.classList.add('royale');
+    else if (!range) root.classList.add('lanes');
     if (!coarsePointer) root.classList.add('keyboard');
     this.rootEl = root;
     // The interface size (src/game/ui_scale.ts): the screen's, or the
@@ -1676,6 +1696,11 @@ export class Hud {
     this.statusRow = el('div', 'hud-statuses');
     this.metaText = el('div', 'hud-meta');
     this.teamScore = new TeamScore(TEAM_TEXT_COLORS, selfTeam);
+    this.allies =
+      !royale && !range && guide !== 'watch'
+        ? new Allies(selfTeam, selfId, TEAM_PORTRAIT_COLORS[selfTeam] ?? 0x4a7dd6)
+        : null;
+    if (this.allies) root.appendChild(this.allies.el);
 
     const bars = el('div', 'hud-bars');
     const mkBar = (color: string): { bar: HTMLElement; fill: HTMLElement; text: HTMLElement } => {
@@ -2148,9 +2173,8 @@ export class Hud {
       this.pauseFeedback.reveal(!coarsePointer);
     });
 
-    // The first steps' card: one line, under the lane card or the feedback
-    // line when one of them is up, and a button that hides the guide for
-    // good (the settings panel brings it back).
+    // In 5v5 this shares one slot with the lane and feedback cards.
+    // The settings panel can bring a hidden guide back.
     this.stepsEl = el('div', 'hud-steps');
     const stepsWords = el('div', 'hud-steps-words');
     this.stepsLineEl = el('span', '');
@@ -2268,7 +2292,8 @@ export class Hud {
     const endBtns = el('div', 'end-btns');
     endBtns.append(endAgain, endReturn);
     if (!guest && mode === 'online' && guide === 'play' && !royale && scores && again === 'play') {
-      const party = el('button', 'hud-menu-btn', 'Play together · Create lobby');
+      const party = el('button', 'hud-menu-btn', 'Create lobby');
+      party.title = 'Play together again in a private lobby';
       party.style.gridColumn = '1 / -1';
       party.onclick = () => onExit('party');
       endBtns.append(party);
@@ -2739,11 +2764,13 @@ export class Hud {
     else this.rootEl.style.setProperty('--hints-feed-top', `${top}px`);
   }
 
-  private stepNudge(): void {
+  private stepNudge(guideUp: boolean): void {
     if (this.nudge.done && !this.nudgeEl.classList.contains('on')) return;
     // After the lane card, never beside it: one card in the slot at a time.
     const blocked =
-      this.nudgeBlocked() || laneCardAhead(this.laneCard, this.guideMode, this.world.time);
+      guideUp ||
+      this.nudgeBlocked() ||
+      laneCardAhead(this.laneCard, this.guideMode, this.world.time);
     this.nudge = stepNudge(this.nudge, this.world.time, blocked);
     this.nudgeEl.classList.toggle('on', nudgeVisible(this.nudge, blocked));
   }
@@ -2751,7 +2778,10 @@ export class Hud {
   // The seat's lane read again (a re-deal or a seat changing hands moves
   // it: the guide starts over and the card comes back), whether the
   // player got there, and the card's words and life. Nothing in a replay.
-  private stepLaneGuide(self: { lane: LaneGuide['lane']; pos: Vec2; dead: boolean }): void {
+  private stepLaneGuide(
+    self: { lane: LaneGuide['lane']; pos: Vec2; dead: boolean },
+    guideUp: boolean,
+  ): void {
     if (this.guideMode === 'watch' || this.royale || this.range) return;
     const prev = this.guide;
     this.guide = stepGuide(
@@ -2769,7 +2799,7 @@ export class Hud {
       this.guideMode,
       this.laneCardClosed,
     );
-    const blocked = this.nudgeBlocked();
+    const blocked = guideUp || this.nudgeBlocked() || self.dead;
     this.laneCard = stepLaneCard(this.laneCard, this.world.time, blocked, this.guide.arrived);
     const visible = laneCardVisible(this.laneCard, blocked);
     if (visible) {
@@ -2808,13 +2838,12 @@ export class Hud {
     return this.guideMode === 'watch' ? null : this.guide;
   }
 
-  // Where the lane card stands while it is up, for the arrow to keep
-  // clear of, in the match stage's pixels like the arrow; null while it
-  // is not.
+  // Keep the lane arrow off whichever card currently owns this slot.
   laneCardRect(): ScreenRect | null {
-    return this.laneCardEl.classList.contains('on')
-      ? rectOnStage(this.laneCardEl, this.laneCardEl.getBoundingClientRect())
-      : null;
+    for (const card of [this.laneCardEl, this.stepsEl, this.nudgeEl]) {
+      if (card.classList.contains('on')) return rectOnStage(card, card.getBoundingClientRect());
+    }
+    return null;
   }
 
   // The card's walk, as the host orders a move (game/boot.ts).
@@ -2834,7 +2863,7 @@ export class Hud {
 
   // The first steps, one update (ui/first_steps.ts): what got done is
   // remembered by the browser and told to the seat report, and the step
-  // up is drawn under the lane card or the feedback line when one is up.
+  // up has priority over the feedback line.
   private stepFirstSteps(u: Readonly<Unit>): void {
     if (this.royale) {
       this.stepRoyaleFirstSteps(u, this.royale);
@@ -2854,14 +2883,10 @@ export class Hud {
       for (const id of fresh) this.netHooks.sendStep?.(id);
     }
     const id = this.steps.current;
-    const visible = id !== null && !view.covered && !view.dead;
+    const visible = showMatchStep(this.steps, view, this.laneCard.doneAt === null);
     if (id !== null && visible) {
       const line = stepLine(id, this.stepsInput);
       if (this.stepsLineEl.textContent !== line) this.stepsLineEl.textContent = line;
-      this.stepsEl.classList.toggle(
-        'below',
-        this.laneCardEl.classList.contains('on') || this.nudgeEl.classList.contains('on'),
-      );
     }
     this.stepsEl.classList.toggle('on', visible);
     // A step that says B lights the key it names.
@@ -3654,9 +3679,14 @@ export class Hud {
     }
     // The lane card is not held to the top of the match: a slow load, a
     // rejoin and a newcomer dropped into a seat are all told their lane.
-    this.stepLaneGuide(u);
-    this.stepNudge();
-    this.stepFirstSteps(u);
+    // In 5v5 resolve the tutorial first. A waiting lane call only starts
+    // its timer when the player can see it. Other modes keep their layout.
+    const lanes = !this.royale && !this.range;
+    if (lanes) this.stepFirstSteps(u);
+    const guideUp = lanes && this.stepsEl.classList.contains('on');
+    this.stepLaneGuide(u, guideUp);
+    this.stepNudge(guideUp);
+    if (!lanes) this.stepFirstSteps(u);
     this.stepHints();
 
     if (this.spotUntil !== 0 && performance.now() > this.spotUntil) {
@@ -3670,25 +3700,17 @@ export class Hud {
     const announced = this.announceLine.step(performance.now());
     if (announced === 'hide') this.hideAnnounce();
     else if (announced) this.drawAnnounce(announced.text, announced.color);
-    // What stands under the line steps aside until it has faded, and
-    // under the opening countdown, which writes the line by hand
-    // (ui/royale_layout.ts compactAnnounceBox, ui/short_window.ts).
+    // Keep the prompt clear of announcements until they have faded.
     this.rootEl.classList.toggle(
       'announce-cover',
-      this.announceLine.covers(performance.now(), ANNOUNCE_FADE_S * 1000) ||
-        (!this.sawBattleBegin && this.world.time < 10),
+      this.announceLine.covers(performance.now(), ANNOUNCE_FADE_S * 1000),
     );
 
-    // Opening countdown and match milestones.
-    if (!this.sawBattleBegin) {
-      if (this.world.time < 10) {
-        this.announceEl.textContent = `Minions spawn in ${Math.ceil(10 - this.world.time)}s`;
-        this.announceEl.style.opacity = '1';
-      } else {
-        this.sawBattleBegin = true;
-        this.announce('Battle begins');
-        announceVoice('minions_spawned');
-      }
+    const waveIn = lanes ? firstWaveIn(this.world.time) : 0;
+    if (!this.sawBattleBegin && waveIn === 0) {
+      this.sawBattleBegin = true;
+      this.announce('Battle begins');
+      announceVoice('minions_spawned');
     }
     const towerCount = [...this.world.units.values()].filter((x) => x.kind === 'tower').length;
     if (!this.royale && this.lastTowerCount !== null && towerCount < this.lastTowerCount) {
@@ -3701,7 +3723,7 @@ export class Hud {
     const total = Math.max(0, Math.floor(this.world.time));
     const clock = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
     // Elapsed time at the top of the screen, on the team score box.
-    this.teamScore.setClock(clock);
+    this.teamScore.setClock(clock, waveIn);
     // The Warden clock rides the meta line; state edges drive announcements
     // (works identically offline and online, no extra wire events). The
     // Boon is a team's claim: a battle royale never announces its edges
@@ -4035,6 +4057,7 @@ export class Hud {
     // line at the right. One scoreboard read feeds both.
     const scoreRows = this.world.scoreboard();
     this.teamScore.update(scoreRows);
+    this.allies?.update(scoreRows, this.world.units, this.world.time);
     const selfRow = scoreRows.find((r) => r.unitId === this.selfId);
     if (selfRow) {
       // Defensive ?? 0: an older server may send rows without these fields.
@@ -4153,11 +4176,9 @@ export class Hud {
           'classic',
           this.mode === 'online' && this.scores(),
         );
-        const art = document.createElement('img');
-        art.className = 'end-art';
-        art.alt = '';
-        setPortrait(art, me.championId, 0x6b5a2e);
-        this.endHead.prepend(art);
+        this.endHead.prepend(
+          resultHero(me.championId, u.skin, this.selfTeam, winner === this.selfTeam),
+        );
         this.endHead.querySelector('.end-lines')?.before(honors);
       }
       // The place the match left the player on the ladder, when it scored.

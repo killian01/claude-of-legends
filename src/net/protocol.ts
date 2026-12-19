@@ -178,6 +178,8 @@ export interface SnapUnit {
   l?: number;
   // Dead flag (champions linger while dead for their own team).
   d?: 1;
+  // Allied champion return time on the match clock, only while down.
+  backAt?: number;
   // Active display-relevant statuses (crowd control), with an optional value.
   st?: { k: string; v?: number }[];
   k?: UnitKind;

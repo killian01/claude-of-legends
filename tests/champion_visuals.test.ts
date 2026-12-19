@@ -75,11 +75,10 @@ describe('champion visual manifest', () => {
       });
 
       it('names only meshes and materials the GLB ships', () => {
-        for (const name of [
-          ...(def.hide ?? []),
-          ...(def.teamMeshes ?? []),
-          ...(def.accentGlowMeshes ?? []),
-        ]) {
+        for (const name of def.hide ?? []) {
+          expect(meta.nodes, `hidden node ${name}`).toContain(name);
+        }
+        for (const name of [...(def.teamMeshes ?? []), ...(def.accentGlowMeshes ?? [])]) {
           expect(meta.meshes, `mesh ${name}`).toContain(name);
         }
         for (const name of Object.keys(def.recolor ?? {})) {
@@ -117,7 +116,16 @@ describe('champion visual manifest', () => {
 // docs/dain-model.md, docs/design/own-bodies.md). A champion joins this list when it gets one and
 // gives it up only for a better body of its own; the free packs it replaced
 // never come back.
-const OWN_BODIES = ['korrath', 'vesk', 'sylra', 'elowen', 'ysmer', 'dain'] as const;
+const PAINTED_BODIES = ['fenn', 'ashvyn', 'ostrand', 'nisk', 'torv', 'maera', 'rhoka'];
+const OWN_BODIES = [
+  'korrath',
+  'vesk',
+  'sylra',
+  'elowen',
+  'ysmer',
+  'dain',
+  ...PAINTED_BODIES,
+] as const;
 const PACK_BODIES = ['knight', 'barbarian', 'mage', 'rogue_hooded', 'skeleton_rogue'];
 
 describe('the bodies made for the game', () => {
@@ -128,7 +136,12 @@ describe('the bodies made for the game', () => {
       if (!def) continue;
       const path = fileURLToPath(new URL(`../public${def.url}`, import.meta.url));
       const bytes = statSync(path).size;
-      expect(bytes, id).toBeGreaterThan(1_000_000);
+      // Colour is stored per vertex on these bodies, with no atlas.
+      if (PAINTED_BODIES.includes(id)) {
+        expect(bytes, id).toBeGreaterThan(100_000);
+        expect(bytes, id).toBeLessThan(1_000_000);
+        expect(readGlbMeta(def.url).meshes.sort()).toEqual(['BodyPaint', 'Mantle']);
+      } else expect(bytes, id).toBeGreaterThan(1_000_000);
       expect(bytes, id).toBeLessThan(6_000_000);
       const meta = readGlbMeta(def.url);
       for (const clip of Object.values(def.clips)) expect(meta.animations, id).toContain(clip);

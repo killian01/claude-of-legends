@@ -20,6 +20,7 @@ import { ROLE_COLORS, setPortrait } from './champion_art';
 import { describeSigil } from './describe';
 import { showPickRanks } from './match_honors';
 import { el, screen } from './menu';
+import { pickPreview } from './pick_preview';
 import { planetEmblem } from './planet_emblem';
 import { CREW_CHOICES, crewChoice, ROYALE_LABEL, royaleMode } from './royale_modes';
 import {
@@ -48,6 +49,24 @@ const CSS = `
   gap: 10px; align-content: start; }
 .br-pick-grid .menu-champ { aspect-ratio: 3 / 4; }
 .br-pick-grid .menu-champ-name { font-size: clamp(12px, 1.2vw, 15px); }
+.br-inspect { align-self: flex-end; margin-bottom: -26px; z-index: 1; }
+.br-pick-body:has(.pick-preview:not([hidden])) :is(.br-pick-grid,.br-inspect){display:none}
+.br-pick-body .pick-preview {flex:1 0 auto;min-height:0}
+.br-pick-body .pick-stage {max-height: min(390px,44vh)}
+@media(min-width:1101px) and (min-height:570px){
+  .br-pick-body .pick-preview {
+    display:grid; grid-template-columns:minmax(0,1fr) 268px; grid-template-rows:auto minmax(0,1fr);
+    flex:1 1 0;
+  }
+  .br-pick-body .pick-preview[hidden] {display:none}
+  .br-pick-body .pick-head {grid-column:span 2}
+  .br-pick-body .pick-stage {height:100%;max-height:none;min-height:280px}
+  .br-pick-body .pick-controls {align-self:center;border:0}
+}
+@media(orientation:landscape) and (max-height:500px){
+ .br-pick-body .pick-preview{flex:1 1 0}
+ .br-pick-body .pick-stage {max-height:none}
+}
 .br-pick-side { width: 290px; flex: none; display: flex; flex-direction: column; min-height: 0; }
 .br-pick-name { font-family: Cinzel, Georgia, serif; font-size: 22px; font-weight: 700;
   letter-spacing: 1.6px; color: #f0dca0; text-transform: uppercase; line-height: 1.1; }
@@ -187,6 +206,13 @@ export function showRoyalePick(
   }
 
   void showPickRanks(cards);
+  const preview = pickPreview(0xb8963f);
+  const inspect = el('button', 'menu-tab br-inspect', 'View in 3D');
+  function showModel() {
+    const c = CHAMPIONS[pick.championId];
+    if (c) preview.show(c, pick.skin, cards.get(c.id)?.querySelector('img')?.src);
+  }
+  inspect.onclick = showModel;
   const side = el('div', 'br-pick-side');
   const name = el('div', 'br-pick-name');
   const roleLine = el('div', 'br-pick-role');
@@ -227,6 +253,7 @@ export function showRoyalePick(
   random.addEventListener('click', () => {
     const ids = CHAMPION_LIST.map((c) => c.id);
     pick = withChampion(pick, randomChampion(ids, pick.championId, Math.random()));
+    if (!preview.panel.hidden) showModel();
     render();
   });
   const back = el('button', 'menu-btn', 'Back') as HTMLButtonElement;
@@ -238,6 +265,7 @@ export function showRoyalePick(
   const actions = el('div', 'br-pick-actions');
   actions.append(play, row);
   side.append(
+    inspect,
     name,
     roleLine,
     blurb,
@@ -249,7 +277,7 @@ export function showRoyalePick(
   );
 
   const body = el('div', 'br-pick-body');
-  body.append(grid, side);
+  body.append(grid, preview.panel, side);
   card.append(head, body);
 
   function render(): void {
@@ -271,6 +299,7 @@ export function showRoyalePick(
       btn.appendChild(swatch);
       btn.addEventListener('click', () => {
         pick = { ...pick, skin: i };
+        if (!preview.panel.hidden) showModel();
         render();
       });
       skinRow.appendChild(btn);
@@ -286,11 +315,24 @@ export function showRoyalePick(
   const remove = (): void => {
     if (gone) return;
     gone = true;
+    preview.dispose();
     hideTooltip();
     window.removeEventListener('keydown', onKey);
     root.remove();
   };
   const onKey = (e: KeyboardEvent): void => {
+    if (
+      e.target instanceof HTMLElement &&
+      e.target.closest('.pick-preview, .br-inspect') &&
+      e.key === 'Enter'
+    )
+      return;
+    if (e.key === 'Escape' && !preview.panel.hidden) {
+      e.preventDefault();
+      preview.dispose();
+      inspect.focus();
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       opts.onBack();

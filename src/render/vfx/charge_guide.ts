@@ -63,15 +63,42 @@ const path = /* glsl */ `
   diffuseColor.a=edge*smoothstep(0.,.26,span.y-d);
 `;
 
-type Shape = 'landing' | 'line' | 'path';
-const art = { landing, line, path };
+// The edge stays on the exact hit boundary throughout the cast. The
+// expanding band shows time left, with a dark keyline on bright terrain.
+const sweep = /* glsl */ `
+  float radius = span.y * (sector > 0. ? 1. : .5);
+  vec2 p = (guideUV - vec2(.5, sector > 0. ? 0. : .5))*span;
+  float r = length(p);
+  float limit = radius-r;
+  if(sector > 0.) limit=min(limit, p.y*sin(sector)-abs(p.x)*cos(sector));
+  float feather = clamp(fwidth(limit),.012,.09);
+  float band = abs(r - progress*radius);
+  float ink = min(abs(limit-.095),band);
+  float border = 1.-smoothstep(.07,.07+feather,ink);
+  float shine = 1.-smoothstep(.024,.024+feather,ink);
+  float sweepFill = 1.-smoothstep(-feather,feather,r-progress*radius);
+  vec3 base = mix(signalTint,shadowTint,border);
+  diffuseColor.rgb = mix(base,hotTint,shine);
+  diffuseColor.a = max(.13+.16*sweepFill,.98*border)*smoothstep(0.,feather,limit);
+`;
 
-function layer(shape: Shape, hostile: boolean, width: number, length: number, centerRadius = 0) {
+const art = { landing, line, path, sweep };
+type Shape = keyof typeof art;
+
+function layer(
+  shape: Shape,
+  hostile: boolean,
+  width: number,
+  length: number,
+  centerRadius = 0,
+  sector = 0,
+) {
+  const area = shape === 'landing' || shape === 'sweep';
   const geo = new THREE.PlaneGeometry(
     width,
     length,
-    shape === 'landing' ? 12 : 2,
-    shape === 'landing' ? 12 : Math.max(1, Math.ceil(length)),
+    area ? 12 : 2,
+    area ? 12 : Math.max(1, Math.ceil(length)),
   );
   const mat = new THREE.MeshBasicMaterial({
     transparent: true,
@@ -88,6 +115,7 @@ function layer(shape: Shape, hostile: boolean, width: number, length: number, ce
       progress,
       span,
       centerRadius: { value: centerRadius },
+      sector: { value: sector },
       signalTint: { value: new THREE.Color(hostile ? 0xff5d32 : 0x36baff) },
       shadowTint: { value: new THREE.Color(hostile ? 0x631c21 : 0x0d335d) },
       hotTint: { value: new THREE.Color(hostile ? 0xffecb2 : 0xbfffff) },
@@ -100,7 +128,7 @@ function layer(shape: Shape, hostile: boolean, width: number, length: number, ce
       );
     shader.fragmentShader = `varying vec2 guideUV;
       uniform vec3 signalTint,shadowTint,hotTint;
-      uniform float progress,centerRadius;
+      uniform float progress,centerRadius,sector;
       uniform vec2 span;
       ${shader.fragmentShader}`.replace('#include <color_fragment>', art[shape]);
   };
@@ -127,7 +155,7 @@ function layer(shape: Shape, hostile: boolean, width: number, length: number, ce
       c = Math.cos(yaw);
     for (let i = 0; i < uv.count; i++) {
       const side = (uv.getX(i) - 0.5) * width;
-      const along = (uv.getY(i) - (shape === 'landing' ? 0.5 : 0)) * distance;
+      const along = (uv.getY(i) - (area && !sector ? 0.5 : 0)) * distance;
       const x = side * c + along * s;
       const z = along * c - side * s;
       xyz.setXYZ(i, x, ground(origin.x + x, origin.z + z) - base + 0.146, z);
@@ -145,7 +173,23 @@ export function buildChargeGuide(
   ground: GroundHeight,
 ) {
   const group = new THREE.Group();
-  if (tag === 'vesk_R' && spec.kind === 'skillshot') {
+  if (spec.kind === 'burst' || (spec.kind === 'cone' && spec.halfAngle <= Math.PI / 2)) {
+    const angle = spec.kind === 'cone' ? spec.halfAngle : 0;
+    const radius = spec.kind === 'cone' ? spec.range : spec.radius;
+    const length = angle ? radius : 2 * radius;
+    const width = 2 * radius * (angle ? Math.sin(angle) : 1);
+    const area = layer('sweep', hostile, width, length, 0, angle);
+    group.add(area.mesh);
+    return {
+      group,
+      update(from: Vec2, aim: Vec2, progress: number) {
+        area.progress.value = progress;
+        const yaw = angle ? Math.atan2(aim.x - from.x, aim.z - from.z) : 0;
+        area.place(from, group.position.y, yaw, length, ground);
+      },
+    };
+  }
+  if ((tag === 'vesk_R' || tag === 'maera_R') && spec.kind === 'skillshot') {
     const strip = layer('line', hostile, spec.radius * 2, spec.range);
     group.add(strip.mesh);
     return {

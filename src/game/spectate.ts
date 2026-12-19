@@ -135,7 +135,7 @@ export function startSpectator(
     onWorldTick(notes?: WorldNotes): void {
       ease.tick(world.time, performance.now());
       renderer.onSimTick(ease.gapS);
-      minimap.update();
+      minimap.update(renderer.minimapView());
       if (
         notes &&
         (notes.casts.length > 0 ||

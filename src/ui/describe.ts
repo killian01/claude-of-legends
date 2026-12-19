@@ -183,7 +183,7 @@ function clause(e: EffectSpec): string {
 const sentence = (list: readonly EffectSpec[] | undefined): string =>
   joinAnd((list ?? []).map(clause));
 
-function describeCast(spec: CastSpec, castRange: number): string[] {
+export function describeCast(spec: CastSpec, castRange: number): string[] {
   switch (spec.kind) {
     case 'skillshot': {
       const flight = spec.pierce

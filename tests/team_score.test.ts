@@ -6,7 +6,16 @@ import { describe, expect, it } from 'vitest';
 import { CHAMPION_LIST } from '../src/sim/content/champions';
 import { Sim } from '../src/sim/sim';
 import type { ScoreRow } from '../src/sim/types';
-import { teamKills } from '../src/ui/team_score';
+import { FIRST_WAVE_AT } from '../src/sim/waves';
+import { firstWaveIn, teamKills } from '../src/ui/team_score';
+
+it('counts whole seconds to the first wave and clears at the simulation deadline', () => {
+  expect(firstWaveIn(0)).toBe(FIRST_WAVE_AT);
+  expect(firstWaveIn(0.9)).toBe(FIRST_WAVE_AT);
+  expect(firstWaveIn(FIRST_WAVE_AT - 0.05)).toBe(1);
+  expect(firstWaveIn(FIRST_WAVE_AT)).toBe(0);
+  expect(firstWaveIn(100)).toBe(0);
+});
 
 const row = (team: 0 | 1, kills: number, assists = 0): ScoreRow => ({
   unitId: 1,

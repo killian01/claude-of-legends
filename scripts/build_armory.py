@@ -266,7 +266,7 @@ def build_ashvyn_bow():
     here, the long chord along X): two limbs in the accent rising from the
     tips to a leather-wrapped riser at the top of the arc, each tip flicked
     out in a recurve with a bone nock, and the cord taut across the chord
-    through the origin, where the hand holds it."""
+    behind the grip. The hand holds the wrap at Z = 0.535."""
     def arc(sign):
         pts, rad = [], []
         for k in range(14):

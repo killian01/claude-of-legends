@@ -1,7 +1,7 @@
 // The champion visual manifest: which rigged GLB each champion uses and how
 // to drive it. Pure data and small lookups, zero three.js imports, so the
 // clip-contract test can pin this table against the shipped GLB files from
-// plain node. The models are CC0 packs (KayKit, Quaternius) recorded in
+// plain node. The models and source animation packs are recorded in
 // CREDITS.md; the loader lives in assets.ts, the runtime in visual.ts.
 
 import { UNRELEASED_CHAMPIONS } from '../../sim/content/champions';
@@ -23,10 +23,9 @@ export interface ChampionClipNames {
 // per spell slot). An absent key plays the shared cast clip.
 export type SpellClipNames = Partial<Record<'Q' | 'W' | 'E' | 'R', string>>;
 
-// A signature prop, a static GLB loaded alongside the champion, riding a rig bone. The
-// anchor follows the bone's POSITION only: bone orientations and scales vary
-// wildly across these rigs (quantization compensation, per-pack conventions),
-// so each prop's pose is authored here, relative to the champion's facing.
+// A signature prop follows its bone's position and rotation from idle.
+// Author the idle pose relative to the champion's facing. The unit-scale
+// anchor keeps the different rig scales out of the weapon transform.
 // Bone names are tried raw and GLTFLoader-sanitized ("handslot.r" arrives as
 // "handslotr").
 export interface ChampionPropDef {
@@ -48,6 +47,10 @@ export interface ChampionPropDef {
   // weapon the delta would tilt it with the raising arm (a rifle pointing
   // skyward mid-aim); a fixed pose keeps the barrel level.
   fixedPose?: boolean;
+  // Distance along local +Y from the file origin to the barrel exit.
+  muzzleY?: number;
+  // Additional constraints on the grip as the arm rises and falls.
+  grip?: 'bow' | 'staff' | 'shield' | 'maul';
   // Out-of-combat mount: while the champion idles or runs the prop rides
   // this bone instead (weapon slung on the back); combat (windup, attack,
   // cast) snaps it back to `bone`. rot and pos mirror the main fields.
@@ -161,9 +164,8 @@ const KAYKIT_CLIPS = {
 } as const;
 
 // The Armory: held weapons built in Blender by scripts/build_armory.py, in
-// world units with the grip at the file's origin and the long axis up, as
-// the procedural props they replaced were. `size` is each file's longest
-// span, so the loader keeps it at scale 1 (tests/armory.test.ts pins both).
+// world units. The bow's wrap is offset from the file origin. Use each file's
+// longest span for `size` to preserve its scale (tests/armory.test.ts).
 export const ARMORY_FILES = [
   'ostrand_blade',
   'fenn_dagger',
@@ -218,14 +220,13 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // mount with no offsets here. The fists are sculpted closed in the mesh
     // (the rig has no finger bones), handles pass through the fist volume.
     props: [
-      // Planted head-down on the ground in front of him, handle rising to
-      // the closed right fist: a warlord leaning on his siege maul. Swings
-      // pivot it up around the grip. size is tuned so the in-game scale
-      // matches the authored Blender placement (bbox longest span 0.952).
+      // The siege maul projects forward from his closed right fist.
+      // Its head clears the ground as the hand swings back on each step.
       {
         url: '/models/champions/korrath_maul.glb',
         size: 2.91,
         bone: 'RightHand',
+        grip: 'maul',
         anchor: 'origin',
       },
       // Carried on the left flank, lion face outward, bottom at the ground,
@@ -236,6 +237,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         size: 2.35,
         bone: 'LeftHand',
         anchor: 'origin',
+        grip: 'shield',
         fixedPose: true,
       },
     ],
@@ -320,16 +322,16 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   },
   // Fenn, the Quickblade: a slight hooded silhouette, a dagger in each hand.
   fenn: {
-    url: '/models/champions/rogue_hooded.glb',
+    url: '/models/champions/fenn.glb',
     height: 2.15,
     barY: 2.85,
     clips: { ...KAYKIT_CLIPS, attack: 'Dualwield_Melee_Attack_Chop' },
-    teamMeshes: ['RogueHooded_Cape'],
+    teamMeshes: ['Mantle'],
     runSpeed: 3.9,
     portrait: { clip: 'attack', time: 0.45, yaw: 0.6 },
     props: [
-      { ...FENN_DAGGER, bone: 'handslot.r', rot: [Math.PI, 0, 0] },
-      { ...FENN_DAGGER, bone: 'handslot.l', rot: [Math.PI, 0, 0] },
+      { ...FENN_DAGGER, bone: 'handslot.r', rot: [1.32, 0, 0.26] },
+      { ...FENN_DAGGER, bone: 'handslot.l', rot: [1.32, 0, -0.26] },
     ],
   },
   // Elowen, Mistward: a translucent mist spirit that never touches the
@@ -409,29 +411,38 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         rot: [Math.PI / 2, Math.PI / 2, 0],
         pos: [0, 0, 0.45],
         fixedPose: true,
-        // At rest the rifle stands near-vertical on the back: magazine at
-        // mid-back, barrel up, tip still below the health bar.
-        stowed: { bone: 'Spine02', rot: [0.2, 0, 0.35], pos: [0, 0, -0.4] },
+        muzzleY: 1.95,
+        // Sling diagonally so even the lowest stride clears the stock.
+        stowed: { bone: 'Spine02', rot: [0, 0, 0.96], pos: [0, 0.21, -0.41] },
       },
     ],
   },
   // Ashvyn, Nightbow: an undead archer, hood up, eyes burning.
   ashvyn: {
-    url: '/models/champions/skeleton_rogue.glb',
+    url: '/models/champions/ashvyn.glb',
     height: 2.25,
     barY: 2.95,
-    clips: { ...KAYKIT_CLIPS, attack: '2H_Ranged_Shoot' },
+    clips: { ...KAYKIT_CLIPS, attack: '2H_Ranged_Shoot', windup: 'Idle_Combat' },
     spellClips: { Q: '2H_Ranged_Shoot', E: '2H_Ranged_Shoot' },
-    hide: ['Skeleton_Dagger_Baked'],
-    teamMeshes: ['Skeleton_Rogue_Cape'],
+    teamMeshes: ['Mantle'],
     portrait: { clip: 'attack', time: 0.25, yaw: 0.55 },
-    // Bow at a three-quarter angle: reads as a bow from the top-down camera.
-    props: [{ ...armory('ashvyn_bow', 1.5365), bone: 'handslot.l', rot: [0, 0.6, 0] }],
+    // Local X runs along the string. Seat the leather wrap (+Y) in the palm.
+    props: [
+      {
+        ...armory('ashvyn_bow', 1.5365),
+        bone: 'handslot.l',
+        grip: 'bow',
+        rot: [Math.PI / 2, Math.PI / 2, 0],
+        pos: [0, 0, -0.535],
+        // Across the cape, with the upper limb clear of the hood.
+        stowed: { bone: 'spine', rot: [0.14, 0, 0.73], pos: [0.17, 0.18, -0.435] },
+      },
+    ],
   },
   // Maera, Tidecaller: a small winged water spirit riding its own swell.
-  // The source glub is a dusk purple; the recolor turns it seafoam.
   maera: {
-    url: '/models/champions/glubevolved.glb',
+    url: '/models/champions/maera.glb',
+    teamMeshes: ['Mantle'],
     height: 1.85,
     yOffset: 0.3,
     barY: 2.7,
@@ -444,12 +455,12 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       death: 'Death',
       hit: 'HitReact',
     },
-    recolor: { Glub_Main: 0x4fb8c9, Wings: 0xbfe8f0 },
     portrait: { clip: 'idle', time: 0.4, yaw: 0.45, zoom: 0.8 },
   },
-  // Torv, Stonehorn: a horned colossus recolored to weathered stone.
+  // Torv, Stonehorn: a horned colossus of weathered stone.
   torv: {
-    url: '/models/champions/demonalt.glb',
+    url: '/models/champions/torv.glb',
+    teamMeshes: ['Mantle'],
     height: 3.3,
     barY: 4.0,
     clips: {
@@ -461,15 +472,14 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       death: 'Death',
       hit: 'HitReact',
     },
-    hide: ['Trident'],
-    recolor: { Demon_Main: 0x8a8f96 },
     // A slow colossus gait: the Walk clip reads planted around this speed.
     runSpeed: 2.2,
     portrait: { clip: 'attack', time: 0.3, yaw: 0.5, zoom: 0.8 },
   },
   // Rhoka, Wildclaw: a raptor, all claws and forward weight.
   rhoka: {
-    url: '/models/champions/velociraptor.glb',
+    url: '/models/champions/rhoka.glb',
+    teamMeshes: ['Mantle'],
     height: 1.6,
     barY: 2.3,
     clips: {
@@ -485,9 +495,10 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     portrait: { clip: 'idle', time: 0.3, yaw: -2.3, zoom: 0.75 },
   },
   // Nisk, the Hushdart: a goblin of the brush with a dart tube longer than
-  // its arm. Quaternius's CC0 goblin (CREDITS.md), the roster's smallest.
+  // its arm, the roster's smallest champion.
   nisk: {
-    url: '/models/champions/goblin.glb',
+    url: '/models/champions/nisk.glb',
+    teamMeshes: ['Mantle'],
     height: 1.55,
     barY: 2.2,
     // Darts leave the tube's end, held at the mouth.
@@ -501,9 +512,6 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       death: 'Death',
       hit: 'HitRecieve',
     },
-    // The shipped atlas paints this goblin slate grey; the tint reads the
-    // moss of the brush it lives in.
-    tint: 0x9fd889,
     // The Idle clip bakes a different root facing (the goblin turns round).
     stripRootRotation: true,
     // It hides often (Lie Low): its body fades without a shader relink.
@@ -511,13 +519,21 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     runSpeed: 3.2,
     // Facing the camera: the goblin's eyes are the face of the card.
     portrait: { clip: 'idle', time: 0.3, yaw: -0.4, zoom: 0.75 },
-    props: [{ ...armory('nisk_blowgun', 1.35), bone: 'Arm.R', rot: [-1.35, 0, 0.15] }],
+    props: [
+      {
+        ...armory('nisk_blowgun', 1.35),
+        bone: 'Arm.R_end',
+        rot: [Math.PI / 2, 0, 0],
+        pos: [0.061, 0.045, -0.024],
+        fixedPose: true,
+        muzzleY: 1.13,
+      },
+    ],
   },
   // Ostrand, the Pledgeblade: a knight in steel plate, a long blade in his
-  // sword hand. KayKit's knight (CREDITS.md), scaled up a little over the
-  // other adventurers; the cape takes the skin's body color.
+  // sword hand. The cape takes the skin's body color.
   ostrand: {
-    url: '/models/champions/knight.glb',
+    url: '/models/champions/ostrand.glb',
     height: 2.6,
     barY: 3.3,
     clips: {
@@ -526,10 +542,10 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       cast: '1H_Melee_Attack_Chop',
       windup: 'Block',
     },
-    teamMeshes: ['Knight_Cape'],
+    teamMeshes: ['Mantle'],
     runSpeed: 3.9,
     portrait: { clip: 'attack', time: 0.4, yaw: 0.5 },
-    props: [{ ...armory('ostrand_blade', 1.53), bone: 'handslot.r' }],
+    props: [{ ...armory('ostrand_blade', 1.53), bone: 'handslot.r', rot: [1.27, 0, 0.21] }],
   },
   // Ysmer, the Turnlamp: a hooded lamplighter in a tattered violet coat.
   // Her own model (docs/ysmer-model.md): a rigged generation from her
@@ -573,6 +589,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       {
         ...armory('ysmer_lantern', 4.531),
         bone: 'R_Hand',
+        grip: 'staff',
         pos: [0.0897, -0.0359, 0.2987],
         rot: [0, 1.0, 0],
       },

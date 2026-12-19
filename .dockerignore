@@ -13,3 +13,22 @@ art_src
 # Runtime state and local scratch: 69 MB the build never reads, and
 # player data that must never be baked into an image.
 data
+
+# Local previews, tools and caches are outside the production build.
+.dev
+.pnpm-store
+.ruff_cache
+.codex
+.agents
+.aws
+dist-champions*
+dist-env
+dist-gate*
+dist-matrix
+landing-*.png
+dispatch.sh
+loop.sh
+docs/design/landing-preview
+docs/design/fenn
+docs/review
+scripts/fenn

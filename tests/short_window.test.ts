@@ -71,8 +71,12 @@ describe('a short desktop window', () => {
     // With no steps showing, the lane card and the nudge are the top card.
     expect(css).toContain(`.announce-cover:not(:has(> .hud-steps.on)) > .hud-lane-card ${ASIDE}`);
     expect(css).toContain(`.announce-cover:not(:has(> .hud-steps.on)) > .hud-nudge ${ASIDE}`);
-    // The opening countdown, written by hand, counts as a showing line.
-    expect(hud).toContain('(!this.sawBattleBegin && this.world.time < 10)');
+    // The opening countdown now shares the score and leaves the guide free.
+    expect(hud).toContain('this.teamScore.setClock(clock, waveIn)');
+    expect(hud).not.toContain('this.announceEl.textContent = `Minions spawn');
+    expect(hud).toContain(
+      '.hud.lanes.announce-cover > :is(.hud-steps, .hud-lane-card, .hud-nudge)',
+    );
   });
 });
 

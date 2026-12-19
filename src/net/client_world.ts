@@ -698,6 +698,7 @@ export class ClientWorld implements IWorld {
         unit.bot = s.b === 1;
       }
       unit.dead = s.d === 1;
+      if (unit.kind === 'champion') unit.respawnAt = s.backAt ?? 0;
       if (unit.kind === 'champion') unit.grafts = s.hw ? [s.hw] : [];
       unit.play = s.p ?? null;
       unit.coachOrder = s.co ?? null;

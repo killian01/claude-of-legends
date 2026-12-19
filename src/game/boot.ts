@@ -948,7 +948,7 @@ export function startPresentation(
     renderer.onSimTick(ease.gapS);
     hud.update();
     minimap.setLaneGuide(hud.laneGuide());
-    minimap.update();
+    minimap.update(renderer.minimapView(selfId));
     if (notes) {
       if (notes.kills.length > 0) hud.pushKills(notes.kills);
       if (notes.royale) hud.onRoyaleNotes(notes.royale);
