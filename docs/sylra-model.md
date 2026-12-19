@@ -136,8 +136,7 @@ staff tip, recovery blending and growing effect morphs. Pose comparison allows
 into glTF translation/rotation/scale alone produces about 2.6 mm at W's feet.
 The Blender rig-to-rig action transfer has zero joint error.
 
-`node scripts/smoke_sylra.mjs` exercises the basic attack and the four
-spells in the local browser playtest (the seed's beat, the bramble field,
-the thorn bolt and its burst, the shell riding its holder and bursting at
-expiry, the overgrowth telegraph and its eruption) and writes screenshots
-plus a report under `.tmp/sylra-smoke/`.
+`node scripts/present_champion.mjs sylra <outDir>` casts the basic attack and
+the four spells on the Star Orchard through `present.html` (the Vite client
+running, the dev-server skill) and writes each at its fullest frame, a sheet
+of every beat, and the kit as an animated WebP.
