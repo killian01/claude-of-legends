@@ -1,5 +1,5 @@
 // The picture of a 5v5's first spell learned by its key: a guest's Classic
-// 5v5 against bots, the opening shop stepped aside by a click on the map,
+// 5v5 against bots, the opening shop closed,
 // then Q pressed while the first skill point waits, and the line under it.
 //
 //   node scripts/news_first_spell.mjs <outDir> [--size 1280x720] [--champion Fenn]
@@ -9,8 +9,9 @@
 // a software-drawn match runs at 1 to 3 fps); pick one, then make it WebP:
 //   ffmpeg -i <outDir>/q-1.png -vf scale=1280:720 -c:v libwebp -quality 80 \
 //     src/ui/news_art/<name>.webp
-// With --crop the frames hold only the line and the spell bar under it (16 by
-// 9, drawn at twice the pixels), so the learned key is the picture's subject.
+// With --crop the frames hold the champion, the line and the spell bar under
+// it (16 by 9, drawn at twice the pixels), the camera close and the objective
+// timers put away, so the learned key and who learned it are the subject.
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,22 +51,15 @@ async function press(page, re) {
   throw new Error(`no button ${re}`);
 }
 
-// The spell bar from the portrait to the way home, and the line above it,
-// widened to 16 by 9 upward from the bar's foot.
+// The champion, the line under it and the spell bar, centred: from a quarter of
+// the way down the screen to the bar's foot, widened to 16 by 9.
 function cropBox(w, h) {
-  const q = document.querySelector('.hud-slot[data-key="Q"]')?.getBoundingClientRect();
-  const home = document.querySelector('.hud-slot.recall')?.getBoundingClientRect();
   const foot = document.querySelector('.hud-bottom')?.getBoundingClientRect();
-  if (!q || !home || !foot) return { x: 0, y: 0, width: w, height: h };
-  const left = q.left - 2.85 * q.width;
-  const cw = Math.min(w, home.right + 0.2 * q.width - left);
-  const ch = (cw * 9) / 16;
-  return {
-    x: Math.max(0, left),
-    y: Math.max(0, Math.min(h, foot.bottom) - ch),
-    width: cw,
-    height: ch,
-  };
+  if (!foot) return { x: 0, y: 0, width: w, height: h };
+  const top = h * 0.27;
+  const ch = Math.min(h, foot.bottom + 4) - top;
+  const cw = Math.min(w, (ch * 16) / 9);
+  return { x: (w - cw) / 2, y: top, width: cw, height: (cw * 9) / 16 };
 }
 
 mkdirSync(outDir, { recursive: true });
@@ -96,16 +90,31 @@ try {
     await sleep(1000);
   }
   await sleep(4000);
-  // A right click on the ground beside the shop: it steps aside and the
-  // champion walks a step toward the middle of the base.
-  const left = await page.evaluate(
-    () => document.querySelector('.hud-shop.open')?.getBoundingClientRect().left ?? 0,
-  );
-  await page.mouse.click(Math.max(10, left / 2), height / 2, { button: 'right' });
+  // The shop closed by its own button: the champion stays on the spot the
+  // camera opens on.
+  await press(page, /Close \(P\)/);
+  await sleep(2000);
+  // A short step toward the lens, so the champion turns to face it.
+  await page.mouse.click(width * 0.5, height * 0.62, { button: 'right' });
   await sleep(4000);
+  // The stage: the camera closer than play allows, so the champion stands large, and
+  // the objective timers' strip, the guide card and the key hints put away,
+  // so nothing crosses the champion or is cut at the crop's edge.
+  await page.evaluate(() => {
+    const r = window.__match?.renderer;
+    if (r) r.zoom = 0.42;
+  });
+  await page.addStyleTag({
+    content: '.hud-meta, .hud-steps, .hud-hints { display: none !important; }',
+  });
+  await page.keyboard.press(' ');
+  await sleep(3000);
   // The cursor over the base's floor, so the next press has ground to aim at.
-  await page.mouse.move(width * 0.62, height * 0.42);
+  await page.mouse.move(width * 0.6, height * 0.45);
   await page.keyboard.press('q');
+  // The cursor out of the crop once the key is down, clear of the screen's
+  // edge (which pans the camera).
+  await page.mouse.move(width * 0.92, height * 0.4);
   if (crop) {
     // The line lasts two seconds and a software-drawn match takes about one
     // per frame: hold it once it reads, while the slot under it lights.
@@ -118,6 +127,7 @@ try {
       content: '.hud-toast { opacity: 1 !important; transition: none !important; }',
     });
     await sleep(3000);
+    await page.screenshot({ path: join(outDir, 'full.png'), type: 'png' });
   }
   for (let i = 1; i <= 6; i++) {
     const clip = crop ? await page.evaluate(cropBox, width, height) : undefined;
