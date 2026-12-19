@@ -1359,6 +1359,13 @@ last 72 seconds): a takedown counts double on the score, a Lodestar's four, for 
 bots alike, and the rank line shows "x2" while it lasts. No death is final.
 _Avoid_: sudden death, final circle
 
+**Fevertide**:
+Respawn's half minute when the Wanderseed's sap runs hot, once a match at 2:30 after the landing,
+called twenty seconds ahead: every spell a champion casts while it lasts comes back in half its
+time and gives half its mana back, for people and bots alike. One life and the Thornfray have
+none of it.
+_Avoid_: frenzy, rampage, power hour, cooldown reduction (a stat), haste (a speed)
+
 **Hastening**:
 One life's Dusk hurrying, by up to thirty seconds at a time, when the field first falls to
 sixteen and again to eight. (First proposed as "Quickening", a name another game's signature

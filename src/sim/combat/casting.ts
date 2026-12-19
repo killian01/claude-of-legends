@@ -516,7 +516,7 @@ export function castAbility(
       caster.recastArmed = null;
       breakStealth(caster);
       caster.actedAt = ctx.time;
-      ctx.events.push({ type: 'cast', unitId: caster.id, key });
+      ctx.events.push({ type: 'cast', unitId: caster.id, key, recast: true });
       return true;
     }
     caster.recastArmed = null;
@@ -528,7 +528,7 @@ export function castAbility(
     }
     breakStealth(caster);
     caster.actedAt = ctx.time;
-    ctx.events.push({ type: 'cast', unitId: caster.id, key });
+    ctx.events.push({ type: 'cast', unitId: caster.id, key, recast: true });
     return true;
   }
 
