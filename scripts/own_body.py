@@ -476,3 +476,176 @@ def gesture(rig, name, base, keys, end):
     track.strips.new(name, 0, action)
     name_clip(rig, action, name)
     return {'frames': end, 'seconds': round(end / FPS, 3)}
+
+
+def _rekey(cs, frames, quats):
+    for i, c in enumerate(cs):
+        c.keyframe_points.clear()
+        for f, q in zip(frames, quats):
+            c.keyframe_points.insert(f, q[i], options={'FAST'}).interpolation = 'LINEAR'
+        c.update()
+
+
+def settle(rig, action, stance):
+    """Sets a stance on a clip and keeps the clip's own motion around it.
+
+    `stance` is a list of (bone, world direction), parents first. The bones
+    are aimed on the clip's first frame, and the turn each one took there is
+    put before every key of that bone (q' = turn * q), so the breathing, the
+    weight shifts and the looks about of the raw idle play on over the new
+    stance. A bone the clip does not key gets a constant key.
+    """
+    scene = bpy.context.scene
+    rig.animation_data.action = action
+    scene.frame_set(0)
+    first = {b: rig.pose.bones[b].rotation_quaternion.copy() for b, _ in stance}
+    for bone, direction in stance:
+        _aim(rig, bone, direction)
+    turns = {
+        b: rig.pose.bones[b].rotation_quaternion.copy() @ first[b].inverted() for b, _ in stance
+    }
+    curves = _quat_curves(action)
+    lo, _ = keyed_range(action)
+    for bone, turn in turns.items():
+        cs = curves.get(bone)
+        if cs is None:
+            path = f'pose.bones["{bone}"].rotation_quaternion'
+            cs = [
+                action.fcurves.find(path, index=i)
+                or action.fcurves.new(path, index=i, action_group=bone)
+                for i in range(4)
+            ]
+            for c in cs:
+                c.keyframe_points.clear()
+            q = turn @ first[bone]
+            for i, c in enumerate(cs):
+                c.keyframe_points.insert(lo, q[i], options={'FAST'})
+            continue
+        frames = sorted({kp.co.x for c in cs for kp in c.keyframe_points})
+        out = [turn @ Quaternion([c.evaluate(f) for c in cs]) for f in frames]
+        _rekey(cs, frames, out)
+    rig.animation_data.action = None
+    for pb in rig.pose.bones:
+        pb.rotation_quaternion = (1, 0, 0, 0)
+
+
+def carry(action, idle, bones, share):
+    """Holds some bones near the idle's first pose through a moving clip.
+
+    Each named bone keeps `share` of the clip's way from the idle's first
+    pose at every key: a guard carried on the stride, the fists pumping a
+    little instead of swinging free.
+    """
+    rest_curves = _quat_curves(idle)
+    for bone, cs in _quat_curves(action).items():
+        if bone not in bones or bone not in rest_curves:
+            continue
+        rest = Quaternion([c.evaluate(0) for c in rest_curves[bone]])
+        frames = sorted({kp.co.x for c in cs for kp in c.keyframe_points})
+        out = []
+        for f in frames:
+            q = Quaternion([c.evaluate(f) for c in cs])
+            if Vector(q).dot(Vector(rest)) < 0:
+                q = Quaternion(-Vector(q))
+            out.append(rest.slerp(q, share))
+        _rekey(cs, frames, out)
+
+
+def fists(rig, body, hands, joints):
+    """Gives a rig without finger bones a chain of finger bones per hand, curled.
+
+    The generated rigs end at the wrist (`R_Hand`), so their hands stand open
+    whatever the arm does. For each hand bone this adds a chain of bones
+    along the fingers, one per joint: `joints` is a list of (metres from the
+    wrist along the hand, span, degrees), the knuckles first. The fingers'
+    share of the hand's weights moves onto the chain, each joint ramping in
+    over its span so the finger bends smoothly (the generated hands are
+    mittens: the thumb's tip folds in with the rest, as it does on a fist),
+    and the turn that curls each joint its degrees
+    into the palm is returned, as each clip must key it. `hands` maps each
+    hand bone to the side its palm faces in the rest pose, a direction in
+    the rig's space (the generator's T pose holds the palms down).
+    """
+    to_rig = rig.matrix_world.inverted() @ body.matrix_world
+    # The importer guesses a leaf bone's direction, so the hand's own axis is
+    # read from the mesh: from the wrist to the far end of what the hand
+    # carries (the fingertips).
+    axes = {}
+    for hand in hands:
+        head = rig.data.bones[hand].head_local
+        g = body.vertex_groups[hand].index
+        pts = [
+            to_rig @ v.co
+            for v in body.data.vertices
+            if any(x.group == g and x.weight > 0.5 for x in v.groups)
+        ]
+        pts.sort(key=lambda p: (p - head).length)
+        far = pts[int(len(pts) * 0.9) :]
+        tip = sum(far, Vector()) / len(far)
+        axes[hand] = (tip - head).normalized()
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    made = {}
+    for hand in hands:
+        eb = rig.data.edit_bones[hand]
+        axis = axes[hand]
+        parent = eb
+        names = []
+        for n, (along, _span, _deg) in enumerate(joints):
+            nb = rig.data.edit_bones.new(f'{hand}_Finger{n + 1}')
+            nb.head = eb.head + axis * along
+            nb.tail = eb.head + axis * (along + 0.03)
+            nb.parent = parent
+            nb.use_connect = False
+            nb.use_deform = True
+            parent = nb
+            names.append(nb.name)
+        made[hand] = (eb.head.copy(), axis.copy(), names)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    turns = {}
+    for hand, (head, axis, names) in made.items():
+        src = body.vertex_groups[hand]
+        dst = [body.vertex_groups.new(name=n) for n in names]
+        for v in body.data.vertices:
+            w = next((g.weight for g in v.groups if g.group == src.index), 0.0)
+            if w <= 0:
+                continue
+            p = to_rig @ v.co - head
+            t = p.dot(axis)
+            shares = [
+                min(1.0, max(0.0, (t - along + span / 2) / span)) for along, span, _ in joints
+            ]
+            if shares[0] <= 0:
+                continue
+            # Down the chain: the hand keeps what the knuckles do not take,
+            # each joint what the next one does not.
+            left = w
+            weights = []
+            for share in shares:
+                weights.append(left * (1 - share))
+                left *= share
+            weights.append(left)
+            src.add([v.index], weights[0], 'REPLACE')
+            for g, weight in zip(dst, weights[1:]):
+                g.add([v.index], weight, 'REPLACE')
+        k = axis.cross(Vector(hands[hand])).normalized()
+        for name, (_along, _span, deg) in zip(names, joints):
+            rest = rig.data.bones[name].matrix_local.to_3x3()
+            turn = Matrix.Rotation(math.radians(deg), 3, k)
+            turns[name] = (rest.inverted() @ turn @ rest).to_quaternion()
+    return turns
+
+
+def key_turns(action, turns):
+    """Keys each bone's constant turn over the whole clip."""
+    lo, hi = keyed_range(action)
+    for bone, q in turns.items():
+        path = f'pose.bones["{bone}"].rotation_quaternion'
+        for i in range(4):
+            c = action.fcurves.find(path, index=i) or action.fcurves.new(
+                path, index=i, action_group=bone
+            )
+            c.keyframe_points.clear()
+            for f in sorted({lo, hi}):
+                c.keyframe_points.insert(f, q[i], options={'FAST'}).interpolation = 'LINEAR'
+            c.update()

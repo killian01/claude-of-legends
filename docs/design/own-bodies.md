@@ -1,6 +1,6 @@
 # Every champion on a body of its own
 
-Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13, slice 3 (Dain's Emberfall) on 2026-12-14, slice 4's first part (Dain's Blazing Jab) on 2026-12-15. On 2026-12-17 the made bodies of one mesh (Ysmer, Dain, Korrath, Vesk) gained a light rung, and Ysmer's staff was rebuilt at a prop's weight.
+Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13, slice 3 (Dain's Emberfall) on 2026-12-14, slice 4's first part (Dain's Blazing Jab) on 2026-12-15. On 2026-12-17 the made bodies of one mesh (Ysmer, Dain, Korrath, Vesk) gained a light rung, and Ysmer's staff was rebuilt at a prop's weight. On 2026-12-19 Dain took his guard, his fists closed.
 
 ## What it is
 
@@ -80,7 +80,11 @@ finished only once the champion before it has all six.
    Cinder Guard and Ember Flurry: a gesture and a shape each. The presentation stage
    now shows a champion alone for its standing and stride pictures, its face toward
    the lens, with no team rings or numbers, and stands an ally by it for a spell that
-   needs one.
+   needs one. His stance (2026-12-19): the slack idle with open hands became a
+   brawler's high guard carried on the stride, his fists closed by finger bones the
+   build adds to the generated rig (`own_body.fists`, `own_body.settle`), pinned by
+   `tests/body_stance.test.ts`. The stage's stride now crosses the pale stone toward
+   the lens, and `--walk` writes the crossing frame by frame.
 5. Ysmer's four keys, the ultimate first.
 6. onward: Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera, Rhoka, each body as the credits
    allow, each followed by its gestures and spells before the next.
