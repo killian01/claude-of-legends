@@ -75,6 +75,8 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A hidden projectile still counts in the body's bounds: park it where it was released.
 - A weapon is judged in every clip. A turn that looks right standing can be wrong
   running or aiming, and nothing but a test of its orientation will say so.
+- A caster made its gesture with the free hand while the shot left the other, and its
+  staff slid a third of a unit through the palm: the grip had been judged by an offset.
 - A weapon's turn was read from two world matrices of the mirrored match scene, each
   taken apart alone: part of the wrist's turn came out reversed, and a clamp on the
   weapon's head had been added to hide it. Remove the parent's transform, then read.
@@ -107,6 +109,10 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A library sword slash swung a maul, and the renderer added a lunge on top of the
   clip's own travel: the reach was the sum, and nobody had added it up.
 - A stance stood a sixth of a unit above the floor and its walk dipped as far under.
+- One running shot played for every action and the standing aim was rebuilt at load:
+  the boots hung a tenth of a unit over the floor through every shot.
+- A dash had its flight in the local sim and no word of it in the online snapshot: a
+  player online saw the body slide where a player offline saw it leap.
 
 ## Pictures
 

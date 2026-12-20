@@ -173,6 +173,8 @@ caves the skin in as soon as the joint bends, on that side only.
 - Shoulders, hips, elbows and knees keep their volume. Cloth follows the limb it hangs
   from and no other. Nothing stretches into a spike.
 - Twist bones own the limb's skin in order along its length, the same way on both sides.
+- A cut through a sleeve, a satchel or a hanging panel says which faces it includes:
+  repeat it without the garment before a loss is put down to the limb.
 
 Gate: the extreme poses render clean from front and side, and measure: cut each limb
 across at several stations in each pose, a section keeps the area it has at rest, to
@@ -227,6 +229,9 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   lunge, a lean) is counted with the clip.
 - A charge is measured at its full travel, at three quarters, at half and at a quarter:
   a shorter one shortens each planted step as well as the time it lasts.
+- A gesture made in a stride runs on two clocks. The planted foot is followed through
+  the gesture's first frame, its release and the return to travel: the trigger never
+  restarts the step.
 - No foot passes under the floor, on the plant or on its way back.
 - The fall ends on the floor, inside the body's own footprint, with no cloth or limb
   under it.
@@ -267,7 +272,11 @@ with its reason. The tolerance is the width of the posed hand or weapon at the b
 size, not one number for the roster.
 
 A grip is read with the whole parent transform removed first, and looked at in the
-match scene, which is mirrored, and in a presentation scene, which is not.
+match scene, which is mirrored, and in a presentation scene, which is not. It is proven
+by contact, not by an offset: on every keyed frame and on both rungs, the held thing's
+triangles touch the parts named for it (each palm, the shoulder for a stock) and clear
+the parts named for it (the face, the belt, the legs). The hand that makes a gesture is
+the hand the shot leaves.
 
 Whichever route: the weapon is checked in every clip, not in the idle alone. Which way is
 up, which way is forward, which hand, where the second hand is, and that it never crosses
@@ -339,6 +348,8 @@ put it.
   no tail lies over ground the shot has not crossed yet.
 - A contact's flash, dust or gravel starts at the posed striking surface. An area keeps
   the centre the sim gives it. The two points are checked apart.
+- A light held on the weapon through a charge follows the weapon and does not move the
+  release: the held thing and the launched thing are checked apart.
 - An effect never hides the body it belongs to. After the effect's tick the body's
   meshes and their parents are still drawn, with effects full and reduced. A copy left
   behind stays behind.
@@ -377,7 +388,10 @@ Replay it in the game's own order: the snapshot, the cast, the pose, the effect,
 draw. Keep the first draw and the ones after it. Replay an attack on the very tick a
 spell fires, apart from a turn at the attack's windup, in the match and in the pick
 preview. A held gesture starts on the cast in the preview as it does in the match, and
-where a body lands, the body, the effect and the destination agree.
+where a body lands, the body, the effect and the destination agree. A dash is played
+through the online mirror as well as the local sim: its first visible step, the end of
+its flight, a journey that fits inside one snapshot. What the snapshot says of a unit
+in flight never tells where it will land.
 
 Gate: every line answered. A line that cannot be answered on this machine, a thing with
 no anchor to measure, a case that was not played: each is written down as not seen,
