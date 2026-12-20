@@ -93,6 +93,7 @@ export function royaleBlock(
     people: ctx.people,
     score: r.scores.get(self) ?? 0,
   };
+  if (r.variant === 'respawn' && sim.royaleMode?.fevertide === true) block.fv = 1;
   const crews = r.crew > 1;
   const known = crews ? crewPlaceOf(r, sim.teamCount, viewer.team) : placeOf(r, ctx.seats, self);
   const place = known ?? ctx.finalPlace ?? null;

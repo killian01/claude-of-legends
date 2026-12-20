@@ -41,6 +41,25 @@ function setup(n = 50, variant: 'respawn' | 'one_life' = 'respawn') {
   return { sim, champions, self, viewer, labels, snap };
 }
 
+describe("the match's own Fevertide on the wire", () => {
+  it('is flagged every snapshot of a Respawn match that runs it, and only then', () => {
+    const { sim, snap } = setup();
+    sim.royale.stage = 'play';
+    expect(snap().royale?.fv).toBeUndefined();
+    sim.royaleMode = { fevertide: false };
+    expect(snap().royale?.fv).toBeUndefined();
+    sim.royaleMode = { fevertide: true };
+    expect(snap().royale?.fv).toBe(1);
+    expect(snap().royale?.fv).toBe(1);
+  });
+
+  it('is never flagged in One life', () => {
+    const { sim, snap } = setup(10, 'one_life');
+    sim.royaleMode = { fevertide: true };
+    expect(snap().royale?.fv).toBeUndefined();
+  });
+});
+
 describe('what a person sees', () => {
   it('is their own champion alone until another comes within sight', () => {
     const { sim, champions, self, snap } = setup();

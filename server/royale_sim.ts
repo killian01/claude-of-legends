@@ -32,6 +32,9 @@ export interface RoyaleSim {
   readonly zones: ReadonlyMap<number, Zone>;
   readonly walls: ReadonlyMap<number, Wall>;
   readonly royale: RoyaleState;
+  // The mode's own rules where a snapshot needs them (Sim.royaleMode):
+  // whether this match runs the Fevertide. Optional: a fake has none.
+  readonly royaleMode?: { readonly fevertide: boolean } | null;
   tick(): readonly RoyaleSimEvent[];
   // A crew is a team (ADR 0030, ADR 0034): a seat sees what its crew's
   // sight shows, its own champion's alone in Solo.

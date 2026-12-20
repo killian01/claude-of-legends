@@ -75,6 +75,8 @@ export class FakeRoyaleSim implements RoyaleSim {
   readonly zones = new Map<number, Zone>();
   readonly walls = new Map<number, Wall>();
   readonly royale: RoyaleState;
+  // The mode's rules a snapshot reads: none until a test sets them.
+  royaleMode: { fevertide: boolean } | null = null;
   readonly orders: Order[] = [];
   // The seats a bot plays now; a person's is absent.
   readonly policies = new Set<number>();
