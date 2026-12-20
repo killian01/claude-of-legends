@@ -221,7 +221,11 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   less the idle's, at takeoff, halfway and landing. A body that leans back fails. A
   small body's gestures are measured on screen, in pixels at the match camera, beside
   another body of its size, from the ready pose: drawing a weapon does not stand in
-  for the gesture, and what is small in the world is made larger in proportion.
+  for the gesture, and what is small in the world is made larger in proportion. The
+  hands and the weapon are left out of that travel on every body: it is the pelvis,
+  the chest, the shoulders and the head that are measured, on the release frame and,
+  where the body recovers during a travel, at its strongest pose as well. The bodies
+  the roster is measured against take the same gate.
 - A clip plays under what the game does meanwhile. A dash carries the body across the
   ground while its clip plays: the body leans into the travel, and the clip lasts the
   travel. A spell the sim fires at once has its release inside the first two ticks. A
@@ -260,7 +264,9 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   and the shoulder before any limb is lengthened.
 - No foot passes under the floor, on the plant or on its way back. The sole is measured
   between the keys as well as on them: where the foot rolls onto the toe, interpolated
-  rotations can carry it under the floor while both keys clear it.
+  rotations can carry it under the floor while both keys clear it. Sample the skinned
+  soles through the whole stride on every rung, several times a frame; write down the
+  lowest point, its foot and its frame, and check the plant again after the repair.
 - A flyer gives its clearance above the ground through both loops and through its
   fall: its lift, its wings and whatever carries it return together, and it ends on
   the floor like any other body. A body that jumps gives its signed lead at takeoff,
@@ -353,7 +359,10 @@ cloth through a leg, nothing under the floor. And the shape: plain captures at t
 camera before and after, standing and on the move, at eight facings. The outline's area
 and width stay within a twentieth, and the limbs show in the frames where they showed.
 When the brief asks for a new carry, the outline is measured twice, with the held thing
-and without it: the part that is meant to change is named, and the rest holds.
+and without it: the part that is meant to change is named, and the rest holds. A gesture
+given to the whole body changes the outline at its release and gives it back: show the
+release and the return beside the shipped gesture, and the standing and travelling
+outlines keep their gate. A robe follows the hips through its own chains, with its delay.
 
 ## 10. Export, the light rung, the manifest, the tests
 

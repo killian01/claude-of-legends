@@ -129,6 +129,9 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   clip's peak was on the beat of nothing.
 - A punch stopped half a unit short of its target on the body the others were measured
   against: the reach gate was written after it and never run back over it.
+- One of the bodies the roster is measured against cast with its arms alone: its hips
+  moved a twentieth of a unit and its torso a pixel on screen. Its numbers had been
+  reported in a table and nobody had held them to the gate.
 - A stance stood a sixth of a unit above the floor and its walk dipped as far under.
 - A sole cleared the floor on every key and went under it between two of them, where
   the foot rolled onto the toe.
