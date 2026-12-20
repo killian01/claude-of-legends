@@ -4,6 +4,8 @@
 // built with its switch off have none of it.
 
 import { describe, expect, it } from 'vitest';
+import { royaleSimOf } from '../server/royale_build';
+import { buildRoyaleSnapshot } from '../server/royale_snapshot';
 import { buildRoyaleSim } from '../src/net/replay';
 import { SAPCHASE } from '../src/sim/content/bouts/sapchase';
 import {
@@ -102,6 +104,24 @@ describe('the Fevertide in a match', () => {
       region,
     });
     expect(bout.sim.royaleMode!.fevertide).toBe(false);
+  });
+
+  it("flags the real match's snapshots for the pill, and a match built without it not", () => {
+    const flag = (on: boolean) => {
+      const { sim } = nearCall('respawn', on, 1);
+      const u = [...sim.units.values()].find((x) => x.kind === 'champion')!;
+      const viewer = {
+        unitId: u.id,
+        team: u.team,
+        known: new Set<number>(),
+        seat: { ack: 0, ackAt: 0 },
+      };
+      const ctx = { seat: () => undefined, seats: 4, people: 4, caches: false };
+      const msg = buildRoyaleSnapshot(royaleSimOf(sim), viewer, [], ctx);
+      return msg.t === 'snap' ? msg.royale?.fv : 'none';
+    };
+    expect(flag(true)).toBe(1);
+    expect(flag(false)).toBeUndefined();
   });
 
   it('tells every champion when it ends from its call to its end, and nothing before or after', () => {
