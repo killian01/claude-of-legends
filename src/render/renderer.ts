@@ -70,13 +70,21 @@ import {
   preloadChampionAssets,
 } from './champions';
 import { onBodyRung, releaseLightBodies, setLightBodies } from './champions/body_rung';
-import { fitCharge, heavyCastYaw, stompPoint, strikePoint } from './champions/heavy_melee';
+import {
+  fitCharge,
+  heavyCastYaw,
+  stompPoint,
+  strikePoint,
+  traveling,
+  vaultDuration,
+} from './champions/heavy_melee';
 import {
   type LaunchOffset,
   launch,
   MUZZLE_BLEND_MS,
   pendingLaunch,
   releaseEffect,
+  weaponPoint,
 } from './champions/launch';
 import { CHAMPION_VISUALS } from './champions/manifest';
 import { blendMotion, RECOVERY_MS, strideStep, swingPose } from './combat_motion';
@@ -1900,7 +1908,9 @@ export class Renderer {
           // facing before the effect samples it, even on a turn from rest.
           if (
             t &&
-            (caster.championId === 'dain' || caster.championId === 'ashvyn') &&
+            (caster.championId === 'dain' ||
+              caster.championId === 'ashvyn' ||
+              championVisualDef(caster.championId)?.flight?.instant) &&
             def.spec.kind === 'dash'
           ) {
             const dx = t.curr.x - t.prev.x;
@@ -1964,9 +1974,13 @@ export class Renderer {
           }
           if (t) {
             t.castUntil = performance.now() + 420;
-            if (caster.championId === 'ashvyn') this.aimNightbow(t, caster, cast.key);
+            this.aimCast(t, caster, cast.key);
           }
-          this.championVisuals.get(cast.unitId)?.playCast(cast.key);
+          const visual = this.championVisuals.get(cast.unitId);
+          const spec = def.spec;
+          if (instant && spec.kind === 'dash' && spec.speed)
+            visual?.playCast(cast.key, vaultDuration(caster, spec.speed, t));
+          else visual?.playCast(cast.key);
         }
       } else if (others) {
         // Sigils and unknown keys: the shared whoosh, attenuated.
@@ -1975,27 +1989,31 @@ export class Renderer {
       if (caster.championId !== 'ashvyn' && caster.championId !== 'fenn')
         this.flashMarker(caster.pos.x, caster.pos.z, color);
       // A quick body pulse on the caster sells the cast without a rig.
-      if (t && caster.championId !== 'korrath' && caster.championId !== 'torv')
+      if (t && !championVisualDef(caster.championId)?.skipCastPulse)
         t.pulseUntil = performance.now() + 280;
     }
   }
 
   // Unlike autos, cast notes carry no target. Read the visible telegraph
   // or the actual shot, and leave facing alone if the snapshot lacks it.
-  private aimNightbow(t: TrackedUnit, caster: Readonly<Unit>, key: AbilityKey): void {
+  private aimCast(t: TrackedUnit, caster: Readonly<Unit>, key: AbilityKey): void {
+    const def = championVisualDef(caster.championId);
+    if (!def?.castAim) return;
+    const source = def.castAim[key];
+    const tag = `${caster.championId}_${key}`;
     t.bowAimUntil = undefined;
     let aim: Vec2 | undefined;
-    if (key === 'Q') aim = caster.pendingSpell?.aim;
-    if (key === 'E') {
+    if (source === 'pending') aim = caster.pendingSpell?.aim;
+    if (source === 'shot') {
       for (const p of this.world.projectiles.values()) {
-        if (p.sourceId === caster.id && p.vfx === 'ashvyn_E') aim = p.pos;
+        if (p.sourceId === caster.id && p.vfx === tag) aim = p.pos;
       }
     }
-    if (key === 'R') {
+    if (source === 'zone') {
       for (const z of this.world.zones.values()) {
         if (
           z.sourceId === caster.id &&
-          z.vfx === 'ashvyn_R' &&
+          z.vfx === tag &&
           (!this.world.zoneSeen || this.world.zoneSeen(this.viewerTeam, z))
         )
           aim = z.pos;
@@ -2006,7 +2024,7 @@ export class Renderer {
     const dz = aim.z - caster.pos.z;
     if (Math.hypot(dx, dz) < 0.01) return;
     t.yaw = Math.atan2(dx, dz);
-    const release = championVisualDef('ashvyn')?.authoredTiming?.spellRelease?.[key] ?? 0;
+    const release = def.authoredTiming?.spellRelease?.[key] ?? 0;
     t.bowAimUntil = performance.now() + release * 1000;
   }
 
@@ -3733,7 +3751,16 @@ export class Renderer {
         if (w.fillMode === 'length') w.fill.scale.y = Math.max(0.001, progress * w.len);
         else w.fill.scale.setScalar(Math.max(0.01, progress));
       }
-      if (w.vis?.windupTick) w.vis.windupTick(this.vfx, cx, cz, progress, w.colors, 16);
+      if (w.vis?.windupTick)
+        w.vis.windupTick(
+          this.vfx,
+          cx,
+          cz,
+          progress,
+          w.colors,
+          16,
+          w.vis.chargeAtMuzzle ? weaponPoint(this.scene, this.championVisuals.get(id)) : undefined,
+        );
       else genericWindupTick(this.vfx, cx, cz, progress, w.colors);
     }
   }
@@ -3975,10 +4002,12 @@ export class Renderer {
         // the measured per-tick displacement, so slows and hastes read in
         // the stride.
         if (t.embers?.guarding) cv.landCast('W');
+        const actor = this.world.units.get(id);
         cv.update(dtMs, {
+          travelEnded: !traveling(actor),
           moving,
           windingUp: this.windups.has(id),
-          dead: this.world.units.get(id)?.dead ?? false,
+          dead: actor?.dead ?? false,
           speed,
         });
       } else if (anim) {

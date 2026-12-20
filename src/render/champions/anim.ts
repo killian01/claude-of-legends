@@ -7,6 +7,7 @@ export type ChampionBaseState = 'idle' | 'run' | 'windup' | 'dead';
 // What the renderer knows about a champion this frame, presentation-side.
 export interface ChampionAnimInput {
   moving: boolean;
+  travelEnded?: boolean;
   windingUp: boolean;
   dead: boolean;
   // An isolated preview returns to its resting pose after a single shot.

@@ -150,6 +150,7 @@ export interface SpellVisual {
   ) => void;
   // Fired when a delayed zone detonates.
   detonate?: (fx: VfxSystem, x: number, z: number, radius: number, colors: SchoolColors) => void;
+  chargeAtMuzzle?: boolean;
   // Per-frame at the caster while a windup charges; progress runs 0 to 1.
   windupTick?: (
     fx: VfxSystem,
@@ -158,6 +159,7 @@ export interface SpellVisual {
     progress: number,
     colors: SchoolColors,
     dtMs: number,
+    exit?: THREE.Vector3 | null,
   ) => void;
   // Fired when a windup resolves (dash windups land here).
   release?: (
@@ -217,6 +219,7 @@ export function genericWindupTick(
   z: number,
   progress: number,
   colors: SchoolColors,
+  height = 1.5,
 ): void {
   // Sparks pulled inward, tightening as the cast fills.
   const r = 2 - progress * 0.9;
@@ -242,7 +245,7 @@ export function genericWindupTick(
       sprite: SPRITE.spark,
     });
   }
-  fx.glowFlash(x, 1.5, z, 0.8 + progress * 1.6, colors.glow, 0.09);
+  fx.glowFlash(x, height, z, 0.8 + progress * 1.6, colors.glow, 0.09);
 }
 
 // ------------------------------------------------------------- the catalog
@@ -491,9 +494,13 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // gold detonation.
   vesk_R: {
     projectilePalette: GOLD,
-    windupTick: (fx, x, z, progress) => {
-      genericWindupTick(fx, x, z, progress, GOLD);
-      fx.glowFlash(x, 1.3, z, 0.6 + progress * 2.2, 0xfff0b0, 0.08);
+    chargeAtMuzzle: true,
+    windupTick: (fx, x, z, progress, _colors, _dt, exit) => {
+      const px = exit?.x ?? x,
+        pz = exit?.z ?? z;
+      const height = exit ? exit.y - fx.groundAt(px, pz) : 1.3;
+      genericWindupTick(fx, px, pz, progress, GOLD, height);
+      fx.glowFlash(px, height, pz, 0.6 + progress * 2.2, 0xfff0b0, 0.08);
     },
     releaseSfx: 'horizon_blast',
     projectile: () => {

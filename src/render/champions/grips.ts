@@ -33,33 +33,10 @@ export function blowgunShot(clip: THREE.AnimationClip): THREE.AnimationClip {
   ]);
 }
 
-// Vesk's scan reaches sideways for a bow. Keep the standing lower body
-// and use the rifle brace from the in-place firing cycle above the hips.
-export function rifleAim(name: string, idle: THREE.AnimationClip, shot: THREE.AnimationClip) {
-  const lower = (track: THREE.KeyframeTrack) =>
-    /^(Hips|(?:Left|Right)(?:UpLeg|Leg|Foot|ToeBase))\./.test(track.name);
-  return new THREE.AnimationClip(name, idle.duration, [
-    ...idle.tracks.filter(lower),
-    ...shot.tracks
-      .filter((t) => !lower(t))
-      .map((t) => t.clone().scale(idle.duration / shot.duration)),
-  ]);
-}
-
-const up = new THREE.Vector3();
-const hand = new THREE.Vector3();
-
 export function adjustGrip(a: PropAnchor, grip: NonNullable<PropAnchor['grip']>): void {
   const { holder, prop } = a;
   const height = holder.position.y;
   if (grip === 'shield') {
     prop.position.y = Math.max(0, 1.61 * RAMPART_SCALE - height);
-  } else if (grip === 'staff' && a.hand.pos) {
-    // Let the shaft slide through the fist as the lamplighter bends down.
-    hand.fromArray(a.hand.pos).applyQuaternion(holder.quaternion);
-    up.set(0, 1, 0).applyQuaternion(holder.quaternion);
-    const lift = up.y > 0 ? Math.max(0, 2.46 - (height + hand.y) / up.y) : 0;
-    prop.position.fromArray(a.hand.pos);
-    prop.position.y += lift;
   }
 }

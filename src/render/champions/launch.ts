@@ -19,6 +19,15 @@ export const areaLaunches: Readonly<Record<string, string>> = {
 export type LaunchOffset = SpawnOffset & { source?: number };
 export const MUZZLE_BLEND_MS = 130;
 
+function releasePose(tag: string) {
+  const split = tag.lastIndexOf('_');
+  if (split < 0) return;
+  const key = tag.slice(split + 1);
+  if (key !== 'A' && key !== 'Q' && key !== 'W' && key !== 'E' && key !== 'R') return;
+  const beat = championVisualDef(tag.slice(0, split))?.launches?.[key];
+  if (beat) return { key, ...beat } as const;
+}
+
 export function pendingLaunch(
   src: Readonly<Unit> | undefined,
   p: Pick<Projectile, 'vfx' | 'pos'>,
@@ -26,11 +35,7 @@ export function pendingLaunch(
   if (src?.kind !== 'champion' || !p.vfx || areaLaunches[p.vfx]) return null;
   const def = championVisualDef(src.championId);
   const muzzle =
-    p.vfx === 'ashvyn_E'
-      ? def?.pinMuzzle
-      : def?.otherHand?.tag === p.vfx
-        ? def.otherHand
-        : def?.muzzle;
+    releasePose(p.vfx)?.estimate ?? (def?.otherHand?.tag === p.vfx ? def.otherHand : def?.muzzle);
   if (!muzzle) return null;
   const fallback = estimatedMuzzleOffset(src.pos, p.pos, muzzle);
   return { ...(fallback ?? { x: 0, y: 0, z: 0 }), source: src.id };
@@ -42,10 +47,15 @@ export function launchExit(
   tag: string | null,
 ) {
   if (!visual || !tag || areaLaunches[tag]) return null;
-  if (tag === 'ashvyn_Q' || tag === 'ashvyn_E' || tag === 'ashvyn_A')
-    visual.looseArrow(tag === 'ashvyn_Q' ? 'Q' : tag === 'ashvyn_E' ? 'E' : 'A');
+  const pose = releasePose(tag);
+  if (pose) visual.releasePose(pose.key);
+  return weaponPoint(scene, visual, tag);
+}
+
+// Sampling during a charge must never advance its release.
+export function weaponPoint(scene: Object3D, visual?: ChampionVisual, tag?: string) {
   const tip = new Vector3();
-  return visual.muzzleWorld(tip, tag) ? scene.worldToLocal(tip) : null;
+  return visual?.muzzleWorld(tip, tag) ? scene.worldToLocal(tip) : null;
 }
 
 export function launch(
@@ -80,6 +90,6 @@ export function releaseEffect(
   tag: string,
   fire: (exit: Vector3 | null) => void,
 ) {
-  if (tag === 'ashvyn_Q') fx.schedule(0, () => fire(launchExit(scene, visual, tag)), true);
+  if (releasePose(tag)?.effect) fx.schedule(0, () => fire(launchExit(scene, visual, tag)), true);
   else fire(null);
 }

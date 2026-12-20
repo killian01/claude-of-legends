@@ -62,9 +62,9 @@ class File:
         buf = self.g["bufferViews"][acc["bufferView"]]
         return np.frombuffer(
             self.buf,
-            {5126: "<f", 5121: "B", 5123: "<H"}[acc["componentType"]],
+            {5126: "<f", 5121: "B", 5123: "<H", 5125: "<I"}[acc["componentType"]],
             offset=buf.get("byteOffset", 0),
-            count=buf["byteLength"] // {5126: 4, 5121: 1, 5123: 2}[acc["componentType"]],
+            count=buf["byteLength"] // {5126: 4, 5121: 1, 5123: 2, 5125: 4}[acc["componentType"]],
         ).reshape(acc["count"], -1)
 
 
@@ -72,13 +72,15 @@ S = 4.7 / 170
 
 
 class Rig(File):
+    scale = S
+
     def __init__(self, path):
         super().__init__(path)
         self.names = [b["name"] for b in self.g["nodes"]]
         self.ids = self.g["skins"][0]["joints"]
         self.parent = {i: p for p, b in enumerate(self.g["nodes"]) for i in b.get("children", [])}
         self.bind = self.pose()
-        self.xyz = self.read(0).astype(float) * S * 100
+        self.xyz = self.read(0).astype(float) * self.scale * 100
         self.j = self.read(3)
         self.w = self.read(4)
 
@@ -95,7 +97,7 @@ class Rig(File):
             b = self.g["nodes"][i]
             o, r = p[self.parent[i]]
             p[i] = (
-                o + r @ v(local.get((i, "translation"), b["translation"])) * S,
+                o + r @ v(local.get((i, "translation"), b["translation"])) * self.scale,
                 r @ matrix(local.get((i, "rotation"), b["rotation"])),
             )
         return p
@@ -133,9 +135,10 @@ class Rig(File):
         data = bytearray(self.buf)
         if actions:
             # Mesh, embedded atlas and inverse binds precede all animation.
-            del data[g["bufferViews"][8]["byteOffset"] :]
+            first = g["accessors"][6]["bufferView"] + 1
+            del data[g["bufferViews"][first]["byteOffset"] :]
             del g["accessors"][7:]
-            del g["bufferViews"][8:]
+            del g["bufferViews"][first:]
             g["animations"] = []
 
             def store(rows, kind):
@@ -161,7 +164,7 @@ class Rig(File):
                     )
                     a["samplers"].append(dict(input=clock, output=store(values, kind)))
 
-                track(23, "translation", [p[23][0] / S for p in poses], "VEC3")
+                track(23, "translation", [p[23][0] / self.scale for p in poses], "VEC3")
                 for i in self.ids:
                     keys = []
                     for p in poses:

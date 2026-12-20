@@ -14,7 +14,7 @@ import {
 } from './champions';
 import { preloadChampion } from './champions/assets';
 import { fitCharge, stompPoint } from './champions/heavy_melee';
-import { launchExit } from './champions/launch';
+import { launchExit, weaponPoint } from './champions/launch';
 import { RAMPART_SCALE } from './champions/manifest';
 import { disposeDeep } from './dispose';
 import { previewSpell } from './pick_spell';
@@ -165,10 +165,9 @@ export class PickStage {
     const ability = this.champion.abilities[key];
     playCastSfx(castSoundOf(ability, `${this.champion.id}_${key}`));
     const tag = `${this.champion.id}_${key}`;
-    const archer = this.champion.id === 'ashvyn';
-    const volley = archer && key === 'Q';
-    const held =
-      (this.champion.id === 'korrath' || this.champion.id === 'torv') && !!ability.windup;
+    const def = championVisualDef(this.champion.id);
+    const volley = def?.launches?.[key]?.effect;
+    const held = !!ability.windup && (!!def?.flight || def?.castAim?.[key] === 'pending');
     if (volley || held) this.actor.playCast(key);
     this.effect = previewSpell(
       this.champion,
@@ -181,13 +180,18 @@ export class PickStage {
           ? () => {
               if (this.effect) fitCharge(this.actor, tag, this.effect.reach);
             }
-          : () => this.actor?.playCast(key),
+          : () => {
+              this.actor?.playCast(key);
+              if (this.effect && def?.flight?.key === key)
+                fitCharge(this.actor, tag, this.effect.reach);
+            },
       (name, x) => playSfx(name, name === 'blunt' ? 0.32 : 0.8, { pan: Math.min(0.55, x / 14) }),
       tag === 'torv_E'
         ? () => stompPoint(this.body)
         : volley || ability.spec.kind === 'skillshot'
           ? () => launchExit(this.scene, this.actor, tag)
           : undefined,
+      () => weaponPoint(this.scene, this.actor),
     );
     this.scene.add(this.effect.scene);
     if (this.effect.reach) this.body.rotation.y = Math.PI / 2;

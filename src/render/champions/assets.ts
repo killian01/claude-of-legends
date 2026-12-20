@@ -13,7 +13,7 @@ import { skinOf } from '../../sim/content/skins';
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
-import { adjustGrip, blowgunShot, rifleAim } from './grips';
+import { adjustGrip, blowgunShot } from './grips';
 import {
   CHAMPION_VISUALS,
   type ChampionPropDef,
@@ -228,10 +228,6 @@ export function preloadChampion(championId: string, renderer?: THREE.WebGLRender
       );
       const attack = clips.get(def.clips.attack);
       if (championId === 'nisk' && attack) clips.set(attack.name, blowgunShot(attack));
-      if (championId === 'vesk' && attack) {
-        const idle = clips.get(def.clips.idle);
-        if (idle) clips.set(def.clips.windup, rifleAim(def.clips.windup, idle, attack));
-      }
       const props = new Map<string, THREE.Group>();
       for (const p of loadedProps) {
         if (!p) continue;
@@ -352,7 +348,7 @@ const gripScale = new THREE.Vector3();
 
 function readGripRotation(root: THREE.Object3D, anchor: PropAnchor) {
   const bone = anchor.hand.bone;
-  if (anchor.grip === 'maul') {
+  if (anchor.grip === 'relative') {
     // Cancel the scene reflection before extracting a rotation. Decomposing
     // two reflected world matrices separately reverses the wrist turn.
     bone.updateWorldMatrix(true, false);

@@ -163,7 +163,7 @@ export type ClientMsg =
 // first snapshot after the unit (re)enters this client's vision.
 export interface SnapUnit {
   // Visible flight only. No destination or return point on a public unit.
-  trail?: 'fenn_Q' | 'fenn_R' | 'ashvyn_W';
+  trail?: 'fenn_Q' | 'fenn_R' | 'ashvyn_W' | 'vesk_E';
   // Ashvyn's visible second arrow is ready, including after Hunter's Step.
   twin?: 1;
   // Dain only, while a visible guard or charged attack is active.

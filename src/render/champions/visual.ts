@@ -24,10 +24,10 @@ import {
   setPropsArmed,
   syncPropAnchors,
 } from './assets';
-import { EmberfallStride } from './emberfall';
+import { MovingShot } from './emberfall';
 
 import { hornStride } from './heavy_melee';
-import { championVisualDef } from './manifest';
+import type { ChampionVisualDef } from './manifest';
 
 type ShotKey = 'attack' | 'cast' | 'hit' | 'death';
 
@@ -37,9 +37,11 @@ export class ChampionVisual {
   private readonly runSpeed: number;
   private readonly timing?: ChampionTemplate['def']['authoredTiming'];
   private release?: number;
+  private readonly travel?: ChampionVisualDef['flight'];
   private readonly charge?: ReturnType<typeof hornStride>;
+  private sawTravel = false;
   private flight?: THREE.AnimationAction;
-  private readonly emberfall?: EmberfallStride;
+  private readonly movingShot?: MovingShot;
   private readonly otherHand?: { tag: string; node: THREE.Object3D; position: THREE.Vector3 };
   private readonly embeddedMuzzle?: { node: THREE.Object3D; position: THREE.Vector3 };
   private readonly mixer: THREE.AnimationMixer;
@@ -96,11 +98,8 @@ export class ChampionVisual {
     this.baseActions.run = action(clips.run);
     this.baseActions.windup = action(clips.windup);
     this.shotActions.attack = action(clips.attack);
-    // A separate loop keeps the support hand on the rifle without
-    // changing the one-shot action's time scale, loop mode or weight.
-    if (this.combatIdles && template.def.firearm && this.shotActions.attack) {
-      this.armedRun = this.mixer.clipAction(this.shotActions.attack.getClip().clone());
-    }
+    this.armedRun = action(template.def.armedRun);
+    this.travel = template.def.flight;
     this.shotActions.cast = action(clips.cast);
     this.shotActions.hit = action(clips.hit);
     this.shotActions.death = action(clips.death);
@@ -108,15 +107,19 @@ export class ChampionVisual {
       const own = action(template.def.spellClips?.[key]);
       if (own) this.spellActions[key] = own;
     }
-    if (template.def === championVisualDef('torv') && this.spellActions.Q) {
-      this.charge = hornStride(this.spellActions.Q.getClip());
-      this.spellActions.Q = this.mixer.clipAction(this.charge.clip);
+    const flight = this.travel;
+    if (flight?.steps && this.spellActions[flight.key]) {
+      this.charge = hornStride(this.spellActions[flight.key]!.getClip());
+      this.spellActions[flight.key] = this.mixer.clipAction(this.charge.clip);
     }
-    if (rig.getObjectByName('DainRig') && this.spellActions.R && this.baseActions.run) {
-      this.emberfall = new EmberfallStride(this.mixer, this.spellActions.R, this.baseActions.run);
-    }
+    const moving = template.def.movingShot;
+    const shot = moving?.key === 'A' ? this.shotActions.attack : this.spellActions.R;
+    const stride = this.armedRun ?? this.baseActions.run;
+    if (moving && shot && stride)
+      this.movingShot = new MovingShot(this.mixer, shot, stride, moving.plant);
     this.mixer.addEventListener('finished', (e) => {
       if (e.action !== this.shot) return;
+      if (this.movingShot?.cast === e.action) this.movingShot.interrupt(FADE_BASE);
       this.shot = null;
       this.combatShot = false;
       // Death clamps on its last frame; everything else hands the rig back.
@@ -154,6 +157,18 @@ export class ChampionVisual {
     if (prev && prev !== next) prev.fadeOut(FADE_BASE);
   }
 
+  // The prop changes mounts in a single frame. Start the blend from
+  // the matching armed pose, keeping the planted foot in the same phase.
+  private shoulder() {
+    if (!this.armedRun || this.carrying || !this.current) return;
+    const ready = this.base === 'run' ? this.armedRun : this.baseActions.windup;
+    if (!ready || ready === this.current) return;
+    const phase = this.base === 'run' ? this.current.time : 0;
+    this.current.stop();
+    this.current = ready.reset().setEffectiveWeight(1).play();
+    ready.time = phase;
+  }
+
   private playShot(
     key: ShotKey,
     seconds: number,
@@ -164,9 +179,13 @@ export class ChampionVisual {
     const a = override ?? this.shotActions[key];
     if (!a) return;
     const prevShot = this.shot;
-    if (this.emberfall) {
-      if (a === this.emberfall.cast) this.emberfall.start();
-      else if (prevShot === this.emberfall.cast) this.emberfall.interrupt();
+    if (!prevShot) this.shoulder();
+    if (this.movingShot) {
+      if (a === this.movingShot.cast)
+        this.movingShot.start(
+          this.armedRun && this.base === 'run' ? this.current?.time : undefined,
+        );
+      else if (prevShot === this.movingShot.cast) this.movingShot.interrupt();
     }
     this.flight = undefined;
     this.shot = a;
@@ -208,8 +227,8 @@ export class ChampionVisual {
 
   // With an ability key, that spell's own picked clip plays when the
   // creator gave it one; the shared cast otherwise.
-  playCast(key?: 'Q' | 'W' | 'E' | 'R'): void {
-    if (key === 'Q') this.charge?.fit(1);
+  playCast(key?: 'Q' | 'W' | 'E' | 'R', travelSeconds?: number): void {
+    if (key && key === this.travel?.key) this.charge?.fit(1);
     const action = (key ? this.spellActions[key] : undefined) ?? this.shotActions.cast;
     this.playShot(
       'cast',
@@ -217,11 +236,13 @@ export class ChampionVisual {
       action,
       key ? this.timing?.spellRelease?.[key] : undefined,
     );
+    if (this.travel?.instant && key === this.travel.key && this.release)
+      this.fitFlight(key, 0, travelSeconds ?? this.release);
   }
 
   // An instant projectile is already in flight. Show the keyed release
   // on its first draw, even during the fade from a different shot or gait.
-  looseArrow(key: 'Q' | 'E' | 'A'): void {
+  releasePose(key: 'A' | 'Q' | 'W' | 'E' | 'R'): void {
     const action = key === 'A' ? this.shotActions.attack : this.spellActions[key];
     const beat = this.release;
     if (!action || action !== this.shot || !beat) return;
@@ -230,22 +251,31 @@ export class ChampionVisual {
     const nock = action.getClip().tracks.find((track) => track.name === 'Eclipse.scale');
     const loose = nock?.times.find((t) => t > beat + 0.0001) ?? beat;
     if (action.time >= loose) return;
+    const speed = action.timeScale;
     this.mixer.stopAllAction();
-    action.reset().setEffectiveWeight(1).play();
+    action.reset().setEffectiveTimeScale(speed).setEffectiveWeight(1).play();
     action.time = loose;
     this.mixer.update(0);
+    syncPropAnchors(this.root, this.anchors);
   }
 
   // At takeoff the clamped aim is known. Compress only the airborne
   // interval. The mixer resumes normal speed on the landing key.
-  fitFlight(key: 'Q' | 'R', takeoff: number, seconds: number): void {
+  fitFlight(key: 'Q' | 'E' | 'R', takeoff: number, seconds: number): void {
     const action = this.spellActions[key];
-    if (!action || action !== this.shot || !this.release) return;
-    if (key === 'Q') this.charge?.fit(seconds / (this.release - takeoff));
+    if (!action || action !== this.shot || !this.release || this.travel?.key !== key) return;
+    this.charge?.fit(seconds / (this.release - takeoff));
+    if (!takeoff) {
+      // Instant vaults can finish inside the usual crossfade.
+      this.mixer.stopAllAction();
+      action.reset().setEffectiveWeight(1).play();
+    }
     action.time = takeoff;
     this.flight = action;
+    this.sawTravel = false;
     if (seconds <= 0) this.landCast(key);
     else action.setEffectiveTimeScale((this.release - action.time) / seconds);
+    if (!takeoff) this.mixer.update(0);
   }
 
   // A short or blocked flight can land before the clip's full-range beat.
@@ -269,10 +299,14 @@ export class ChampionVisual {
     const fighting = input.windingUp || this.combatShot;
     if (fighting) this.armedUntilMs = this.ageMs + WEAPON_STOW_DELAY_MS;
     const combatReady = !input.stowAfterShot && this.ageMs < this.armedUntilMs;
-    const armed = fighting || combatReady;
+    const armed =
+      fighting ||
+      combatReady ||
+      (!!this.armedRun && (input.dead || this.shot === this.shotActions.hit));
     let desired = desiredBaseState(input);
     if (desired === 'idle' && combatReady && this.combatIdles) desired = 'windup';
     const switchRun = desired === 'run' && this.armedRun && this.carrying !== armed;
+    if (armed && !this.shot) this.shoulder();
     this.carrying = armed;
     if (desired !== this.base || switchRun) {
       if (desired === 'dead') {
@@ -300,6 +334,7 @@ export class ChampionVisual {
       this.shot &&
       this.shot.time >= this.release
     ) {
+      if (this.shot === this.movingShot?.cast) this.movingShot.interrupt(FADE_BASE);
       this.shot.fadeOut(FADE_BASE);
       this.shot = null;
       this.combatShot = false;
@@ -312,8 +347,8 @@ export class ChampionVisual {
       this.baseActions.run?.setEffectiveTimeScale(pace);
       this.armedRun?.setEffectiveTimeScale(pace);
     }
-    if (this.emberfall && this.shot === this.emberfall.cast) {
-      this.emberfall.update(input.moving, dtMs / 1000);
+    if (this.movingShot && this.shot === this.movingShot.cast) {
+      this.movingShot.update(input.moving, dtMs / 1000);
     }
     const flight = this.flight;
     if (flight && this.shot === flight && this.release) {
@@ -325,6 +360,20 @@ export class ChampionVisual {
         flight.setEffectiveTimeScale(1);
         this.flight = undefined;
       }
+    }
+    // Only interrupt a vault on an observed landing edge. A vault
+    // inside one snapshot already has the measured clock for that step.
+    if (this.flight && !input.travelEnded) this.sawTravel = true;
+    if (
+      this.flight &&
+      this.sawTravel &&
+      input.travelEnded &&
+      this.travel?.instant &&
+      this.release
+    ) {
+      this.landCast(this.travel.key);
+      this.flight.setEffectiveTimeScale(1);
+      this.flight = undefined;
     }
     this.mixer.update(dtMs / 1000);
     this.ageMs += dtMs;

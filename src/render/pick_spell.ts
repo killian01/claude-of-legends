@@ -8,6 +8,7 @@ import type { AbilityKey } from '../sim/types';
 import { createStrikepost } from '../sim/unit';
 import { schoolColorOf } from './ability_vfx';
 import { MUZZLE_BLEND_MS } from './champions/launch';
+import { championVisualDef } from './champions/manifest';
 import { disposeDeep } from './dispose';
 import { buildPostMesh } from './post_shapes';
 import { genericDetonate, genericImpact, type SpellVisual, spellVisualOf } from './vfx/catalog';
@@ -46,6 +47,7 @@ export function previewSpell(
   onRelease?: () => void,
   onSound?: VfxSystem['onSound'],
   weaponExit?: () => THREE.Vector3 | null,
+  chargePoint?: () => THREE.Vector3 | null,
 ) {
   const { reach, radius } = pickAim(c, key);
   const ability = c.abilities[key];
@@ -61,7 +63,7 @@ export function previewSpell(
   const target = new THREE.Group();
   // The charge lands at the centre of its burst. Put the dummy just
   // beyond that centre so the body and its landing effect travel together.
-  const charge = tag === 'torv_Q' || tag === 'korrath_R';
+  const charge = championVisualDef(c.id)?.flight?.key === key;
   const postX = charge ? reach + 0.84 : reach;
   const dummy = createStrikepost(1, STRIKEPOSTS.bare, { x: postX, z: 0 });
   const { post } = buildPostMesh(dummy, target);
@@ -160,7 +162,16 @@ export function previewSpell(
       // Start the gesture before advancing the mixer. Read its exit after.
       if (age >= wind && !fired) onRelease?.();
       pose?.(age < wind);
-      if (age < wind) vis?.windupTick?.(fx, 0, 0, age / wind, colors, dt);
+      if (age < wind)
+        vis?.windupTick?.(
+          fx,
+          0,
+          0,
+          age / wind,
+          colors,
+          dt,
+          vis.chargeAtMuzzle ? chargePoint?.() : undefined,
+        );
       else if (!fired) {
         fired = true;
         release();

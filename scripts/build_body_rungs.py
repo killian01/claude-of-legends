@@ -14,7 +14,9 @@ with its skin and no clip or image to public/models/champions/<id>_lite.glb.
 tests/body_rungs.test.ts holds the file to its body: the same joints in the
 same order, the same bounds, the triangle budget.
 
-Usage (one command, writes every light body, and with --render a still of
+Vesk is built as a pair by build_vesk_body.py. This script can render that pair.
+
+Usage (one command, writes the other light bodies, and with --render a still of
 each beside its full body under art_src/body_rungs/):
 
   /opt/blender/blender-4.2.23-linux-x64/blender -b --factory-startup \\
@@ -211,9 +213,24 @@ def main():
     only = argv[argv.index('--only') + 1] if '--only' in argv else None
     names = [only] if only else list(LITE_TRIS)
     for champion in names:
+        if champion == 'vesk':
+            # Its own builder fits both original meshes at their folds.
+            print('Keep vesk_lite.glb from scripts/build_vesk_body.py')
+            continue
         rig, body = import_body(champion)
         protect = fall_contacts(rig, body) if champion == 'dain' else None
+        if champion == 'ysmer':
+            folds = body.vertex_groups.new(name='SleeveAndKnee')
+            folds.add([v.index for v in body.data.vertices
+                       if .26 < v.co.z < .32 or (.6 < v.co.z and .13 < abs(v.co.x) < .24)],
+                      .75, 'REPLACE')
+            protect = folds.name
         collapse(body, LITE_TRIS[champion], protect)
+        if champion == 'ysmer':
+            # Collapsing across a fold mixes the far sleeve back in.
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            from build_ysmer_body import fit
+            fit(body)
         export_mesh(rig, body, os.path.join(MODELS, f'{champion}_lite.glb'))
     if '--render' in argv:
         for champion in names:

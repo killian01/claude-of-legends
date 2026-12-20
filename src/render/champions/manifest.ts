@@ -52,7 +52,7 @@ export interface ChampionPropDef {
   // Offset of the bore from the center of the normalized prop.
   muzzleX?: number;
   // Additional constraints on the grip as the arm rises and falls.
-  grip?: 'staff' | 'shield' | 'maul';
+  grip?: 'shield' | 'relative';
   // Out-of-combat mount: while the champion idles or runs the prop rides
   // this bone instead (weapon slung on the back); combat (windup, attack,
   // cast) snaps it back to `bone`. rot and pos mirror the main fields.
@@ -119,8 +119,23 @@ export interface ChampionVisualDef {
     // A move order can cut the recovery once this spell reaches its own beat.
     spellRelease?: Partial<Record<keyof SpellClipNames, number>>;
   };
-  // A lower draw can have a different exit from the ordinary attack.
-  pinMuzzle?: { forward: number; y: number; side: number };
+  // Visible aim source, and poses that must be at release on first draw.
+  castAim?: Partial<Record<keyof SpellClipNames, 'pending' | 'shot' | 'zone'>>;
+  launches?: Partial<
+    Record<
+      'A' | keyof SpellClipNames,
+      {
+        estimate?: { forward: number; y: number; side: number };
+        effect?: boolean;
+      }
+    >
+  >;
+  // The keyed weight shift supplies the accent.
+  skipCastPulse?: boolean;
+  armedRun?: string;
+  movingShot?: { key: 'A' | 'R'; plant?: readonly [number, number] };
+  // Travel ends on this key's release. A planted charge also scales its steps.
+  flight?: { key: 'Q' | 'E' | 'R'; steps?: boolean; instant?: boolean };
   // A weapon included in the character GLB, in its own local coordinates.
   embeddedMuzzle?: { node: string; position: readonly [number, number, number] };
   // A spell thrown from the free hand instead of the primary weapon.
@@ -215,6 +230,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // and masonry. Meshy-generated model; the tower shield and siege maul are
   // separate Meshy GLB props riding the hands (CREDITS.md).
   korrath: {
+    flight: { key: 'R' },
+    skipCastPulse: true,
     url: '/models/champions/korrath.glb',
     lite: '/models/champions/korrath_lite.glb',
     // The tallest silhouette on the roster: a rampart should dwarf even Torv.
@@ -245,7 +262,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         url: '/models/champions/korrath_maul.glb',
         size: 2.91 * RAMPART_SCALE,
         bone: 'RightHand',
-        grip: 'maul',
+        grip: 'relative',
         pos: [-0.364, 0.02, -0.82],
         anchor: 'origin',
       },
@@ -268,6 +285,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // The closed guard, planted stride and spell beats are baked on DainRig
   // by scripts/build_dain_body.py (docs/dain-model.md).
   dain: {
+    movingShot: { key: 'R', plant: [27 / 24, 31 / 24] },
     url: '/models/champions/dain.glb',
     lite: '/models/champions/dain_lite.glb',
     height: 4.1,
@@ -391,22 +409,32 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // Above the stowed rifle's tip, so the bar never crosses the silhouette.
     barY: 3.6,
     // Bolts leave at the rifle's front, shoulder high.
-    muzzle: { forward: 3.35, y: 1.38 },
-    firearm: true,
-    // The export has no standing shot; Run_and_Shoot (0.67s) is the only
-    // clip that actually fires, and the one-shot window compresses it to
-    // attack tempo. The loader fits its brace to the standing aim loop.
-    clips: {
-      idle: 'Long_Breathe_and_Look_Around',
-      run: 'Running',
-      attack: 'Run_and_Shoot',
-      cast: 'Run_and_Shoot',
-      windup: 'Archery_Aim_with_Lateral_Scan',
-      death: 'Knock_Down_1',
-      hit: 'Hit_Reaction_with_Bow',
+    muzzle: { forward: 3.31, y: 1.44, side: -0.2 },
+    launches: {
+      Q: { estimate: { forward: 3.39, y: 1.38, side: -0.16 } },
+      R: { estimate: { forward: 3.22, y: 1.21, side: -0.39 } },
     },
-    inPlaceClips: ['Run_and_Shoot'],
-    runSpeed: 3.0,
+    firearm: true,
+    skipCastPulse: true,
+    flight: { key: 'E', instant: true },
+    castAim: { Q: 'pending', R: 'pending' },
+    movingShot: { key: 'A' },
+    clips: {
+      idle: 'Idle',
+      run: 'Carry',
+      attack: 'Attack',
+      cast: 'Cast_Q',
+      windup: 'Aim',
+      death: 'Death',
+      hit: 'Hit',
+    },
+    armedRun: 'Stride',
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 0.35,
+      spellRelease: { Q: 0.3, W: 2 / 24, E: 3 / 16, R: 0.6 },
+    },
+    runSpeed: 3.55,
     portrait: { clip: 'windup', time: 0.3, yaw: 0.3, zoom: 0.72 },
     // The Meshy rifle export rides the right hand, long as the goblin is
     // tall: the silhouette IS the joke. Authored muzzle-up along Y, laid
@@ -451,7 +479,12 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // The exported feet move at 3.7 at the original 2.25 height.
     runSpeed: 6.58,
     muzzle: { forward: 1.63, y: 3.28, side: -0.45 },
-    pinMuzzle: { forward: 1.71, y: 2.87, side: -0.48 },
+    castAim: { Q: 'pending', E: 'shot', R: 'zone' },
+    launches: {
+      A: {},
+      Q: { effect: true },
+      E: { estimate: { forward: 1.71, y: 2.87, side: -0.48 } },
+    },
     embeddedMuzzle: { node: 'BowGrip', position: [0, 0.1, 0.076] },
     teamMeshes: ['Mantle'],
     accentGlowMeshes: ['StringUpper', 'StringLower', 'Eclipse', 'VolleyLeft', 'VolleyRight'],
@@ -480,6 +513,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   },
   // Torv, Stonehorn: a horned colossus of weathered stone.
   torv: {
+    flight: { key: 'Q', steps: true },
+    skipCastPulse: true,
     url: '/models/champions/torv.glb',
     teamMeshes: ['Mantle'],
     // Broader than Sylra, between her and Elowen in height.
@@ -587,50 +622,46 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     ],
   },
   // Ysmer, the Turnlamp: a hooded lamplighter in a tattered violet coat.
-  // Her own model (docs/ysmer-model.md): a rigged generation from her
-  // concept art, finished by scripts/build_ysmer_body.py (one body mesh at
-  // a body's weight, turned to face +Z, five clips trimmed to their beat,
-  // the run made a stride in place, a fall added to the death). The lamp pole is the
-  // Armory's, riding the right hand bone.
+  // The Turnlamp's right palm carries both the staff and the three exits.
   ysmer: {
+    skipCastPulse: true,
+    castAim: { Q: 'shot', E: 'shot' },
+    launches: {
+      A: {},
+      Q: { estimate: { forward: 1.5, y: 2.27, side: -0.71 } },
+      E: { estimate: { forward: 1.08, y: 2.76, side: -1.31 } },
+    },
     url: '/models/champions/ysmer.glb',
     lite: '/models/champions/ysmer_lite.glb',
     // The file stands 1.0 source metre to the hood; at the made bodies'
     // scale (Sylra, Elowen) she stands near 3.9, under Elowen's halo.
     height: 3.9,
-    barY: 4.8,
+    barY: 5.85,
     clips: {
       idle: 'Idle',
       run: 'Walk',
       attack: 'Attack',
-      cast: 'Cast',
-      // Her kit has no windup; the idle stands in.
+      cast: 'Cast_Q',
       windup: 'Idle',
+      hit: 'Hit',
       death: 'Death',
     },
-    // The lantern comes down overhead on the target: the bolt flies at the
-    // bottom of the swing, 1.25 s into the clip (the build's summary).
-    authoredTiming: { attackRelease: 1.25 },
-    // Wick Shot and the spark fly from her lantern hand wherever the swing
-    // holds it; the plain muzzle is the estimate before the rig is up.
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 8 / 24,
+      spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
+    },
     embeddedMuzzle: { node: 'R_Hand', position: [0, 0.06, 0] },
-    muzzle: { forward: 1.6, y: 2.0 },
-    // The stride's planted foot travels 0.9 source metre a second under her
-    // hips: 3.5 world units at this height, near her move speed, so her
-    // feet stay on their marks.
-    runSpeed: 3.5,
-    portrait: { clip: 'cast', time: 0.4, yaw: 0.45 },
-    // The lamplighter's staff stands in her right fist on her stance: the
-    // grip sits in the middle of the hand, not at the wrist the bone marks
-    // (the build's summary, at her height), and the staff is turned on its
-    // long axis so the lantern hangs out at her side, clear of her face.
+    muzzle: { forward: 1.62, y: 2.53, side: -0.44 },
+    runSpeed: 3.65,
+    portrait: { clip: 'idle', time: 0.4, yaw: 0.45 },
     props: [
       {
         ...armory('ysmer_lantern', 4.531),
         bone: 'R_Hand',
-        grip: 'staff',
-        pos: [0.0897, -0.0359, 0.2987],
-        rot: [0, 1.0, 0],
+        grip: 'relative',
+        pos: [0, 0, 0.234],
+        rot: [0, -1.0, 0],
       },
     ],
   },

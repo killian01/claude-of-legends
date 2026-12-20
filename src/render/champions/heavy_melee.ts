@@ -1,9 +1,9 @@
 import { type AnimationClip, MathUtils, type Object3D, Quaternion, Vector3 } from 'three';
-import { KORRATH } from '../../sim/content/champions/korrath';
-import { TORV } from '../../sim/content/champions/torv';
-import type { AbilityKey } from '../../sim/types';
+import { championDef } from '../../sim/content/champions';
+import type { AbilityKey, Vec2 } from '../../sim/types';
 import type { Unit } from '../../sim/unit';
 import type { IWorld } from '../../world_api';
+import { championVisualDef } from './manifest';
 import type { ChampionVisual } from './visual';
 
 // A cast note carries the key alone. Recover the direction from the same
@@ -35,15 +35,33 @@ export function wallContact(x: number, z: number, dx: number, dz: number) {
   return { x: x + 1.2 * dx - 2.28 * dz, z: z + 1.2 * dz + 2.28 * dx };
 }
 
+type VisibleUnit = Readonly<Unit> & { trail?: string };
+
+export function traveling(unit?: VisibleUnit) {
+  return !!(unit?.activeDash || unit?.trail);
+}
+
+// The mirror only knows that a vault is visible. A short one can
+// already be over in the cast snapshot. Its whole step is then known.
+export function vaultDuration(unit: VisibleUnit, speed: number, step?: { prev: Vec2; curr: Vec2 }) {
+  if (speed <= 0) return;
+  const dash = unit.activeDash;
+  if (dash) return (dash.traveled + dash.remaining) / speed;
+  if (!unit.trail && step)
+    return Math.hypot(step.curr.x - step.prev.x, step.curr.z - step.prev.z) / speed;
+}
+
 // The authored dash begins after the telegraph. Scale the travel between
 // the two keys alone, keeping the load and recovery at their native rate.
 export function fitCharge(actor: ChampionVisual | undefined, tag: string, distance: number) {
-  const charge =
-    tag === 'torv_Q' ? TORV.abilities.Q : tag === 'korrath_R' ? KORRATH.abilities.R : null;
+  const id = tag.slice(0, -2);
+  const key = championVisualDef(id)?.flight?.key;
+  if (!key || tag !== `${id}_${key}`) return;
+  const charge = championDef(id)?.abilities[key];
   if (charge?.spec.kind !== 'dash' || !charge.spec.speed) return;
   actor?.fitFlight(
-    tag === 'torv_Q' ? 'Q' : 'R',
-    charge.windup!,
+    key,
+    charge.windup ?? 0,
     Math.min(distance, charge.spec.range) / charge.spec.speed,
   );
 }
