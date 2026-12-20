@@ -173,9 +173,9 @@ export const SNUFF_RESPAWN_SCORE = 1;
 // comes back in FEVERTIDE_COOLDOWN_SCALE of its time and gives back
 // FEVERTIDE_MANA_BACK of its mana, for FEVERTIDE_LASTS_S. Called
 // FEVERTIDE_CALL_S ahead; it runs under the Dusk's first closing, as the
-// Seedfall that lands at 3:10 is called. Behind its release switch until the
-// slice that gives it its banner, its look and its bots' answer.
-export const FEVERTIDE_RELEASED = false;
+// Seedfall that lands at 3:10 is called. The release switch (on since its
+// banner, its warm screen edge and its bots' answer).
+export const FEVERTIDE_RELEASED = true;
 export const FEVERTIDE_AT_S = 150;
 export const FEVERTIDE_CALL_S = 20;
 export const FEVERTIDE_LASTS_S = 30;

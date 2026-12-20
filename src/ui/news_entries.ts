@@ -43,6 +43,20 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-20',
+    title: 'The Fevertide: spells come back twice as fast',
+    body: [
+      'Once every Respawn match, the sap of the Wanderseed runs hot. From 2:30 to 3:00 after ' +
+        'the landing, every spell you cast comes back in half its time and gives you half its ' +
+        'mana back.',
+      'It is called twenty seconds ahead, so pick your fight before it starts. While it runs, ' +
+        'the edge of your screen burns amber and a timer counts it down beside your rank. ' +
+        'The house champions hear the call too, and come looking for a fight.',
+    ],
+    image: 'fevertide.webp',
+    link: { label: 'Play Respawn', to: 'play' },
+  },
+  {
     day: '2026-12-19',
     title: 'Watch Ashvyn under the eclipse',
     body: [

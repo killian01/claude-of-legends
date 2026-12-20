@@ -13,6 +13,7 @@ import type {
 } from '../sim/royale/types';
 
 export type {
+  FevertideStep,
   GraftGrade,
   LastLightStep,
   MarkKind,

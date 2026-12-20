@@ -16,6 +16,7 @@ import {
   FEVERTIDE_LASTS_S,
   FEVERTIDE_MANA_BACK,
 } from '../content/royale_events';
+import type { ObsRoyale } from '../policy';
 import type { Sim } from '../sim';
 import { DT } from '../types';
 import type { RoyaleMode } from './mode';
@@ -74,4 +75,15 @@ export function stepFevertide(mode: RoyaleMode, sim: Sim): void {
     const cost = u.champion?.abilities[ev.key]?.manaCost ?? 0;
     if (cost > 0) u.mana = Math.min(u.maxMana, u.mana + cost * FEVERTIDE_MANA_BACK);
   }
+}
+
+// What every champion knows of it (ObsRoyale.fevertide, additive v0 field):
+// from its call to its end, the sim time it ends; absent otherwise. Public
+// like the call itself, which the banner tells every champion.
+export function observeFevertide(mode: RoyaleMode, sim: Sim): Pick<ObsRoyale, 'fevertide'> {
+  const s = mode.state;
+  if (!mode.fevertide || mode.bout || s.variant !== 'respawn' || s.stage !== 'play') return {};
+  const t = fevertideTimes(s.dropEndsAt);
+  if (sim.time + 1e-9 < t.calledAt || sim.time >= t.to - 1e-9) return {};
+  return { fevertide: t.to };
 }

@@ -20,6 +20,7 @@ import {
   duskLine,
   duskPill,
   duskTurn,
+  fevertideBadge,
   gapText,
   isBot,
   itemGain,
@@ -72,6 +73,20 @@ describe("the Last light's mark", () => {
 
   it('never shows in One life', () => {
     expect(doubleBadge(snap({ v: 'one_life' }), 600)).toBeNull();
+  });
+});
+
+describe("the Fevertide's pill", () => {
+  it('counts its half minute down beside the rank line, from 2:30 to 3:00', () => {
+    expect(fevertideBadge(snap(), 10 + 149.9)).toBeNull();
+    expect(fevertideBadge(snap(), 10 + 150)).toBe('Fevertide 0:30');
+    expect(fevertideBadge(snap(), 10 + 172.5)).toBe('Fevertide 0:08');
+    expect(fevertideBadge(snap(), 10 + 180)).toBeNull();
+  });
+
+  it('never shows in One life, nor with its switch off', () => {
+    expect(fevertideBadge(snap({ v: 'one_life' }), 170)).toBeNull();
+    expect(fevertideBadge(snap(), 170, false)).toBeNull();
   });
 });
 

@@ -72,6 +72,11 @@ import {
 } from '../src/sim/royale/bot/brain';
 import { markOdds, royaleCall, seedfallErrand } from '../src/sim/royale/bot/calls';
 import { HOT_DROP_M, pickDropPoint } from '../src/sim/royale/bot/drop_pick';
+import {
+  FEVERTIDE_HERE_M,
+  FEVERTIDE_HP,
+  FEVERTIDE_SEEK_M,
+} from '../src/sim/royale/bot/fevertide_call';
 import { aimAt, pickCast, royaleOdds } from '../src/sim/royale/bot/fight';
 import { buildSense } from '../src/sim/royale/bot/sense';
 import { skillMix } from '../src/sim/royale/bot/skill';
@@ -1528,5 +1533,48 @@ describe('an Ostrand bot on the planet', () => {
     const far = enemy(9, along(here, east, 7, R), { hpFrac: 0.8 });
     const out = buildSense(obs(here, { units: [far] }, ringOnly), royale(), layout, normal);
     expect(pickCast(out, far, new Rng(1))).toBeNull();
+  });
+});
+
+describe("the Fevertide's walk", () => {
+  const seenAt = along(here, east, 40, R);
+  const seen = (p = seenAt, at = 18) => ({ id: 9, x: p.x, y: p.y, z: p.z, at, hpFrac: 1 });
+  const on = (over: Partial<ObsRoyale>, self = {}, lastSeen = [seen()]) =>
+    whys({ ...obs(here, { royale: { variant: 'respawn', ...over } }, self), lastSeen }, normal);
+
+  it('walks toward the nearest champion it knows of while it runs, and only then', () => {
+    const answered = on({ fevertide: 50 });
+    expect(answered.why).toEqual(['fevertide']);
+    expect(dist(point(answered.a), seenAt)).toBeLessThan(0.01);
+    expect(on({}).why).not.toContain('fevertide');
+    // Past its end (a stale observation) or too low to call, nothing.
+    expect(on({ fevertide: 20 }).why).not.toContain('fevertide');
+    expect(on({ fevertide: 50 }, { hpFrac: FEVERTIDE_HP - 0.01 }).why).not.toContain('fevertide');
+  });
+
+  it('lets a Rising, the Burr or a mark keep their own calls', () => {
+    // A Rising's body near its end, in stealing reach: its call comes first.
+    const at = along(here, north, 10, R);
+    const risings = [{ kind: 'pyrefang' as const, ...at, risesAt: 0, up: true, hpFrac: 0.05 }];
+    expect(on({ fevertide: 50, risings }).why).toEqual(['rising']);
+  });
+
+  it('takes a takedown that rang out too, the nearer first, within its reach', () => {
+    const clamorAt = along(here, north, 20, R);
+    const clamors = [{ x: clamorAt.x, y: clamorAt.y, z: clamorAt.z, at: 19 }];
+    const nearer = on({ fevertide: 50, clamors });
+    expect(nearer.why).toEqual(['fevertide']);
+    expect(dist(point(nearer.a), clamorAt)).toBeLessThan(0.01);
+    const far = along(here, east, FEVERTIDE_SEEK_M + 1, R);
+    expect(on({ fevertide: 50 }, {}, [seen(far)]).why).not.toContain('fevertide');
+    const here2 = along(here, east, FEVERTIDE_HERE_M - 1, R);
+    expect(on({ fevertide: 50 }, {}, [seen(here2)]).why).not.toContain('fevertide');
+  });
+
+  it('fights on sight first', () => {
+    const foe = enemy(5, along(here, north, 4, R));
+    const o = obs(here, { units: [foe], royale: { variant: 'respawn', fevertide: 50 } });
+    const r = whys({ ...o, lastSeen: [seen()] }, normal);
+    expect(r.why).not.toContain('fevertide');
   });
 });

@@ -69,6 +69,7 @@ describe('the wire', () => {
       { type: 'royale_reprieve', unitId: 3, backAt: 50 },
       { type: 'royale_dusk_hastens', by: 30, alive: 16 },
       { type: 'royale_last_light', step: 'double' },
+      { type: 'royale_fevertide', step: 'begins', endsAt: 180.004 },
       { type: 'royale_pad_slam', unitId: 4, at, hit: [2] },
       { type: 'royale_pad_slam', unitId: self.id, at: self.pos as never, hit: [] },
     ];
@@ -83,9 +84,15 @@ describe('the wire', () => {
       'royale_reprieve',
       'royale_dusk_hastens',
       'royale_last_light',
+      'royale_fevertide',
       'royale_pad_slam',
     ]);
     const notes = royaleNotes(sent);
+    expect(notes.find((n) => n.kind === 'fevertide')).toEqual({
+      kind: 'fevertide',
+      step: 'begins',
+      endsAt: 180,
+    });
     expect(notes.map((n) => n.kind)).toEqual([
       'seedfall',
       'seedfall_land',
@@ -96,6 +103,7 @@ describe('the wire', () => {
       'reprieve',
       'hastens',
       'last_light',
+      'fevertide',
       'pad_slam',
     ]);
     // The sim's own shape reads alike.

@@ -43,13 +43,14 @@ import type { ObsMark, ObsRising, ObsSeedfall, ObsUnit } from '../../policy';
 import { depthInside, insideCap } from '../dusk';
 import { along } from '../layout';
 import { CLAMOR_S } from '../types';
+import { fevertideSeek } from './fevertide_call';
 import { strength } from './fight';
 import { p3, type Sense } from './sense';
 
 // A call's goal: a point to walk to, and why. An ambush names the
 // champion it strikes, or none while it waits at the point (the bush).
 export interface RoyaleCall {
-  kind: 'seedfall' | 'ambush' | 'clamor' | 'rising' | 'burr' | 'mark' | 'wary';
+  kind: 'seedfall' | 'ambush' | 'clamor' | 'fevertide' | 'rising' | 'burr' | 'mark' | 'wary';
   x: number;
   y: number;
   z: number;
@@ -179,6 +180,13 @@ export function clamorCall(sense: Sense): RoyaleCall | null {
     }
   }
   return best ? callAt('clamor', best) : null;
+}
+
+// Respawn's Fevertide while it runs: the nearest champion the bot knows of
+// (fevertide_call.ts).
+export function fevertideCall(sense: Sense): RoyaleCall | null {
+  const at = fevertideSeek(sense);
+  return at ? callAt('fevertide', at) : null;
 }
 
 // Whether the bot takes on a big body (a Rising standing): a skill that
@@ -311,6 +319,7 @@ export function royaleCall(sense: Sense, nerve = Number.POSITIVE_INFINITY): Roya
     clamorCall(sense) ??
     risingCall(sense) ??
     burrCall(sense, nerve) ??
-    markCall(sense, nerve)
+    markCall(sense, nerve) ??
+    fevertideCall(sense)
   );
 }

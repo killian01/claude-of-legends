@@ -518,7 +518,14 @@ export function followLastSeen(sense: Sense): Action | null {
 // observation shows a bout (BOUT_BOTS when none is given).
 // The calls a Quakestep holder lands on: where a fight is, never a bush it
 // waits in nor a place it keeps clear of.
-const QUAKE_CALLS: ReadonlySet<string> = new Set(['seedfall', 'clamor', 'rising', 'burr', 'mark']);
+const QUAKE_CALLS: ReadonlySet<string> = new Set([
+  'seedfall',
+  'clamor',
+  'fevertide',
+  'rising',
+  'burr',
+  'mark',
+]);
 
 export function decide(
   obs: Observation,
