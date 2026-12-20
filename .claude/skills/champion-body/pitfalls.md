@@ -31,6 +31,10 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A generated rig ends at the wrist, so the hands stand open whatever the arm does: add
   fingers and key their curl in every clip.
 - The importer guesses a leaf bone's direction: read the hand's axis from the mesh.
+- A body built in a loop over its parts gave a second wing and a chest plate the
+  binding of the part built just before them, a thumb.
+- Armour weighted across a knee let a thigh fall to six tenths of its section on the
+  bend alone, and a heel shared its weight with the shin.
 - A cloak generated across an elbow or a knee needs the mesh cut there, and that joint
   rechecked by eye after any pose change.
 
@@ -71,6 +75,9 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A hidden projectile still counts in the body's bounds: park it where it was released.
 - A weapon is judged in every clip. A turn that looks right standing can be wrong
   running or aiming, and nothing but a test of its orientation will say so.
+- A weapon's turn was read from two world matrices of the mirrored match scene, each
+  taken apart alone: part of the wrist's turn came out reversed, and a clamp on the
+  weapon's head had been added to hide it. Remove the parent's transform, then read.
 
 ## Spells
 
@@ -97,6 +104,9 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   compared with the sim's range, and drawing the body larger made it plain.
 - Eight bodies played one clip for their four keys: the gestures had been judged clip
   by clip, never key by key against the manifest.
+- A library sword slash swung a maul, and the renderer added a lunge on top of the
+  clip's own travel: the reach was the sum, and nobody had added it up.
+- A stance stood a sixth of a unit above the floor and its walk dipped as far under.
 
 ## Pictures
 

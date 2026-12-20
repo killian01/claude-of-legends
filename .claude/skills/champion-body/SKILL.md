@@ -163,7 +163,11 @@ caves the skin in as soon as the joint bends, on that side only.
   normalised after any pruning.
 - Automatic weights are a start, never the result. Expect the armpit to bleed into the
   chest and loose cloth to follow the wrong leg. A rigid part (a pauldron, a horn, a
-  buckle) follows one bone at full weight.
+  buckle) follows one bone at full weight: every face of it, proven, before its
+  section is measured. A part repeated on both sides (a wing, a plate, a horn) is bound
+  by name, each one: check the owner of the second as well as the first.
+- Armour over a hinge is measured twice: the plates alone, then the hinge with the
+  faces that cross it.
 - Pose the body through the extremes and look: arms overhead, arms crossed, a deep
   squat, a wide lunge, the spine twisted, the head turned.
 - Shoulders, hips, elbows and knees keep their volume. Cloth follows the limb it hangs
@@ -217,7 +221,12 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   joint wrings the skin there and the limb reads thin.
 - A strike reaches where the sim hits. At the strike frame the weapon or the fist is
   at the target's edge (the sim's range, edge to edge), and no part of the swing
-  sweeps far beyond it: the picture does not lie about reach.
+  sweeps far beyond it: the picture does not lie about reach. Two numbers: at contact,
+  how far the striking surface is from the aimed point, across the aim line as well as
+  along it; and the widest radius of the whole swing. What the renderer adds on top (a
+  lunge, a lean) is counted with the clip.
+- A charge is measured at its full travel, at three quarters, at half and at a quarter:
+  a shorter one shortens each planted step as well as the time it lasts.
 - No foot passes under the floor, on the plant or on its way back.
 - The fall ends on the floor, inside the body's own footprint, with no cloth or limb
   under it.
@@ -256,6 +265,9 @@ Every ranged attack, every skillshot and every launch an effect draws is listed,
 key: it names its exit, or it is written down as rising from the ground or as an area,
 with its reason. The tolerance is the width of the posed hand or weapon at the body's
 size, not one number for the roster.
+
+A grip is read with the whole parent transform removed first, and looked at in the
+match scene, which is mirrored, and in a presentation scene, which is not.
 
 Whichever route: the weapon is checked in every clip, not in the idle alone. Which way is
 up, which way is forward, which hand, where the second hand is, and that it never crosses
@@ -325,6 +337,8 @@ put it.
 - A cast that is cancelled leaves no effect waiting to play.
 - A flash, the first segment of a trail and the length of a tracer start at the exit:
   no tail lies over ground the shot has not crossed yet.
+- A contact's flash, dust or gravel starts at the posed striking surface. An area keeps
+  the centre the sim gives it. The two points are checked apart.
 - An effect never hides the body it belongs to. After the effect's tick the body's
   meshes and their parents are still drawn, with effects full and reduced. A copy left
   behind stays behind.
@@ -362,7 +376,8 @@ speed, and answer each line with a picture or a number:
 Replay it in the game's own order: the snapshot, the cast, the pose, the effect, the
 draw. Keep the first draw and the ones after it. Replay an attack on the very tick a
 spell fires, apart from a turn at the attack's windup, in the match and in the pick
-preview.
+preview. A held gesture starts on the cast in the preview as it does in the match, and
+where a body lands, the body, the effect and the destination agree.
 
 Gate: every line answered. A line that cannot be answered on this machine, a thing with
 no anchor to measure, a case that was not played: each is written down as not seen,
