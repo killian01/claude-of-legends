@@ -13,7 +13,7 @@ import { skinOf } from '../../sim/content/skins';
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
-import { adjustGrip, blowgunShot } from './grips';
+import { adjustGrip } from './grips';
 import {
   CHAMPION_VISUALS,
   type ChampionPropDef,
@@ -102,8 +102,6 @@ export function toLambert(
   });
 }
 
-// Root-level nodes whose rotation tracks some rigs bake per clip; see the
-// manifest's stripRootRotation flag.
 const ROOT_TRACK_NODES = new Set([
   'RootNode',
   'Root',
@@ -112,19 +110,8 @@ const ROOT_TRACK_NODES = new Set([
   'EnemyArmature',
 ]);
 
-function stripRootRotation(clip: THREE.AnimationClip, def: ChampionVisualDef): THREE.AnimationClip {
-  if (!def.stripRootRotation) return clip;
-  const tracks = clip.tracks.filter((t) => {
-    const dot = t.name.lastIndexOf('.');
-    const node = t.name.slice(0, dot);
-    const prop = t.name.slice(dot + 1);
-    return !(prop === 'quaternion' && ROOT_TRACK_NODES.has(node));
-  });
-  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
-}
-
 // Nodes that carry a clip's baked ground travel: the hip bone on Meshy's
-// biped rigs, plus the same root candidates the rotation strip watches.
+// biped rigs, plus the root nodes of the library rigs.
 const HIP_TRACK_NODES = new Set(['Hips', ...ROOT_TRACK_NODES]);
 
 // Pins the hip position track of a def's inPlaceClips (see the manifest):
@@ -223,11 +210,7 @@ export function preloadChampion(championId: string, renderer?: THREE.WebGLRender
       const height = Math.max(0.001, box.max.y - box.min.y);
       const scale = def.height / height;
       toLambert(scene, def);
-      const clips = new Map(
-        gltf.animations.map((clip) => [clip.name, stripRootRotation(toInPlace(clip, def), def)]),
-      );
-      const attack = clips.get(def.clips.attack);
-      if (championId === 'nisk' && attack) clips.set(attack.name, blowgunShot(attack));
+      const clips = new Map(gltf.animations.map((clip) => [clip.name, toInPlace(clip, def)]));
       const props = new Map<string, THREE.Group>();
       for (const p of loadedProps) {
         if (!p) continue;

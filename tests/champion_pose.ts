@@ -27,7 +27,7 @@ beforeAll(() => {
 afterAll(() => vi.restoreAllMocks());
 
 export const idle = { moving: false, dead: false, windingUp: false };
-export async function pose(id: string) {
+export async function pose(id: string, parent?: THREE.Object3D) {
   preloadChampion(id, {} as THREE.WebGLRenderer);
   const template = await whenChampionTemplateReady(id);
   if (!template) throw new Error(id);
@@ -35,6 +35,8 @@ export async function pose(id: string) {
   expect(anchors.length).toBe(template.def.props?.length ?? 0);
   if (id !== 'ashvyn' && id !== 'dain') expect(anchors.length).toBeGreaterThan(0);
   const visual = new ChampionVisual(template, root, rig, anchors);
+  // Capture the idle grip under the same parent that will draw the shot.
+  parent?.add(root);
   visual.update(180, idle);
   root.updateMatrixWorld(true);
   return { root, rig, anchors, visual, template };

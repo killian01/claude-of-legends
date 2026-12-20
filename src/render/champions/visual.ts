@@ -25,8 +25,8 @@ import {
   syncPropAnchors,
 } from './assets';
 import { MovingShot } from './emberfall';
-
 import { hornStride } from './heavy_melee';
+import { independentStride } from './independent_stride';
 import type { ChampionVisualDef } from './manifest';
 
 type ShotKey = 'attack' | 'cast' | 'hit' | 'death';
@@ -37,11 +37,13 @@ export class ChampionVisual {
   private readonly runSpeed: number;
   private readonly timing?: ChampionTemplate['def']['authoredTiming'];
   private release?: number;
+  private readonly pursuit?: THREE.AnimationAction;
   private readonly travel?: ChampionVisualDef['flight'];
   private readonly charge?: ReturnType<typeof hornStride>;
   private sawTravel = false;
   private flight?: THREE.AnimationAction;
   private readonly movingShot?: MovingShot;
+  private readonly gait?: ReturnType<typeof independentStride>;
   private readonly otherHand?: { tag: string; node: THREE.Object3D; position: THREE.Vector3 };
   private readonly embeddedMuzzle?: { node: THREE.Object3D; position: THREE.Vector3 };
   private readonly mixer: THREE.AnimationMixer;
@@ -90,8 +92,11 @@ export class ChampionVisual {
       this.otherHand = { tag: hand.tag, node, position: new THREE.Vector3(...hand.position) };
     this.mixer = new THREE.AnimationMixer(rig);
     const clips = template.def.clips;
+    if (template.def.stridePrefix)
+      this.gait = independentStride(rig, template, template.def.stridePrefix);
+    const tracks = this.gait?.upper ?? template.clips;
     const action = (name: string | undefined): THREE.AnimationAction | undefined => {
-      const clip = name ? template.clips.get(name) : undefined;
+      const clip = name ? tracks.get(name) : undefined;
       return clip ? this.mixer.clipAction(clip) : undefined;
     };
     this.baseActions.idle = action(clips.idle);
@@ -100,6 +105,7 @@ export class ChampionVisual {
     this.shotActions.attack = action(clips.attack);
     this.armedRun = action(template.def.armedRun);
     this.travel = template.def.flight;
+    this.pursuit = action(this.travel?.recast?.clip);
     this.shotActions.cast = action(clips.cast);
     this.shotActions.hit = action(clips.hit);
     this.shotActions.death = action(clips.death);
@@ -151,7 +157,7 @@ export class ChampionVisual {
     if (this.shot) return;
     // A one-shot fades the gait out mid-step. Keep that foot forward
     // when it returns, including between consecutive short move orders.
-    const phase = state === 'run' ? next.time : 0;
+    const phase = state === 'run' ? (this.gait?.phase ?? next.time) : 0;
     this.startAction(next, FADE_BASE);
     next.time = phase;
     if (prev && prev !== next) prev.fadeOut(FADE_BASE);
@@ -227,16 +233,24 @@ export class ChampionVisual {
 
   // With an ability key, that spell's own picked clip plays when the
   // creator gave it one; the shared cast otherwise.
-  playCast(key?: 'Q' | 'W' | 'E' | 'R', travelSeconds?: number): void {
+  playCast(key?: 'Q' | 'W' | 'E' | 'R', travelSeconds?: number, recast = false): void {
+    const follow = key === this.travel?.key && recast && this.travel?.recast;
     if (key && key === this.travel?.key) this.charge?.fit(1);
-    const action = (key ? this.spellActions[key] : undefined) ?? this.shotActions.cast;
+    const action = follow
+      ? this.pursuit
+      : ((key ? this.spellActions[key] : undefined) ?? this.shotActions.cast);
     this.playShot(
       'cast',
       this.timing && action ? action.getClip().duration : ONESHOT_SECONDS.cast,
       action,
-      key ? this.timing?.spellRelease?.[key] : undefined,
+      follow ? follow.landing : key ? this.timing?.spellRelease?.[key] : undefined,
     );
-    if (this.travel?.instant && key === this.travel.key && this.release)
+    if (
+      this.travel?.instant &&
+      (!this.pursuit || follow) &&
+      key === this.travel.key &&
+      this.release
+    )
       this.fitFlight(key, 0, travelSeconds ?? this.release);
   }
 
@@ -262,7 +276,7 @@ export class ChampionVisual {
   // At takeoff the clamped aim is known. Compress only the airborne
   // interval. The mixer resumes normal speed on the landing key.
   fitFlight(key: 'Q' | 'E' | 'R', takeoff: number, seconds: number): void {
-    const action = this.spellActions[key];
+    const action = this.pursuit ?? this.spellActions[key];
     if (!action || action !== this.shot || !this.release || this.travel?.key !== key) return;
     this.charge?.fit(seconds / (this.release - takeoff));
     if (!takeoff) {
@@ -280,7 +294,12 @@ export class ChampionVisual {
 
   // A short or blocked flight can land before the clip's full-range beat.
   landCast(key: 'Q' | 'W' | 'E' | 'R'): void {
-    if (this.shot && this.shot === this.spellActions[key] && this.release) {
+    if (
+      this.shot &&
+      (this.shot === this.spellActions[key] ||
+        (this.travel?.key === key && this.shot === this.pursuit)) &&
+      this.release
+    ) {
       this.shot.time = Math.max(this.shot.time, this.release);
     }
   }
@@ -376,6 +395,11 @@ export class ChampionVisual {
       this.flight = undefined;
     }
     this.mixer.update(dtMs / 1000);
+    this.gait?.update(
+      dtMs / 1000,
+      input.moving && !input.dead,
+      runTimeScale(input.speed ?? this.runSpeed, this.runSpeed),
+    );
     this.ageMs += dtMs;
     // Sync prop anchors to their bones in root space at unit scale, so
     // props keep their authored size no matter what scale the bone chain
@@ -416,6 +440,7 @@ export class ChampionVisual {
   // template's (userData.sharedGeo) and materials are per-instance; the
   // caller's disposeDeep handles both after the death fade.
   dispose(): void {
+    this.gait?.dispose();
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.mixer.getRoot() as THREE.Object3D);
   }

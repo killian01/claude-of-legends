@@ -163,7 +163,7 @@ export type ClientMsg =
 // first snapshot after the unit (re)enters this client's vision.
 export interface SnapUnit {
   // Visible flight only. No destination or return point on a public unit.
-  trail?: 'fenn_Q' | 'fenn_R' | 'ashvyn_W' | 'vesk_E';
+  trail?: 'fenn_Q' | 'fenn_R' | 'ashvyn_W' | 'vesk_E' | 'ostrand_E';
   // Ashvyn's visible second arrow is ready, including after Hunter's Step.
   twin?: 1;
   // Dain only, while a visible guard or charged attack is active.
@@ -353,7 +353,7 @@ export type SnapEvent =
   | { e: 'gold'; amount: number }
   // The ability key rides along so clients can pick per-spell cast visuals
   // and sounds; sigil casts relay without one.
-  | { e: 'cast'; unitId: number; k?: AbilityKey }
+  | { e: 'cast'; unitId: number; k?: AbilityKey; recast?: true }
   // Personal: damage THIS client dealt to another unit, for its own
   // floating combat numbers only.
   | { e: 'dmg'; targetId: number; amount: number }

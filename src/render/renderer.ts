@@ -308,7 +308,7 @@ interface AnimParts {
 export interface CombatNotes {
   golds: readonly number[];
   // The key is present for ability casts and absent for sigils.
-  casts: readonly { unitId: number; key?: AbilityKey }[];
+  casts: readonly { unitId: number; key?: AbilityKey; recast?: true }[];
   // Damage the viewer dealt to others; the only cross-unit numbers shown.
   hits: readonly { targetId: number; amount: number }[];
   // Auto-attacks fired by visible units, for swing animations.
@@ -1621,7 +1621,8 @@ export class Renderer {
         t.swingReach =
           attacker?.championId === 'dain' ||
           attacker?.championId === 'korrath' ||
-          attacker?.championId === 'torv'
+          attacker?.championId === 'torv' ||
+          attacker?.championId === 'ostrand'
             ? 0
             : attacker && attacker.stats.attackRange > RANGED_THRESHOLD
               ? 0.08
@@ -1747,7 +1748,11 @@ export class Renderer {
             } else if (attacker.kind === 'camp') {
               this.vfx.onSound('grove_impact', px, pz);
             }
-            const strike = strikePoint(attacker.championId, actor.mesh);
+            const strike = strikePoint(
+              attacker.championId,
+              actor.mesh,
+              this.championVisuals.get(attacker.id),
+            );
             this.vfx.contact(
               strike?.x ?? px,
               strike?.z ?? pz,
@@ -1895,6 +1900,8 @@ export class Renderer {
               this.sfxPan(caster.pos.x, caster.pos.z),
             );
           const vis = spellVisualOf(`${caster.championId}_${cast.key}`, this.world);
+          const pursuit =
+            cast.recast && def.recast && 'toSworn' in def.recast ? def.recast.toSworn : undefined;
           const instant = !(def.windup && def.windup > 0);
           if (
             t &&
@@ -1911,7 +1918,7 @@ export class Renderer {
             (caster.championId === 'dain' ||
               caster.championId === 'ashvyn' ||
               championVisualDef(caster.championId)?.flight?.instant) &&
-            def.spec.kind === 'dash'
+            (def.spec.kind === 'dash' || pursuit)
           ) {
             const dx = t.curr.x - t.prev.x;
             const dz = t.curr.z - t.prev.z;
@@ -1937,6 +1944,7 @@ export class Renderer {
               t
                 ? {
                     holder: t.mesh,
+                    muzzle: () => weaponPoint(this.scene, this.championVisuals.get(cast.unitId)),
                     at: () => {
                       const u = this.world.units.get(cast.unitId);
                       return u && !u.dead ? { x: u.pos.x, z: u.pos.z } : null;
@@ -1974,11 +1982,14 @@ export class Renderer {
           }
           if (t) {
             t.castUntil = performance.now() + 420;
-            this.aimCast(t, caster, cast.key);
+            // A gauntlet still in flight can point away from the Sworn.
+            if (pursuit) t.bowAimUntil = undefined;
+            else this.aimCast(t, caster, cast.key);
           }
           const visual = this.championVisuals.get(cast.unitId);
           const spec = def.spec;
-          if (instant && spec.kind === 'dash' && spec.speed)
+          if (pursuit) visual?.playCast(cast.key, vaultDuration(caster, pursuit.speed, t), true);
+          else if (instant && spec.kind === 'dash' && spec.speed)
             visual?.playCast(cast.key, vaultDuration(caster, spec.speed, t));
           else visual?.playCast(cast.key);
         }

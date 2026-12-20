@@ -28,7 +28,7 @@ import { preloadSylraEffects } from './vfx/sylra_fx';
 const poses: Readonly<Record<string, { yaw: number; depth?: number; width?: number }>> = {
   ashvyn: { yaw: -0.66 },
   fenn: { yaw: -0.73 },
-  ostrand: { yaw: -0.61 },
+  ostrand: { yaw: 0.4, width: 2.5, depth: 3.5 },
   ysmer: { yaw: 0.53 },
   vesk: { yaw: -0.4, width: 2, depth: 3.5 },
   nisk: { yaw: -0.49, depth: 1.65 },
@@ -182,7 +182,7 @@ export class PickStage {
             }
           : () => {
               this.actor?.playCast(key);
-              if (this.effect && def?.flight?.key === key)
+              if (this.effect && ability.spec.kind === 'dash' && def?.flight?.key === key)
                 fitCharge(this.actor, tag, this.effect.reach);
             },
       (name, x) => playSfx(name, name === 'blunt' ? 0.32 : 0.8, { pan: Math.min(0.55, x / 14) }),

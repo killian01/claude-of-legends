@@ -213,7 +213,13 @@ function royaleEvents(
         }
         break;
       case 'cast':
-        if (sees(ev.unitId)) out.push({ e: 'cast', unitId: ev.unitId, k: ev.key });
+        if (sees(ev.unitId))
+          out.push({
+            e: 'cast',
+            unitId: ev.unitId,
+            k: ev.key,
+            ...(ev.recast ? { recast: true as const } : {}),
+          });
         break;
       case 'sigil':
         if (sees(ev.unitId)) out.push({ e: 'cast', unitId: ev.unitId });

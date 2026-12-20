@@ -63,7 +63,7 @@ export function previewSpell(
   const target = new THREE.Group();
   // The charge lands at the centre of its burst. Put the dummy just
   // beyond that centre so the body and its landing effect travel together.
-  const charge = championVisualDef(c.id)?.flight?.key === key;
+  const charge = spec.kind === 'dash' && championVisualDef(c.id)?.flight?.key === key;
   const postX = charge ? reach + 0.84 : reach;
   const dummy = createStrikepost(1, STRIKEPOSTS.bare, { x: postX, z: 0 });
   const { post } = buildPostMesh(dummy, target);
@@ -97,6 +97,7 @@ export function previewSpell(
     vis?.release?.(fx, 0, 0, reach, 0, colors, exit);
     vis?.castFx?.(fx, 0, 0, 1, 0, colors, 0, 0, {
       holder: body,
+      muzzle: chargePoint,
       at: () => ({ x: body.position.x, z: 0 }),
     });
     if (spec.kind === 'zone') zone(vis, radius, spec.duration, spec.detonateDelay);

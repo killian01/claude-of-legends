@@ -114,6 +114,7 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
   const trail = u.activeDash?.vfx;
   if (trail === 'fenn_Q' || trail === 'fenn_R' || trail === 'ashvyn_W' || trail === 'vesk_E')
     snap.trail = trail;
+  else if (u.championId === 'ostrand' && u.activeDash) snap.trail = 'ostrand_E';
   const cc = ccChips(u, time);
   if (cc.length > 0) snap.st = cc;
   // Windup telegraph: while a champion charges a cast, everyone who can
@@ -362,7 +363,12 @@ export function buildSnapshot(
       // Personal: only the damage YOU deal travels, for your own numbers.
       snapEvents.push({ e: 'dmg', targetId: ev.targetId, amount: Math.round(ev.amount) });
     } else if (ev.type === 'cast' && sim.isVisible(team, ev.unitId)) {
-      snapEvents.push({ e: 'cast', unitId: ev.unitId, k: ev.key });
+      snapEvents.push({
+        e: 'cast',
+        unitId: ev.unitId,
+        k: ev.key,
+        ...(ev.recast ? { recast: true as const } : {}),
+      });
     } else if (ev.type === 'sigil' && sim.isVisible(team, ev.unitId)) {
       // Sigils relay as keyless casts: the flash and pulse still show.
       snapEvents.push({ e: 'cast', unitId: ev.unitId });

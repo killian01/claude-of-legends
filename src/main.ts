@@ -11,7 +11,13 @@
 
 import { versioned } from './game/asset_version';
 import { attacksFrom, crescentShotsFrom } from './game/attack_notes';
-import { type KillNote, type Presentation, startPresentation, type WorldNotes } from './game/boot';
+import {
+  type CastNote,
+  type KillNote,
+  type Presentation,
+  startPresentation,
+  type WorldNotes,
+} from './game/boot';
 import { creatureNowFrom, riseCreatureNow } from './game/creature_now';
 import { measureMovement } from './game/cursor_lock';
 import { pageYield } from './game/draw_yield';
@@ -115,7 +121,7 @@ import type { RoyaleVariant } from './sim/royale/types';
 import type { Sim } from './sim/sim';
 import { ULT_RANK_LEVELS } from './sim/stats';
 import { TerrainNavGrid } from './sim/terrain_nav';
-import { type AbilityKey, DT, type TeamId } from './sim/types';
+import { DT, type TeamId } from './sim/types';
 import { type AuthedAccount, currentAccount } from './ui/auth';
 import { warmChampionArt } from './ui/champion_art';
 import { buildCoachBar, type CoachBar } from './ui/coach_bar';
@@ -527,14 +533,15 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
         if (i > 0 && practiceHeld(pres.covers())) break;
         const kills: { unitId: number; killerId: number }[] = [];
         const golds: number[] = [];
-        const casts: { unitId: number; key?: AbilityKey }[] = [];
+        const casts: CastNote[] = [];
         const hits: { targetId: number; amount: number }[] = [];
         const misses: { unitId: number; targetId: number }[] = [];
         const events = sim.tick();
         for (const ev of events) {
           if (ev.type === 'death') kills.push({ unitId: ev.unitId, killerId: ev.killerId });
           else if (ev.type === 'gold' && ev.unitId === self.id) golds.push(ev.amount);
-          else if (ev.type === 'cast') casts.push({ unitId: ev.unitId, key: ev.key });
+          else if (ev.type === 'cast')
+            casts.push({ unitId: ev.unitId, key: ev.key, recast: ev.recast });
           else if (ev.type === 'sigil') casts.push({ unitId: ev.unitId });
           else if (ev.type === 'miss') misses.push({ unitId: ev.unitId, targetId: ev.targetId });
           else if (ev.type === 'damage' && ev.sourceId === self.id && ev.targetId !== self.id)
@@ -699,13 +706,14 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
         next++;
       }
       const kills: { unitId: number; killerId: number }[] = [];
-      const casts: { unitId: number; key?: AbilityKey }[] = [];
+      const casts: CastNote[] = [];
       const misses: { unitId: number; targetId: number }[] = [];
       const events = sim.tick();
       for (const ev of events) {
         if (silent) continue;
         if (ev.type === 'death') kills.push({ unitId: ev.unitId, killerId: ev.killerId });
-        else if (ev.type === 'cast') casts.push({ unitId: ev.unitId, key: ev.key });
+        else if (ev.type === 'cast')
+          casts.push({ unitId: ev.unitId, key: ev.key, recast: ev.recast });
         else if (ev.type === 'sigil') casts.push({ unitId: ev.unitId });
         else if (ev.type === 'miss') misses.push({ unitId: ev.unitId, targetId: ev.targetId });
       }
@@ -866,11 +874,11 @@ async function runSpectate(matchId: number, team: TeamId): Promise<PostMatchActi
         }
         if (changed && view) {
           const kills: { unitId: number; killerId: number }[] = [];
-          const casts: { unitId: number; key?: AbilityKey }[] = [];
+          const casts: CastNote[] = [];
           const misses: { unitId: number; targetId: number }[] = [];
           for (const e of msg.events) {
             if (e.e === 'death') kills.push({ unitId: e.unitId, killerId: e.killerId });
-            else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k });
+            else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k, recast: e.recast });
             else if (e.e === 'miss') misses.push({ unitId: e.unitId, targetId: e.targetId });
           }
           view.onWorldTick({
@@ -1277,13 +1285,13 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
         if (me) coachBar?.update(me.coachOrder, me.play);
         const kills: { unitId: number; killerId: number }[] = [];
         const golds: number[] = [];
-        const casts: { unitId: number; key?: AbilityKey }[] = [];
+        const casts: CastNote[] = [];
         const hits: { targetId: number; amount: number }[] = [];
         const misses: { unitId: number; targetId: number }[] = [];
         for (const e of msg.events) {
           if (e.e === 'death') kills.push({ unitId: e.unitId, killerId: e.killerId });
           else if (e.e === 'gold') golds.push(e.amount);
-          else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k });
+          else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k, recast: e.recast });
           else if (e.e === 'miss') misses.push({ unitId: e.unitId, targetId: e.targetId });
           else if (e.e === 'dmg') hits.push({ targetId: e.targetId, amount: e.amount });
         }
@@ -1575,12 +1583,12 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
 // Thornfray's bouts alike.
 function planetNotes(events: Extract<ServerMsg, { t: 'snap' }>['events']): WorldNotes {
   const kills: KillNote[] = [];
-  const casts: { unitId: number; key?: AbilityKey }[] = [];
+  const casts: CastNote[] = [];
   const hits: { targetId: number; amount: number }[] = [];
   const misses: { unitId: number; targetId: number }[] = [];
   for (const e of events) {
     if (e.e === 'death') kills.push(royaleKill(e));
-    else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k });
+    else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k, recast: e.recast });
     else if (e.e === 'miss') misses.push({ unitId: e.unitId, targetId: e.targetId });
     else if (e.e === 'dmg') hits.push({ targetId: e.targetId, amount: e.amount });
   }

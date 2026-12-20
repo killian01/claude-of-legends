@@ -94,6 +94,7 @@ export interface KillNote {
 // A visible cast: the key is present for abilities (per-spell visuals) and
 // absent for sigil casts.
 export interface CastNote {
+  recast?: true;
   unitId: number;
   key?: AbilityKey;
 }

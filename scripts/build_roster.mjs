@@ -6,6 +6,8 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { niskMotion } from './nisk_motion.mjs';
+import { ostrandMotion } from './ostrand_motion.mjs';
 import { torvMotion } from './torv_motion.mjs';
 
 const folder = 'public/models/champions/';
@@ -272,6 +274,7 @@ function biped(id, { point, bind, cloth, ell, rod, line }) {
   rod(leather, [-0.212, 1.115, 0.153], [0.227, 1.56, 0.183], 0.049, 0.053, 0.5);
   for (let i = 0; i < 4; i++)
     ell(gold, [-0.142 + i * 0.087, 1.18 + i * 0.088, 0.221], [0.014, 0.014, 0.017], [], 0);
+  if (knight) bind('Cape');
   cloth(true);
   for (let i = -3; i <= 3; i++) {
     const p = [i * 0.112, 0.33 + Math.abs(i) * 0.07, -0.364 + 0.014 * i * i];
@@ -279,6 +282,7 @@ function biped(id, { point, bind, cloth, ell, rod, line }) {
     rod(0x9b94bc, [p[0] - 0.025, p[1] - 0.166, p[2]], p, 0, 0.082, 0.39, 6);
   }
   cloth(false);
+  if (knight) bind('chest');
   for (let i = 0; i < 3; i++)
     ell(
       i === 1 ? hem : fabric,
@@ -377,6 +381,7 @@ function scout({ point, bind, cloth, ell, rod, line, ring }) {
     bind(`Leg${suffix}`);
     rod(fern, [s * 0.14, 0.38, 0.04], [s * 0.14, 0.069, 0.042], 0.102, 0.067);
     rod(bark, [s * 0.14, 0.134, 0.05], [s * 0.14, 0.26, 0.061], 0.087, 0.097);
+    bind(`Leg${suffix}_end`);
     ell(fern, [s * 0.14, 0.061, 0.099], [0.092, 0.069, 0.131]);
     for (let i = -1; i < 2; i++)
       rod(
@@ -389,12 +394,16 @@ function scout({ point, bind, cloth, ell, rod, line, ring }) {
     bind(`Arm${suffix}`);
     const a = point(`Arm${suffix}`),
       b = point(`Arm${suffix}_end`);
-    rod(fern, a, b, 0.09, 0.062);
+    const cuff = point(`Cuff${suffix}`);
+    rod(fern, a, cuff, 0.09, 0.079);
     ell(moss, a, [0.149, 0.124, 0.133]);
+    bind(`Cuff${suffix}`);
+    rod(fern, cuff, b, 0.079, 0.062);
     cloth(true);
     rod(0xece7cc, mix(a, b, 0.41), mix(a, b, 0.82), 0.105, 0.077);
     cloth(false);
     for (const t of [0.43, 0.7]) rod(bronze, mix(a, b, t), mix(a, b, t + 0.052), 0.14 - 0.067 * t);
+    bind(`Arm${suffix}_end`);
     ell(fern, b, [0.092, 0.098, 0.104]);
     for (let i = -1; i < 2; i++)
       ell(leaf, [b[0] + i * 0.044, b[1] - 0.052, b[2] + 0.024], [0.031, 0.066, 0.059], [], 0);
@@ -799,6 +808,31 @@ globalThis.FileReader = class {
 for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(rigs)) {
   if (!Object.hasOwn(rigs, id)) throw new Error(`Unknown vertex-painted champion ${id}`);
   const rig = await load(id);
+  if (id === 'ostrand') {
+    const chest = rig.scene.getObjectByName('chest');
+    const cape = new T.Bone();
+    cape.name = 'Cape';
+    chest.add(cape);
+    cape.position.copy(chest.worldToLocal(new T.Vector3(0, 1.57, -0.141).add(rig.origin)));
+    rig.bones.push(cape);
+    rig.scene.updateMatrixWorld(true);
+  }
+  // A single straight link puts the sleeve through the jaw at the lip.
+  // Hinge the reed arms at the existing top edge of the painted cuff.
+  if (id === 'nisk')
+    for (const s of ['R', 'L']) {
+      // Keep the sole independent of the shin arc during blends.
+      rig.scene.getObjectByName('Root').attach(rig.scene.getObjectByName(`Leg${s}_end`));
+      const hand = rig.scene.getObjectByName(`Arm${s}_end`);
+      const cuff = new T.Bone();
+      cuff.name = `Cuff${s}`;
+      cuff.position.copy(hand.position).multiplyScalar(0.41);
+      hand.parent.add(cuff);
+      hand.position.sub(cuff.position);
+      cuff.add(hand);
+      rig.bones.push(cuff);
+      rig.scene.updateMatrixWorld(true);
+    }
   const tools = workshop(rig);
   if (id === 'nisk') scout(tools);
   else if (id === 'maera') tide(tools);
@@ -806,15 +840,19 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(r
   else if (id === 'rhoka') raptor(tools);
   else biped(id, tools);
   tools.finish();
-  if (id !== 'torv') groundFall(rig);
+  if (!['torv', 'ostrand', 'nisk'].includes(id)) groundFall(rig);
   const clips =
-    id === 'torv'
-      ? torvMotion(rig)
-      : rig.animations.filter((a) =>
-          /^(Idle|Idle_Combat|Running_A|Run|Walk|Flying_Idle|Fast_Flying|Velociraptor_.*|Punch|Attack|Death|Death_A|Hit_A|HitReact|HitRecieve|Spellcast_Shoot|Spellcasting|Block|Dualwield_Melee_Attack_Chop|1H_Melee_Attack_Chop|1H_Melee_Attack_Slice_Diagonal|2H_Ranged_Shoot)$/.test(
-            a.name,
-          ),
-        );
+    id === 'nisk'
+      ? niskMotion(rig)
+      : id === 'ostrand'
+        ? ostrandMotion(rig)
+        : id === 'torv'
+          ? torvMotion(rig)
+          : rig.animations.filter((a) =>
+              /^(Idle|Idle_Combat|Running_A|Run|Walk|Flying_Idle|Fast_Flying|Velociraptor_.*|Punch|Attack|Death|Death_A|Hit_A|HitReact|HitRecieve|Spellcast_Shoot|Spellcasting|Block|Dualwield_Melee_Attack_Chop|1H_Melee_Attack_Chop|1H_Melee_Attack_Slice_Diagonal|2H_Ranged_Shoot)$/.test(
+                a.name,
+              ),
+            );
   const output = await new GLTFExporter()
     .register(() => ({
       writeMesh(mesh, def) {

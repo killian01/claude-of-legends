@@ -3,6 +3,7 @@ import { championDef } from '../../sim/content/champions';
 import type { AbilityKey, Vec2 } from '../../sim/types';
 import type { Unit } from '../../sim/unit';
 import type { IWorld } from '../../world_api';
+import { weaponPoint } from './launch';
 import { championVisualDef } from './manifest';
 import type { ChampionVisual } from './visual';
 
@@ -68,7 +69,12 @@ export function fitCharge(actor: ChampionVisual | undefined, tag: string, distan
 
 // The front corner of the maul and the leading knuckle in the strike
 // poses. Return a point in the same frame as the attacker's holder.
-export function strikePoint(id: string | null | undefined, body: Object3D) {
+export function strikePoint(
+  id: string | null | undefined,
+  body: Object3D,
+  visual?: ChampionVisual,
+) {
+  if (id === 'ostrand' && body.parent) return weaponPoint(body.parent, visual);
   const point =
     id === 'korrath'
       ? new Vector3(0, 2.47, 2.55)

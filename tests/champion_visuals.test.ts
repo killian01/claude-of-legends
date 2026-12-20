@@ -186,7 +186,15 @@ describe('the bodies made for the game', () => {
     };
     const GROWN = 3.3;
     for (const id of OWN_BODIES) {
-      if ((PAINTED_BODIES as readonly string[]).includes(id)) continue;
+      if (PAINTED_BODIES.includes(id) && id !== 'ostrand' && id !== 'torv') continue;
+      if (id === 'ostrand') {
+        expect(ALL_CHAMPION_VISUALS.ostrand!.height).toBeGreaterThan(
+          ALL_CHAMPION_VISUALS.ysmer!.height,
+        );
+        expect(ALL_CHAMPION_VISUALS.ostrand!.height).toBeLessThan(
+          ALL_CHAMPION_VISUALS.dain!.height,
+        );
+      }
       const height = ALL_CHAMPION_VISUALS[id]?.height ?? 0;
       if (id in SMALL_BY_DESIGN) expect(height, id).toBeLessThan(GROWN);
       else expect(height, id).toBeGreaterThanOrEqual(GROWN);

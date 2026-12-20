@@ -126,8 +126,24 @@ export function hightailBurst(fx: VfxSystem, x: number, z: number, dx: number, d
 }
 
 // Bittertip: the darts dipped in poison, a green welling around Nisk.
-export function bittertipCoat(fx: VfxSystem, x: number, z: number): void {
-  fx.glowFlash(x, 1.0, z, 1.8, SOUR.glow, 0.25);
+export function bittertipCoat(
+  fx: VfxSystem,
+  x: number,
+  z: number,
+  muzzle?: () => THREE.Vector3 | null,
+): void {
+  // Start the spray on the buff event. Catch the reed on the dip.
+  if (muzzle)
+    fx.schedule(
+      2000 / 24,
+      () => {
+        const tip = muzzle();
+        if (tip)
+          fx.glowFlash(tip.x, tip.y - fx.groundAt(tip.x, tip.z), tip.z, 1.8, SOUR.glow, 0.25);
+      },
+      true,
+    );
+  else fx.glowFlash(x, 1.0, z, 1.8, SOUR.glow, 0.25);
   for (let i = 0; i < 10; i++) {
     const a = Math.random() * Math.PI * 2;
     const r = 0.3 + Math.random() * 0.4;

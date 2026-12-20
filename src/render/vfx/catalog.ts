@@ -92,6 +92,7 @@ import {
 // in the scene, and where the sim has the caster now (null once it is gone).
 export interface CasterBody {
   holder: THREE.Object3D;
+  muzzle?(): THREE.Vector3 | null;
   at(): { x: number; z: number } | null;
 }
 
@@ -876,7 +877,8 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   },
   // Bittertip: the darts dipped, a green welling around the tube.
   nisk_E: {
-    castFx: (fx, x, z) => bittertipCoat(fx, x, z),
+    castFx: (fx, x, z, _dx, _dz, _colors, _fromX, _fromZ, body) =>
+      bittertipCoat(fx, x, z, body?.muzzle),
   },
   // A Sourpod lying in wait: a half-buried bulb, ringed for its own team,
   // warning-rimmed for an enemy whose reveal zone shows it.

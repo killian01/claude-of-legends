@@ -33,8 +33,8 @@ const landmarks: Record<string, Exit> = {
   ysmer: { node: 'R_Hand', point: [0, 0.06, 0], tolerance: 0.091 },
   ashvyn: { node: 'BowGrip', point: [0, 0.1, 0.076], tolerance: 0.106 },
   maera: { node: 'Torso', point: [0, 0, 0.0074], tolerance: 0.15 },
-  ostrand_Q: { node: 'prop', point: [0, 1.28, 0], tolerance: 0.034 },
-  ostrand_E: { node: 'handslotl', point: [0, 0, 0], tolerance: 0.104 },
+  ostrand_Q: { node: 'prop', point: [0, (1.28 * 4) / 2.6, 0], tolerance: (0.034 * 4) / 2.6 },
+  ostrand_E: { node: 'handslotl', point: [0, 0, 0], tolerance: (0.104 * 4) / 2.6 },
 };
 const exceptions: Record<string, string> = {
   ...areaLaunches,

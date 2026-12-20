@@ -133,9 +133,16 @@ export interface ChampionVisualDef {
   // The keyed weight shift supplies the accent.
   skipCastPulse?: boolean;
   armedRun?: string;
+  // Prefix of the gait tracks on a rig with independent leg roots.
+  stridePrefix?: string;
   movingShot?: { key: 'A' | 'R'; plant?: readonly [number, number] };
   // Travel ends on this key's release. A planted charge also scales its steps.
-  flight?: { key: 'Q' | 'E' | 'R'; steps?: boolean; instant?: boolean };
+  flight?: {
+    key: 'Q' | 'E' | 'R';
+    steps?: boolean;
+    instant?: boolean;
+    recast?: { clip: string; landing: number };
+  };
   // A weapon included in the character GLB, in its own local coordinates.
   embeddedMuzzle?: { node: string; position: readonly [number, number, number] };
   // A spell thrown from the free hand instead of the primary weapon.
@@ -157,10 +164,6 @@ export interface ChampionVisualDef {
   // World units per second at which the run clip's feet look planted; the
   // renderer scales the clip's time to the champion's actual speed from it.
   runSpeed?: number;
-  // Drop root-node rotation tracks from every clip at load. Some rigs bake
-  // a different root facing into individual clips (the goblin's Idle turns
-  // it around); stripping the track keeps facing stable across clips.
-  stripRootRotation?: boolean;
   // Clips whose ground travel is baked into the hip bone (Meshy motions ship
   // with root motion): the loader pins their hip position track to its first
   // key so they play on the spot; the sim stays the only source of movement.
@@ -217,11 +220,13 @@ const FENN_DAGGER = armory('fenn_dagger', 0.8846);
 // The measurements for these grips and contact effects were
 // made at the old import heights. Keep the floor and strike range fixed.
 const RAMPART_HEIGHT = 4.7;
+const PLEDGE_SCALE = 4 / 2.6;
 const STONEHORN_HEIGHT = 4.25;
 export const RAMPART_SCALE = RAMPART_HEIGHT / 3.6;
 const STONEHORN_SCALE = STONEHORN_HEIGHT / 3.3;
 
 export function bodyEffectScale(id: string | null | undefined): number {
+  if (id === 'ostrand') return PLEDGE_SCALE;
   return id === 'korrath' ? RAMPART_SCALE : id === 'torv' ? STONEHORN_SCALE : 1;
 }
 
@@ -562,23 +567,30 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     url: '/models/champions/nisk.glb',
     teamMeshes: ['Mantle'],
     height: 1.55,
-    barY: 2.2,
+    barY: 2.92,
+    stridePrefix: 'Leg',
+    skipCastPulse: true,
+    castAim: { Q: 'shot' },
+    launches: { A: {}, Q: { estimate: { forward: 2.02, y: 0.73, side: -0.15 } } },
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 0.35,
+      spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
+    },
     // Darts leave the tube's end, held at the mouth.
-    muzzle: { forward: 1.0, y: 1.05 },
+    muzzle: { forward: 1.905, y: 0.85, side: 0.081 },
     clips: {
       idle: 'Idle',
       run: 'Run',
       attack: 'Attack',
-      cast: 'Attack',
-      windup: 'Attack',
+      cast: 'Cast_Q',
+      windup: 'Idle',
       death: 'Death',
-      hit: 'HitRecieve',
+      hit: 'Hit',
     },
-    // The Idle clip bakes a different root facing (the goblin turns round).
-    stripRootRotation: true,
     // It hides often (Lie Low): its body fades without a shader relink.
     fades: true,
-    runSpeed: 3.2,
+    runSpeed: 3.7,
     // Facing the camera: the goblin's eyes are the face of the card.
     portrait: { clip: 'idle', time: 0.3, yaw: -0.4, zoom: 0.75 },
     props: [
@@ -586,8 +598,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         ...armory('nisk_blowgun', 1.35),
         bone: 'Arm.R_end',
         rot: [Math.PI / 2, 0, 0],
-        pos: [0.061, 0.045, -0.024],
-        fixedPose: true,
+        pos: [-0.025, -0.147, 0],
+        grip: 'relative',
         muzzleY: 1.13,
       },
     ],
@@ -596,29 +608,46 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // sword hand. The cape takes the skin's body color.
   ostrand: {
     url: '/models/champions/ostrand.glb',
-    height: 2.6,
-    barY: 3.3,
+    height: 4,
+    barY: 5.12,
+    skipCastPulse: true,
+    castAim: { Q: 'shot', E: 'shot' },
+    launches: { Q: {}, E: {} },
+    flight: { key: 'E', instant: true, recast: { clip: 'Pursuit', landing: 8 / 24 } },
     clips: {
-      ...KAYKIT_CLIPS,
-      attack: '1H_Melee_Attack_Slice_Diagonal',
-      cast: '1H_Melee_Attack_Chop',
-      windup: 'Block',
+      idle: 'Idle',
+      run: 'Walk',
+      attack: 'Attack',
+      cast: 'Cast_Q',
+      windup: 'Idle',
+      death: 'Death',
+      hit: 'Hit',
+    },
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 0.35,
+      spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
     },
     teamMeshes: ['Mantle'],
-    runSpeed: 3.9,
-    portrait: { clip: 'attack', time: 0.4, yaw: 0.5 },
-    // Lance Drive extends the blade. Gauntlet Throw leaves the empty left fist.
-    muzzle: { forward: 1.3, y: 1.45, side: -0.78 },
+    runSpeed: 3.7,
+    portrait: { clip: 'idle', time: 0, yaw: 0.42, zoom: 0.78 },
+    muzzle: { forward: 3.37, y: 1.96, side: 0.015 },
     otherHand: {
       tag: 'ostrand_E',
       node: 'handslotl',
       position: [0, 0, 0],
-      forward: 0.11,
-      y: 1.07,
-      side: 0.52,
+      forward: 1.45,
+      y: 2.34,
+      side: 0.09,
     },
     props: [
-      { ...armory('ostrand_blade', 1.53), bone: 'handslot.r', rot: [1.27, 0, 0.21], muzzleY: 1.28 },
+      {
+        ...armory('ostrand_blade', 1.53 * PLEDGE_SCALE),
+        bone: 'handslot.r',
+        grip: 'relative',
+        rot: [1.29412412, -0.03837072, 0.13428352],
+        muzzleY: 1.28 * PLEDGE_SCALE,
+      },
     ],
   },
   // Ysmer, the Turnlamp: a hooded lamplighter in a tattered violet coat.

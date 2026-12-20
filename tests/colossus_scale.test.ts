@@ -15,6 +15,7 @@ import './champion_pose';
 
 it.each([
   ['korrath', 3.6, 3.65 / 4.7],
+  ['ostrand', 2.6, 3.7 / 4],
   ['torv', 3.3, 3.7 / 4.25],
 ] as const)('%s keeps the stride, shadow and portrait at body scale', async (id, source, pace) => {
   preloadChampion(id, {} as THREE.WebGLRenderer);
@@ -103,8 +104,6 @@ const overlap: Readonly<Record<string, number>> = {
   vesk: 24,
   maera: 20,
   rhoka: 25,
-  nisk: 5,
-  ostrand: 2,
 };
 
 it.each(Object.keys(CHAMPIONS))(
@@ -127,7 +126,8 @@ it.each(Object.keys(CHAMPIONS))(
       const duration = template.clips.get(template.def.clips[state])!.duration;
       const gaps = [];
       // Settle the blend, then sample a cycle at the clip's native speed.
-      const samples = id === 'korrath' || id === 'torv' ? 32 : 8;
+      const samples =
+        id === 'korrath' || id === 'torv' || id === 'ostrand' || id === 'nisk' ? 32 : 8;
       for (let i = 0; i < samples; i++) {
         visual.update(i === 0 ? 180 : (duration * 1000) / samples, {
           moving: state === 'run',

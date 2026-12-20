@@ -217,28 +217,88 @@ def turn(ob):
 # --- the weapons ------------------------------------------------------------
 
 
+def pledge_steel(point):
+    """Two ground edges and a recessed brass fuller on each face."""
+    verts, faces, inlay = [], [], []
+    # Height, half width, depth at the ridge, half width of the channel.
+    sections = [
+        (0.214, 0.198, 0.047, 0.075),
+        (0.345, 0.198, 0.047, 0.075),
+        (0.448, 0.184, 0.045, 0.056),
+        (1.456, 0.153, 0.034, 0.034),
+        (1.630, 0.142, 0.031, 0.003),
+        (1.725, 0.125, 0.027, 0.002),
+    ]
+    for k, (z, w, depth, cut) in enumerate(sections):
+        # The inlay runs to a point as the hollow flattens out.
+        hollow = min(0.013, cut * 0.38)
+        side = [
+            (0, -w), (depth * 0.64, -w * 0.72), (depth, -cut - 0.014),
+            (depth - hollow, -cut), (depth - hollow, cut),
+            (depth, cut + 0.014), (depth * 0.64, w * 0.72),
+        ]
+        half = len(side)
+        ring = 2 * half
+        for sign in (1, -1):
+            verts.extend((x * sign, y * sign, z) for x, y in side)
+        for i in range(ring):
+            a, b = k * ring + i, k * ring + (i + 1) % ring
+            if k == len(sections) - 1:
+                faces.append([a, b, len(verts)])
+            else:
+                if i % half == 3 and cut > 0.003:
+                    inlay.append(len(faces))
+                faces.append([a, b, b + ring, a + ring])
+    verts.append((0, 0, point))
+    faces.append(list(reversed(range(ring))))
+    ob = mesh_from('blade', verts, faces, 'steel')
+    ob.data.materials.append(material('accent'))
+    for i in inlay:
+        ob.data.polygons[i].material_index = 1
+    return ob
+
+
+def pledge_guard():
+    """A faceted arch ending in a pair of flared, bevelled quillons."""
+    # Distance out from the grip, rise, half depth and half height.
+    arm = [
+        (0, 0.200, 0.070, 0.062),
+        (0.158, 0.211, 0.058, 0.054),
+        (0.287, 0.234, 0.044, 0.045),
+        (0.348, 0.275, 0.045, 0.049),
+        (0.402, 0.334, 0.059, 0.065),
+        (0.435, 0.355, 0.039, 0.044),
+    ]
+    verts, faces = [], []
+    for sign, stations in ((-1, arm[:0:-1]), (1, arm)):
+        for y, z, depth, height in stations:
+            for i in range(8):
+                angle = math.tau * i / 8
+                verts.append((depth * math.cos(angle), sign * y, z - height * math.sin(angle)))
+    last = len(verts) - 8
+    for a in range(last):
+        b = a - 7 if a % 8 == 7 else a + 1
+        faces.append([a, b, b + 8, a + 8])
+    faces.extend([list(reversed(range(8))), list(range(last, last + 8))])
+    return mesh_from('guard', verts, faces, 'accent')
+
+
 def build_ostrand_blade():
-    """A knight's broad longsword, chunky like the bodies that hold it: a
-    bright steel blade with a wide accent fuller, a swept accent crossguard
-    and a gem pommel. Grip at the origin, the flat facing the camera."""
+    """Keep the grip at zero and the point at the Lance Drive exit."""
+    # Keep the original fit inside the gauntlet at the knight's new height.
+    fit = 4 / 2.6
     parts = [
-        blade('blade', 0.15, 1.28, 0.13, 0.06, 'steel', taper=0.8, tip=0.14),
-        # The fuller: a broad accent inlay down both flats of the blade.
-        box('fuller', 0.068, 0.15, 0.82, (0, 0, 0.6), 'accent'),
-        # Crossguard: a bar, its ends swept up toward the blade.
-        tube(
-            'guard',
-            [(0, -0.26, 0.22), (0, -0.2, 0.15), (0, 0, 0.13), (0, 0.2, 0.15), (0, 0.26, 0.22)],
-            0.04,
-            'accent',
-        ),
-        box('guard_block', 0.1, 0.14, 0.08, (0, 0, 0.13), 'steel_dark'),
-        cyl('grip', 0.045, 0.04, -0.13, 0.1, 'leather', sides=8),
+        pledge_steel(1.28 * fit),
+        pledge_guard(),
+        cyl('socket', 0.080, 0.119, 0.135, 0.211, 'steel_dark', smooth=False),
+        cyl('crown', 0.119, 0.054, 0.211, 0.326, 'steel_dark', smooth=False),
+        cyl('rim', 0.121, 0.117, 0.205, 0.226, 'accent', smooth=False),
+        cyl('grip', 0.045 * fit, 0.04 * fit, -0.13 * fit, 0.1 * fit, 'leather'),
     ]
     for k in range(4):
-        z = -0.1 + k * 0.055
-        parts.append(cyl(f'wrap{k}', 0.05, 0.05, z, z + 0.016, 'leather', sides=8))
-    parts.append(ball('pommel', 0.07, (0, 0, -0.18), 'accent', subdiv=2))
+        z = (-0.1 + k * 0.055) * fit
+        parts.append(cyl(f'wrap{k}', 0.05 * fit, 0.05 * fit, z, z + 0.016 * fit, 'leather'))
+    parts.append(ball('pommel', 0.07 * fit, (0, 0, -0.18 * fit), 'accent', subdiv=2))
     return turn(join('ostrand_blade', parts))
 
 
