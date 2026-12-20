@@ -23,7 +23,7 @@ import { idle } from './champion_pose';
 
 // Measure against landmarks on the shipped files independently of the manifest.
 // Allow at most half the narrower span at the rim, palm or grip. Maera
-// carries no weapon, so use a quarter of the 0.63 wide chest.
+// carries no weapon, so use half the 0.084 wide pearl.
 type Exit = { node: string; point: [number, number, number]; tolerance: number };
 const landmarks: Record<string, Exit> = {
   sylra: { node: 'Sylra_Staff', point: [0, 0.96, 0], tolerance: 0.05 },
@@ -32,7 +32,7 @@ const landmarks: Record<string, Exit> = {
   nisk: { node: 'prop', point: [0, 1.13, 0], tolerance: 0.115 },
   ysmer: { node: 'R_Hand', point: [0, 0.06, 0], tolerance: 0.091 },
   ashvyn: { node: 'BowGrip', point: [0, 0.1, 0.076], tolerance: 0.106 },
-  maera: { node: 'Torso', point: [0, 0, 0.0074], tolerance: 0.15 },
+  maera: { node: 'Pearl', point: [0, 0, 0], tolerance: 0.042 },
   ostrand_Q: { node: 'prop', point: [0, (1.28 * 4) / 2.6, 0], tolerance: (0.034 * 4) / 2.6 },
   ostrand_E: { node: 'handslotl', point: [0, 0, 0], tolerance: (0.104 * 4) / 2.6 },
 };
@@ -328,4 +328,23 @@ it('hands the visible volley to the effect after the last pose of the charge', a
       fx.timed.dispose();
     }
   }
+});
+it('starts the Great Wave wall on the waterline at the first sim position, including on a hill', () => {
+  const vis = spellVisualOf('maera_R')!;
+  const colors = { main: 0, glow: 0 };
+  const mesh = vis.projectile!(1.6, colors);
+  const scene = new THREE.Scene();
+  const fx = new VfxSystem(scene);
+  const pos = { x: 0.8, z: 0 };
+  const draw = Object.assign(Object.create(Renderer.prototype), {
+    scene,
+    vfx: fx,
+    groundHeight: () => 0.83,
+    trackedProjectiles: new Map([
+      [1, { curr: pos, prev: pos, vis, colors, mesh, tag: 'maera_R', trailDistance: 0 }],
+    ]),
+  });
+  draw.drawProjectiles(100, 1, 16);
+  expect(mesh.position.x).toBe(pos.x);
+  expect(new THREE.Box3().setFromObject(mesh).min.y).toBeCloseTo(0.83);
 });

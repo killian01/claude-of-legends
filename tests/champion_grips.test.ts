@@ -220,7 +220,8 @@ describe('vertex-painted roster', () => {
           mixer.setTime(phase * clip.duration);
           root.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(rig, true);
-          const floor = template.def.yOffset ?? 0;
+          // A flyer settles on the terrain at death, below its hover offset.
+          const floor = state === 'death' ? 0 : (template.def.yOffset ?? 0);
           expect(box.min.y).toBeGreaterThan(floor - 0.06);
           if (state === 'idle' || phase === 1) expect(box.min.y).toBeLessThan(floor + 0.06);
           expect(box.max.y).toBeLessThan(template.def.barY + 0.1);

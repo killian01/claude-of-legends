@@ -399,6 +399,7 @@ export class ChampionVisual {
       dtMs / 1000,
       input.moving && !input.dead,
       runTimeScale(input.speed ?? this.runSpeed, this.runSpeed),
+      input.dead ? this.shotActions.death : this.shot,
     );
     this.ageMs += dtMs;
     // Sync prop anchors to their bones in root space at unit scale, so

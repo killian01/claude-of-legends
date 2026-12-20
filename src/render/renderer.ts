@@ -1622,7 +1622,8 @@ export class Renderer {
           attacker?.championId === 'dain' ||
           attacker?.championId === 'korrath' ||
           attacker?.championId === 'torv' ||
-          attacker?.championId === 'ostrand'
+          attacker?.championId === 'ostrand' ||
+          attacker?.championId === 'rhoka'
             ? 0
             : attacker && attacker.stats.attackRange > RANGED_THRESHOLD
               ? 0.08
@@ -1989,9 +1990,12 @@ export class Renderer {
           const visual = this.championVisuals.get(cast.unitId);
           const spec = def.spec;
           if (pursuit) visual?.playCast(cast.key, vaultDuration(caster, pursuit.speed, t), true);
-          else if (instant && spec.kind === 'dash' && spec.speed)
+          else if (instant && spec.kind === 'dash' && spec.speed) {
             visual?.playCast(cast.key, vaultDuration(caster, spec.speed, t));
-          else visual?.playCast(cast.key);
+            // A short hop can land before any snapshot shows its trail.
+            if (!traveling(caster))
+              t?.duel?.land(`${caster.championId}_${cast.key}`, this.vfx, caster.pos);
+          } else visual?.playCast(cast.key);
         }
       } else if (others) {
         // Sigils and unknown keys: the shared whoosh, attenuated.
@@ -2421,7 +2425,7 @@ export class Renderer {
       const x = t.prev.x + (t.curr.x - t.prev.x) * alpha;
       const z = t.prev.z + (t.curr.z - t.prev.z) * alpha;
       let px = x;
-      let py = PROJECTILE_Y + this.groundHeight(x, z);
+      let py = (t.vis?.groundProjectile ? 0 : PROJECTILE_Y) + this.groundHeight(x, z);
       let pz = z;
       if (t.spawnOfs?.source !== undefined) {
         launch(t, this.scene, this.championVisuals.get(t.spawnOfs.source), x, py, z, now);
@@ -2735,7 +2739,7 @@ export class Renderer {
           plate,
           shieldFx: null,
           duel:
-            u.championId === 'fenn' || u.championId === 'ashvyn'
+            u.championId === 'fenn' || u.championId === 'ashvyn' || u.championId === 'rhoka'
               ? new DuelMotion(holder)
               : undefined,
           embers: u.championId === 'dain' ? new Embers(holder) : undefined,

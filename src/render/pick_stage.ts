@@ -34,7 +34,7 @@ const poses: Readonly<Record<string, { yaw: number; depth?: number; width?: numb
   nisk: { yaw: -0.49, depth: 1.65 },
   korrath: { yaw: -0.4, depth: 3.2 * RAMPART_SCALE, width: 3.3 * RAMPART_SCALE },
   torv: { yaw: -0.28, width: 5.2, depth: 3.2 },
-  rhoka: { yaw: -0.38, depth: 2.15 },
+  rhoka: { yaw: -0.48, depth: 3.05, width: 2.35 },
 };
 
 // One context per selection, independent of terrain and the match renderer.

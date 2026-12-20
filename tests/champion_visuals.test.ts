@@ -182,11 +182,19 @@ describe('the bodies made for the game', () => {
     // The painted bodies still stand at the packs' scale and are measured the
     // day each gets a body of its own, when it leaves PAINTED_BODIES.
     const SMALL_BY_DESIGN: Readonly<Record<string, string>> = {
+      maera: 'a small winged water spirit riding a swell',
+      rhoka: 'a low raptor, 5.77 from snout to tail at a crest height of 2.45',
       vesk: 'a goblin artillerist lugging a rifle taller than he is',
     };
     const GROWN = 3.3;
     for (const id of OWN_BODIES) {
-      if (PAINTED_BODIES.includes(id) && id !== 'ostrand' && id !== 'torv') continue;
+      if (
+        PAINTED_BODIES.includes(id) &&
+        id !== 'ostrand' &&
+        id !== 'torv' &&
+        !(id in SMALL_BY_DESIGN)
+      )
+        continue;
       if (id === 'ostrand') {
         expect(ALL_CHAMPION_VISUALS.ostrand!.height).toBeGreaterThan(
           ALL_CHAMPION_VISUALS.ysmer!.height,

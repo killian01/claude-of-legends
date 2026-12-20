@@ -220,6 +220,7 @@ const FENN_DAGGER = armory('fenn_dagger', 0.8846);
 // The measurements for these grips and contact effects were
 // made at the old import heights. Keep the floor and strike range fixed.
 const RAMPART_HEIGHT = 4.7;
+const WILDCLAW_HEIGHT = 2.45;
 const PLEDGE_SCALE = 4 / 2.6;
 const STONEHORN_HEIGHT = 4.25;
 export const RAMPART_SCALE = RAMPART_HEIGHT / 3.6;
@@ -227,6 +228,7 @@ const STONEHORN_SCALE = STONEHORN_HEIGHT / 3.3;
 
 export function bodyEffectScale(id: string | null | undefined): number {
   if (id === 'ostrand') return PLEDGE_SCALE;
+  if (id === 'rhoka') return WILDCLAW_HEIGHT / 1.6;
   return id === 'korrath' ? RAMPART_SCALE : id === 'torv' ? STONEHORN_SCALE : 1;
 }
 
@@ -501,18 +503,27 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     teamMeshes: ['Mantle'],
     height: 1.85,
     // The bolt forms on the front of the water spirit's chest.
-    embeddedMuzzle: { node: 'Torso', position: [0, 0, 0.0074] },
-    muzzle: { forward: 0.36, y: 1.1 },
+    embeddedMuzzle: { node: 'Pearl', position: [0, 0, 0] },
+    muzzle: { forward: 0.4338, y: 1.214 },
+    launches: { A: {} },
+    castAim: { Q: 'shot', W: 'zone', E: 'shot', R: 'pending' },
+    skipCastPulse: true,
     yOffset: 0.3,
-    barY: 2.7,
+    barY: 4.34,
+    runSpeed: 3.65,
     clips: {
-      idle: 'Flying_Idle',
-      run: 'Fast_Flying',
-      attack: 'Punch',
-      cast: 'Punch',
-      windup: 'Punch',
+      idle: 'Idle',
+      run: 'Fly',
+      attack: 'Attack',
+      cast: 'Cast_Q',
+      windup: 'Idle',
       death: 'Death',
-      hit: 'HitReact',
+      hit: 'Hit',
+    },
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 0.35,
+      spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 0.5 },
     },
     portrait: { clip: 'idle', time: 0.4, yaw: 0.45, zoom: 0.8 },
   },
@@ -547,19 +558,28 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   rhoka: {
     url: '/models/champions/rhoka.glb',
     teamMeshes: ['Mantle'],
-    height: 1.6,
-    barY: 2.3,
+    height: WILDCLAW_HEIGHT,
+    stridePrefix: 'Back',
+    barY: 5.72,
+    skipCastPulse: true,
+    flight: { key: 'Q', instant: true },
+    embeddedMuzzle: { node: 'Talon', position: [0, 0, 0] },
     clips: {
-      idle: 'Velociraptor_Idle',
-      run: 'Velociraptor_Run',
-      attack: 'Velociraptor_Attack',
-      cast: 'Velociraptor_Attack',
-      windup: 'Velociraptor_Attack',
-      death: 'Velociraptor_Death',
+      idle: 'Idle',
+      run: 'Run',
+      attack: 'Attack',
+      cast: 'Cast_W',
+      windup: 'Idle',
+      death: 'Death',
+      hit: 'Hit',
     },
-    // Long raptor strides: the run clip covers ground fast at full speed.
-    runSpeed: 4.5,
-    portrait: { clip: 'idle', time: 0.3, yaw: -2.3, zoom: 0.75 },
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 0.35,
+      spellRelease: { Q: 8 / 24, W: 0.3, E: 2 / 24, R: 2 / 24 },
+    },
+    runSpeed: 3.8,
+    portrait: { clip: 'idle', time: 0.3, yaw: -0.52, zoom: 0.46 },
   },
   // Nisk, the Hushdart: a goblin of the brush with a dart tube longer than
   // its arm, the roster's smallest champion.

@@ -15,6 +15,7 @@ import './champion_pose';
 
 it.each([
   ['korrath', 3.6, 3.65 / 4.7],
+  ['rhoka', 1.6, 3.8 / 2.45],
   ['ostrand', 2.6, 3.7 / 4],
   ['torv', 3.3, 3.7 / 4.25],
 ] as const)('%s keeps the stride, shadow and portrait at body scale', async (id, source, pace) => {
@@ -36,6 +37,11 @@ it.each([
   }
   // The card freezes the hands without capturing a rest delta.
   const card = instantiateChampion(id, template, 0xffffff, 0, { ring: false });
+  if (id === 'rhoka') {
+    card.root.updateMatrixWorld(true);
+    const span = new THREE.Box3().setFromObject(card.root, true).getSize(new THREE.Vector3());
+    expect(span.z).toBeCloseTo(5.77, 2);
+  }
   const pose = def.portrait!;
   const clip = clips.get(def.clips[pose.clip!]!)!;
   const still = new THREE.AnimationMixer(card.rig);
@@ -102,8 +108,6 @@ const overlap: Readonly<Record<string, number>> = {
   fenn: 2,
   elowen: 8,
   vesk: 24,
-  maera: 20,
-  rhoka: 25,
 };
 
 it.each(Object.keys(CHAMPIONS))(
@@ -127,7 +131,14 @@ it.each(Object.keys(CHAMPIONS))(
       const gaps = [];
       // Settle the blend, then sample a cycle at the clip's native speed.
       const samples =
-        id === 'korrath' || id === 'torv' || id === 'ostrand' || id === 'nisk' ? 32 : 8;
+        id === 'korrath' ||
+        id === 'torv' ||
+        id === 'ostrand' ||
+        id === 'nisk' ||
+        id === 'maera' ||
+        id === 'rhoka'
+          ? 32
+          : 8;
       for (let i = 0; i < samples; i++) {
         visual.update(i === 0 ? 180 : (duration * 1000) / samples, {
           moving: state === 'run',

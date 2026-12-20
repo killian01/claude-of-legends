@@ -117,7 +117,7 @@ export function previewSpell(
       const duration = Math.max(270, (1000 * reach) / spec.speed);
       fx.timed.attach(bolt, duration, (age) => {
         const x = (reach * age) / duration;
-        bolt.position.set(x, 1, 0);
+        bolt.position.set(x, vis?.groundProjectile ? 0 : 1, 0);
         if (exit) bolt.position.lerp(exit, 1 - Math.min(1, Math.max(0, age) / MUZZLE_BLEND_MS));
         vis?.projectileTick?.(
           fx,

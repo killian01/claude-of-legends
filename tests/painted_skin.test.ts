@@ -5,6 +5,17 @@ import { pose } from './champion_pose';
 // Each painted triangle moves under one rigid transform. A blend at
 // a cuff or collar would invalidate the rigid section check in Blender.
 for (const [id, parts] of [
+  [
+    'maera',
+    { Mantle: ['Torso'], BodyPaint: ['Body1', 'FinL', 'FinR', 'Wing4L', 'Wing4R', 'Pearl'] },
+  ],
+  [
+    'rhoka',
+    {
+      Mantle: ['Neck'],
+      BodyPaint: ['Tail5', 'FrontFootL', 'FrontFootR', 'BackFootL', 'BackFootR'],
+    },
+  ],
   ['ostrand', { Mantle: ['Cape'], BodyPaint: ['handslotr', 'handslotl', 'footr', 'footl'] }],
   [
     'nisk',
@@ -14,6 +25,7 @@ for (const [id, parts] of [
   it(`${id} keeps each painted piece on its own joint on both distances`, async () => {
     const { template, rig } = await pose(id);
     expect(template.def.lite).toBeUndefined();
+    if (id === 'rhoka') expect(rig.getObjectByName('Talon')?.parent?.name).toBe('FrontFootR');
     for (const clip of template.clips.values()) {
       expect(clip.tracks.some((t) => t.name.endsWith('.scale'))).toBe(false);
     }

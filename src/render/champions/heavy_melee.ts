@@ -74,7 +74,7 @@ export function strikePoint(
   body: Object3D,
   visual?: ChampionVisual,
 ) {
-  if (id === 'ostrand' && body.parent) return weaponPoint(body.parent, visual);
+  if ((id === 'ostrand' || id === 'rhoka') && body.parent) return weaponPoint(body.parent, visual);
   const point =
     id === 'korrath'
       ? new Vector3(0, 2.47, 2.55)

@@ -6,8 +6,10 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { maeraMotion } from './maera_motion.mjs';
 import { niskMotion } from './nisk_motion.mjs';
 import { ostrandMotion } from './ostrand_motion.mjs';
+import { rhokaMotion } from './rhoka_motion.mjs';
 import { torvMotion } from './torv_motion.mjs';
 
 const folder = 'public/models/champions/';
@@ -595,7 +597,7 @@ function tide({ point, bind, cloth, ell, rod, line, ring }) {
       ],
       [0.018, 0.044, 0.009],
     );
-    bind(s < 0 ? 'Wing1R' : 'Wing1L');
+    bind(s < 0 ? 'FinR' : 'FinL');
     line(
       water,
       [
@@ -623,6 +625,7 @@ function tide({ point, bind, cloth, ell, rod, line, ring }) {
   }
   bind('Neck');
   rod(spray, [0, 0.702, 0.006], [0, 0.907, 0.042], 0.094, 0.076);
+  bind('Pearl');
   ell(ice, [0, 0.686, 0.181], [0.052, 0.085, 0.042], [], 0);
   bind('Head');
   ell(spray, [0, 1.016, 0.031], [0.222, 0.262, 0.209], [], 2);
@@ -708,7 +711,8 @@ function raptor({ point, bind, cloth, ell, rod, line }) {
       rod(hide, a, b, front ? 0.093 : 0.153, front ? 0.061 : 0.086);
       bind(lower);
       ell(bristle, b, front ? [0.065, 0.071, 0.074] : [0.112, 0.132, 0.113]);
-      rod(russet, b, c, front ? 0.056 : 0.092, front ? 0.039 : 0.06);
+      // Taper the hind shin inside the heel so the planted sole stays lowest.
+      rod(russet, b, c, front ? 0.056 : 0.092, front ? 0.039 : 0.035);
       bind(paw);
       ell(hide, [c[0], c[1] + 0.019, c[2] + 0.067], [0.084, 0.062, 0.141]);
       for (let i = -1; i < 2; i++) {
@@ -833,6 +837,33 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(r
       rig.bones.push(cuff);
       rig.scene.updateMatrixWorld(true);
     }
+  if (id === 'maera') {
+    // The palms hang in front of the wings and the pearl rides the chest.
+    const chest = rig.scene.getObjectByName('Torso');
+    for (const [name, point] of [
+      ['FinR', [-0.21, 0.727, 0.012]],
+      ['FinL', [0.21, 0.727, 0.012]],
+      ['Pearl', [0, 0.686, 0.223]],
+    ]) {
+      const bone = new T.Bone();
+      bone.name = name;
+      chest.add(bone);
+      bone.position.copy(chest.worldToLocal(vector(point).divideScalar(rig.scale).add(rig.origin)));
+      rig.bones.push(bone);
+    }
+    rig.scene.updateMatrixWorld(true);
+  }
+  if (id === 'rhoka') {
+    // The central claw ends 0.275 beyond the palm and 0.097 below it.
+    const paw = rig.scene.getObjectByName('FrontFootR');
+    const tip = new T.Bone();
+    tip.name = 'Talon';
+    paw.add(tip);
+    const offset = new T.Vector3(0, -0.097, 0.275).divideScalar(rig.scale);
+    tip.position.copy(paw.worldToLocal(paw.getWorldPosition(new T.Vector3()).add(offset)));
+    rig.bones.push(tip);
+    rig.scene.updateMatrixWorld(true);
+  }
   const tools = workshop(rig);
   if (id === 'nisk') scout(tools);
   else if (id === 'maera') tide(tools);
@@ -840,19 +871,21 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(r
   else if (id === 'rhoka') raptor(tools);
   else biped(id, tools);
   tools.finish();
-  if (!['torv', 'ostrand', 'nisk'].includes(id)) groundFall(rig);
-  const clips =
-    id === 'nisk'
-      ? niskMotion(rig)
-      : id === 'ostrand'
-        ? ostrandMotion(rig)
-        : id === 'torv'
-          ? torvMotion(rig)
-          : rig.animations.filter((a) =>
-              /^(Idle|Idle_Combat|Running_A|Run|Walk|Flying_Idle|Fast_Flying|Velociraptor_.*|Punch|Attack|Death|Death_A|Hit_A|HitReact|HitRecieve|Spellcast_Shoot|Spellcasting|Block|Dualwield_Melee_Attack_Chop|1H_Melee_Attack_Chop|1H_Melee_Attack_Slice_Diagonal|2H_Ranged_Shoot)$/.test(
-                a.name,
-              ),
-            );
+  const motion = {
+    maera: maeraMotion,
+    nisk: niskMotion,
+    ostrand: ostrandMotion,
+    rhoka: rhokaMotion,
+    torv: torvMotion,
+  }[id];
+  if (!motion) groundFall(rig);
+  const clips = motion
+    ? motion(rig)
+    : rig.animations.filter((a) =>
+        /^(Idle|Idle_Combat|Running_A|Run|Walk|Flying_Idle|Fast_Flying|Velociraptor_.*|Punch|Attack|Death|Death_A|Hit_A|HitReact|HitRecieve|Spellcast_Shoot|Spellcasting|Block|Dualwield_Melee_Attack_Chop|1H_Melee_Attack_Chop|1H_Melee_Attack_Slice_Diagonal|2H_Ranged_Shoot)$/.test(
+          a.name,
+        ),
+      );
   const output = await new GLTFExporter()
     .register(() => ({
       writeMesh(mesh, def) {

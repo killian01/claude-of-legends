@@ -33,7 +33,8 @@ export async function pose(id: string, parent?: THREE.Object3D) {
   if (!template) throw new Error(id);
   const { root, rig, anchors } = instantiateChampion(id, template, 0xffffff, 0, { ring: false });
   expect(anchors.length).toBe(template.def.props?.length ?? 0);
-  if (id !== 'ashvyn' && id !== 'dain') expect(anchors.length).toBeGreaterThan(0);
+  if (id !== 'ashvyn' && id !== 'dain' && id !== 'maera' && id !== 'rhoka')
+    expect(anchors.length).toBeGreaterThan(0);
   const visual = new ChampionVisual(template, root, rig, anchors);
   // Capture the idle grip under the same parent that will draw the shot.
   parent?.add(root);

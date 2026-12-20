@@ -331,6 +331,10 @@ export class DuelMotion {
 
   constructor(private readonly body: THREE.Object3D) {}
 
+  land(tag: string, fx: VfxSystem, { x, z }: Vec2) {
+    if (tag === 'rhoka_Q') fx.rings.spawn(x, z, 2, 0xff794a, 280);
+  }
+
   sync(
     u: Readonly<Unit> & { trail?: string },
     previous: Vec2,
@@ -362,6 +366,7 @@ export class DuelMotion {
     if (tag !== this.tag) {
       release(this.wake);
       this.wake = undefined;
+      if (!tag && this.tag) this.land(this.tag, fx, u.pos);
       if (!tag && this.tag === 'fenn_Q') {
         fx.rings.spawn(x, z, 1.8, ice, 243, { width: 0.105, alpha: 0.72 });
         shatter(fx, x, z, 1.28, ice);

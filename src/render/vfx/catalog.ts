@@ -107,6 +107,8 @@ export interface SpellVisual {
   projectilePalette?: SchoolColors;
   // A continuous ribbon already travels with this weapon.
   modeledTrail?: boolean;
+  // A wall that rises from the terrain has its base at the mesh origin.
+  groundProjectile?: boolean;
   // Replace the default projectile mesh. Set holder.userData.stretch =
   // false to opt out of the renderer's generic bolt stretch.
   projectile?: (radius: number, colors: SchoolColors) => THREE.Object3D;
@@ -294,7 +296,12 @@ const rifleTracer: NonNullable<SpellVisual['projectileTick']> = (
 
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ...DUEL_SPELLS,
-  rhoka_W: { releaseSfx: 'claw_arc' },
+  rhoka_W: {
+    releaseSfx: 'claw_arc',
+    release: (fx, x, z) => {
+      fx.rings.spawn(x, z, 3, 0xff794a, 290);
+    },
+  },
   torv_W: { releaseSfx: 'challenge_call' },
   korrath_Q: { releaseSfx: 'shield_wave' },
   // Dain Q: Blazing Jab, built in Blender (dain_fx.ts). The fist catches fire
@@ -559,6 +566,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Maera R: a wall of water. The crest is a real curved shell, the wake
   // sprays droplets, and the hit is a foaming splash.
   maera_R: {
+    groundProjectile: true,
     releaseSfx: 'wave_crest',
     projectilePalette: WATER,
     windupTick: (fx, x, z, progress) => {

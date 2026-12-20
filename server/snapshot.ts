@@ -112,7 +112,13 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
   if (fire) snap.fire = fire;
   if (u.championId === 'ashvyn' && u.passiveStacks === 2 && !u.dead) snap.twin = 1;
   const trail = u.activeDash?.vfx;
-  if (trail === 'fenn_Q' || trail === 'fenn_R' || trail === 'ashvyn_W' || trail === 'vesk_E')
+  if (
+    trail === 'fenn_Q' ||
+    trail === 'fenn_R' ||
+    trail === 'ashvyn_W' ||
+    trail === 'vesk_E' ||
+    trail === 'rhoka_Q'
+  )
     snap.trail = trail;
   else if (u.championId === 'ostrand' && u.activeDash) snap.trail = 'ostrand_E';
   const cc = ccChips(u, time);
