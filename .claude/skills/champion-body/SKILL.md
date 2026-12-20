@@ -20,10 +20,16 @@ the stage it concerns.
 - It stands beside the best bodies of the roster (Sylra, Elowen, Ashvyn) in the same
   picture without looking like a placeholder: no facets, no flat colour, no primitive.
 - Its silhouette reads at the match camera and at a phone's size: head, hands, weapon.
+- It stands at its size: in the lineup at the match camera it is as tall among the
+  others as its design says, never the size of the body it replaces.
 - Its feet plant: at the champion's move speed nothing slides, nothing floats, nothing
   sinks under the floor.
 - Every clip has a beginning, a beat and an end: anticipation, the release on the sim's
   timing, follow-through, and a return that blends into the idle.
+- Every gesture is the whole body's: the hips, the spine and the head act with the arms.
+- What a key launches leaves from the weapon, on the tick the game spawns it.
+- It is judged as the game plays it: through the game's mixer, at the game's timings,
+  while the champion dashes, is ordered to move, or turns.
 - What it holds sits in the hand the right way up, in every clip, and never crosses the
   face or the body.
 - Its cloth moves with it and never tears, stretches across a joint or drags on the floor.
@@ -39,8 +45,13 @@ Before any generation, write down in `docs/<id>-model.md` what the kit needs fro
 - What makes it read: a silhouette of its own at the match camera's size, proportions
   counted in heads, three colours in unequal shares (one that dominates, one that
   seconds, one accent), and a reason for every prop it carries.
+- Its stature: where it stands among the roster (small, middling, tall), written as a
+  height at the made bodies' scale (`reference.md`).
 - What it holds, in which hand, and whether the weapon bends, is drawn or is two-handed.
-- One gesture per key (Q, W, E, R), the basic attack, and where each one releases.
+- One gesture per key (Q, W, E, R), the basic attack, and where each one releases. For
+  each: what the body does with its whole weight (a step, a lean, a crouch, a turn),
+  what the game does to the champion meanwhile (it stands, it dashes, it is rooted),
+  and where whatever it launches leaves from.
 - What must move on its own: a cape, a skirt, sleeves, hair, a tail.
 - What must be a separate mesh: the part that takes the team colour, the weapon, anything
   that glows.
@@ -177,6 +188,15 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   than a long anticipation.
 - The game moves and turns a champion; a clip does neither. A turn or a step authored
   into a clip is applied on top of the game's own.
+- A gesture is the whole body's. Between the anticipation and the beat the hips shift or
+  drop, the spine leans or turns, the head follows and the feet take the weight. A clip
+  in which only the arms move reads as a post. Measure it: per clip, how far the pelvis
+  travels and how far the chest leans and turns away from the idle.
+- A clip plays under what the game does meanwhile. A dash carries the body across the
+  ground while its clip plays: the body leans into the travel, and the clip lasts the
+  travel. A spell the sim fires at once has its release inside the first two ticks. A
+  move order, a new facing or a hit arriving mid-clip must not leave the body standing
+  in its idle.
 - The idle's first frame is the stance and the rest pose of everything held: change it
   and every grip moves.
 - Loops close with no seam (`close_cycle`) and last a whole number of frames.
@@ -195,7 +215,9 @@ Gate: the exported file read back into an empty scene (bones, clip names and len
 authored), a contact sheet of every clip beside the same beats of the roster's best body, and
 a checker that samples every frame (`scripts/check_ashvyn.py` is the model): loop seams,
 ground clearance, foot drift while planted, limbs through the body, the grip, the
-release, and each limb's sections against the same sections at rest.
+release, and each limb's sections against the same sections at rest. Then each gesture
+played through the game's own mixer at the sim's timing (standing, under a move order,
+through its dash): the poses a player gets are the poses of the contact sheet.
 
 ## 8. What it holds
 
@@ -209,12 +231,19 @@ its grip at the origin. Two routes:
   Anchor it on its authored origin, put the grip at the palm (hand bones sit at the
   wrist), and give it a stowed mount if it leaves the hand out of combat.
 
+Whatever a key launches leaves from the weapon. The manifest names the node it leaves
+from and the estimate used when no rig is at hand, and both are measured again whenever
+the body's size or stance changes. On the tick the game spawns it, the first drawn
+position of an arrow, a bullet or a bolt is at that exit, to within a hand's width, for
+the attack and for every key, whichever way the champion faces.
+
 Whichever route: the weapon is checked in every clip, not in the idle alone. Which way is
 up, which way is forward, which hand, where the second hand is, and that it never crosses
 the face. A test pins its orientation (`tests/champion_grips.test.ts`).
 
 Gate: stills of idle, run, attack, each cast and the stowed pose from the match camera
-and from the side, and the orientation test green.
+and from the side, the orientation test green, and in the game's renderer the first frame
+of each launched thing measured against the weapon's exit.
 
 ## 9. Clothes
 
@@ -240,11 +269,16 @@ cloth through a leg, nothing under the floor.
   is kept through the reduction.
 - The manifest entry: clips, `spellClips`, `authoredTiming`, `runSpeed`, `muzzle`,
   `teamMeshes`, `props`, `portrait`, `lite`.
+- `height` is the stature the brief wrote, at the made bodies' scale. It is never copied
+  from the body this one replaces. What hangs on it moves with it: the bar, the muzzle,
+  the framing of the pick stage and of the portrait, the size of what it holds.
 - The tests that pin a body are extended in the same change (`reference.md` lists what
   each one needs): the body joins `OWN_BODIES`, its stance, its grips and its timings
   are pinned against the shipped file and the sim's numbers.
 
-Gate: `pnpm check`, `pnpm lint` and the body's test files pass.
+Gate: `pnpm check`, `pnpm lint` and the body's test files pass, and the lineup is
+measured: its standing height at the match camera against the roster's, where the brief
+put it.
 
 ## 11. The spells
 
@@ -280,7 +314,33 @@ Look for: a face that reads, hands that hold, feet that plant, a weapon the righ
 up, cloth that falls, a release that lands with the effect, and nothing that reads as
 unfinished beside the rest of the roster.
 
+Then play it as a player does, in the game's renderer, at the match camera and at real
+speed, and answer each line with a picture or a number:
+
+- In the lineup, does it stand where its design puts it among the others?
+- The attack and each key, cast standing, on the move and mid-turn: does the whole body
+  act, and at once?
+- Each thing launched: is its first frame on the weapon?
+- Each effect: does it start on the gesture's beat, from the hand or the weapon?
+
+Gate: every line answered. A line that cannot be answered on this machine is written
+down as not seen, never assumed.
+
 ## 13. What ships with it
 
 `CREDITS.md`, `docs/<id>-model.md` (sources, the numbers measured, what to recheck after
 a change), `docs/design/own-bodies.md`, and a News entry with a real picture of the body.
+
+## When a defect gets through
+
+A defect someone sees in the game means no gate measured it. The repair is three things
+in one change:
+
+- the defect, fixed at the stage that made it;
+- the measurement that would have caught it, added to the body's checker and pinned by a
+  test on the shipped file;
+- this skill, given the rule: the stage's gate, and a line in `pitfalls.md` once the
+  cause is proven, not guessed.
+
+Then the new measurement is run over every other body of the roster: a defect found on
+one is looked for on all, and what it finds is listed with a picture.

@@ -87,6 +87,11 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A dark costume on a dark floor does not read: stand it on pale ground, the hand that
   holds nothing toward the lens so the weapon never crosses the face.
 
+## Size
+
+- A made body took the place of a borrowed one and kept its height: it stood half as
+  tall as its peers. Its stills were taken alone, never in the lineup.
+
 ## Files
 
 - A node renamed by a re-export fails silently in the game: the contract test reads the

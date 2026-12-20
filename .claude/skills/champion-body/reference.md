@@ -18,6 +18,11 @@ git: builds read their raw input from there and never call a generator themselve
 
 In Blender a body faces -Y, which is +Z in the game, and stands with its feet at 0.
 
+Stature. The made bodies stand at about 4.2 world units for a source metre: a grown
+champion near 4, the tallest a little over. The roster's heights are in the manifest;
+read them before writing a new one. A body borrowed from a pack stood near 2: that
+number says nothing about the body that replaces it.
+
 ## Stage by stage
 
 ### Generation
@@ -141,7 +146,7 @@ and `scripts/build_dain_jab.py` are the models.
 | Field | Meaning |
 |---|---|
 | `url`, `lite` | The body and its light rung |
-| `height`, `barY` | World height the body is scaled to, and the bar above it |
+| `height`, `barY` | World height the body is scaled to, at the made bodies' scale and from its design, and the bar above it |
 | `clips` | `idle`, `run`, `attack`, `cast`, `windup`, `death`, `hit` |
 | `spellClips` | One clip per key |
 | `authoredTiming` | `attackRelease` and `spellRelease` per key, in seconds: the clip is then scaled so its release lands on the sim's beat. Without it a one-shot is squeezed to a fixed length |
@@ -189,6 +194,7 @@ The numbers are in `src/sim/content/champions/<id>.ts`. A test ties the clip to 
 | `tests/champion_grips.test.ts` | Its prop above the floor through the run and an attack, and the way its weapon faces |
 | `tests/armory.test.ts` | A new held prop: its size, its weight, its materials, its credit |
 | A timing test of its own | The release of each gesture against the sim's number (`tests/ashvyn_aim.test.ts`, `tests/dain_motion.test.ts` are the models) |
+| A size and a launch test of its own | Its height against the stature its design wrote; the first position of each thing it launches, through the game's own path, against the weapon's exit |
 | A skin test of its own | Each limb's sections through the stance and the deepest bends against rest, the twist bones driven, no roll on a hinge (`tests/dain_skin.test.ts` is the model) |
 | `tests/champion_readiness.test.ts` | A new effect file is preloaded with the models |
 
