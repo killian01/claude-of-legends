@@ -151,7 +151,9 @@ A limb that rolls about its own length (upper arm, forearm, thigh) carries twist
 along it, and joints sit alike on both sides. Cloth and hair get their own chains. A
 rigid link that carries two parts which must move apart (a hand on a straight arm, a
 foot on a shin) gets its joint before any gesture is made, and each palm, sole and cuff
-has a named owner. Names
+has a named owner. On a creature, name the limbs that carry its weight, the limbs that
+strike and the parts that carry it through the air: each gets the independence its
+gestures need, and what it casts from sits on the part that makes the gesture. Names
 are stable and sided (`.L`, `.R` or `L_`, `R_`): tests and the manifest look bones up by
 name, and the loader strips dots.
 
@@ -178,6 +180,9 @@ caves the skin in as soon as the joint bends, on that side only.
 - Twist bones own the limb's skin in order along its length, the same way on both sides.
 - A cut through a sleeve, a satchel or a hanging panel says which faces it includes:
   repeat it without the garment before a loss is put down to the limb.
+- On a body of rigid shells, each shell is cut at fixed planes in its rest frame, every
+  triangle has one owner, and a moving shell is checked against its neighbours away
+  from where it attaches.
 
 Gate: the extreme poses render clean from front and side, and measure: cut each limb
 across at several stations in each pose, a section keeps the area it has at rest, to
@@ -241,6 +246,10 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
 - Every gesture is in the file. A loader that rewrites a clip's rotations at run time
   makes a gesture no checker can read.
 - No foot passes under the floor, on the plant or on its way back.
+- A flyer gives its clearance above the ground through both loops and through its
+  fall: its lift, its wings and whatever carries it return together, and it ends on
+  the floor like any other body. A body that jumps gives its signed lead at takeoff,
+  halfway and on landing.
 - The fall ends on the floor, inside the body's own footprint, with no cloth or limb
   under it.
 
@@ -339,6 +348,14 @@ cloth through a leg, nothing under the floor.
   theirs. What always stands above the head (a wing, a crown, a weapon carried upright)
   counts as the body. What a strike raises for a moment may cross the bar: a bar lifted
   clear of every swing floats far from its champion.
+- The bar's gap is measured at eight facings, never at one. A part that reaches up the
+  screen only as the body turns (a tail, a wing tip, a weapon held level) crosses the
+  bar at those facings, and that is written down with them. The bar is set so that the
+  gap is the roster's margin at most facings: raised clear of such a part at its worst
+  facing, it floats over the body at every other.
+- A body longer than it is tall gives its length, its standing head height and the
+  span of its planted feet beside its height, and its place in the lineup is written
+  with those.
 - The tests that pin a body are extended in the same change (`reference.md` lists what
   each one needs): the body joins `OWN_BODIES`, its stance, its grips and its timings
   are pinned against the shipped file and the sim's numbers. Before a body is handed
@@ -365,6 +382,8 @@ put it.
   no tail lies over ground the shot has not crossed yet.
 - A contact's flash, dust or gravel starts at the posed striking surface. An area keeps
   the centre the sim gives it. The two points are checked apart.
+- A wave or a wall gives the height of its lowest point above the terrain on its first
+  draw, in the match and in the pick preview, on raised ground too.
 - A light held on the weapon through a charge follows the weapon and does not move the
   release: the held thing and the launched thing are checked apart.
 - An effect never hides the body it belongs to. After the effect's tick the body's
@@ -408,8 +427,10 @@ preview. A held gesture starts on the cast in the preview as it does in the matc
 where a body lands, the body, the effect and the destination agree. A dash is played
 through the online mirror as well as the local sim: its first visible step, the end of
 its flight, a journey that fits inside one snapshot. What the snapshot says of a unit
-in flight never tells where it will land. Beside the match-camera sheet, keep one close
-picture of the contact that matters, both measured points marked, with their distance.
+in flight never tells where it will land. A dash that begins and ends inside one
+snapshot gives its landing cue once. Beside the match-camera sheet, keep one close
+picture of the contact that matters, both measured points marked, with their distance:
+the contact is measured against the painted surface, apart from the named exit.
 
 Gate: every line answered. A line that cannot be answered on this machine, a thing with
 no anchor to measure, a case that was not played: each is written down as not seen,

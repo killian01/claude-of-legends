@@ -31,6 +31,8 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A generated rig ends at the wrist, so the hands stand open whatever the arm does: add
   fingers and key their curl in every clip.
 - The importer guesses a leaf bone's direction: read the hand's axis from the mesh.
+- A flyer's fins were bound to its wing roots and the pearl it casts from followed its
+  neck: neither could make a gesture.
 - On a painted body the hands belonged to straight arm links and the feet turned with
   the shins: bringing a tube to the mouth drove a sleeve through the jaw.
 - A body built in a loop over its parts gave a second wing and a chest plate the
@@ -100,6 +102,7 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   shared path now reads the exit on the first draw.
 - On raised ground the terrain's height was counted twice in the first frame.
 - A tracer was drawn at its full length at birth and ran back through the rifle.
+- A wave was born more than a unit above the ground it rolls over.
 - An effect that was not preloaded with the models appeared only on the second cast.
 - A shape built at a size of its own drifts from the sim: build it at the sim's numbers
   and tie them together in a test.
@@ -113,6 +116,8 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A library sword slash swung a maul, and the renderer added a lunge on top of the
   clip's own travel: the reach was the sum, and nobody had added it up.
 - A stance stood a sixth of a unit above the floor and its walk dipped as far under.
+- A flyer's fall ended a third of a unit above the floor it was meant to lie on.
+- A pounce pulled the head back through its whole flight: the lead was never signed.
 - A loader replaced a library attack's arm rotations at run time: the gesture was in
   no file, and no checker had ever seen it.
 - The second press of a key played the first press's gesture online: the sim said it
@@ -139,6 +144,9 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   estimate and the portrait's framing: a height is never changed alone.
 - A grown man in armour was left at two thirds of his peers on the guess that his body
   would not hold larger. Drawn at a grown size, it held.
+- The bar's gap was measured at one facing. Turned through eight, a long body's bar
+  stood a unit over it in profile and its tail crossed it end on; a winged body's
+  floated at half its facings; a robed body's sat in its head at every one.
 - A bar set above the highest reach of every clip stood three units over a tall body's
   head, because one swing raises the weapon that far. The rule had been written that
   way here. The bar follows the body at rest, not the weapon at its peak.
