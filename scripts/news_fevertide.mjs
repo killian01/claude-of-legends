@@ -1,3 +1,4 @@
+// Superseded for the news picture by scripts/news_fevertide_frame.py (Dain close, mid cast).
 // The picture of Respawn's Fevertide: a guest plays Respawn on the local
 // stack and, once the Fevertide runs (its pill beside the rank line), strikes
 // and casts its spells at the nearest enemy on screen every few hundred
