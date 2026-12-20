@@ -64,6 +64,9 @@ the `.env` knobs, and how to read a red run. The project's own skills under
 - `academy`: testing the bot builder (tests, the `/api/bots` routes, the browser).
 - `verify`: the three gates the way CI runs them, and which red runs are timeouts.
 - `browser-e2e`: the puppeteer scripts and PR screenshots.
+- `champion-body`: a champion's 3D body end to end, stage by stage, each with its gate:
+  the generated mesh, the rig, the clips on the sim's beats, what it holds, its cloth,
+  its spells' shapes, the pictures.
 
 ## Architecture (the load-bearing ideas)
 

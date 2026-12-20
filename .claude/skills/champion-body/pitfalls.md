@@ -1,0 +1,86 @@
+# What went wrong once, and the rule that came out of it
+
+Each line is a defect that shipped or nearly did. Read the part for the stage you are on.
+
+## Generation and the mesh
+
+- The generator's rig faces +X and the game expects +Z: check the facing and the run's
+  first key before anything else.
+- The glTF exporter follows a rig's children whether the scene holds them or not: delete
+  the raw generated object outright, do not hide it.
+- Wood and other dark colours authored as display values come out pale: colours on a
+  prop are linear values.
+- A staff of 9,492 triangles in nine materials was rebuilt at 2,046 in four: a held
+  thing stays a prop's weight.
+
+## The skeleton and the skin
+
+- A generated body's limbs differ from one side to the other by several percent in
+  girth. Nobody saw it on the T pose; in a guard it read as one thin arm. Measure the
+  pairs, do not trust the eye.
+- Twist bones keyed at rest in every clip leave a limb's whole roll on one joint: the
+  skin wrings at the elbow and loses a third of its section. Share the roll along the
+  limb, and measure sections through every clip.
+- A generated rig ends at the wrist, so the hands stand open whatever the arm does: add
+  fingers and key their curl in every clip.
+- The importer guesses a leaf bone's direction: read the hand's axis from the mesh.
+- A cloak generated across an elbow or a knee needs the mesh cut there, and that joint
+  rechecked by eye after any pose change.
+
+## The clips
+
+- Raw keys sit between frames and the exporter samples whole frames: stretch every clip
+  to a whole number of frames.
+- The exporter names a clip after the track that holds it: name the track as the
+  manifest plays it. When an object and its shape keys both carry a clip, give them
+  separate owners or the exporter samples the wrong one.
+- A generated run is a sprint: played at a walking champion's pace it slides even at the
+  slowest rate. Make it a stride and measure where the feet plant.
+- Pinning the hips at runtime froze them on all three axes and the swings read
+  weightless: remove horizontal travel in Blender and keep the vertical motion.
+- A generated cast starts with a step forward and aside, and the crossfade into it slides
+  the whole body: start every gesture where the idle stands.
+- A one-shot left clamped at full weight bends every later pose: one-shots fade out when
+  they end, and every transition fades something in, or the body shows its bind pose.
+- A punch that folded the body at the waist hid the face behind the arm: keep the chest
+  up and the head aimed so the face reads behind the fist.
+
+## What it holds
+
+- Hand bones sit at the wrist. A grip placed on the bone put a maul through the forearm:
+  place the grip at the palm, measured from the hand's own vertices.
+- A prop centred on its bounding box cannot be aligned by moving it in Blender, only by
+  chasing offsets in the manifest: author the grip at the file's origin and anchor on it.
+- A two-handed weapon that takes the hand's rotation tilts with the raising arm and
+  points at the sky mid-aim: fix its pose, or better, embed it and key it with the body.
+- The rest of every prop is the idle's first frame. Captured off a clock it drew the
+  weapon somewhere new each session; and changing that frame moves every grip.
+- Never parent a prop to a bone: these rigs carry scale in their bones.
+- A fist that held only its direction let the staff lean with the arm: hold its roll too.
+- Steering a bow by the wrist alone sent its lower limb through the knees: let the palm
+  turn about the handle.
+- A prop left unposed at the file's origin sits half under the floor when the loader
+  measures the body: pose props at their first key in the idle.
+- A hidden projectile still counts in the body's bounds: park it where it was released.
+- A weapon is judged in every clip. A turn that looks right standing can be wrong
+  running or aiming, and nothing but a test of its orientation will say so.
+
+## Spells
+
+- An effect that was not preloaded with the models appeared only on the second cast.
+- A shape built at a size of its own drifts from the sim: build it at the sim's numbers
+  and tie them together in a test.
+
+## Pictures
+
+- One frame for many ticks caught a body half in its bind pose, arms out: step the clips
+  on every tick when taking a still.
+- A side-on stride hid the face and one fist behind the other: the standing frame, alone,
+  three quarters toward the lens.
+- A dark costume on a dark floor does not read: stand it on pale ground, the hand that
+  holds nothing toward the lens so the weapon never crosses the face.
+
+## Files
+
+- A node renamed by a re-export fails silently in the game: the contract test reads the
+  shipped file, run it after every export.

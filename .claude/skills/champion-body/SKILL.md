@@ -1,0 +1,278 @@
+---
+name: champion-body
+description: Make or rework a champion's 3D body end to end, from a generated mesh (Tripo) to a rigged, animated GLB the game plays, with the weapon it holds, its clothes, its spells' shapes and the pictures that present it. Use when a champion gets a new body, when its clips, its grip on a weapon or its cloth look wrong, when a spell needs a gesture or a shape, or before reviewing someone else's body.
+---
+
+# Making a champion's body
+
+A body is how a champion looks, never how it plays: nothing here touches `src/sim/`. The
+work goes through the stages below in order. Each stage ends on a gate: something you
+look at or measure before the next stage starts. A defect is cheapest at the stage that
+made it, so a body that fails a gate goes back, it is not carried forward and patched
+later in the manifest.
+
+The exact commands, functions and manifest fields are in `reference.md`. What already
+went wrong once, and the rule that came out of it, is in `pitfalls.md`: read it before
+the stage it concerns.
+
+## The standard a body is held to
+
+- It stands beside the best bodies of the roster (Sylra, Elowen, Ashvyn) in the same
+  picture without looking like a placeholder: no facets, no flat colour, no primitive.
+- Its silhouette reads at the match camera and at a phone's size: head, hands, weapon.
+- Its feet plant: at the champion's move speed nothing slides, nothing floats, nothing
+  sinks under the floor.
+- Every clip has a beginning, a beat and an end: anticipation, the release on the sim's
+  timing, follow-through, and a return that blends into the idle.
+- What it holds sits in the hand the right way up, in every clip, and never crosses the
+  face or the body.
+- Its cloth moves with it and never tears, stretches across a joint or drags on the floor.
+- Its two sides read alike: no arm or leg thinner, shorter or pinched beside its twin,
+  standing or moving.
+- It is reproducible: the shipped files come out of scripts from kept sources. Nothing is
+  edited by hand that a script cannot make again.
+
+## 1. The brief
+
+Before any generation, write down in `docs/<id>-model.md` what the kit needs from the body:
+
+- What makes it read: a silhouette of its own at the match camera's size, proportions
+  counted in heads, three colours in unequal shares (one that dominates, one that
+  seconds, one accent), and a reason for every prop it carries.
+- What it holds, in which hand, and whether the weapon bends, is drawn or is two-handed.
+- One gesture per key (Q, W, E, R), the basic attack, and where each one releases.
+- What must move on its own: a cape, a skirt, sleeves, hair, a tail.
+- What must be a separate mesh: the part that takes the team colour, the weapon, anything
+  that glows.
+- The budgets (`reference.md`): triangles, texture size, file size, the light rung.
+
+Gate: every clip in the list has a sim beat next to it (the attack windup, a spell's
+`windup`, a dash's travel time, a `detonateDelay`). A gesture with no number to land on
+is not ready to be animated.
+
+## 2. The reference pictures
+
+The generator copies what it is shown, defects included.
+
+- The whole body, head to feet, standing straight, in a T pose or an A pose, arms clear
+  of the torso, legs apart, fingers apart, hands empty.
+- A front view at least. Front, side and back of the same character give a better back
+  and better proportions than one view.
+- A plain light background, flat even light, no cast shadow, no scenery, no text.
+- Nothing bridging what must move apart: a cloak pulled back off the elbows and knees, a
+  beard off the chest, long hair off the shoulders.
+- The weapon is not in the picture. Each weapon gets a picture of its own, alone, seen
+  flat from the side, its full length in frame.
+- Decide here what is generated apart: whatever must move, be swapped or be shaped on
+  its own (the weapon, hair, a cloak, a layered garment, the head when the face
+  matters). Each part gets its own picture.
+- An extra view only where it shows what the front does not: a side at exactly 90
+  degrees, a back at exactly 180, never a three-quarter view.
+
+Gate: look at the reference first. A wrong reference is asked again, not finished:
+every defect fixed in the picture is a generation not paid for twice.
+
+## 3. Generation
+
+- The body from its views, each weapon from its own picture, each part decided in
+  stage 2 from its own. One generation of the whole character fuses hair to the head,
+  cloth to the legs and the weapon to the hand.
+- Geometry first, texture once the mesh is accepted. Ask more than once and keep the
+  cleanest mesh, not the prettiest render.
+- Read the generator's settings for facing and size before trusting a file
+  (`reference.md`): it can come back turned, or not in metres, with the task marked done.
+- Keep the exact downloads under `art_src/<id>/` (never in git): skin weights and pivots
+  are made against those meshes, and a regenerated mesh has other vertices.
+- Read the raw mesh before doing anything with it: fused fingers, an arm fused to the
+  torso, cloth fused to a leg, a weapon baked into the hand, a face that does not match
+  the portrait, a texture with painted-in light or shadow.
+
+Gate: if the mesh fuses parts that must move apart, or the face is wrong, generate again
+from a better reference. A bad generation costs less to redo than to repair.
+
+## 4. The mesh
+
+- Orientation and scale first: facing -Y in Blender (+Z in the game), feet at 0. Apply
+  it to the rest pose so later keys stay valid.
+- Parts generated apart are assembled over the reference picture, feet on its ground
+  line. What is symmetric is mirrored. Geometry hidden under another part is cut away:
+  a body is never kept under its clothes.
+- Effort follows the camera. At the match camera a hand is a few dozen pixels: spend
+  the triangles on the silhouette, the head and what is held.
+- Reduce to the budget before the armature modifier, so the weights carry over. Keep
+  edge loops around shoulders, elbows, wrists, hips, knees and ankles: a joint with no
+  loops folds like paper.
+- Cut the mesh where the skin must separate (cloth bridging an elbow or a knee).
+- Split what needs its own treatment into named meshes: the part that takes the team
+  colour (`Mantle`), a hood, an arm that must draw apart from the body.
+- One base colour texture, no normal or roughness maps: the game redraws every material
+  as Lambert. Repaint visible seams and any light baked into the colour. Detail too
+  fine for the budget is painted into the colour (occlusion may be, a highlight or a
+  cast shadow never).
+- A generated body is never symmetric. Measure every paired limb against its twin, its
+  length and its girth at several stations along it, and even out in the build what a
+  viewer would notice. The eye misses it on a T pose and sees it in the stance.
+
+Gate: a still of the bare mesh beside the roster's best body, front and three quarters,
+at the manifest's height. Check the triangle count and the texture size against the
+budget, and the paired limbs against each other: a few percent apart at most.
+
+## 5. The skeleton
+
+Two routes, chosen from the brief:
+
+- The generator's biped rig, when the body is a plain biped with nothing of its own to
+  move. It ends at the wrist: add finger bones (`own_body.fists`) or the hands stay open
+  in every clip.
+- A rig of its own, when the body has cloth chains, a bow, a tail, or proportions the
+  automatic rig does not fit (`scripts/ashvyn_rig.py` is the model).
+
+Either way: one non-deforming `Root` on the floor between the feet, a pelvis, a spine of
+at least two bones, a head, clavicles, three bones per limb, hands with fingers, feet.
+A limb that rolls about its own length (upper arm, forearm, thigh) carries twist bones
+along it, and joints sit alike on both sides. Cloth and hair get their own chains. Names
+are stable and sided (`.L`, `.R` or `L_`, `R_`): tests and the manifest look bones up by
+name, and the loader strips dots.
+
+Gate: the rig imports, has exactly the bones the brief needs, and the rest pose is the
+generation's own pose.
+
+## 6. The skin
+
+- At most four bones per vertex (the format's limit; more is dropped at export),
+  normalised after any pruning.
+- Automatic weights are a start, never the result. Expect the armpit to bleed into the
+  chest and loose cloth to follow the wrong leg. A rigid part (a pauldron, a horn, a
+  buckle) follows one bone at full weight.
+- Pose the body through the extremes and look: arms overhead, arms crossed, a deep
+  squat, a wide lunge, the spine twisted, the head turned.
+- Shoulders, hips, elbows and knees keep their volume. Cloth follows the limb it hangs
+  from and no other. Nothing stretches into a spike.
+- Twist bones own the limb's skin in order along its length, the same way on both sides.
+
+Gate: the extreme poses render clean from front and side, and measure: cut each limb
+across at several stations in each pose, a section keeps the area it has at rest. Fix
+weights here, not in the clips: no clip is authored on a skin that has not passed.
+
+## 7. The clips
+
+The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hit`,
+`Death`, and a windup when the kit charges.
+
+- Each clip is written down in numbers before it is keyed: its length, loop or
+  one-shot, the time of its beat, its feel in a line.
+- A generated clip is a draft. A motion library is a reference for weight and timing.
+  The shipped clip is authored on this rig: pose to pose, with inverse kinematics for
+  the limbs, the way `scripts/ashvyn_motion.py` does.
+- Every action: anticipation, the beat, follow-through, recovery. The release frame is
+  written down and lands on the sim's number; the manifest's `authoredTiming` says where.
+  Block the contacts, the impact and the recovery first, and add what trails (cloth,
+  head, a tail) after. Reading at the match camera and a quick recovery matter more
+  than a long anticipation.
+- The game moves and turns a champion; a clip does neither. A turn or a step authored
+  into a clip is applied on top of the game's own.
+- The idle's first frame is the stance and the rest pose of everything held: change it
+  and every grip moves.
+- Loops close with no seam (`close_cycle`) and last a whole number of frames.
+- Locomotion is in place horizontally and keeps its vertical bob and sway. Measure the
+  speed at which the feet plant (`plant_speed`): that number is the manifest's
+  `runSpeed`, and it must sit near the champion's move speed.
+- A gesture starts where the idle stands (`start_over_idle`), or the crossfade slides
+  the body.
+- A roll about a limb's own length is spread along its twist bones. A shoulder and a
+  wrist turn; an elbow and a knee are hinges and carry none. A roll left whole on one
+  joint wrings the skin there and the limb reads thin.
+- The fall ends on the floor, inside the body's own footprint, with no cloth or limb
+  under it.
+
+Gate: the exported file read back into an empty scene (bones, clip names and lengths as
+authored), a contact sheet of every clip beside the same beats of the roster's best body, and
+a checker that samples every frame (`scripts/check_ashvyn.py` is the model): loop seams,
+ground clearance, foot drift while planted, limbs through the body, the grip, the
+release, and each limb's sections against the same sections at rest.
+
+## 8. What it holds
+
+A weapon is its own mesh, a few thousand triangles, authored with its long axis up and
+its grip at the origin. Two routes:
+
+- Embedded in the body's file and animated with it. Use it for anything two-handed,
+  drawn or bending (a bow, its string, its arrows): the grip follows the palm on every
+  frame and the weapon's own motion is keyed.
+- A manifest prop on a hand bone, for a one-handed weapon that only follows the hand.
+  Anchor it on its authored origin, put the grip at the palm (hand bones sit at the
+  wrist), and give it a stowed mount if it leaves the hand out of combat.
+
+Whichever route: the weapon is checked in every clip, not in the idle alone. Which way is
+up, which way is forward, which hand, where the second hand is, and that it never crosses
+the face. A test pins its orientation (`tests/champion_grips.test.ts`).
+
+Gate: stills of idle, run, attack, each cast and the stowed pose from the match camera
+and from the side, and the orientation test green.
+
+## 9. Clothes
+
+- Cloth that only follows the body stays in the body's mesh and is weighted to the limb
+  under it.
+- Cloth that must swing (a cape, a skirt, sleeves, hair) gets its own bone chain,
+  weighted by distance along the cloth, and is keyed with a delay behind the limb.
+- A cape that only has to follow rides the spine. For sway, three chains: left, centre,
+  right. Nothing is simulated while the game runs: chains are keyed in the clips.
+- The part that shows the team wears its own mesh, named in the manifest's `teamMeshes`.
+- Recheck every cut joint after any pose change, and the hem against the floor on every
+  frame of the fall.
+
+Gate: the run and the fall from the side and from behind: no stretch across a joint, no
+cloth through a leg, nothing under the floor.
+
+## 10. Export, the light rung, the manifest, the tests
+
+- Export from the script. Clips take the names the manifest plays. Sizes stay inside the
+  budget.
+- A body of one skinned mesh gets a light rung (`scripts/build_body_rungs.py`).
+- The manifest entry: clips, `spellClips`, `authoredTiming`, `runSpeed`, `muzzle`,
+  `teamMeshes`, `props`, `portrait`, `lite`.
+- The tests that pin a body are extended in the same change (`reference.md` lists what
+  each one needs): the body joins `OWN_BODIES`, its stance, its grips and its timings
+  are pinned against the shipped file and the sim's numbers.
+
+Gate: `pnpm check`, `pnpm lint` and the body's test files pass.
+
+## 11. The spells
+
+- Describe the effect in layers before building it: what it is for, its shape, its
+  colour, what it is attached to, its timing, its strength.
+- A spell's shape is built in Blender in world units at the sim's own numbers (its
+  radius, its reach, its speed), facing -Y, and grows through shape-key poses.
+- Material names say how the game draws each part; every node says what it is.
+- The file is preloaded with the models, and a test ties its numbers to the sim's.
+- The gesture and the shape are made together: the shape leaves the hand on the release
+  frame, from where the hand is. What is held follows the hand; what is released stays
+  where the world put it.
+- A cast that is cancelled leaves no effect waiting to play.
+- It reads by its outline, its value against the ground, its timing and its place
+  before it reads by its glow.
+
+Gate: the cast on the presentation stage, frame by frame: the hand, the shape and the
+sim's effect start together. Then the same view with the effect off and on, at the match
+camera's zoom.
+
+## 12. Looking at it
+
+Nothing is done until it has been seen where players see it. A generation that
+succeeded, or a handsome render, is not a body in the game.
+
+- Blender stills beside the best body of its family (`scripts/body_stills.py`).
+- The dev gallery, the champion alone and in the lineup, at the match camera, at a
+  desktop size and at a phone's size.
+- The presentation stage for the standing picture, the stride and each key
+  (`scripts/present_champion.mjs`).
+
+Look for: a face that reads, hands that hold, feet that plant, a weapon the right way
+up, cloth that falls, a release that lands with the effect, and nothing that reads as
+unfinished beside the rest of the roster.
+
+## 13. What ships with it
+
+`CREDITS.md`, `docs/<id>-model.md` (sources, the numbers measured, what to recheck after
+a change), `docs/design/own-bodies.md`, and a News entry with a real picture of the body.
