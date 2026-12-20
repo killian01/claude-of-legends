@@ -55,8 +55,10 @@ export interface ChampionPropDef {
   grip?: 'shield' | 'relative';
   // Out-of-combat mount: while the champion idles or runs the prop rides
   // this bone instead (weapon slung on the back); combat (windup, attack,
-  // cast) snaps it back to `bone`. rot and pos mirror the main fields.
+  // cast) returns it to `bone`. rot and pos mirror the main fields.
   stowed?: {
+    // Midpoint offset on the way around the shoulder, in visual-root units.
+    arc?: readonly [number, number, number];
     bone: string;
     rot?: readonly [number, number, number];
     pos?: readonly [number, number, number];
@@ -440,12 +442,12 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     lite: '/models/champions/vesk_lite.glb',
     height: 2.2,
     // Above the stowed rifle's tip, so the bar never crosses the silhouette.
-    barY: 4.36,
+    barY: 4.77,
     // Bolts leave at the rifle's front, shoulder high.
-    muzzle: { forward: 3.31, y: 1.44, side: -0.2 },
+    muzzle: { forward: 3.43, y: 1.35, side: -0.15 },
     launches: {
-      Q: { estimate: { forward: 3.39, y: 1.38, side: -0.16 } },
-      R: { estimate: { forward: 3.22, y: 1.21, side: -0.39 } },
+      Q: { estimate: { forward: 3.52, y: 1.29, side: -0.09 } },
+      R: { estimate: { forward: 3.33, y: 1.18, side: -0.45 } },
     },
     firearm: true,
     skipCastPulse: true,
@@ -485,7 +487,12 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         muzzleY: 1.95,
         muzzleX: 0.126,
         // Sling diagonally so even the lowest stride clears the stock.
-        stowed: { bone: 'Spine02', rot: [0, 0, 0.96], pos: [0, 0.21, -0.41] },
+        stowed: {
+          arc: [-1.08, 0.12, -0.6],
+          bone: 'Spine02',
+          rot: [0, 0, 1.04],
+          pos: [0.39, 0.095, -0.42],
+        },
       },
     ],
   },
@@ -701,7 +708,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         ...armory('ostrand_blade', 1.53 * PLEDGE_SCALE),
         bone: 'handslot.r',
         grip: 'relative',
-        rot: [1.29412412, -0.03837072, 0.13428352],
+        rot: [1.91282107, 0.07117005, 0.19714346],
         muzzleY: 1.28 * PLEDGE_SCALE,
       },
     ],
@@ -721,7 +728,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // The file stands 1.0 source metre to the hood; at the made bodies'
     // scale (Sylra, Elowen) she stands near 3.9, under Elowen's halo.
     height: 3.9,
-    barY: 5.99,
+    barY: 6.14,
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -745,8 +752,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         ...armory('ysmer_lantern', 4.531),
         bone: 'R_Hand',
         grip: 'relative',
-        pos: [0, 0, 0.234],
-        rot: [0, -1.0, 0],
+        pos: [0, 0.02039444, 0.23310956],
+        rot: [3.06226686, -0.04082805, -2.94944431],
       },
     ],
   },

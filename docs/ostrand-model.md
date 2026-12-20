@@ -36,3 +36,13 @@ including both leg links, through every half frame. The blade may touch
 the right glove and wrist only. The throw and the leap share a key.
 The snapshot carries the second cast flag and visible travel so a
 blocked leap hands the body back on landing.
+
+## Low carry
+
+The resting blade points 20 degrees below level, turned 12 degrees
+outward. The walk carries it 20 to 26 degrees below level. This shortens
+the projected blade deliberately. The wrist folds down too, keeping the
+pommel off the forearm. Use the same idle rotation in the manifest and
+the painted body checker. The point still reaches 2.7334 on contact and
+sweeps to 2.8894 at its widest. The bar at 5.37 clears the worst of eight
+headings by 2.0 px in idle and 1.3 px on the move at 900 px.

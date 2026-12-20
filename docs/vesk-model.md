@@ -67,3 +67,30 @@ disappearance. A vault completed within one snapshot uses the
 displacement in that snapshot. A partly observed vault plays at
 full pace until landing since the public marker has no destination.
 The R charge follows the bore. Only release hands it to the flight.
+
+## Carry and readability
+
+At 45, 90 and 135 degrees the plate covered the muzzle. Shift the sling
+towards the stock side and bank it farther across the back. The stock
+still clears the boots. With the bar at 4.77 the smallest gaps at 900 px
+are 0.5 px standing and 1.0 px moving. The change to the rifle outline is
+intentional. The unarmed body, costume, step length and height stay the same.
+
+The draw sweeps the rifle around the shoulder in visual-root space.
+Allow up to 210 ms, shortened to fit the windup, and 240 ms back to
+the sling. The hands take the rifle at the end of the draw. Keep it
+seated through repeated shots. A projectile already in flight needs
+the seated pose on that very draw. Check the muzzle between the mounts
+as well as at both ends.
+
+Read the shots from the hips, head and shoulders relative to armed idle.
+At release the median over eight headings at 900 px is 5.56 px for
+Attack, 7.18 for Q, 6.91 for W, 5.24 for E and 6.52 for R. Preserve the
+deeper crouch, side step and recoil, including the wrist solves and
+matching muzzle estimates. The sight, support grip and bore stay fixed
+relative to the rifle.
+
+Both travel clips sample the leg solve at quarter frames. The original
+interpolation dipped the left boot 0.0014 below ground at 13.5. At
+sixteenths of a frame the low point is now 0.0044 above it. Keep the
+same duration and phase in Carry and Stride.

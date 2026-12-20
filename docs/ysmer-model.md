@@ -59,9 +59,14 @@ is excluded from their sections.
 
 The minimum area across the clips is 95.0 percent on the full
 mesh and 92.2 percent on the light one. The lowest sole stays
-between 0.004 and 0.013 world units above ground. The standing
-lantern sets the bar at 5.85 with the hood still at the original
-scale of 3.9. After changing a palm, also run the triangle check
+between 0.004 and 0.013 world units above ground. The hood stands at 3.9 and the bar at 6.14. The right
+wrist comes closer to the shoulder and the crook turns back beside the
+hood. This deliberately narrows the outline on the lamp side. The
+48-frame breath and 20-frame walk keep the amber cage raised. At 900 px
+the least margin through eight headings is 1.9 px standing and 0.9 px
+walking. Use the same mount in the manifest and the triangle checker.
+The idle palm pitches -5 degrees and banks 11, with the crook turned
+-3.1 radians around the shaft before those turns. After changing a palm, also run the triangle check
 on both bodies and the mirrored grip and launch tests.
 
 ```bash

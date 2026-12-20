@@ -49,7 +49,7 @@ def rifle_check():
             for f in range(r.g["accessors"][clip["samplers"][0]["input"]]["count"]):
                 p = r.pose(n, f)
                 if n in ("Idle", "Carry"):
-                    world = rifle @ rot(Z, math.degrees(0.96)).T + p[22][0] + [0, 0.21, -0.41]
+                    world = rifle @ rot(Z, math.degrees(1.04)).T + p[22][0] + [0.39, 0.095, -0.42]
                 else:
                     world = rifle @ (rot(X, 90) @ rot(Y, 90)).T + p[12][0] + [0, 0, 1.03]
                 touching = contacts(world, g, b.deform(p), tri, owner)
@@ -60,9 +60,10 @@ def rifle_check():
 
 
 def lantern_check():
-    # Swing the upright prop by the change since the first idle palm.
+    # Swing the mounted prop by the change since the first idle palm.
     staff, g = prop("ysmer_lantern", 4.531)
-    staff = staff @ rot(Y, math.degrees(-1)).T + [0, 0, 0.234]
+    staff = staff @ rot(Y, math.degrees(-3.1)).T + [0, 0, 0.234]
+    staff = staff @ (rot(X, -5) @ rot(Z, -11)).T
     rig, b = ob.import_raw(str(folder / "ysmer.glb"), "Ysmer")
     for t in rig.animation_data.nla_tracks:
         t.mute = True

@@ -219,3 +219,15 @@ it.each([1, -1])('places wall dust under the maul at scene scale %i', async (mir
   const hit = wallContact(0, 0, Math.sin(yaw), Math.cos(yaw));
   expect(Math.hypot(hit.x - lowest.x, hit.z - mirror * lowest.z)).toBeLessThan(0.02);
 });
+
+it('settles the maul beside the folded armor at the end of the fall', async () => {
+  const { root, visual, maul, joint } = await knight();
+  for (let i = 0; i < 36; i++) {
+    visual.update(1000 / 60, { ...idle, dead: true });
+    root.updateMatrixWorld(true);
+    expect(maul().min.y).toBeGreaterThanOrEqual(0);
+  }
+  expect(joint('Hips').y).toBeLessThan(1);
+  expect(joint('Head').y).toBeLessThan(2);
+  expect(maul().min.y).toBeLessThan(0.015);
+});

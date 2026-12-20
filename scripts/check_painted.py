@@ -191,7 +191,7 @@ if __name__ == "__main__":
         1.53 * 4 / 2.6,
         "handslotr",
         [0, 0, 0],
-        rot(Y, -8) @ rot(X, 74),
+        rot(Y, -12) @ rot(X, 110),
     )
 
     check(

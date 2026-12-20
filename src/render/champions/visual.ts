@@ -28,11 +28,13 @@ import { MovingShot } from './emberfall';
 import { hornStride } from './heavy_melee';
 import { independentStride } from './independent_stride';
 import type { ChampionVisualDef } from './manifest';
+import { Sling } from './sling';
 
 type ShotKey = 'attack' | 'cast' | 'hit' | 'death';
 
 export class ChampionVisual {
   readonly root: THREE.Group;
+  private readonly sling?: Sling;
   private readonly anchors: readonly PropAnchor[];
   private readonly runSpeed: number;
   private readonly timing?: ChampionTemplate['def']['authoredTiming'];
@@ -78,6 +80,9 @@ export class ChampionVisual {
   ) {
     this.root = root;
     this.anchors = anchors;
+    const sling = anchors.find((a) => a.stowed && a.fixedPose);
+    const arc = sling?.stowed?.arc;
+    if (sling && arc) this.sling = new Sling(sling, arc);
     this.combatIdles = template.def.props?.some((p) => p.stowed !== undefined) ?? false;
     this.runSpeed = template.def.runSpeed ?? DEFAULT_RUN_SPEED;
     this.timing = template.def.authoredTiming;
@@ -163,7 +168,7 @@ export class ChampionVisual {
     if (prev && prev !== next) prev.fadeOut(FADE_BASE);
   }
 
-  // The prop changes mounts in a single frame. Start the blend from
+  // While the weapon travels to the shoulder, start the blend from
   // the matching armed pose, keeping the planted foot in the same phase.
   private shoulder() {
     if (!this.armedRun || this.carrying || !this.current) return;
@@ -264,6 +269,7 @@ export class ChampionVisual {
     // shaft to the effect on the first sample with an empty string.
     const nock = action.getClip().tracks.find((track) => track.name === 'Eclipse.scale');
     const loose = nock?.times.find((t) => t > beat + 0.0001) ?? beat;
+    this.sling?.seat();
     if (action.time >= loose) return;
     const speed = action.timeScale;
     this.mixer.stopAllAction();
@@ -315,6 +321,7 @@ export class ChampionVisual {
     // cast one-shot) extend it; inside it the weapon stays in hand, and a
     // standing champion with a stowable weapon holds the aim loop instead
     // of the breathing idle.
+    this.ageMs += dtMs;
     const fighting = input.windingUp || this.combatShot;
     if (fighting) this.armedUntilMs = this.ageMs + WEAPON_STOW_DELAY_MS;
     const combatReady = !input.stowAfterShot && this.ageMs < this.armedUntilMs;
@@ -401,7 +408,6 @@ export class ChampionVisual {
       runTimeScale(input.speed ?? this.runSpeed, this.runSpeed),
       input.dead ? this.shotActions.death : this.shot,
     );
-    this.ageMs += dtMs;
     // Sync prop anchors to their bones in root space at unit scale, so
     // props keep their authored size no matter what scale the bone chain
     // carries. The rest the authored grip is relative to is ONE named
@@ -415,6 +421,11 @@ export class ChampionVisual {
     if (this.anchors.length > 0 && this.anchors[0]?.restInv === null) this.captureRest();
     setPropsArmed(this.anchors, armed);
     syncPropAnchors(this.root, this.anchors, false);
+    if (this.sling) {
+      const wind =
+        this.combatShot && this.shot && this.release ? this.release / this.shot.timeScale : 1;
+      this.sling.update(dtMs, 1000 * wind);
+    }
   }
 
   // Poses the rig on the reference frame, reads the rest orientation

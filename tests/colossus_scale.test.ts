@@ -91,31 +91,18 @@ camera.updateMatrixWorld();
 // listed facing may cross, up to its measured depth rounded out in pixels.
 type Limits = Record<number, readonly [part: string, depth: number]>;
 const crossings: Record<string, { idle?: Limits; run?: Limits }> = {
-  korrath: { run: { 45: ['korrath_maul', 7] } },
   dain: { run: { 0: ['R_Hand', 4], 45: ['R_Hand', 5], 315: ['L_Hand', 5] } },
   sylra: {
     idle: { 45: ['Sylra_Staff', 7], 90: ['Sylra_Staff', 11] },
     run: { 0: ['Sylra_Staff', 6], 45: ['Sylra_Staff', 14], 90: ['Sylra_Staff', 12] },
   },
   elowen: { run: { 0: ['Halo', 9], 45: ['Halo', 4], 315: ['Halo', 4] } },
-  vesk: {
-    idle: { 45: ['vesk_rifle', 2], 90: ['vesk_rifle', 13], 135: ['vesk_rifle', 12] },
-    run: { 45: ['vesk_rifle', 2], 90: ['vesk_rifle', 13], 135: ['vesk_rifle', 11] },
-  },
   ashvyn: { run: { 0: ['ashvyn_bow', 3], 315: ['ashvyn_bow', 7] } },
   rhoka: {
     idle: { 0: ['Head', 8], 180: ['Tail5', 19] },
     run: { 0: ['Head', 6], 180: ['Tail5', 18] },
   },
   nisk: { run: { 0: ['nisk_blowgun', 10], 45: ['nisk_blowgun', 12] } },
-  ostrand: {
-    idle: { 0: ['ostrand_blade', 15], 45: ['ostrand_blade', 16] },
-    run: { 0: ['ostrand_blade', 19], 45: ['ostrand_blade', 20] },
-  },
-  ysmer: {
-    idle: { 0: ['ysmer_lantern', 12], 45: ['ysmer_lantern', 20], 90: ['ysmer_lantern', 14] },
-    run: { 0: ['ysmer_lantern', 19], 45: ['ysmer_lantern', 25], 90: ['ysmer_lantern', 12] },
-  },
 };
 const turns = Array.from(
   { length: 8 },

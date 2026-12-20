@@ -267,6 +267,7 @@ export function findBone(root: THREE.Object3D, name: string): THREE.Object3D | n
 // One mount for a prop: the bone it rides plus the authored pose of the
 // prop inside the anchor (the manifest's rot/pos semantics).
 interface PropMount {
+  arc?: readonly [number, number, number];
   bone: THREE.Object3D;
   rot?: readonly [number, number, number];
   pos?: readonly [number, number, number];
@@ -476,10 +477,7 @@ export function instantiateChampion(
       holder,
       prop,
       hand: { bone, rot: propDef.rot, pos: propDef.pos },
-      stowed:
-        stowedBone && propDef.stowed
-          ? { bone: stowedBone, rot: propDef.stowed.rot, pos: propDef.stowed.pos }
-          : undefined,
+      stowed: stowedBone && propDef.stowed ? { ...propDef.stowed, bone: stowedBone } : undefined,
       // Champions spawn at rest: a prop with a stowed mount starts on it.
       armed: false,
       fixedPose: propDef.fixedPose ?? false,

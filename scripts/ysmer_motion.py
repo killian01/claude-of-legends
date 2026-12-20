@@ -7,11 +7,11 @@ from own_body import share_roll
 
 # Hip x, forward, height, chest pitch, yaw, bank, right wrist xyz,
 # staff pitch and bank, left wrist xyz. Positive yaw leads the right arm.
-REST = (0, 0, 507, 3, 0, 0, -235, 138, 655, 0, 0, 182, 38, 565)
+REST = (0, 0, 507, 3, 0, 0, -208, 109, 638, -5, 11, 182, 38, 565)
 KEYS = {
     "Idle": [
         (0, REST),
-        (24, (7, 4, 516, 1, 3, 1, -232, 142, 663, 1, 1, 184, 45, 580)),
+        (24, (7, 4, 516, 1, 3, 1, -205, 113, 646, -4, 12, 184, 45, 580)),
         (48, REST),
     ],
     "Attack": [
@@ -79,11 +79,11 @@ def walk(frame):
         10,
         -10 * c,
         -3 * s,
-        -238,
-        142 - 53 * c,
-        682 + 14 * s,
-        6 - 4 * c,
-        6,
+        -212,
+        121 - 29 * c,
+        648 + 11 * s,
+        -7 + 2 * c,
+        11,
         182,
         65 + 130 * c,
         580 + 30 * c,

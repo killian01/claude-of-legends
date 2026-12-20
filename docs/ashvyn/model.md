@@ -69,7 +69,7 @@ The export reduces the body to about 16,500 triangles and the bow to 3,200. It k
 
 ### Match stature and releases
 
-Ashvyn is a grown, lightly built archer. The hood stands at 4.0 world units, between Ysmer at 3.9 and Dain at 4.1. The bar sits at 4.9. The source run plants at 3.7 along local +Z at the old 2.25 height. At this scale its reference speed is 6.58. Movement at 3.7 plays it at 0.562 of native speed. The pick camera follows manifest height. Portrait zoom 0.73 keeps the hood, raised bow and feet in the frame.
+Ashvyn is a grown, lightly built archer. The hood stands at 4.0 world units, between Ysmer at 3.9 and Dain at 4.1. The bar sits at 5.66. The source run plants at 3.7 along local +Z at the old 2.25 height. At this scale its reference speed is 6.58. Movement at 3.7 plays it at 0.562 of native speed. The pick camera follows manifest height. Portrait zoom 0.73 keeps the hood, raised bow and feet in the frame.
 
 - Nightbow releases at 0.30 s in the file. The mixer scales that beat to the attack windup. Shadow Volley braces for 0.25 s and opens from the grip into the seven unit cone. Eclipse Rain drops through the hips and reaches its upward release at 0.43 s. The rain belongs to the target zone.
 - Hunter's Step turns to face the first visible displacement. It sinks through the hips, drives the chest and head forward, lifts the trailing foot and recovers over 0.32 s for 5 units at 16 units/s. At 0.16 s the hips have dropped 0.37 and the head has advanced 0.54 relative to them. Keep the rig visible. Only the translucent echo breaks apart behind it.
@@ -123,3 +123,21 @@ The News card uses the [frame 199 still](eclipse.png) as its poster. The browser
 ffmpeg -i art_src/ashvyn/Ashvyn-eclipse.mp4 -map 0:v:0 -map 0:a:0 -vf scale=1280:552:flags=lanczos,setsar=1 -c:v libx264 -preset slow -crf 22 -maxrate 3400k -bufsize 5100k -threads 5 -pix_fmt yuv420p -g 48 -c:a aac -b:a 160k -map_metadata -1 -movflags +faststart public/films/ashvyn-eclipse.mp4
 ffmpeg -i docs/ashvyn/eclipse.png -vf scale=1280:552:flags=lanczos -frames:v 1 -c:v libwebp -q:v 91 src/ui/news_art/ashvyn-eclipse.webp
 ~~~
+
+### Run contact on the match export
+
+After the Blender export and Hunter's Step, finish the stride with Node 22.
+The archived input is the shipped GLB at 772e8190. The master is absent on
+the build host. From the repository root run
+
+```bash
+node scripts/ashvyn_run.mjs input.glb public/models/champions/ashvyn.glb
+```
+
+The roll onto the toe put the right sole 0.01927 below ground at Run
+3.5 and the left 0.01972 below at 13.5. Integer keys missed the deepest
+points. Sample the exported skin at eighths of a frame, fold the knee
+to lift the ankle and retain the foot rotation. The stride length, bow,
+torso, loop time and silhouette stay the same. At sixteenths of a frame
+both boots clear the plane by at least 0.00026. Track the same point on
+the sole through the flat plant. Drift stays below 0.001 at 6.58 units/s.

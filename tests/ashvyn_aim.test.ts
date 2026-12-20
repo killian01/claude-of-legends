@@ -240,3 +240,50 @@ it('takes the first drawn shot from the visible bow after the turn and mixer, on
         expect(mesh.position.distanceTo(flight)).toBeLessThan(0.01);
       }
 });
+
+it('keeps both soles above ground between Run keys and planted at pace', async () => {
+  const { rig, template, root } = await pose('ashvyn');
+  const mixer = new THREE.AnimationMixer(rig);
+  mixer.clipAction(template.clips.get('Run')!).play();
+  const mesh = rig.getObjectByName('Ashvyn') as THREE.SkinnedMesh;
+  const point = new THREE.Vector3();
+  for (const [side, start] of [
+    ['L', 9],
+    ['R', -1],
+  ] as const) {
+    const foot = rig.getObjectByName(`Foot${side}`)!;
+    const joint = mesh.skeleton.bones.indexOf(foot as THREE.Bone);
+    const ids = mesh.geometry.getAttribute('skinIndex');
+    const vertices = Array.from({ length: ids.count }, (_, i) => i).filter(
+      (i) => ids.getX(i) === joint,
+    );
+    expect(vertices.length).toBeGreaterThan(0);
+    // Track a fixed point under the boot. The ankle rolls forward over it.
+    mixer.setTime((start + 21) / 24);
+    root.updateMatrixWorld(true);
+    const height = (k: number) => mesh.getVertexPosition(k, point).applyMatrix4(mesh.matrixWorld).y;
+    const contact = vertices.reduce((a, b) => (height(a) < height(b) ? a : b));
+    const plant: number[] = [];
+    let low = Infinity,
+      high = -Infinity;
+    for (let i = 0; i < 320; i++) {
+      const frame = start + i / 16;
+      mixer.setTime((frame + 20) / 24);
+      root.updateMatrixWorld(true);
+      let sole = Infinity;
+      for (const k of vertices)
+        sole = Math.min(sole, mesh.getVertexPosition(k, point).applyMatrix4(mesh.matrixWorld).y);
+      low = Math.min(low, sole);
+      if (i <= 32) {
+        high = Math.max(high, sole);
+        plant.push(
+          mesh.getVertexPosition(contact, point).applyMatrix4(mesh.matrixWorld).z +
+            ((i / 16) * template.def.runSpeed!) / 24,
+        );
+      }
+    }
+    expect.soft(low, side).toBeGreaterThanOrEqual(0);
+    expect.soft(high, side).toBeLessThan(0.005);
+    expect.soft(Math.max(...plant) - Math.min(...plant), side).toBeLessThan(0.002);
+  }
+});

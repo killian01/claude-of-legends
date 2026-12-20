@@ -53,3 +53,17 @@ At contact the maul reaches 2.548 and its largest radius through the
 attack is 2.602. The plate sections retain 97.8 to 108.7 percent of rest
 area on the full mesh and 93.4 to 101.9 percent on the reduced mesh.
 The floor clearance of the resting boots is 0.005 on both.
+
+## Carry and fall
+
+Keep the kneeling finish. The Bulwark folds behind his upright shield.
+The knees and boot edges take the weight within the stance, with the
+head down at 1.96 and the hips at 0.94. The right hand settles with
+the hammer at frame 11. Its lower edge finishes 0.007 above ground.
+The shield stays braced in the left hand.
+
+The walking wrist now dips the head of the maul out of the plate at
+45 degrees. Ease the pitch as the right boot swings forward. A constant
+dip caught the boot at frames 7 and 8. At bar height 7.28 the gap at
+45 degrees is 0.6 px at 900 px. The intentional outline change is
+limited to the arm and maul during travel and the end of the fall.
