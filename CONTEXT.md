@@ -187,7 +187,7 @@ The one consumable: bought at the fountain for 50 gold, carried in a bag slot, d
 _Avoid_: potion, flask, and the names other games give theirs
 
 **Item passive**:
-The one signature effect a finished tier 3 item carries beside its stats, granted once however many copies are owned (src/sim/content/item_passives.ts): Heartbeat (Worldheart) heals out of combat, Deathmark (Doombrand) finishes targets under 30% health, Gale (Skyshear) quickens on champion hits, and Firstbolt (Tempest Core) adds 12% to ability damage on a target above 70% health, so the spell that opens a fight hits hardest.
+The one signature effect a finished tier 3 item carries beside its stats, granted once however many copies are owned (src/sim/content/item_passives.ts): Heartbeat (Worldheart) heals out of combat, Deathmark (Doombrand) finishes targets under 30% health, Gale (Skyshear) quickens on champion hits, and Firstbolt (Tempest Core) adds 12% to ability damage on a target above 70% health, so the spell that opens a fight hits hardest. Fray (Throngbreaker, behind its release switch) adds 8 armor and magic resist for each foe champion within 7 m, up to three, so a fighter grows tougher the deeper it wades in.
 _Avoid_: unique, mythic, aura
 
 **Decision budget**:

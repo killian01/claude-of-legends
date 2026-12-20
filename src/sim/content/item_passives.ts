@@ -8,10 +8,12 @@
 // opening of a burst.
 
 import { addStatus, healFactor } from '../combat/status';
+import { dist2 } from '../geo';
 import type { DamageVia } from '../passive_types';
 import type { CombatCtx } from '../sim_context';
 import type { DamageType } from '../types';
 import type { Unit } from '../unit';
+import { hostile } from '../unit';
 
 export interface ItemPassiveDef {
   itemId: string;
@@ -45,6 +47,58 @@ const FIRSTBOLT_BONUS = 1.12;
 
 const GALE_MS_PCT = 0.12;
 const GALE_DURATION_S = 1.5;
+
+// Fray: each foe champion standing this close adds this much armor and
+// magic resist, at most FRAY_MAX_FOES of them, read at the passive's 4 Hz
+// and held a little past the next read so the value never blinks.
+export const FRAY_REACH = 7;
+export const FRAY_PER_FOE = 8;
+export const FRAY_MAX_FOES = 3;
+const FRAY_HOLD_S = 0.3;
+const FRAY_TAG = 'fray';
+
+// The foe champions alive within FRAY_REACH of `self`, capped.
+export function frayFoes(ctx: CombatCtx, self: Unit): number {
+  let n = 0;
+  const r2 = FRAY_REACH * FRAY_REACH;
+  for (const u of ctx.units.values()) {
+    if (u.kind !== 'champion' || u.dead || ctx.dead.has(u.id) || !hostile(self, u)) continue;
+    if (dist2(self.pos, u.pos) > r2) continue;
+    n += 1;
+    if (n >= FRAY_MAX_FOES) break;
+  }
+  return n;
+}
+
+const THRONGBREAKER: ItemPassiveDef = {
+  itemId: 'throngbreaker',
+  name: 'Fray',
+  description: 'Each enemy champion within 7 m gives 8 armor and magic resist, up to three.',
+  onTick(ctx, self) {
+    const n = self.dead ? 0 : frayFoes(ctx, self);
+    const amount = n * FRAY_PER_FOE;
+    // One buff of its own, set in place: a changed count never sums with
+    // the last, and no other source's buff is touched.
+    const own = self.statuses.find((s) => s.kind === 'buff' && s.tag === FRAY_TAG);
+    if (own?.kind === 'buff') {
+      own.armor = amount;
+      own.mr = amount;
+      own.until = amount > 0 ? ctx.time + FRAY_HOLD_S : ctx.time;
+      return;
+    }
+    if (amount > 0) {
+      addStatus(self, {
+        kind: 'buff',
+        until: ctx.time + FRAY_HOLD_S,
+        msPct: 0,
+        asPct: 0,
+        armor: amount,
+        mr: amount,
+        tag: FRAY_TAG,
+      });
+    }
+  },
+};
 
 const WORLDHEART: ItemPassiveDef = {
   itemId: 'worldheart',
@@ -107,4 +161,5 @@ export const ITEM_PASSIVES: Readonly<Record<string, ItemPassiveDef>> = {
   [DOOMBRAND.itemId]: DOOMBRAND,
   [SKYSHEAR.itemId]: SKYSHEAR,
   [TEMPEST_CORE.itemId]: TEMPEST_CORE,
+  [THRONGBREAKER.itemId]: THRONGBREAKER,
 };

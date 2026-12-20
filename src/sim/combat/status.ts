@@ -78,6 +78,9 @@ export type Status =
       asPct: number;
       armor: number;
       mr: number;
+      // Whose buff it is, when its source sets it in place each read rather
+      // than stacking copies (an item passive's Fray); absent otherwise.
+      tag?: string;
     };
 
 export function expireStatuses(u: Unit, time: number): void {
@@ -105,6 +108,7 @@ export function refreshBuff(
   for (const s of u.statuses) {
     if (
       s.kind === 'buff' &&
+      s.tag === undefined &&
       s.msPct === msPct &&
       s.asPct === asPct &&
       s.armor === armor &&

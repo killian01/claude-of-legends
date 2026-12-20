@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CHAMPION_LIST, CHAMPIONS, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions/index';
 import { GRAFTS } from '../src/sim/content/grafts';
-import { ITEMS } from '../src/sim/content/items';
+import { ITEMS, isSold } from '../src/sim/content/items';
 import { SIGILS } from '../src/sim/content/sigils';
 import {
   ABILITY_ICON_IMAGES,
@@ -77,7 +77,10 @@ describe('painted icon manifest', () => {
   });
 
   it('paints every item the shop sells, the consumables too', () => {
-    for (const id of Object.keys(ITEMS)) expect(ITEM_ICON_IMAGES.has(id), id).toBe(true);
+    // An item behind its release switch gets its painting before it is sold.
+    for (const id of Object.keys(ITEMS)) {
+      if (isSold(id)) expect(ITEM_ICON_IMAGES.has(id), id).toBe(true);
+    }
   });
 
   it('names real champions, keys, items and sigils', () => {

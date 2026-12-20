@@ -1016,7 +1016,7 @@ export class Sim {
     if (this.winner !== null || this.royaleMode) return false;
     const u = this.units.get(unitId);
     const def = ITEMS[itemId];
-    if (!u || !def || u.kind !== 'champion') return false;
+    if (!u || !def || u.kind !== 'champion' || def.released === false) return false;
     // Death is shopping time, like the genre: a corpse respawns at its own
     // fountain, so the range check is waived while it waits. Selling still
     // wants a live champion standing there.

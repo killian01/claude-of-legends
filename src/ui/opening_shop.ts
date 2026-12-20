@@ -42,7 +42,7 @@ export const SHOP_CALL_LINE = 'Tap Shop to buy your first item.';
 // behind the shop. `gold` and `owned` are as they stand after the buy.
 export function closesAfterBuy(gold: number, owned: readonly string[]): boolean {
   for (const def of Object.values(ITEMS)) {
-    if (def.drink) continue;
+    if (def.drink || def.released === false) continue;
     if (effectiveItemCost(def.id, owned) <= gold) return false;
   }
   return true;
