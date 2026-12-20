@@ -101,6 +101,9 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   tall as its peers. Its stills were taken alone, never in the lineup.
 - With the height, the old scale also stayed in the stride's speed, the bar, the muzzle
   estimate and the portrait's framing: a height is never changed alone.
+- A bar set above the highest reach of every clip stood three units over a tall body's
+  head, because one swing raises the weapon that far. The rule had been written that
+  way here. The bar follows the body at rest, not the weapon at its peak.
 
 ## Files
 

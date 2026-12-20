@@ -280,10 +280,15 @@ cloth through a leg, nothing under the floor.
 - The manifest entry: clips, `spellClips`, `authoredTiming`, `runSpeed`, `muzzle`,
   `teamMeshes`, `props`, `portrait`, `lite`.
 - `height` is the stature the brief wrote, at the made bodies' scale. It is never copied
-  from the body this one replaces. What hangs on it moves with it: the bar (above the
-  highest reach of any clip), the muzzle, the speed at which the feet plant, the size
-  of what it holds, and the framing of the pick stage and of the portrait: project the
-  posed silhouette into both cameras and name any crop that is meant.
+  from the body this one replaces. What hangs on it moves with it: the bar, the muzzle,
+  the speed at which the feet plant, the size of what it holds, and the framing of the
+  pick stage and of the portrait: project the posed silhouette into both cameras and
+  name any crop that is meant.
+- The bar sits just above the silhouette the body holds standing and on the move, at
+  the match camera, as far above it on screen as the roster's other bars are above
+  theirs. What always stands above the head (a wing, a crown, a weapon carried upright)
+  counts as the body. What a strike raises for a moment may cross the bar: a bar lifted
+  clear of every swing floats far from its champion.
 - The tests that pin a body are extended in the same change (`reference.md` lists what
   each one needs): the body joins `OWN_BODIES`, its stance, its grips and its timings
   are pinned against the shipped file and the sim's numbers.
