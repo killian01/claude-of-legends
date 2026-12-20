@@ -195,6 +195,7 @@ The numbers are in `src/sim/content/champions/<id>.ts`. A test ties the clip to 
 | `tests/visible_dash.test.ts` | A dash that is seen online: its tag, in `src/net/visible_dash.ts`, which the server reads and which imports nothing from the render layer |
 | `tests/caster_outline.test.ts` | A repair to a robed body: its outline's area and width against the shipped file's, standing and moving, at eight facings |
 | `tests/roster_motion.test.ts` | Every melee body's strike against the sim's range, one clip a key, the roster's shared measures |
+| `tests/vesk_carry.test.ts` | A weapon that changes mounts: its path through the draw and the return, seated by the release |
 | `tests/armory.test.ts` | A new held prop, or one whose body changed size: its size (the manifest's `size` is the file's own span), its weight, its materials, its credit |
 | A motion test of its own | Its clips exist, one a key, and last what the sim times; the release of each gesture against the sim's number; the whole-body measures with their signs; the reach at the strike frame and the widest radius of the swing; the feet on the floor (`tests/korrath_motion.test.ts`, `tests/torv_motion.test.ts`, `tests/dain_motion.test.ts`, `tests/ashvyn_aim.test.ts` are the models) |
 | `tests/champion_launch.test.ts` | Each thing it launches, key by key: the first drawn position at its named exit within its tolerance (four facings, standing, on the move, after a turn, on raised ground), or its entry among the launches that do not leave the body, with its reason |

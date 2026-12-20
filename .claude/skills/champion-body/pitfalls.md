@@ -85,6 +85,10 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A hidden projectile still counts in the body's bounds: park it where it was released.
 - A weapon is judged in every clip. A turn that looks right standing can be wrong
   running or aiming, and nothing but a test of its orientation will say so.
+- A rifle changed mounts in one frame: its muzzle jumped four units between two draws.
+- A lantern, a blade and a muzzle were carried out where the plate is drawn, and the
+  plate hid them at two or three facings. Each was cleared by the carry, not the bar.
+- A lowered wrist cleared the bar and put the hammer in the path of the returning boot.
 - A blade grew with its body through the manifest's size alone. The test that holds a
   weapon to the size it was built at sat in a file nobody had run.
 - A caster made its gesture with the free hand while the shot left the other, and its
@@ -126,6 +130,10 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A punch stopped half a unit short of its target on the body the others were measured
   against: the reach gate was written after it and never run back over it.
 - A stance stood a sixth of a unit above the floor and its walk dipped as far under.
+- A sole cleared the floor on every key and went under it between two of them, where
+  the foot rolled onto the toe.
+- A small body's gestures moved its hips and shoulders three pixels at the match
+  camera: right in the world, invisible in the game.
 - A flyer's fall ended a third of a unit above the floor it was meant to lie on.
 - A pounce pulled the head back through its whole flight: the lead was never signed.
 - A loader replaced a library attack's arm rotations at run time: the gesture was in

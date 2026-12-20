@@ -218,7 +218,10 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   in which only the arms move reads as a post. Measure it: per clip, how far the pelvis
   travels and how far the chest leans and turns away from the idle. A measure of
   motion carries its sign: for a dash, the head's lead over the pelvis along the travel,
-  less the idle's, at takeoff, halfway and landing. A body that leans back fails.
+  less the idle's, at takeoff, halfway and landing. A body that leans back fails. A
+  small body's gestures are measured on screen, in pixels at the match camera, beside
+  another body of its size, from the ready pose: drawing a weapon does not stand in
+  for the gesture, and what is small in the world is made larger in proportion.
 - A clip plays under what the game does meanwhile. A dash carries the body across the
   ground while its clip plays: the body leans into the travel, and the clip lasts the
   travel. A spell the sim fires at once has its release inside the first two ticks. A
@@ -255,7 +258,9 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   standing and in a stride, at the base cadence and at the fastest the kit reaches,
   the empowered strike included, on both rungs. Reach is found in the step, the hips
   and the shoulder before any limb is lengthened.
-- No foot passes under the floor, on the plant or on its way back.
+- No foot passes under the floor, on the plant or on its way back. The sole is measured
+  between the keys as well as on them: where the foot rolls onto the toe, interpolated
+  rotations can carry it under the floor while both keys clear it.
 - A flyer gives its clearance above the ground through both loops and through its
   fall: its lift, its wings and whatever carries it return together, and it ends on
   the floor like any other body. A body that jumps gives its signed lead at takeoff,
@@ -282,7 +287,11 @@ its grip at the origin. Two routes:
   frame and the weapon's own motion is keyed.
 - A manifest prop on a hand bone, for a one-handed weapon that only follows the hand.
   Anchor it on its authored origin, put the grip at the palm (hand bones sit at the
-  wrist), and give it a stowed mount if it leaves the hand out of combat.
+  wrist), and give it a stowed mount if it leaves the hand out of combat. A weapon that
+  changes mounts travels between them: follow its two ends on every drawn frame
+  through the draw and the return, under move, fire, move at the fastest cadence and
+  through a hit after a long idle. It is seated by the release and stays seated
+  between shots.
 
 Whatever a key launches leaves from the weapon. The manifest names the node it leaves
 from and the estimate used when no rig is at hand, and both are measured again whenever
@@ -343,6 +352,8 @@ Gate: the run and the fall from the side and from behind: no stretch across a jo
 cloth through a leg, nothing under the floor. And the shape: plain captures at the match
 camera before and after, standing and on the move, at eight facings. The outline's area
 and width stay within a twentieth, and the limbs show in the frames where they showed.
+When the brief asks for a new carry, the outline is measured twice, with the held thing
+and without it: the part that is meant to change is named, and the rest holds.
 
 ## 10. Export, the light rung, the manifest, the tests
 
@@ -372,6 +383,9 @@ and width stay within a twentieth, and the limbs show in the frames where they s
   bar at those facings, and that is written down with them. The bar is set so that the
   gap is the roster's margin at most facings: raised clear of such a part at its worst
   facing, it floats over the body at every other.
+- At each crossing, draw the game's own plate over the posed body and say which part it
+  hides. A held thing that crosses is carried closer before the bar is raised, and its
+  other end is checked against the floor and the returning foot.
 - A body longer than it is tall gives its length, its standing head height and the
   span of its planted feet beside its height, and its place in the lineup is written
   with those.
