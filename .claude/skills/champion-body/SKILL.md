@@ -33,6 +33,8 @@ the stage it concerns.
 - What it holds sits in the hand the right way up, in every clip, and never crosses the
   face or the body.
 - Its cloth moves with it and never tears, stretches across a joint or drags on the floor.
+- A repair leaves it the same champion: its outline at the match camera, standing and
+  on the move, is the one it had, unless the brief asked for a new shape.
 - Its two sides read alike: no arm or leg thinner, shorter or pinched beside its twin,
   standing or moving.
 - It is reproducible: the shipped files come out of scripts from kept sources. Nothing is
@@ -178,6 +180,8 @@ caves the skin in as soon as the joint bends, on that side only.
 - Shoulders, hips, elbows and knees keep their volume. Cloth follows the limb it hangs
   from and no other. Nothing stretches into a spike.
 - Twist bones own the limb's skin in order along its length, the same way on both sides.
+- Influences repeated on one joint are combined before export, and the exported file is
+  read back into Blender: its longest deformed edges are checked as well as its sections.
 - A cut through a sleeve, a satchel or a hanging panel says which faces it includes:
   repeat it without the garment before a loss is put down to the limb.
 - On a body of rigid shells, each shell is cut at fixed planes in its rest frame, every
@@ -202,6 +206,8 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   the limbs, the way `scripts/ashvyn_motion.py` does.
 - Every action: anticipation, the beat, follow-through, recovery. The release frame is
   written down and lands on the sim's number; the manifest's `authoredTiming` says where.
+  The pose is measured on that frame, not at the clip's peak: how far the hand or the
+  weapon has come when the sim acts. A gesture that arrives after its shot is late.
   Block the contacts, the impact and the recovery first, and add what trails (cloth,
   head, a tail) after. Reading at the match camera and a quick recovery matter more
   than a long anticipation.
@@ -245,6 +251,10 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   effect is still showing.
 - Every gesture is in the file. A loader that rewrites a clip's rotations at run time
   makes a gesture no checker can read.
+- A melee contact is measured on the posed striking surface at the sim's windup,
+  standing and in a stride, at the base cadence and at the fastest the kit reaches,
+  the empowered strike included, on both rungs. Reach is found in the step, the hips
+  and the shoulder before any limb is lengthened.
 - No foot passes under the floor, on the plant or on its way back.
 - A flyer gives its clearance above the ground through both loops and through its
   fall: its lift, its wings and whatever carries it return together, and it ends on
@@ -321,9 +331,18 @@ the move, after a turn on the last tick, on raised ground.
 - The part that shows the team wears its own mesh, named in the manifest's `teamMeshes`.
 - Recheck every cut joint after any pose change, and the hem against the floor on every
   frame of the fall.
+- Intersections are counted on the free panel, apart from the seam it hangs by: say
+  where the line was drawn, the worst frame of each pair, and keep a close picture of
+  what remains.
+- A panel is never cleared of a limb by moving it away from the limb. It follows the
+  limb it hangs from more closely, or the intersection stays and is written down. A
+  knee inside a panel is seen by nobody; a robe that stands out like a bell is seen by
+  everybody.
 
 Gate: the run and the fall from the side and from behind: no stretch across a joint, no
-cloth through a leg, nothing under the floor.
+cloth through a leg, nothing under the floor. And the shape: plain captures at the match
+camera before and after, standing and on the move, at eight facings. The outline's area
+and width stay within a twentieth, and the limbs show in the frames where they showed.
 
 ## 10. Export, the light rung, the manifest, the tests
 
@@ -453,4 +472,10 @@ in one change:
   cause is proven, not guessed.
 
 Then the new measurement is run over every other body of the roster: a defect found on
-one is looked for on all, and what it finds is listed with a picture.
+one is looked for on all, and what it finds is listed with a picture. That holds for a
+gate too: one written for a later body is run back over the earlier ones, the roster's
+best included.
+
+A repair is looked at beside the shipped body, same frames, same camera, before its
+numbers are believed. A measure that passes while the body looks worse is the wrong
+measure: say so, and measure what the eye saw.

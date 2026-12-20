@@ -33,6 +33,12 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - The importer guesses a leaf bone's direction: read the hand's axis from the mesh.
 - A flyer's fins were bound to its wing roots and the pearl it casts from followed its
   neck: neither could make a gesture.
+- Two robes were cleared of the legs by pushing every panel away from them. The count
+  of intersections went to zero; the outline grew by a quarter standing and about
+  doubled on the move, and the stride could no longer be seen. The numbers passed and
+  the bodies were worse.
+- A limb's section fell to a tenth of its rest area in one clip of a body that had
+  shipped for weeks: it was made before the gate existed and never taken through it.
 - On a painted body the hands belonged to straight arm links and the feet turned with
   the shins: bringing a tube to the mouth drove a sleeve through the jaw.
 - A body built in a loop over its parts gave a second wing and a chest plate the
@@ -115,6 +121,10 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   by clip, never key by key against the manifest.
 - A library sword slash swung a maul, and the renderer added a lunge on top of the
   clip's own travel: the reach was the sum, and nobody had added it up.
+- An instant cast's gesture reached its pose half a second after the shot had left: the
+  clip's peak was on the beat of nothing.
+- A punch stopped half a unit short of its target on the body the others were measured
+  against: the reach gate was written after it and never run back over it.
 - A stance stood a sixth of a unit above the floor and its walk dipped as far under.
 - A flyer's fall ended a third of a unit above the floor it was meant to lie on.
 - A pounce pulled the head back through its whole flight: the lead was never signed.
