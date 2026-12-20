@@ -32,8 +32,6 @@ export function blowgunShot(clip: THREE.AnimationClip): THREE.AnimationClip {
   ]);
 }
 
-const bowCarry = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.74, -0.33, -0.38, 'ZXY'));
-const bowDraw = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.07, 0.64, 0.34, 'YXZ'));
 const up = new THREE.Vector3();
 const correction = new THREE.Quaternion();
 const hand = new THREE.Vector3();
@@ -41,12 +39,7 @@ const hand = new THREE.Vector3();
 export function adjustGrip(a: PropAnchor, grip: NonNullable<PropAnchor['grip']>): void {
   const { holder, prop } = a;
   const height = holder.position.y;
-  if (grip === 'bow') {
-    // The archery clip brings the left hand across the chest. Cant the
-    // upper limb away from the hood and bring the string to the right fist.
-    const draw = 1 - THREE.MathUtils.smoothstep(holder.position.x, -0.12, 0.4);
-    holder.quaternion.slerpQuaternions(bowCarry, bowDraw, draw);
-  } else if (grip === 'maul') {
+  if (grip === 'maul') {
     // Limit downward travel of the head, keeping the pivot in the fist.
     hand.set(0.33, -0.4, 2.06).applyQuaternion(holder.quaternion);
     if (hand.y + height < 1.06) {

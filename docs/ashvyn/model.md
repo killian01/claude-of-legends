@@ -1,6 +1,6 @@
 # Ashvyn, Nightbow and Eclipse
 
-Watch [Ashvyn under the eclipse](../../public/films/ashvyn-eclipse.mp4) in News. The cinematic is a preview of the model. Matches still use separate character and weapon files.
+Watch [Ashvyn under the eclipse](../../public/films/ashvyn-eclipse.mp4) in News. Selection and matches load the [playable model](../../public/models/champions/ashvyn.glb). The bow, its flex, the two string segments and three nocked arrows share the rig's animation clock.
 
 Blender 5.2 animation study at 24 fps. [Full draw](nightbow-render.png) shows the final spectral arrow. The original champion portrait in `public/portraits/ashvyn.webp` is the reference for its colour and scrollwork.
 
@@ -31,7 +31,7 @@ The Blender build samples four local FBX files under `art_src/mixamo/extracted`.
 - `sword and shield run.fbx` supplies the spine, chest, head, shoulder line and left arm timing during the run. The upper body is phased against the left leg before sampling. The free arm, bow carry and cascade of cape bends are authored for Ashvyn. Forward points down the Blender -Y axis. A positive X rotation brings the ribs forward.
 - `Standing React Death Forward.fbx` supplies the stagger, loss of support and two impacts. The bow releases after eight frames. Knees buckle around frame 276, the chest lands around 293 and the body settles by 308. The neck, lower legs, hands and cloth have custom landing poses.
 
-The current game compresses its death animation to 0.55 s in `src/render/champions/anim.ts`. This study takes 58/24 s from the first to last key. A playable version needs a timing decision before connecting the new clip. Directly compressing it would rush both impacts.
+The editable fall takes 58/24 s. The game fits the fall inside the 0.6 s corpse window, with the final pose held until the renderer hides the champion.
 
 ## Sources and rebuild
 
@@ -55,7 +55,18 @@ A two-link solver bakes joint rotations. Each thumb moves separately. The other 
 
 The checker samples all 316 frames, including loop seams, wrist angles, the grip and release, string endpoints and ground clearance. During Run it checks that the spine leans forward and the shoulder line alternates in height and depth. It checks intersections between the weapon and skin outside the grip and between the free forearm or hand and trunk in the master. It checks horizontal drift of the toe pivot during support with the travel reapplied, the dropped bow and the final hold. It reimports the combined GLB to compare joint positions, fingertips, projectile tips and body and bow bounds. Check the cloak around the right elbow and knee visually when changing the poses. The mesh required cuts at these joints.
 
-The live game uses separate body and weapon models. Before integration, adapt clip timing and names, movement, team colour and spell effects to the game renderer and reduce mesh and texture cost. Keep this combined study separate from the deployed models.
+## Match export
+
+The game and the server build need only the committed GLB. To regenerate it from the local master, run the following from the repository root with Blender 5.2.
+
+~~~powershell
+blender -b --factory-startup art_src/ashvyn/ashvyn.blend --python-exit-code 1 -P scripts/export_ashvyn.py
+pnpm exec vitest run tests/champion_grips.test.ts tests/champion_visuals.test.ts tests/armory.test.ts
+~~~
+
+The export reduces the body to about 16,500 triangles and the bow to 3,200. It keeps two colour maps, a 1024 px body and a 512 px bow. Splitting the reduced mesh keeps the hood and arms separate for Hunter's Step. The mantle takes the team or skin colour. Avoid attaching an extra prop in the manifest.
+
+The stance pivots into the aim line during the draw. The run stays on local +Z at 3.7 units/s. Nightbow releases at 0.30 s in the file, scaled to the actual attack windup by the mixer. Shadow Volley draws for its 0.25 s windup. Hunter's Step lasts 0.32 s. Pinning Arrow uses a short 0.08 s gesture because the simulation fires immediately. Eclipse Rain reaches its upward release at 0.43 s. The simulation owns the projectile paths and damage throughout. The arrows on the string disappear at release, including the outer pair on Shadow Volley.
 
 ## Spell showcase
 

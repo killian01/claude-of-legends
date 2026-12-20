@@ -78,8 +78,8 @@ export const NEWS: readonly NewsEntry[] = [
         'Watch him return fire with Twinshot in our new short film.',
       'Look closely at his bow hand as he draws, then follow the last arrow up through the ' +
         'branches. What comes down is Eclipse Rain.',
-      'This is a first look at a new model and animations for Ashvyn. You still play with his ' +
-        'current model in matches.',
+      'Take the new Ashvyn into a match. Watch the string snap forward on Shadow Volley ' +
+        'and see him drop low to fire Eclipse Rain into the sky.',
     ],
     image: 'ashvyn-eclipse.webp',
     video: 'ashvyn-eclipse.mp4',

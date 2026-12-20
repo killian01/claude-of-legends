@@ -4,7 +4,6 @@ Builds, from nothing, one GLB per weapon under public/models/champions/:
 
   ostrand_blade.glb   Ostrand's longsword
   fenn_dagger.glb     Fenn's dagger (one file, worn in both hands)
-  ashvyn_bow.glb      Ashvyn's recurve bow
   nisk_blowgun.glb    Nisk's reed blowgun
   ysmer_lantern.glb   Ysmer's lamplighter staff and hung lantern
 
@@ -261,43 +260,6 @@ def build_fenn_dagger():
     return turn(join('fenn_dagger', parts))
 
 
-def build_ashvyn_bow():
-    """A recurve bow drawn in the plane the procedural bow stood in (XZ
-    here, the long chord along X): two limbs in the accent rising from the
-    tips to a leather-wrapped riser at the top of the arc, each tip flicked
-    out in a recurve with a bone nock, and the cord taut across the chord
-    behind the grip. The hand holds the wrap at Z = 0.535."""
-    def arc(sign):
-        pts, rad = [], []
-        for k in range(14):
-            s = k / 13
-            t = math.pi / 2 * (1 - s)
-            x = sign * 0.62 * math.cos(t)
-            z = 0.5 * math.sin(t)
-            if s > 0.82:
-                # The recurve: the last stretch bends back outward.
-                z -= 0.5 * (s - 0.82) ** 2 / 0.18
-                x += sign * 0.6 * (s - 0.82) ** 2 / 0.18
-            pts.append((x, 0, z))
-            rad.append(0.06 * (1 - 0.5 * s))
-        return pts, rad
-
-    parts = []
-    tips = []
-    for sign in (1, -1):
-        pts, rad = arc(sign)
-        parts.append(tube('limb', pts, 0.06, 'accent', sides=6, radii=rad))
-        parts.append(ball('nock', 0.045, pts[-1], 'bone', subdiv=1))
-        tips.append(pts[-1])
-    # The riser at the top of the arc, along X.
-    parts.append(tube('riser', [(-0.13, 0, 0.5), (0, 0, 0.53), (0.13, 0, 0.5)], 0.075, 'wood_dark',
-                      sides=8))
-    parts.append(tube('wrap', [(-0.06, 0, 0.52), (0, 0, 0.535), (0.06, 0, 0.52)], 0.082, 'leather',
-                      sides=8))
-    parts.append(tube('cord', [tips[0], (0, 0, tips[0][2]), tips[1]], 0.014, 'cord', sides=4))
-    return join('ashvyn_bow', parts)
-
-
 def build_nisk_blowgun():
     """A long reed dart tube: jointed nodes along the reed, a flared mouth
     and a banded end in the accent, an accent binding near the grip."""
@@ -515,7 +477,6 @@ def build_ysmer_lantern():
 WEAPONS = {
     'ostrand_blade': build_ostrand_blade,
     'fenn_dagger': build_fenn_dagger,
-    'ashvyn_bow': build_ashvyn_bow,
     'nisk_blowgun': build_nisk_blowgun,
     'ysmer_lantern': build_ysmer_lantern,
 }

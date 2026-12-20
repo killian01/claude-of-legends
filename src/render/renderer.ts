@@ -275,6 +275,8 @@ interface TrackedUnit {
   swingDir: Vec2;
   // Spell cast pose: both arms raise while this runs.
   castUntil: number;
+  // Hold a directed bow shot on its target until the string releases.
+  bowAimUntil?: number;
   // Recall channel effect, created on first use and toggled by the status.
   recallFx: THREE.Group | null;
   // Death presentation: champions fall for a beat instead of popping out.
@@ -1607,6 +1609,7 @@ export class Renderer {
             ? strikeWindupSeconds(attacker, attacker.stats.attackSpeed)
             : 0.2;
         t.swingWindup = windup * 1000;
+        t.bowAimUntil = undefined;
         t.swingUntil = performance.now() + t.swingWindup + RECOVERY_MS;
         t.swingReach = attacker && attacker.stats.attackRange > RANGED_THRESHOLD ? 0.08 : 0.28;
         this.creatureVisuals.get(atk.unitId)?.playAttack(windup, atk.voidmaulAttack);
@@ -1936,7 +1939,10 @@ export class Renderer {
           if (vis?.shield && def.spec.kind === 'self_or_ally') {
             this.attachShieldFx(caster, def.castRange + def.spec.searchRadius, vis);
           }
-          if (t) t.castUntil = performance.now() + 420;
+          if (t) {
+            t.castUntil = performance.now() + 420;
+            if (caster.championId === 'ashvyn') this.aimNightbow(t, caster, cast.key);
+          }
           this.championVisuals.get(cast.unitId)?.playCast(cast.key);
         }
       } else if (others) {
@@ -1948,6 +1954,36 @@ export class Renderer {
       // A quick body pulse on the caster sells the cast without a rig.
       if (t) t.pulseUntil = performance.now() + 280;
     }
+  }
+
+  // Unlike autos, cast notes carry no target. Read the visible telegraph
+  // or the actual shot, and leave facing alone if the snapshot lacks it.
+  private aimNightbow(t: TrackedUnit, caster: Readonly<Unit>, key: AbilityKey): void {
+    t.bowAimUntil = undefined;
+    let aim: Vec2 | undefined;
+    if (key === 'Q') aim = caster.pendingSpell?.aim;
+    if (key === 'E') {
+      for (const p of this.world.projectiles.values()) {
+        if (p.sourceId === caster.id && p.vfx === 'ashvyn_E') aim = p.pos;
+      }
+    }
+    if (key === 'R') {
+      for (const z of this.world.zones.values()) {
+        if (
+          z.sourceId === caster.id &&
+          z.vfx === 'ashvyn_R' &&
+          (!this.world.zoneSeen || this.world.zoneSeen(this.viewerTeam, z))
+        )
+          aim = z.pos;
+      }
+    }
+    if (!aim) return;
+    const dx = aim.x - caster.pos.x;
+    const dz = aim.z - caster.pos.z;
+    if (Math.hypot(dx, dz) < 0.01) return;
+    t.yaw = Math.atan2(dx, dz);
+    const release = championVisualDef('ashvyn')?.authoredTiming?.spellRelease?.[key] ?? 0;
+    t.bowAimUntil = performance.now() + release * 1000;
   }
 
   // Hangs a catalog shield body on whoever the sim gave the shield to
@@ -2337,6 +2373,11 @@ export class Renderer {
     if (src?.kind !== 'champion') return null;
     const muzzle = championVisualDef(src.championId)?.muzzle;
     if (!muzzle) return null;
+    // Pinning Arrow spawns before the cast note even starts the draw.
+    // Use its baked release reach along the flight line. The live grip
+    // still belongs to the previous pose at this point.
+    if (p.vfx === 'ashvyn_E')
+      return estimatedMuzzleOffset(src.pos, p.pos, { forward: 0.96, y: 1.61 });
     const cv = this.championVisuals.get(src.id);
     // The rig answers in world space, on the far side of the z mirror; the
     // bolt lives in scene space, in sim coordinates. Measured naively the
@@ -3735,7 +3776,7 @@ export class Renderer {
 
       if (living) {
         // Smoothly turn to face the direction of motion.
-        if (moving && now >= t.swingUntil - RECOVERY_MS) {
+        if (moving && now >= t.swingUntil - RECOVERY_MS && now >= (t.bowAimUntil ?? 0)) {
           const target = Math.atan2(dx, dz);
           let dyaw = target - t.yaw;
           while (dyaw > Math.PI) dyaw -= Math.PI * 2;

@@ -16,6 +16,7 @@ interface GlbMeta {
   animations: string[];
   nodes: string[];
   meshes: string[];
+  meshNodes: string[];
   materials: string[];
 }
 
@@ -26,7 +27,7 @@ function readGlbMeta(publicUrl: string): GlbMeta {
   const jsonLen = buf.readUInt32LE(12);
   const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
     animations?: { name?: string }[];
-    nodes?: { name?: string }[];
+    nodes?: { name?: string; mesh?: number }[];
     meshes?: { name?: string }[];
     materials?: { name?: string }[];
   };
@@ -36,6 +37,15 @@ function readGlbMeta(publicUrl: string): GlbMeta {
     animations: names(json.animations),
     nodes: names(json.nodes),
     meshes: names(json.meshes),
+    // GLTFLoader names the instance after its node. Three nocked arrows
+    // can share one mesh and still receive individual skin accents.
+    meshNodes: names(
+      json.nodes
+        ?.filter((n) => n.mesh !== undefined)
+        .map((n) => ({
+          name: n.name ?? json.meshes?.[n.mesh!]?.name,
+        })),
+    ),
     materials: names(json.materials),
   };
 }
@@ -79,7 +89,7 @@ describe('champion visual manifest', () => {
           expect(meta.nodes, `hidden node ${name}`).toContain(name);
         }
         for (const name of [...(def.teamMeshes ?? []), ...(def.accentGlowMeshes ?? [])]) {
-          expect(meta.meshes, `mesh ${name}`).toContain(name);
+          expect(meta.meshNodes, `mesh node ${name}`).toContain(name);
         }
         for (const name of Object.keys(def.recolor ?? {})) {
           expect(meta.materials, `material ${name}`).toContain(name);
@@ -116,7 +126,7 @@ describe('champion visual manifest', () => {
 // docs/dain-model.md, docs/design/own-bodies.md). A champion joins this list when it gets one and
 // gives it up only for a better body of its own; the free packs it replaced
 // never come back.
-const PAINTED_BODIES = ['fenn', 'ashvyn', 'ostrand', 'nisk', 'torv', 'maera', 'rhoka'];
+const PAINTED_BODIES = ['fenn', 'ostrand', 'nisk', 'torv', 'maera', 'rhoka'];
 const OWN_BODIES = [
   'korrath',
   'vesk',
@@ -124,6 +134,7 @@ const OWN_BODIES = [
   'elowen',
   'ysmer',
   'dain',
+  'ashvyn',
   ...PAINTED_BODIES,
 ] as const;
 const PACK_BODIES = ['knight', 'barbarian', 'mage', 'rogue_hooded', 'skeleton_rogue'];

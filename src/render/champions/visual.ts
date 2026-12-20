@@ -31,7 +31,8 @@ export class ChampionVisual {
   readonly root: THREE.Group;
   private readonly anchors: readonly PropAnchor[];
   private readonly runSpeed: number;
-  private readonly authoredRelease?: number;
+  private readonly timing?: ChampionTemplate['def']['authoredTiming'];
+  private release?: number;
   private readonly embeddedMuzzle?: { node: THREE.Object3D; position: THREE.Vector3 };
   private readonly mixer: THREE.AnimationMixer;
   private readonly baseActions: Partial<Record<ChampionBaseState, THREE.AnimationAction>> = {};
@@ -65,7 +66,7 @@ export class ChampionVisual {
     this.anchors = anchors;
     this.combatIdles = template.def.props?.some((p) => p.stowed !== undefined) ?? false;
     this.runSpeed = template.def.runSpeed ?? DEFAULT_RUN_SPEED;
-    this.authoredRelease = template.def.authoredTiming?.attackRelease;
+    this.timing = template.def.authoredTiming;
     const muzzle = template.def.embeddedMuzzle;
     const muzzleNode = muzzle ? rig.getObjectByName(muzzle.node) : undefined;
     if (muzzle && muzzleNode) {
@@ -124,12 +125,18 @@ export class ChampionVisual {
     if (prev && prev !== next) prev.fadeOut(FADE_BASE);
   }
 
-  private playShot(key: ShotKey, seconds: number, override?: THREE.AnimationAction): void {
+  private playShot(
+    key: ShotKey,
+    seconds: number,
+    override?: THREE.AnimationAction,
+    release = this.timing?.attackRelease,
+  ): void {
     if (this.base === 'dead' && key !== 'death') return;
     const a = override ?? this.shotActions[key];
     if (!a) return;
     const prevShot = this.shot;
     this.shot = a;
+    this.release = release;
     this.combatShot = key === 'attack' || key === 'cast';
     a.setLoop(THREE.LoopOnce, 1);
     a.clampWhenFinished = true;
@@ -167,8 +174,8 @@ export class ChampionVisual {
   playAttack(windupSeconds?: number): void {
     const clip = this.shotActions.attack?.getClip();
     const seconds =
-      this.authoredRelease && clip
-        ? clip.duration * ((windupSeconds ?? this.authoredRelease) / this.authoredRelease)
+      this.timing && clip
+        ? clip.duration * ((windupSeconds ?? this.timing.attackRelease) / this.timing.attackRelease)
         : ONESHOT_SECONDS.attack;
     this.playShot('attack', seconds);
   }
@@ -179,8 +186,9 @@ export class ChampionVisual {
     const action = (key ? this.spellActions[key] : undefined) ?? this.shotActions.cast;
     this.playShot(
       'cast',
-      this.authoredRelease && action ? action.getClip().duration : ONESHOT_SECONDS.cast,
+      this.timing && action ? action.getClip().duration : ONESHOT_SECONDS.cast,
       action,
+      key ? this.timing?.spellRelease?.[key] : undefined,
     );
   }
 
@@ -221,11 +229,11 @@ export class ChampionVisual {
     // Authored recovery can last over a second. A movement order blends
     // back to the gait instead of sliding a stationary casting pose.
     if (
-      this.authoredRelease &&
+      this.release &&
       input.moving &&
       this.combatShot &&
       this.shot &&
-      this.shot.time >= this.authoredRelease
+      this.shot.time >= this.release
     ) {
       this.shot.fadeOut(FADE_BASE);
       this.shot = null;

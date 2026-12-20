@@ -4,7 +4,6 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { WEAPON_STOW_DELAY_MS } from '../src/render/champions/anim';
 import {
   instantiateChampion,
   preloadChampion,
@@ -33,71 +32,93 @@ async function pose(id: string) {
   const template = await whenChampionTemplateReady(id);
   if (!template) throw new Error(id);
   const { root, rig, anchors } = instantiateChampion(id, template, 0xffffff, 0, { ring: false });
-  expect(anchors.length).toBeGreaterThan(0);
-  expect(anchors.length).toBe(template.def.props?.length);
+  expect(anchors.length).toBe(template.def.props?.length ?? 0);
+  if (id !== 'ashvyn') expect(anchors.length).toBeGreaterThan(0);
   const visual = new ChampionVisual(template, root, rig, anchors);
   visual.update(180, idle);
   root.updateMatrixWorld(true);
-  return { root, rig, anchors, visual };
+  return { root, rig, anchors, visual, template };
 }
 
 describe('champion weapon grips', () => {
-  it('slings the bow across the cape at rest, while running and after a preview', async () => {
-    const { rig, anchors, visual, root } = await pose('ashvyn');
-    const bow = anchors[0]!;
-    const preview = { ...idle, stowAfterShot: true };
-    function checkBack() {
-      root.updateMatrixWorld(true);
-      expect(bow.armed).toBe(false);
-      const spine = rig.getObjectByName('spine')!.getWorldPosition(new THREE.Vector3());
-      expect(bow.holder.position.distanceTo(spine)).toBeLessThan(0.001);
-      const bounds = new THREE.Box3().setFromObject(bow.prop, true);
-      expect(bounds.max.z).toBeLessThan(spine.z - 0.24);
-      expect(bounds.min.y).toBeGreaterThan(0);
-    }
-    checkBack();
-    for (let i = 0; i < 32; i++) {
-      visual.update(40, { ...preview, moving: true });
-      checkBack();
-    }
-    for (const move of ['attack', 'Q', 'W', 'E', 'R'] as const) {
-      if (move === 'attack') visual.playAttack();
-      else visual.playCast(move);
-      visual.update(180, preview);
-      expect(bow.armed).toBe(true);
-      for (let i = 0; i < 40; i++) visual.update(16, preview);
-      checkBack();
+  it('carries a single flexing Nightbow and keeps the grip in the palm through the stride and shots', async () => {
+    const { rig, anchors, root, template } = await pose('ashvyn');
+    expect(anchors).toHaveLength(0);
+    const bow = rig.getObjectByName('ashvyn_bow') as THREE.Mesh;
+    const hand = rig.getObjectByName('HandL')!;
+    const grip = rig.getObjectByName('BowGrip')!;
+    const mantle = rig.getObjectByName('Mantle') as THREE.SkinnedMesh;
+    expect(mantle.isSkinnedMesh).toBe(true);
+    expect((mantle.material as THREE.MeshLambertMaterial).color.getHex()).toBe(0xffffff);
+    const mixer = new THREE.AnimationMixer(rig);
+    for (const clip of template.clips.values()) {
+      const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      action.play();
+      for (let i = 0; i <= 12; i++) {
+        mixer.setTime((clip.duration * i) / 12);
+        root.updateMatrixWorld(true);
+        // Wrist-space grip measured in the master. The fall lets go after frame 8.
+        if (clip.name !== 'Death' || i <= 1) {
+          const palm = hand.localToWorld(new THREE.Vector3(-0.035273, 0.076, -0.02149));
+          expect(
+            palm.distanceTo(grip.getWorldPosition(new THREE.Vector3())),
+            clip.name,
+          ).toBeLessThan(0.018);
+        }
+        expect(new THREE.Box3().setFromObject(bow, true).min.y, clip.name).toBeGreaterThan(-0.01);
+        if (clip.name === 'Death' || clip.name === 'Idle') {
+          const box = new THREE.Box3().setFromObject(rig, true);
+          expect(Math.abs(box.min.y)).toBeLessThan(0.025);
+          expect(box.max.y).toBeLessThan(template.def.barY);
+        }
+      }
+      mixer.stopAllAction();
     }
   });
 
-  it('seats the bow wrap in the left hand and draws the string to the right fist', async () => {
-    const { rig, anchors, visual, root } = await pose('ashvyn');
-    for (const name of ['Skeleton_Dagger_R', 'Skeleton_Dagger_L'])
-      expect(rig.getObjectByName(name)).toBeUndefined();
-    const bow = anchors[0]!.prop;
-    const hand = (side: string) =>
-      rig.getObjectByName(`handslot${side}`)!.getWorldPosition(new THREE.Vector3());
-    const wrap = () => bow.localToWorld(new THREE.Vector3(0, 0.535, 0));
-    visual.update(180, { ...idle, windingUp: true });
-    expect(wrap().distanceTo(hand('l'))).toBeLessThan(0.01);
-    visual.playAttack();
-    visual.update(180, idle);
-    root.updateMatrixWorld(true);
-    expect(wrap().distanceTo(hand('l'))).toBeLessThan(0.01);
-    const string = bow.localToWorld(new THREE.Vector3(0, -0.09, 0));
-    expect(string.distanceTo(hand('r'))).toBeLessThan(0.11);
-    // Keep the upper nock beside the hood, the lower one outside the tunic.
-    const nock = (x: number) => bow.localToWorld(new THREE.Vector3(x, -0.09, 0));
-    expect(nock(0.72).x).toBeLessThan(-0.65);
-    expect(nock(-0.72).x).toBeLessThan(-0.28);
-    // In a match the bow stays drawn between consecutive shots.
-    visual.update(600, idle);
-    visual.update(800, idle);
-    expect(anchors[0]!.armed).toBe(true);
-    visual.update(WEAPON_STOW_DELAY_MS, idle);
-    visual.update(16, idle);
-    expect(anchors[0]!.armed).toBe(false);
-  });
+  it.each([
+    ['attack', 0.21],
+    ['Q', 0.25],
+    ['E', 0.08],
+    ['R', 0.43],
+  ] as const)(
+    'aligns the nock, drawing fingers and aim at the %s release',
+    async (move, release) => {
+      const { rig, root, visual } = await pose('ashvyn');
+      const pos = (name: string, x = 0, y = 0, z = 0) =>
+        rig.getObjectByName(name)!.localToWorld(new THREE.Vector3(x, y, z));
+      const start = pos('Pelvis');
+      if (move === 'attack') visual.playAttack(release);
+      else visual.playCast(move);
+      for (let i = 0; i < 8; i++) visual.update(release * 125, { ...idle, moving: true });
+      root.updateMatrixWorld(true);
+      const middle = pos('StringUpper', 0, -0.5);
+      expect(middle.distanceTo(pos('StringLower', 0, -0.5))).toBeLessThan(0.003);
+      expect(middle.distanceTo(pos('HandR', 0.023434, 0.111, -0.01612))).toBeLessThan(0.005);
+      expect(middle.distanceTo(pos('Eclipse'))).toBeLessThan(0.003);
+      const bow = rig.getObjectByName('ashvyn_bow') as THREE.Mesh;
+      expect(bow.morphTargetInfluences?.[0]).toBeGreaterThan(0.4);
+      const aim = pos('Eclipse', 0, 1).sub(middle).normalize();
+      expect(Math.abs(aim.x)).toBeLessThan(0.015);
+      const muzzle = new THREE.Vector3();
+      expect(visual.muzzleWorld(muzzle)).toBe(true);
+      expect(muzzle.distanceTo(middle)).toBeGreaterThan(0.7);
+      if (move === 'R') {
+        expect(aim.y).toBeGreaterThan(0.8);
+        expect(pos('Pelvis').y).toBeLessThan(start.y - 0.23);
+      } else {
+        expect(aim.z).toBeGreaterThan(0.99);
+        expect(muzzle.z).toBeGreaterThan(0.8);
+      }
+      for (const name of ['VolleyLeft', 'VolleyRight']) {
+        expect(rig.getObjectByName(name)!.scale.x > 0.5).toBe(move === 'Q');
+      }
+      visual.update(65, idle);
+      expect(rig.getObjectByName('Eclipse')!.scale.length()).toBeLessThan(0.002);
+      expect(bow.morphTargetInfluences?.[0]).toBeLessThan(0.01);
+    },
+  );
 
   it('raises the blowgun from the hand to the mouth and shoots forward', async () => {
     const { visual, anchors, root } = await pose('nisk');
@@ -123,7 +144,7 @@ describe('champion weapon grips', () => {
     }
   });
 
-  it.each(['ashvyn', 'fenn', 'ostrand', 'nisk', 'vesk', 'korrath', 'ysmer'])(
+  it.each(['fenn', 'ostrand', 'nisk', 'vesk', 'korrath', 'ysmer'])(
     '%s keeps weapons above the floor through a stride and strike',
     async (id) => {
       const { root, anchors, visual } = await pose(id);
@@ -141,7 +162,7 @@ describe('champion weapon grips', () => {
 });
 
 describe('vertex-painted roster', () => {
-  it.each(['fenn', 'ashvyn', 'ostrand', 'torv', 'nisk', 'maera', 'rhoka'])(
+  it.each(['fenn', 'ostrand', 'torv', 'nisk', 'maera', 'rhoka'])(
     '%s keeps its feet and fall on the ground',
     async (id) => {
       preloadChampion(id, {} as THREE.WebGLRenderer);

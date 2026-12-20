@@ -7,7 +7,7 @@ import { type Figure, figure } from '../figures/duel';
 import type { SpellVisual } from './catalog';
 import { bombardment } from './eclipse';
 import { Nightbow } from './nightbow';
-import { chargeArrow, pinningArrow } from './pinning_arrow';
+import { arrowTravel, chargeArrow, pinningArrow } from './pinning_arrow';
 import { SPRITE } from './sprites';
 import type { VfxSystem } from './system';
 import { disposeEffect } from './timed';
@@ -173,6 +173,7 @@ export const DUEL_SPELLS: Readonly<Record<string, SpellVisual>> = {
     modeledTrail: true,
     projectile: quickArrow,
     projectileTick: (fx, x, z, dt, _, now, mesh) => {
+      mesh.scale.x = Math.min(0.69, (0.55 + arrowTravel(mesh, x, z, dt)) / 4.11);
       mesh.children[0]!.visible = !fx.reducedEffects;
       flecks(fx, x, z, dt, ash, now, mesh);
     },

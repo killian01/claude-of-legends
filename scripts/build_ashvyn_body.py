@@ -110,8 +110,8 @@ studio()
 bpy.ops.wm.save_as_mainfile(filepath=str(ART / "ashvyn.blend"), compress=True)
 
 
-# Ship this study as a self-contained animated preview only. The production
-# loader supplies its own bow and expects different names and clip timing.
+# Full-detail preview. Run export_ashvyn.py on the saved master to build
+# the match asset with reduced geometry, corrected aim and gameplay timing.
 bpy.ops.object.select_all(action="DESELECT")
 for obj in scene.objects:
     if obj.type in {"ARMATURE", "MESH"} or obj.name == "Nightbow | grip":

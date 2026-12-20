@@ -200,6 +200,20 @@ describe('duel effects', () => {
     }
   });
 
+  it.each(['ashvyn_A', 'ashvyn_E'])(
+    '%s keeps the spectral trail ahead of the archer at release',
+    (tag) => {
+      const spell = spellVisualOf(tag)!;
+      const mesh = spell.projectile!(0.55, colors);
+      const step = (x: number) => spell.projectileTick!(fx, x, 2, 50, colors, 100, mesh);
+      step(0);
+      const box = new THREE.Box3();
+      expect(box.setFromObject(mesh, true).min.x).toBeGreaterThan(-0.6);
+      for (let i = 1; i <= 6; i++) step(i);
+      expect(box.setFromObject(mesh, true).min.x).toBeLessThan(-2.5);
+    },
+  );
+
   it('charges only as the arrow advances and hides the wake in reduced mode', () => {
     const spell = spellVisualOf('ashvyn_E')!;
     const mesh = spell.projectile!(0.55, colors);

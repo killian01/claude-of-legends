@@ -50,7 +50,7 @@ export interface ChampionPropDef {
   // Distance along local +Y from the file origin to the barrel exit.
   muzzleY?: number;
   // Additional constraints on the grip as the arm rises and falls.
-  grip?: 'bow' | 'staff' | 'shield' | 'maul';
+  grip?: 'staff' | 'shield' | 'maul';
   // Out-of-combat mount: while the champion idles or runs the prop rides
   // this bone instead (weapon slung on the back); combat (windup, attack,
   // cast) snaps it back to `bone`. rot and pos mirror the main fields.
@@ -112,7 +112,11 @@ export interface ChampionVisualDef {
   spellClips?: SpellClipNames;
   // Native clips keep their authored timing. Attack release is the source
   // beat to align to the simulation's windup, including attack-speed buffs.
-  authoredTiming?: { attackRelease: number };
+  authoredTiming?: {
+    attackRelease: number;
+    // A move order can cut the recovery once this spell reaches its own beat.
+    spellRelease?: Partial<Record<keyof SpellClipNames, number>>;
+  };
   // A weapon included in the character GLB, in its own local coordinates.
   embeddedMuzzle?: { node: string; position: readonly [number, number, number] };
   // Node names removed from the clone (baked accessories we replace or drop).
@@ -164,12 +168,11 @@ const KAYKIT_CLIPS = {
 } as const;
 
 // The Armory: held weapons built in Blender by scripts/build_armory.py, in
-// world units. The bow's wrap is offset from the file origin. Use each file's
-// longest span for `size` to preserve its scale (tests/armory.test.ts).
+// world units. Use each file's longest span for `size` to preserve its scale
+// (tests/armory.test.ts).
 export const ARMORY_FILES = [
   'ostrand_blade',
   'fenn_dagger',
-  'ashvyn_bow',
   'nisk_blowgun',
   'ysmer_lantern',
 ] as const;
@@ -417,27 +420,32 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       },
     ],
   },
-  // Ashvyn, Nightbow: an undead archer, hood up, eyes burning.
+  // Nightbow, both halves of the string and the nocked arrows share the
+  // body's clips. The simulation takes over the arrows at release.
   ashvyn: {
     url: '/models/champions/ashvyn.glb',
     height: 2.25,
     barY: 2.95,
-    clips: { ...KAYKIT_CLIPS, attack: '2H_Ranged_Shoot', windup: 'Idle_Combat' },
-    spellClips: { Q: '2H_Ranged_Shoot', E: '2H_Ranged_Shoot' },
+    clips: {
+      idle: 'Idle',
+      run: 'Run',
+      attack: 'Nightbow',
+      cast: 'Cast_E',
+      windup: 'Idle',
+      hit: 'Hit',
+      death: 'Death',
+    },
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 0.3,
+      spellRelease: { Q: 0.25, W: 0.3, E: 0.08, R: 0.43 },
+    },
+    runSpeed: 3.7,
+    muzzle: { forward: 0.92, y: 1.845 },
+    embeddedMuzzle: { node: 'BowGrip', position: [0, 0.1, 0.076] },
     teamMeshes: ['Mantle'],
-    portrait: { clip: 'attack', time: 0.25, yaw: 0.55 },
-    // Local X runs along the string. Seat the leather wrap (+Y) in the palm.
-    props: [
-      {
-        ...armory('ashvyn_bow', 1.5365),
-        bone: 'handslot.l',
-        grip: 'bow',
-        rot: [Math.PI / 2, Math.PI / 2, 0],
-        pos: [0, 0, -0.535],
-        // Across the cape, with the upper limb clear of the hood.
-        stowed: { bone: 'spine', rot: [0.14, 0, 0.73], pos: [0.17, 0.18, -0.435] },
-      },
-    ],
+    accentGlowMeshes: ['StringUpper', 'StringLower', 'Eclipse', 'VolleyLeft', 'VolleyRight'],
+    portrait: { clip: 'attack', time: 0.54, yaw: 0.55 },
   },
   // Maera, Tidecaller: a small winged water spirit riding its own swell.
   maera: {

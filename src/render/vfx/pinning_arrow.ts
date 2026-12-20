@@ -16,6 +16,18 @@ export function pinningArrow() {
   return shaft;
 }
 
+// Both arrows have a long trail baked into their geometry. Grow it over
+// ground already crossed so the first frame stays clear of the archer.
+export function arrowTravel(mesh: THREE.Object3D, x: number, z: number, dtMs: number) {
+  const state = mesh.userData;
+  const step = Math.hypot(x - (state.lastX ?? x), z - (state.lastZ ?? z));
+  state.lastX = x;
+  state.lastZ = z;
+  // Bound discontinuities when the planet's local coordinate frame moves.
+  state.distance = Math.min(6, (state.distance ?? 0) + Math.min(step, (26 * dtMs) / 1000 + 0.1));
+  return state.distance as number;
+}
+
 // Charge over the visible flight only. The server decides whether a target
 // is pinned, even when the shooter or the first part of the shot was hidden.
 export function chargeArrow(
@@ -25,24 +37,21 @@ export function chargeArrow(
   dtMs: number,
   reduced: boolean,
 ) {
-  const state = mesh.userData;
-  const step = Math.hypot(x - (state.lastX ?? x), z - (state.lastZ ?? z));
-  state.lastX = x;
-  state.lastZ = z;
-  // Bound discontinuities when the planet's local coordinate frame moves.
-  state.distance = Math.min(6, (state.distance ?? 0) + Math.min(step, (26 * dtMs) / 1000 + 0.1));
-  const charge = state.distance / 6;
+  const travel = arrowTravel(mesh, x, z, dtMs);
+  const charge = travel / 6;
+  // The arrow tail reaches 4.51 behind its pivot at unit scale.
+  const length = Math.min(1.13, (0.55 + travel) / 4.51);
   const wake = mesh.children[0] as Figure;
   wake.visible = !reduced;
   if (reduced) {
-    mesh.scale.setScalar(1.13);
+    mesh.scale.set(length, 1.13, 1.13);
     return;
   }
   const width = 0.18 + 0.66 * charge;
   wake.scale.set(1.8 + charge * 4.8, width, width);
   wake.rotation.x = charge * 4.7;
   wake.material.opacity = 0.21 + 0.52 * charge;
-  mesh.scale.set(1.13, 1.13 + charge * 0.56, 1.13 + charge * 0.56);
+  mesh.scale.set(length, 1.13 + charge * 0.56, 1.13 + charge * 0.56);
 }
 
 const pose = new THREE.Object3D();

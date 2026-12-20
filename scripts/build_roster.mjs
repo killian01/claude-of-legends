@@ -1,4 +1,4 @@
-// Rebuild the seven faceted, vertex-painted models from the CC0 motion libraries.
+// Rebuild the six faceted, vertex-painted models from the CC0 motion libraries.
 // Run with node scripts/build_roster.mjs from the repository root.
 import { readFileSync, writeFileSync } from 'node:fs';
 import * as T from 'three';
@@ -10,7 +10,6 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 const folder = 'public/models/champions/';
 const rigs = {
   fenn: ['rogue_hooded', 2.15, 'Idle'],
-  ashvyn: ['skeleton_rogue', 2.25, 'Idle'],
   ostrand: ['knight', 2.6, 'Idle'],
   nisk: ['goblin', 1.55, 'Idle'],
   torv: ['demonalt', 3.3, 'Idle'],
@@ -29,9 +28,7 @@ async function load(id) {
     .parseAsync(Uint8Array.from(readFileSync(`${folder + file}.glb`)).buffer, '');
   scene.updateMatrixWorld(true);
   const bounds = new T.Box3().setFromObject(scene, true);
-  const scale = ['fenn', 'ashvyn', 'ostrand'].includes(id)
-    ? 1
-    : height / (bounds.max.y - bounds.min.y);
+  const scale = ['fenn', 'ostrand'].includes(id) ? 1 : height / (bounds.max.y - bounds.min.y);
   const origin = new T.Vector3(0, bounds.min.y, 0);
   const bones = [],
     discard = [];
@@ -40,7 +37,7 @@ async function load(id) {
     if (n.isMesh) discard.push(n);
   });
   for (const m of discard) m.removeFromParent();
-  if (['fenn', 'ashvyn', 'ostrand'].includes(id)) {
+  if (['fenn', 'ostrand'].includes(id)) {
     // Retarget the biped to adult proportions, including animated local offsets.
     const factor = (name) =>
       ({ hips: 2.13, lowerleg: 2.15, foot: 2.25, lowerarm: 1.12, wrist: 1.12 })[
@@ -172,22 +169,20 @@ const black = 0x100f1c,
   ice = 0xcbfafa;
 const mix = (a, b, t) => vector(a).lerp(vector(b), t).toArray();
 function biped(id, { point, bind, cloth, ell, rod, line }) {
-  const archer = id === 'ashvyn',
-    knight = id === 'ostrand';
-  const deep = archer ? 0x211735 : knight ? 0x341224 : 0x0d2923;
-  const fabric = archer ? 0x543582 : knight ? 0x9c2034 : 0x205141;
-  const hem = archer ? 0x9775ce : knight ? 0xd4a263 : 0x579776;
-  const glow = archer ? 0xd3a1ff : knight ? gold : 0x89ffce;
-  const metal = archer ? 0x534969 : knight ? 0x495063 : 0x38474d;
-  const leather = 0x4f312c,
-    bone = 0xc4bda1;
+  const knight = id === 'ostrand';
+  const deep = knight ? 0x341224 : 0x0d2923;
+  const fabric = knight ? 0x9c2034 : 0x205141;
+  const hem = knight ? 0xd4a263 : 0x579776;
+  const glow = knight ? gold : 0x89ffce;
+  const metal = knight ? 0x495063 : 0x38474d;
+  const leather = 0x4f312c;
   for (const s of sides) {
     const side = s < 0 ? 'r' : 'l';
     const thigh = point(`upperleg${side}`),
       knee = point(`lowerleg${side}`),
       ankle = point(`foot${side}`);
     bind(`upperleg${side}`);
-    rod(archer ? bone : black, thigh, knee, archer ? 0.066 : 0.136, archer ? 0.045 : 0.09);
+    rod(black, thigh, knee, 0.136, 0.09);
     rod(metal, thigh, mix(thigh, knee, 0.54), 0.14, 0.11);
     rod(bronze, mix(thigh, knee, 0.49), mix(thigh, knee, 0.54), 0.118, 0.115);
     bind(`lowerleg${side}`);
@@ -203,7 +198,7 @@ function biped(id, { point, bind, cloth, ell, rod, line }) {
       wrist = point(`wrist${side}`),
       palm = point(`handslot${side}`);
     bind(`upperarm${side}`);
-    rod(archer ? bone : deep, arm, elbow, archer ? 0.055 : 0.114, archer ? 0.037 : 0.081);
+    rod(deep, arm, elbow, 0.114, 0.081);
     const broad = knight ? 0.2 : 0.142;
     ell(metal, arm, [broad, 0.157, 0.166]);
     for (let i = 0; i < 3; i++) {
@@ -233,13 +228,9 @@ function biped(id, { point, bind, cloth, ell, rod, line }) {
     bind(`wrist${side}`);
     rod(black, wrist, palm, 0.07, 0.073);
     bind(`handslot${side}`);
-    ell(archer ? bone : metal, palm, [0.084, 0.092, 0.093]);
+    ell(metal, palm, [0.084, 0.092, 0.093]);
     for (let i = -1; i < 2; i++)
-      ell(
-        archer ? bone : black,
-        [palm[0] - s * 0.027, palm[1] + i * 0.038, palm[2] + 0.059],
-        [0.06, 0.02, 0.045],
-      );
+      ell(black, [palm[0] - s * 0.027, palm[1] + i * 0.038, palm[2] + 0.059], [0.06, 0.02, 0.045]);
   }
   bind('spine');
   rod(black, [0, 0.86, 0], [0, 1.35, 0], 0.196, 0.221, 0.75);
@@ -264,10 +255,10 @@ function biped(id, { point, bind, cloth, ell, rod, line }) {
   ell(black, [0, 1.62, 0], [0.14, 0.2, 0.137]);
   for (const s of sides) {
     ell(knight ? steel : deep, [s * 0.133, 1.419, 0.099], [0.16, 0.155, 0.135], [0, 0, s * 0.29]);
-    for (let i = 0; i < (archer ? 5 : 3); i++) {
+    for (let i = 0; i < 3; i++) {
       const y = 1.16 + i * 0.063;
       line(
-        archer ? bone : bronze,
+        bronze,
         [
           [0, y, 0.204],
           [s * 0.132, y + 0.036, 0.19],
@@ -330,22 +321,9 @@ function biped(id, { point, bind, cloth, ell, rod, line }) {
     ell(fabric, [0, 1.866, -0.042], [0.267, 0.32, 0.255], [], 2);
     rod(deep, [0, 1.565, -0.051], [0, 1.879, -0.057], 0.293, 0.25, 0.83);
     ell(black, [0, 1.845, 0.135], [0.219, 0.224, 0.117], [], 2);
-    if (archer) {
-      ell(bone, [0, 1.879, 0.164], [0.172, 0.163, 0.124], [], 2);
-      ell(bone, [0, 1.743, 0.194], [0.124, 0.094, 0.091]);
-      ell(black, [0, 1.803, 0.286], [0.026, 0.038, 0.019], [], 0);
-      for (let i = -3; i <= 3; i++)
-        rod(
-          black,
-          [i * 0.024, 1.705, 0.275 - 0.002 * i * i],
-          [i * 0.024, 1.753, 0.284 - 0.002 * i * i],
-          0.004,
-        );
-    } else {
-      ell(0xb9775c, [0, 1.852, 0.188], [0.17, 0.094, 0.082]);
-      ell(deep, [0, 1.734, 0.176], [0.189, 0.109, 0.113]);
-      rod(hem, [-0.146, 1.78, 0.233], [0.092, 1.726, 0.279], 0.009);
-    }
+    ell(0xb9775c, [0, 1.852, 0.188], [0.17, 0.094, 0.082]);
+    ell(deep, [0, 1.734, 0.176], [0.189, 0.109, 0.113]);
+    rod(hem, [-0.146, 1.78, 0.233], [0.092, 1.726, 0.279], 0.009);
     for (const s of sides) {
       ell(black, [s * 0.083, 1.861, 0.254], [0.078, 0.052, 0.044], [0, 0, s * 0.33]);
       ell(glow, [s * 0.079, 1.859, 0.294], [0.048, 0.017, 0.012], [0, 0, s * 0.32]);
@@ -814,6 +792,7 @@ globalThis.FileReader = class {
   }
 };
 for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(rigs)) {
+  if (!Object.hasOwn(rigs, id)) throw new Error(`Unknown vertex-painted champion ${id}`);
   const rig = await load(id);
   const tools = workshop(rig);
   if (id === 'nisk') scout(tools);
