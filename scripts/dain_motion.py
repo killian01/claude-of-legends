@@ -179,9 +179,13 @@ def foot(name, frame, side):
     if name == 'Walk':
         f = (frame + (10 if side == 1 else 0)) % STRIDE
         step = SPEED * 1000 / FPS
+        # Interpolating the thigh and shin rotations bows the sole down
+        # between keys. Allow for the measured sag at 24 fps in model mm.
+        # Both ankles follow the same path half a stride apart.
+        support = 1.15
         # Flat support through frame 8. Travel continues through the seam.
         if f <= 8:
-            return side * 86, (4 - f) * step, 0, 0
+            return side * 86, (4 - f) * step, support, 0
         back = -4 * step
         depth, lift, angle = curve([
             (7, (back + step, 0, 0)), (8, (back, 0, 0)),
@@ -190,7 +194,7 @@ def foot(name, frame, side):
             (18, (193, 48, -12)), (20, (-back, 0, 0)),
             (21, (-back - step, 0, 0)),
         ], f)
-        return side * 86, depth, lift, angle
+        return side * 86, depth, lift + (2.5 if f == 9 else 0), angle
     x, depth = side * 129, -side * 71
     if name == 'Attack':
         # Step into the punch, then bring the trailing boot under the hips.

@@ -233,6 +233,18 @@ def check(rig, body):
                        abs(bone.matrix.to_quaternion().dot(mat.to_quaternion())) < .99999
                        for bone, mat in zip(bones, first)):
                     ob.fail(f'{clip} does not close')
+        if clip == 'Walk':
+            # The shins rotate between keyed supports. Test the actual skin
+            # on both rungs, including the roll off the toe at 8.5 and 18.5.
+            lowest = (float('inf'), 0)
+            for tick in range(end * 16):
+                bpy.context.scene.frame_set(tick // 16, subframe=(tick % 16) / 16)
+                ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+                ev.data.vertices.foreach_get('co', co.ravel())
+                lowest = min(lowest, (float(co[:, 2].min()), tick / 16))
+            print(f'Walk lowest sole {lowest[0]} at frame {lowest[1]}')
+            if lowest[0] < 0:
+                ob.fail(f'Walk below the floor at frame {lowest[1]}')
         print(f'{clip} checked {end + 1} samples')
 
     for name, samples in extrema.items():

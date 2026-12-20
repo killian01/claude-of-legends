@@ -301,8 +301,92 @@ def hinge_helpers(parts, parent):
     skin["inverseBindMatrices"] = add(np.array(inverse).transpose(0, 2, 1), "MAT4")
 
 
+# Side, rise and advance in match units, then pitch, turn and bank in degrees.
+# Load the cane on the right, open away from it on the shield. The short
+# calls keep settling after the instant effect. Overgrowth has a second beat.
+WEIGHT = {
+    "Attack": ((-0.09, -0.07, 0.13, 8, 6, 1),
+               [(0, 0), (4, -0.17), (9, 1), (12, 1.07), (21, 0.25), (34, 0)]),
+    "Cast_Q": ((-0.06, -0.105, 0.157, 11, 7, 0),
+               [(0, 0), (2, 0.88), (7, 1.13), (13, 0.95), (25, 0.25), (41, 0)]),
+    "Cast_W": ((-0.21, -0.094, 0.107, 11, -5, -4),
+               [(0, 0), (2, 0.83), (8, 1.14), (18, 0.85), (31, 0.18), (44, 0)]),
+    "Cast_E": ((0.175, -0.054, -0.13, -7, -8, -4),
+               [(0, 0), (2, 0.86), (6, 1.04), (17, 0.88), (31, 0.36), (43, 0)]),
+    "Cast_R": ((-0.135, -0.223, 0.15, 12, -9, -1),
+               [(0, 0), (2, 0.32), (9, 0.48), (18, 0.15), (30, 1), (32, 1.02),
+                (39, 0.16), (53, 0.13), (74, 0)]),
+}
+
+
+def cast_weight(a):
+    from korrath_rig import X, Y, Z, align, matrix, norm, quat, rot, unit
+
+    pose, keys = WEIGHT[a["name"]]
+    cs = curves(a)
+    world = mats(a)
+    cane = mesh(82, world)[0]
+    upper = [i for i in N[84]["children"] if 26 <= i <= 74 or i == 82]
+    trail = np.zeros(3)
+    for f, m in enumerate(world):
+        weight = sum((y - x) * smooth((f - i) / (j - i))
+                     for (i, x), (j, y) in zip(keys, keys[1:]))
+        pitch, turn, bank = np.array(pose[3:]) * weight
+        lean = rot(Y, turn) @ rot(X, pitch) @ rot(Z, bank)
+        hip = m[74, :3, 3]
+        delta = np.array(pose[:3]) * (weight / 3.90525)
+        # W plants on two. Rise behind the second staff lift before
+        # the hand comes back down.
+        if a["name"] == "Cast_W":
+            delta[1] += weight * 0.08 * smooth((f - 3) / 7) / 3.90525
+        # When the ferrule bears weight it limits how far the hips can drop.
+        floor = (cane[f] - hip) @ lean[1] + hip[1]
+        delta[1] = max(delta[1], 0.0003 - floor.min())
+
+        def swing(i, r):
+            track = cs[i, "rotation"]
+            q = quat(r)
+            track[f] = -q if q @ track[f] < 0 else q
+
+        # The exported shoulders, fingers, locks and cane are siblings of
+        # the spine. Carry their existing animation in the same frame.
+        for i in upper:
+            at = cs[i, "translation"][f]
+            at[:] = hip + delta + lean @ (at - hip)
+            swing(i, lean @ matrix(cs[i, "rotation"][f]))
+        for i in (8, 9):
+            cs[i, "translation"][f] += delta
+        # The two links of each panel are independent in this export.
+        # The waist follows the hips and the lower link trails them.
+        for i in range(10, 26, 2):
+            cs[i, "translation"][f] += delta
+            cs[i + 1, "translation"][f] += 0.72 * delta + 0.28 * trail
+        trail = delta
+
+        # Fold the legs in their original bend planes, keeping the support
+        # points and both boots' orientations. Preserve the authored scales.
+        for i in (3, 7):
+            top, knee, foot = m[[i, i - 1, i - 2], :3, 3]
+            u, v = knee - top, foot - knee
+            axis = foot - top - delta
+            length = norm(axis)
+            axis = unit(axis)
+            along = (length**2 + u @ u - v @ v) / (2 * length)
+            pole = unit(u - axis * (u @ axis))
+            bend = along * axis + np.sqrt(max(0, u @ u - along**2)) * pole
+            thigh = align(u, bend)
+            shin = align(v, foot - top - delta - bend)
+            old = [matrix(cs[j, "rotation"][f]) for j in (i, i - 1, i - 2)]
+            first = thigh @ old[0]
+            second = shin @ old[0] @ old[1]
+            cs[i, "translation"][f] += delta
+            swing(i, first)
+            swing(i - 1, first.T @ second)
+            swing(i - 2, second.T @ old[0] @ old[1] @ old[2])
+
+
 def sylra():
-    # Keep the original poses and lengths. The first call opens the field.
+    # Keep the original hand paths and lengths. The first call opens the field.
     recoil("Death", 5)
     for key, frames in {
         "Q": [(0, 0), (1, 7), (2, 11), (6, 15), (35, 35), (48, 48)],
@@ -389,6 +473,8 @@ def sylra():
             grip += 0.008 * smooth((f - 54) / 15) * smooth((96 - f) / 9)
         shift(a, [82], np.c_[zero - grip, zero, zero])
         lift(a, [82], [82], 0.0003)
+        if name in WEIGHT:
+            cast_weight(a)
         if name == "Walk":
             for i in [3, 7]:
                 lift(a, [i], [79 if i == 3 else 80], 0.0001)

@@ -350,8 +350,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     barY: 5.83,
     // Thorn bolts leave the staff's tip, raised forward on the Q release
     // (measured by the export script, scaled with the height).
-    muzzle: { forward: 1.22, y: 4.02, side: -0.99 },
-    launches: { A: {}, Q: { estimate: { forward: 2.04, y: 3.49, side: -1.04 } } },
+    muzzle: { forward: 1.69, y: 3.76, side: -0.96 },
+    launches: { A: {}, Q: { estimate: { forward: 2.51, y: 3.03, side: -0.84 } } },
     castAim: { Q: 'shot', W: 'zone', R: 'zone' },
     skipCastPulse: true,
     clips: {

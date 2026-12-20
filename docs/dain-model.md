@@ -24,6 +24,14 @@ at 3.75 world units per second. The mixer scales that rate with movement.
 The auto already shifts weight over the lead boot, so the renderer skips
 the extra whole-body lunge.
 
+The run uses the Walk track. At 24 fps the interpolated knee and hip
+rotations took the left toe 0.00693 world units below ground at 18.5
+and the right 0.00687 below at 8.5. Keep the ankle target 1.15 model mm
+above its old path during flat support and 2.5 mm higher on the next
+key, as the boot rolls off the toe. The horizontal path stays the same.
+At 16 samples per frame the lowest sole is 0.00038 above the floor on
+both meshes. The light mesh shares the full rig and has no clip of its own.
+
 ## Limb fit and skin
 
 The first guard bake used the imported pivots. A plane 55 percent down

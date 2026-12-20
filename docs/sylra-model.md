@@ -199,3 +199,34 @@ Run `tests/caster_outline.test.ts`, `tests/caster_motion.test.ts`, `tests/caster
 There is no light file. A light rung would need to pair meshes by name,
 keep shared boundaries and their weights together, preserve the material
 of each part and swap the complete set on the live skeleton.
+
+### Weight in the casts
+
+The export flattens the rig. The arm roots, fingers, hair and staff are
+siblings of the spine. Carry their original motion in the turned torso
+frame. Solve both knees back to the original boots. The robe roots take
+the hip displacement, with 28 percent of the lower link's displacement
+one frame behind. Retain the panels' own rotations. Idle and Walk keep
+the shipped shape at all eight headings.
+
+| Gesture | Beat in seconds | Weight | Hip travel | Lean and turn in degrees | Travel in pixels |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Attack | 0.35 | Draw back, then load the staff side | 0.204 | +6.8, +9.1 | 5.69 |
+| Thorn Bolt | 0.083 | Drive the right shoulder and sink behind the thrust | 0.242 | +9.2, +11.2 | 7.00 |
+| Bramble Field | 0.083 | Set the cane and fold over the support while the left hand opens | 0.171 | +6.1, -12.6 | 4.90 |
+| Verdant Shell | 0.083 | Rock away from the cane under the raised palm | 0.170 | -5.9, -9.7 | 5.17 |
+| Overgrowth | 1.25 | Open on frame two, gather and bow into the detonation | 0.285 | +11.7, -13.0 | 8.31 |
+
+Positive lean is forward. Positive turn brings the staff shoulder forward.
+Pixels are the median over eight headings at 900 px of the root mean
+square travel of pelvis, head and both upper arm roots from ready.
+The short calls continue to take weight after frame two. Keep the
+staff tip estimates in the manifest in step with Attack and Thorn Bolt.
+The staff stays at the fingers and clears the skirt and brim. The existing
+knee overlap remains. The deepest sampled panel point in the five calls
+is 0.169 units inside the left leg at Bramble Field frame 10.
+
+Run `tests/sylra_weight.test.ts` too. The hand and head samples for
+Attack and W in `tests/fixtures/sylra_clip_poses.json` come from
+the revised file read back into Blender. Keep the original foot reference
+and the 3 mm integration tolerance.

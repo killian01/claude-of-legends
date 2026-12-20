@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { describe, expect, it, vi } from 'vitest';
+import { BodyRung, soleSkinnedMesh } from '../src/render/champions/body_rung';
 import { Renderer } from '../src/render/renderer';
 import { SPELL_VFX } from '../src/render/vfx/catalog';
 import { DAIN } from '../src/sim/content/champions/dain';
@@ -16,6 +18,45 @@ describe('Dain on the match clock', () => {
     };
     return { visual, template, joint, advance, rig };
   }
+
+  it.each([false, true])(
+    'clears the floor between run keys on the skinned soles (lite %s)',
+    async (lite) => {
+      const { rig, root, template } = await pose('dain');
+      const mesh = soleSkinnedMesh(rig)!;
+      if (lite) {
+        const rung = new BodyRung();
+        const light = await new GLTFLoader().loadAsync(template.def.lite!);
+        rung.pair(mesh.geometry, soleSkinnedMesh(light.scene)!.geometry);
+        rung.lite = true;
+        expect(rung.apply(root)).toBe(1);
+      }
+      const indices = mesh.geometry.getAttribute('skinIndex');
+      const sole: number[] = [];
+      for (let i = 0; i < indices.count; i++) {
+        if (/_(Foot|Toe)/.test(mesh.skeleton.bones[indices.getX(i)]!.name)) sole.push(i);
+      }
+      expect(sole.length).toBeGreaterThan(0);
+      const mixer = new THREE.AnimationMixer(rig);
+      const clip = template.clips.get(template.def.clips.run)!;
+      mixer.clipAction(clip).play();
+      const point = new THREE.Vector3();
+      let low = Infinity;
+      for (let frame = 0; frame < 20; frame += 1 / 16) {
+        mixer.setTime(frame / 24);
+        root.updateMatrixWorld(true);
+        let bottom = Infinity;
+        for (const i of sole) {
+          mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+          bottom = Math.min(bottom, point.y);
+        }
+        // Flat support ends at 8 and 18. Keep the runner grounded as well.
+        if (frame % 10 <= 8) expect(bottom).toBeLessThan(0.005);
+        low = Math.min(low, bottom);
+      }
+      expect(low).toBeGreaterThanOrEqual(0);
+    },
+  );
 
   it('plants both toe pivots at match pace and closes the stride in guard', async () => {
     const { rig, template, joint } = await brawler();
