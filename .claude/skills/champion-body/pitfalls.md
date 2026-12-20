@@ -82,9 +82,21 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - An arrow was in the game before the cast had turned and posed the archer: its first
   frame came from an estimate at the old facing, with no sideways part, and the
   easing toward the true flight had begun before anything was drawn.
+- The weapon was read when the snapshot came in, before the next pose, the turn and the
+  cast: on five more champions the shot began a unit or more from the weapon. One
+  shared path now reads the exit on the first draw.
+- On raised ground the terrain's height was counted twice in the first frame.
+- A tracer was drawn at its full length at birth and ran back through the rifle.
 - An effect that was not preloaded with the models appeared only on the second cast.
 - A shape built at a size of its own drifts from the sim: build it at the sim's numbers
   and tie them together in a test.
+
+## Reach
+
+- A maul swept five units for a reach of two and a half. The swing had never been
+  compared with the sim's range, and drawing the body larger made it plain.
+- Eight bodies played one clip for their four keys: the gestures had been judged clip
+  by clip, never key by key against the manifest.
 
 ## Pictures
 

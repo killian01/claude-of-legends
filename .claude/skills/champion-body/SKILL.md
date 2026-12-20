@@ -47,7 +47,9 @@ Before any generation, write down in `docs/<id>-model.md` what the kit needs fro
   seconds, one accent), and a reason for every prop it carries.
 - Its stature: where it stands among the roster (small, middling, tall), written as a
   height at the made bodies' scale (`reference.md`) and as the two champions it stands
-  between, with their heights. A body that stays small says why.
+  between, with their heights. A body that stays small says why. A word the design
+  uses for its size (the tallest, a colossus, slight) is held against every body of
+  the roster, the old ones included.
 - What it holds, in which hand, and whether the weapon bends, is drawn or is two-handed.
 - One gesture per key (Q, W, E, R), the basic attack, and where each one releases. For
   each: what the body does with its whole weight (a step, a lean, a crouch, a turn),
@@ -213,6 +215,10 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
 - A roll about a limb's own length is spread along its twist bones. A shoulder and a
   wrist turn; an elbow and a knee are hinges and carry none. A roll left whole on one
   joint wrings the skin there and the limb reads thin.
+- A strike reaches where the sim hits. At the strike frame the weapon or the fist is
+  at the target's edge (the sim's range, edge to edge), and no part of the swing
+  sweeps far beyond it: the picture does not lie about reach.
+- No foot passes under the floor, on the plant or on its way back.
 - The fall ends on the floor, inside the body's own footprint, with no cloth or limb
   under it.
 
@@ -246,6 +252,11 @@ the posed weapon on that first draw, after the turn, the pose and the effects, o
 launched thing does not follow the caster afterwards. One shaft at the handoff: the one
 on the string gives way to the one in flight.
 
+Every ranged attack, every skillshot and every launch an effect draws is listed, key by
+key: it names its exit, or it is written down as rising from the ground or as an area,
+with its reason. The tolerance is the width of the posed hand or weapon at the body's
+size, not one number for the roster.
+
 Whichever route: the weapon is checked in every clip, not in the idle alone. Which way is
 up, which way is forward, which hand, where the second hand is, and that it never crosses
 the face. A test pins its orientation (`tests/champion_grips.test.ts`).
@@ -278,12 +289,15 @@ cloth through a leg, nothing under the floor.
   another mesh: its sections are measured again, and what touches the floor in the fall
   is kept through the reduction.
 - The manifest entry: clips, `spellClips`, `authoredTiming`, `runSpeed`, `muzzle`,
-  `teamMeshes`, `props`, `portrait`, `lite`.
+  `teamMeshes`, `props`, `portrait`, `lite`. `spellClips` gives each key a clip of its
+  own: a body whose keys all play its attack is not finished.
 - `height` is the stature the brief wrote, at the made bodies' scale. It is never copied
   from the body this one replaces. What hangs on it moves with it: the bar, the muzzle,
   the speed at which the feet plant, the size of what it holds, and the framing of the
   pick stage and of the portrait: project the posed silhouette into both cameras and
-  name any crop that is meant.
+  name any crop that is meant. At a new size, compare the footprint and the swing with
+  the sim's radius and range again, and look at the body from close: a body drawn
+  larger than it was made shows its facets.
 - The bar sits just above the silhouette the body holds standing and on the move, at
   the match camera, as far above it on screen as the roster's other bars are above
   theirs. What always stands above the head (a wing, a crown, a weapon carried upright)
@@ -309,6 +323,8 @@ put it.
   frame, from where the hand is. What is held follows the hand; what is released stays
   where the world put it.
 - A cast that is cancelled leaves no effect waiting to play.
+- A flash, the first segment of a trail and the length of a tracer start at the exit:
+  no tail lies over ground the shot has not crossed yet.
 - An effect never hides the body it belongs to. After the effect's tick the body's
   meshes and their parents are still drawn, with effects full and reduced. A copy left
   behind stays behind.
@@ -344,7 +360,9 @@ speed, and answer each line with a picture or a number:
 - Each effect: does it start on the gesture's beat, from the hand or the weapon?
 
 Replay it in the game's own order: the snapshot, the cast, the pose, the effect, the
-draw. Keep the first draw and the ones after it.
+draw. Keep the first draw and the ones after it. Replay an attack on the very tick a
+spell fires, apart from a turn at the attack's windup, in the match and in the pick
+preview.
 
 Gate: every line answered. A line that cannot be answered on this machine, a thing with
 no anchor to measure, a case that was not played: each is written down as not seen,
