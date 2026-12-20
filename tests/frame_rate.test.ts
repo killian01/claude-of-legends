@@ -74,6 +74,30 @@ describe("the page's frame rate", () => {
   });
 });
 
+describe('a match page leaving frames out to read its snapshots', () => {
+  it('counts the frames drawn, not those it left out', async () => {
+    const { frameRate } = await import('../src/game/frame_rate');
+    const { pageYield, YIELD_RULES } = await import('../src/game/draw_yield');
+    frameRate(clock);
+    // A drawn frame takes 330 ms, a frame left out comes back in 20.
+    let drawn = 0;
+    let spent = 0;
+    for (let i = 0; i < 300; i++) {
+      pageYield.heard(3000, clock);
+      const draws = pageYield.draws(clock);
+      if (draws) drawn++;
+      const dt = draws ? 330 : 20;
+      spent += dt;
+      paint(1, dt);
+    }
+    expect(pageYield.yielded).toBeGreaterThan(drawn);
+    expect(spent).toBeGreaterThan(5 * YIELD_RULES.longestMs);
+    const rate = frameRate(clock);
+    expect(rate).not.toBeNull();
+    expect(rate!).toBeCloseTo((drawn * 1000) / spent, 0);
+  });
+});
+
 describe('a clock read in sixtieths of a second', () => {
   it('counts the frames that read the time of the one before', async () => {
     // Firefox with privacy.resistFingerprinting (2026-10-11, Firefox 157):

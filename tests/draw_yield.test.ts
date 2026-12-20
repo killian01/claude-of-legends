@@ -61,6 +61,88 @@ describe('DrawYield', () => {
     expect(longest).toBeLessThanOrEqual(YIELD_RULES.longestMs + 330);
   });
 
+  it('one slow frame on a smooth page still draws every frame, however late the snapshots', () => {
+    const y = new DrawYield();
+    let now = 0;
+    for (; now < 2000; now += 16) y.draws(now);
+    // A single hitch, the snapshots read late behind it, and late for over
+    // a second after.
+    now += 150;
+    y.heard(3000, now);
+    const left: number[] = y.draws(now) ? [] : [now];
+    for (const end = now + 1500; now < end; ) {
+      now += 16;
+      y.heard(3000, now);
+      if (!y.draws(now)) left.push(now);
+    }
+    expect(left).toEqual([]);
+  });
+
+  it('a page that turns slow yields from its second slow frame drawn', () => {
+    const y = new DrawYield();
+    let now = 0;
+    for (; now < 2000; now += 16) y.draws(now);
+    y.heard(3000, now);
+    // Two slow frames drawn: the first is a hitch as far as anyone knows.
+    expect(y.draws(now)).toBe(true);
+    now += 330;
+    y.heard(3000, now);
+    expect(y.draws(now)).toBe(true);
+    now += 330;
+    y.heard(3000, now);
+    expect(y.draws(now)).toBe(false);
+  });
+
+  it('a slow page whose frames jitter round the line still yields', () => {
+    const y = new DrawYield();
+    let now = 0;
+    let left = 0;
+    for (let i = 0; i < 80; i++) {
+      y.heard(3000, now);
+      if (y.draws(now)) now += i % 2 === 0 ? 300 : 90;
+      else {
+        left++;
+        now += 20;
+      }
+    }
+    expect(left).toBeGreaterThan(0);
+  });
+
+  it('a gap of a second or more (a hidden tab) is no slow frame', () => {
+    const y = new DrawYield();
+    let now = 0;
+    for (; now < 2000; now += 16) y.draws(now);
+    // Back from five seconds hidden, then one hitch, the snapshots late.
+    now += 5000;
+    y.heard(3000, now);
+    const left: number[] = y.draws(now) ? [] : [now];
+    now += 150;
+    for (const end = now + 1500; now < end; now += 16) {
+      y.heard(3000, now);
+      if (!y.draws(now)) left.push(now);
+    }
+    expect(left).toEqual([]);
+  });
+
+  it('a new match starts with nothing measured', () => {
+    const y = new DrawYield();
+    // The last match ends mid-yield on a slow page.
+    let now = 0;
+    for (let i = 0; i < 20; i++) {
+      y.heard(3000, now);
+      now += y.draws(now) ? 330 : 20;
+    }
+    expect(y.yielded).toBeGreaterThan(0);
+    y.clear();
+    // The next opens a little later, its first draws heavy.
+    now += 400;
+    y.heard(3000, now);
+    expect(y.draws(now)).toBe(true);
+    now += 330;
+    y.heard(3000, now);
+    expect(y.draws(now)).toBe(true);
+  });
+
   it('the first frame is drawn: nothing is known of its cost yet', () => {
     const y = new DrawYield();
     y.heard(9000, 0);
