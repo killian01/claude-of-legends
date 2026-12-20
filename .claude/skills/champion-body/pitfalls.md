@@ -74,6 +74,14 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 
 ## Spells
 
+- A dash's effect drew a frozen copy of the body over the body for the whole dash: the
+  gesture played and nobody could see it. A test even required the body hidden. Judge a
+  gesture with its effect on.
+- The same dash leaned the body backwards. It had been checked for motion, not for
+  direction.
+- An arrow was in the game before the cast had turned and posed the archer: its first
+  frame came from an estimate at the old facing, with no sideways part, and the
+  easing toward the true flight had begun before anything was drawn.
 - An effect that was not preloaded with the models appeared only on the second cast.
 - A shape built at a size of its own drifts from the sim: build it at the sim's numbers
   and tie them together in a test.
@@ -91,6 +99,8 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 
 - A made body took the place of a borrowed one and kept its height: it stood half as
   tall as its peers. Its stills were taken alone, never in the lineup.
+- With the height, the old scale also stayed in the stride's speed, the bar, the muzzle
+  estimate and the portrait's framing: a height is never changed alone.
 
 ## Files
 

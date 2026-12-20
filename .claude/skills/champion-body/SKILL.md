@@ -46,7 +46,8 @@ Before any generation, write down in `docs/<id>-model.md` what the kit needs fro
   counted in heads, three colours in unequal shares (one that dominates, one that
   seconds, one accent), and a reason for every prop it carries.
 - Its stature: where it stands among the roster (small, middling, tall), written as a
-  height at the made bodies' scale (`reference.md`).
+  height at the made bodies' scale (`reference.md`) and as the two champions it stands
+  between, with their heights. A body that stays small says why.
 - What it holds, in which hand, and whether the weapon bends, is drawn or is two-handed.
 - One gesture per key (Q, W, E, R), the basic attack, and where each one releases. For
   each: what the body does with its whole weight (a step, a lean, a crouch, a turn),
@@ -123,8 +124,10 @@ from a better reference. A bad generation costs less to redo than to repair.
 - Measure every paired limb against its twin, its girth at several stations, taken at
   the same place on the body (the same distance from its centre line) and not at the
   same fraction of a bone: joints placed unevenly make equal limbs measure unequal.
-  Leave overlapping layers (a skirt panel, a hip plate) out of a limb's section. Even
-  out in the build what really differs.
+  Leave overlapping layers (a skirt panel, a hip plate) out of a limb's section. On a
+  body of open parts (bare bones, wraps, separate shells) say which outline of the cut
+  is being paired before reading a difference as a defect. Even out in the build what
+  really differs.
 
 Gate: a still of the bare mesh beside the roster's best body, front and three quarters,
 at the manifest's height. Check the triangle count and the texture size against the
@@ -191,7 +194,9 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
 - A gesture is the whole body's. Between the anticipation and the beat the hips shift or
   drop, the spine leans or turns, the head follows and the feet take the weight. A clip
   in which only the arms move reads as a post. Measure it: per clip, how far the pelvis
-  travels and how far the chest leans and turns away from the idle.
+  travels and how far the chest leans and turns away from the idle. A measure of
+  motion carries its sign: for a dash, the head's lead over the pelvis along the travel,
+  less the idle's, at takeoff, halfway and landing. A body that leans back fails.
 - A clip plays under what the game does meanwhile. A dash carries the body across the
   ground while its clip plays: the body leans into the travel, and the clip lasts the
   travel. A spell the sim fires at once has its release inside the first two ticks. A
@@ -217,7 +222,8 @@ a checker that samples every frame (`scripts/check_ashvyn.py` is the model): loo
 ground clearance, foot drift while planted, limbs through the body, the grip, the
 release, and each limb's sections against the same sections at rest. Then each gesture
 played through the game's own mixer at the sim's timing (standing, under a move order,
-through its dash): the poses a player gets are the poses of the contact sheet.
+through its dash, through a turn and a hit): the poses a player gets are the poses of
+the contact sheet, and the same signed measures hold there.
 
 ## 8. What it holds
 
@@ -235,7 +241,10 @@ Whatever a key launches leaves from the weapon. The manifest names the node it l
 from and the estimate used when no rig is at hand, and both are measured again whenever
 the body's size or stance changes. On the tick the game spawns it, the first drawn
 position of an arrow, a bullet or a bolt is at that exit, to within a hand's width, for
-the attack and for every key, whichever way the champion faces.
+the attack and for every key, whichever way the champion faces. The exit is read off
+the posed weapon on that first draw, after the turn, the pose and the effects, once: a
+launched thing does not follow the caster afterwards. One shaft at the handoff: the one
+on the string gives way to the one in flight.
 
 Whichever route: the weapon is checked in every clip, not in the idle alone. Which way is
 up, which way is forward, which hand, where the second hand is, and that it never crosses
@@ -243,7 +252,8 @@ the face. A test pins its orientation (`tests/champion_grips.test.ts`).
 
 Gate: stills of idle, run, attack, each cast and the stowed pose from the match camera
 and from the side, the orientation test green, and in the game's renderer the first frame
-of each launched thing measured against the weapon's exit.
+of each launched thing measured against the weapon's exit: four facings, standing, on
+the move, after a turn on the last tick, on raised ground.
 
 ## 9. Clothes
 
@@ -270,8 +280,10 @@ cloth through a leg, nothing under the floor.
 - The manifest entry: clips, `spellClips`, `authoredTiming`, `runSpeed`, `muzzle`,
   `teamMeshes`, `props`, `portrait`, `lite`.
 - `height` is the stature the brief wrote, at the made bodies' scale. It is never copied
-  from the body this one replaces. What hangs on it moves with it: the bar, the muzzle,
-  the framing of the pick stage and of the portrait, the size of what it holds.
+  from the body this one replaces. What hangs on it moves with it: the bar (above the
+  highest reach of any clip), the muzzle, the speed at which the feet plant, the size
+  of what it holds, and the framing of the pick stage and of the portrait: project the
+  posed silhouette into both cameras and name any crop that is meant.
 - The tests that pin a body are extended in the same change (`reference.md` lists what
   each one needs): the body joins `OWN_BODIES`, its stance, its grips and its timings
   are pinned against the shipped file and the sim's numbers.
@@ -292,6 +304,9 @@ put it.
   frame, from where the hand is. What is held follows the hand; what is released stays
   where the world put it.
 - A cast that is cancelled leaves no effect waiting to play.
+- An effect never hides the body it belongs to. After the effect's tick the body's
+  meshes and their parents are still drawn, with effects full and reduced. A copy left
+  behind stays behind.
 - It reads by its outline, its value against the ground, its timing and its place
   before it reads by its glow.
 
@@ -323,8 +338,12 @@ speed, and answer each line with a picture or a number:
 - Each thing launched: is its first frame on the weapon?
 - Each effect: does it start on the gesture's beat, from the hand or the weapon?
 
-Gate: every line answered. A line that cannot be answered on this machine is written
-down as not seen, never assumed.
+Replay it in the game's own order: the snapshot, the cast, the pose, the effect, the
+draw. Keep the first draw and the ones after it.
+
+Gate: every line answered. A line that cannot be answered on this machine, a thing with
+no anchor to measure, a case that was not played: each is written down as not seen,
+apart from what failed, never assumed.
 
 ## 13. What ships with it
 

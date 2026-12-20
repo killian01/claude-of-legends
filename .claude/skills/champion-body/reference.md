@@ -188,13 +188,13 @@ The numbers are in `src/sim/content/champions/<id>.ts`. A test ties the clip to 
 
 | Test | What a new or reworked body adds |
 |---|---|
-| `tests/champion_visuals.test.ts` | Its id in `OWN_BODIES`; every clip, bone and mesh the manifest names exists in the file; `runSpeed` from the measured plant speed |
+| `tests/champion_visuals.test.ts` | Its id in `OWN_BODIES`; every clip, bone and mesh the manifest names exists in the file; `runSpeed` from the measured plant speed; a grown height, or its name and its reason among the champions small by design |
 | `tests/body_stance.test.ts` | Its stance on the idle's first frame, its hands, its fingers keyed in every clip |
 | `tests/body_rungs.test.ts` | Its id in `LIGHT_BODIES` when it has a light rung |
 | `tests/champion_grips.test.ts` | Its prop above the floor through the run and an attack, and the way its weapon faces |
 | `tests/armory.test.ts` | A new held prop: its size, its weight, its materials, its credit |
 | A timing test of its own | The release of each gesture against the sim's number (`tests/ashvyn_aim.test.ts`, `tests/dain_motion.test.ts` are the models) |
-| A size and a launch test of its own | Its height against the stature its design wrote; the first position of each thing it launches, through the game's own path, against the weapon's exit |
+| A launch test of its own | The first position of each thing it launches, through the game's own path, against the weapon's exit, in several facings, on the move and after a turn (`tests/ashvyn_aim.test.ts` is the model) |
 | A skin test of its own | Each limb's sections through the stance and the deepest bends against rest, the twist bones driven, no roll on a hinge (`tests/dain_skin.test.ts` is the model) |
 | `tests/champion_readiness.test.ts` | A new effect file is preloaded with the models |
 
