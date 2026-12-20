@@ -2,7 +2,7 @@
 
 Elowen, Mistward, gets a body of her own: `public/models/champions/elowen.glb`
 replaces the KayKit ghost she borrowed until now. The file carries her
-seven-piece mesh and the eight clips the renderer plays, and
+seven-piece mesh and the nine clips the renderer plays, and
 `src/render/champions/manifest.ts` names them the way every other rigged
 champion is named.
 
@@ -10,7 +10,7 @@ champion is named.
 
 | In the file | What it is |
 |---|---|
-| `ElowenRig` | The armature: the 41 bones of the Tripo biped rig (root, hips, spine, neck, head, limbs with twist bones, feet) plus 43 cloth bones in chains, 84 deform bones in all. No control bones: every clip is keyed on the deform bones. |
+| `ElowenRig` | The armature: the 41 bones of the Tripo biped rig (root, hips, spine, neck, head, limbs with twist bones, feet) plus 43 cloth bones in chains, one right knee helper, 85 deform bones in all. No control bones: every clip is keyed on the deform bones. |
 | `Elowen_Body`, `Elowen_Hair`, `Elowen_Halo`, `Elowen_Skirt`, `Elowen_Legs`, `Elowen_SleeveLeft`, `Elowen_SleeveRight` | The body, skinned, one material (`Elowen_Body`, a 1024 base colour as JPEG). The halo rides the head bone and shares the material. |
 
 The cloth chains, each bone parented to the one before it so a gesture on
@@ -23,9 +23,9 @@ the parent swings the whole chain:
 | `Hair_L`, `Hair_B`, `Hair_R` `01..03` | 3 each | The head. |
 
 She faces -Y in the source and stands one source metre at rest: the halo's
-top is at 1.0, the top of the head at about 0.96. Every clip lifts her off
-the ground: the idle carries the root between 0.055 and 0.145 above its
-rest, the run between 0.115 and 0.165. The export's report records the
+top is at 1.0, the top of the head at about 0.96.
+Her lowest toe travels between 0.00047 and 0.38 world units above the
+floor in idle and between 0.42 and 0.74 in glide. The export's report records the
 lift on the idle's first frame, so the manifest can seat her.
 
 | Clip | Length | Plays when |
@@ -33,10 +33,11 @@ lift on the idle's first frame, so the manifest can seat her.
 | `Levitate` | 11.96 s, loops | Standing: she hovers, the root rising and settling, the skirt, sleeves and hair swaying. |
 | `Glide` | 1.96 s, loops, in place | Moving: the run clip, hovering higher than the idle with the cloth chains swinging; the root does not travel. |
 | `Attack` | 1.42 s | An auto: an open-hand gesture from the right hand, releasing at 0.55 s (frame 14). |
-| `Cast_Q` | 1.5 s | Mist Lance: both hands gather at the chest, the right palm pushes the lance out at 0.55 s, the left hand draws back. |
+| `Cast_Q` | 1.5 s | Mist Lance: both hands gather at the chest, the right palm pushes the lance out at frame two, the left hand draws back. |
 | `Cast_W` | 1.79 s | Veil: the arms spread palms down, then lay the veil with a slow sweep down; the skirt flares with it. |
 | `Cast_E` | 0.5 s | Drifting Step: a blink, so one quick lean into the step, the cloth drawn in then blown back, over before the arrival's flash. |
 | `Cast_R` | 2.42 s | Whiteout: a slow rise of 12 cm, arms and cloth opening to the sky, then the storm is laid down. |
+| `Hit` | 0.375 s | Recoil at frame two, then settle back into the stance. |
 | `Death` | 2.5 s | Struck, she folds and dissipates upward, the cloth flaring beneath her. |
 
 The export script fixes no clip length: it reads every clip's frame range
@@ -132,3 +133,55 @@ manifest height.
 
 The `elowen_fx_*_preview.mp4` renders beside the source are Eevee
 previews of each scene's growth and spin.
+
+
+## Reproducing the shipped corrections
+
+The Blender master was unavailable for this pass. From the repository
+root, set `OUT` to an external output directory and use Python with NumPy.
+
+```sh
+git show 6e74d71c:public/models/champions/elowen.glb > "$OUT/elowen-source.glb"
+python3 scripts/finish_casters.py "$OUT/elowen-source.glb" public/models/champions/elowen.glb
+```
+
+The script checks its input because the original indices and sampling
+are part of the repair. A new Blender export needs the following changes
+ported into the master before it replaces the shipped file.
+
+Keep the 0.55 s source attack beat scaled to the simulation windup
+(0.35 s at base speed). At frame two the right palm drives Q, W spreads
+both hands, E folds forward into the instant step, and R lifts into the
+storm. E has no travel interval to stretch. Face the observed step.
+Keep the palm exit for both shots and preserve the separate launch
+estimates. The standing root needs 0.016 source units of lift to clear
+the lowest toe at frame 95. Correct any deeper dips at their own frames.
+Leave the glide height alone. Preserve the local curves on all six skirt
+chains, both sleeves and the hair. After R's frame 12 crest the arms
+rejoin the original recovery by frame 26 so the sleeves miss the legs.
+
+The two knees sit at different bind heights, 0.290 and 0.322. Keep the
+right knee helper. Its section on the leg mesh went from 0.881 of rest
+in the last death frame to 1.00. The lowest quarter cut across the four
+limbs is now 0.925. The elbow cuts on the body mesh gain no edges when
+the hanging sleeves are included. Adding each half skirt to the leg
+cuts increases knee girth from 0.75 to 2.24 and from 0.77 to 1.98.
+The source biped still needs a review of its unequal upper arm and
+thigh lengths before editing its bind pose.
+
+### Cloth review
+
+With leg faces below bind height 0.49, the skirt intersects the upper
+legs in every clip. The deepest sampled skirt vertex on crossing faces
+is 0.151 world units inside the leg during levitation and 0.103 in glide.
+The right sleeve clips the leg by 0.041 at frame 60 of death. The
+layers overlap at match pitch without a clear break in the outline.
+The hem stays clear of the floor. When working from the master, adjust
+only the local attachment at the thigh and cuff. Keep the visible legs
+and the open space between the panels.
+
+Run `tests/caster_outline.test.ts`, `tests/caster_motion.test.ts`, `tests/caster_skin.test.ts`,
+`tests/champion_launch.test.ts` and `tests/colossus_scale.test.ts`.
+There is no light file. A light rung would need to pair meshes by name,
+keep shared boundaries and their weights together, preserve the material
+of each part and swap the complete set on the live skeleton.

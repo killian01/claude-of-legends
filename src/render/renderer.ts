@@ -1618,16 +1618,11 @@ export class Renderer {
         t.bowAimUntil = undefined;
         t.swingUntil = performance.now() + t.swingWindup + RECOVERY_MS;
         // These melee clips transfer weight over planted boots in the clip itself.
-        t.swingReach =
-          attacker?.championId === 'dain' ||
-          attacker?.championId === 'korrath' ||
-          attacker?.championId === 'torv' ||
-          attacker?.championId === 'ostrand' ||
-          attacker?.championId === 'rhoka'
-            ? 0
-            : attacker && attacker.stats.attackRange > RANGED_THRESHOLD
-              ? 0.08
-              : 0.28;
+        t.swingReach = championVisualDef(attacker?.championId ?? null)?.strike
+          ? 0
+          : attacker && attacker.stats.attackRange > RANGED_THRESHOLD
+            ? 0.08
+            : 0.28;
         this.creatureVisuals.get(atk.unitId)?.playAttack(windup, atk.voidmaulAttack);
         this.championVisuals.get(atk.unitId)?.playAttack(windup);
         if (target) {
@@ -1916,8 +1911,7 @@ export class Renderer {
           // facing before the effect samples it, even on a turn from rest.
           if (
             t &&
-            (caster.championId === 'dain' ||
-              caster.championId === 'ashvyn' ||
+            (championVisualDef(caster.championId)?.faceStep ||
               championVisualDef(caster.championId)?.flight?.instant) &&
             (def.spec.kind === 'dash' || pursuit)
           ) {
@@ -1925,7 +1919,7 @@ export class Renderer {
             const dz = t.curr.z - t.prev.z;
             if (Math.hypot(dx, dz) > 0.02) t.yaw = Math.atan2(dx, dz);
           }
-          if (t && (caster.championId === 'korrath' || caster.championId === 'torv')) {
+          if (t && championVisualDef(caster.championId)?.impactAim) {
             t.yaw = heavyCastYaw(this.world, caster, cast.key) ?? t.yaw;
             t.bowAimUntil = performance.now() + 1000 * (def.windup ?? 2 / 24);
           }
@@ -2739,7 +2733,7 @@ export class Renderer {
           plate,
           shieldFx: null,
           duel:
-            u.championId === 'fenn' || u.championId === 'ashvyn' || u.championId === 'rhoka'
+            u.championId === 'fenn' || championVisualDef(u.championId)?.duelMotion
               ? new DuelMotion(holder)
               : undefined,
           embers: u.championId === 'dain' ? new Embers(holder) : undefined,

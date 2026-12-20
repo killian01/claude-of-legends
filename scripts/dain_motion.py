@@ -71,10 +71,10 @@ GUARD = pose()
 ATTACK = [
     (0, GUARD),
     (3, pose(-23, -25, 478, 13, 23, -6, TUCK, (-78, 20, 54, -13))),
-    (5, pose(-12, 14, 486, 17, -3, -3, TUCK, (-35, 18, 32, -25))),
-    (7, pose(12, 51, 484, 19, -36, 4, TUCK, STRAIGHT)),
-    (8, pose(16, 54, 479, 21, -37, 6, TUCK, (-12, -9, -4, -25), 8)),
-    (11, pose(4, 22, 474, 17, -13, 3, TUCK, (-54, 24, 48, -22))),
+    (5, pose(-12, 54, 475, 20, -3, -3, TUCK, (-35, 18, 32, -25))),
+    (7, pose(7, 142, 465, 28, -46, 4, TUCK, STRAIGHT)),
+    (8, pose(12, 131, 469, 26, -44, 6, TUCK, (-12, -9, -4, -25), 8)),
+    (11, pose(4, 71, 474, 19, -13, 3, TUCK, (-54, 24, 48, -22))),
     (15, pose(-8, -9, 499, 8, 12, -2)),
     (19, GUARD),
 ]
@@ -192,6 +192,16 @@ def foot(name, frame, side):
         ], f)
         return side * 86, depth, lift, angle
     x, depth = side * 129, -side * 71
+    if name == 'Attack':
+        # Step into the punch, then bring the trailing boot under the hips.
+        delay = 0 if side < 0 else 3
+        reach = 128 if side < 0 else 76
+        travel, lift = curve([
+            (0, (0, 0)), (2, (0, 0)), (4, (reach * 0.7, 32)),
+            (5, (reach, 0)), (10, (reach, 0)),
+            (12, (reach * 0.3, 26)), (13, (0, 0)),
+        ], max(0, frame - delay))
+        return x, depth + travel, lift, 0
     if name in ('Cast_Q', 'Cast_W'):
         # The lead knee comes up as the trailing boot leaves the ground.
         jab = name == 'Cast_Q'

@@ -11,16 +11,14 @@ import type { ChampionVisual } from './visual';
 // snapshot as the wall, the new fissure or the held aim.
 export function heavyCastYaw(world: IWorld, unit: Readonly<Unit>, key: AbilityKey) {
   let aim = unit.pendingSpell?.key === key ? unit.pendingSpell.aim : undefined;
-  if (unit.championId === 'korrath' && key === 'W') {
+  const source = championVisualDef(unit.championId)?.impactAim?.[key];
+  if (source === 'wall') {
     for (const wall of world.walls.values()) {
       if (wall.sourceId === unit.id && !wall.ring)
         aim = { x: (wall.a.x + wall.b.x) / 2, z: (wall.a.z + wall.b.z) / 2 };
     }
   }
-  if (
-    (unit.championId === 'korrath' && key === 'E') ||
-    (unit.championId === 'torv' && key === 'R')
-  ) {
+  if (source === 'projectile') {
     for (const p of world.projectiles.values()) {
       if (p.sourceId === unit.id && p.vfx === `${unit.championId}_${key}`) aim = p.pos;
     }
@@ -74,16 +72,11 @@ export function strikePoint(
   body: Object3D,
   visual?: ChampionVisual,
 ) {
-  if ((id === 'ostrand' || id === 'rhoka') && body.parent) return weaponPoint(body.parent, visual);
-  const point =
-    id === 'korrath'
-      ? new Vector3(0, 2.47, 2.55)
-      : id === 'torv'
-        ? new Vector3(0, 1.77, 2.52)
-        : null;
-  if (!point) return null;
+  const strike = championVisualDef(id ?? null)?.strike;
+  if (!strike || strike === 'target') return null;
+  if (strike === 'weapon') return body.parent ? weaponPoint(body.parent, visual) : null;
   body.updateMatrix();
-  return point.applyMatrix4(body.matrix);
+  return new Vector3(...strike).applyMatrix4(body.matrix);
 }
 
 // The left sole stamps beside the centre of the area. Keep the ring

@@ -101,6 +101,13 @@ export interface ChampionVisualDef {
   yawOffset?: number;
   // Health bar height above the feet for this silhouette.
   barY: number;
+  // The authored strike supplies its own travel. A fixed point is local
+  // to the body, a weapon follows its posed exit and target keeps the victim flash.
+  strike?: 'weapon' | 'target' | readonly [number, number, number];
+  cut?: { color: number; style?: 'heavy' | 'fist' };
+  impactAim?: Partial<Record<'Q' | 'W' | 'E' | 'R', 'wall' | 'projectile'>>;
+  faceStep?: boolean;
+  duelMotion?: boolean;
   // Where projectiles visually leave the weapon: world units ahead of the
   // unit center along the fire direction, and height above the feet. The
   // renderer converges the bolt onto the sim-true path right after spawn.
@@ -237,6 +244,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // and masonry. Meshy-generated model; the tower shield and siege maul are
   // separate Meshy GLB props riding the hands (CREDITS.md).
   korrath: {
+    cut: { color: 0xffdba8, style: 'heavy' },
+    impactAim: { W: 'wall', E: 'projectile' },
     flight: { key: 'R' },
     skipCastPulse: true,
     url: '/models/champions/korrath.glb',
@@ -244,7 +253,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // The tallest silhouette on the roster: a rampart should dwarf even Torv.
     height: RAMPART_HEIGHT,
     // Clear the standing armor and stride. The maul may cross on a strike.
-    barY: 6.8,
+    barY: 7.28,
+    strike: [0, 2.47, 2.55],
     clips: {
       idle: 'Idle',
       run: 'Stride',
@@ -292,11 +302,16 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // The closed guard, planted stride and spell beats are baked on DainRig
   // by scripts/build_dain_body.py (docs/dain-model.md).
   dain: {
+    faceStep: true,
+    cut: { color: 0xff8438, style: 'fist' },
     movingShot: { key: 'R', plant: [27 / 24, 31 / 24] },
     url: '/models/champions/dain.glb',
     lite: '/models/champions/dain_lite.glb',
     height: 4.1,
-    barY: 5.0,
+    barY: 5.58,
+    strike: 'weapon',
+    // Leading knuckle in the closed left hand's coordinates.
+    embeddedMuzzle: { node: 'L_Hand', position: [0.01983, 0.03388, 0.03824] },
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -330,10 +345,13 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // height (tuned by eye in the playtest). sylra_fx.ts derives the
     // effects' scale from it.
     height: 4.35,
-    barY: 5.4,
+    barY: 5.83,
     // Thorn bolts leave the staff's tip, raised forward on the Q release
     // (measured by the export script, scaled with the height).
-    muzzle: { forward: 2.0, y: 3.45 },
+    muzzle: { forward: 1.22, y: 4.02, side: -0.99 },
+    launches: { A: {}, Q: { estimate: { forward: 2.04, y: 3.49, side: -1.04 } } },
+    castAim: { Q: 'shot', W: 'zone', R: 'zone' },
+    skipCastPulse: true,
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -342,19 +360,20 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       // Her kit has no windup; the idle stands in.
       windup: 'Idle',
       death: 'Death',
+      hit: 'Hit',
     },
     // Every spell has its own cast: the staff plants for the bramble
     // field, the free hand raises the shell, the overgrowth is a long
     // two-handed call.
     spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
-    authoredTiming: { attackRelease: 0.35 },
+    authoredTiming: {
+      attackRelease: 0.35,
+      spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 1.25 },
+    },
     embeddedMuzzle: { node: 'Sylra_Staff', position: [0, 0.96, 0] },
-    // The cane walk ships with a lengthened stride at 1.6x its authored
-    // pace (export_sylra.py) and plants at 4.0 world units a second at this
-    // height (the export's 1.01 source units a second), so at her move
-    // speed the feet plant and a cycle takes 0.93 s.
-    runSpeed: 4.0,
-    portrait: { clip: 'cast', time: 0.3, yaw: 0.6 },
+    // The loaded part of the step moves the toe back 4.57 units per second.
+    runSpeed: 4.57,
+    portrait: { clip: 'cast', time: 0.3, yaw: 0.6, zoom: 0.78 },
   },
   // Fenn, the Quickblade: a slight hooded silhouette, a dagger in each hand.
   fenn: {
@@ -375,21 +394,24 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // segmented into seven meshes so the skirt, sleeves and hair float on
   // their own bone chains, every clip generated in Blender, exported by
   // scripts/export_elowen.py. The hover is baked into the clips (her root
-  // rides 10 cm above the file's floor), so no yOffset here.
+  // carries the pointed toes clear of the floor), so no yOffset here.
   elowen: {
+    faceStep: true,
     url: '/models/champions/elowen.glb',
-    // The file stands 1.055 source metres to the halo; at Sylra's scale
-    // (3.98 world units a metre) that puts the halo near 4.2 and her feet
-    // about 0.4 above the ground while she levitates.
+    // The pointed toes just clear the floor at the bottom of the idle.
+    // Glide retains its original lift of at least 0.42 world units.
     height: 4.2,
-    barY: 5.1,
+    barY: 6.32,
     // The mist leaves her open right hand: the auto and the lance spawn on
     // the hand bone itself, wherever the gesture holds it (the palm is a
     // few centimetres down the bone). The plain muzzle is the estimate
     // when the rig is not up yet (the release hand, measured by the
     // export script and scaled with the height).
     embeddedMuzzle: { node: 'R_Hand', position: [0, 0.06, 0] },
-    muzzle: { forward: 1.2, y: 2.75 },
+    muzzle: { forward: 1.16, y: 3.07, side: -1.28 },
+    launches: { A: {}, Q: { estimate: { forward: 1.42, y: 3.08, side: -1.15 } } },
+    castAim: { Q: 'shot', W: 'zone', R: 'zone' },
+    skipCastPulse: true,
     clips: {
       idle: 'Levitate',
       run: 'Glide',
@@ -398,14 +420,18 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       // Her kit has no windup; the idle stands in.
       windup: 'Levitate',
       death: 'Death',
+      hit: 'Hit',
     },
     // Every spell has its own gesture: the lance leaves the right palm,
     // the veil is laid with both hands, the step folds her into herself,
     // the whiteout opens her and her cloth to the sky.
     spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
-    authoredTiming: { attackRelease: 0.55 },
+    authoredTiming: {
+      attackRelease: 0.55,
+      spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
+    },
     opacity: 0.8,
-    portrait: { clip: 'cast', time: 0.6, yaw: 0.45 },
+    portrait: { clip: 'cast', time: 0.6, yaw: 0.45, zoom: 0.63 },
   },
   // Vesk, the Longshot: a goblin artillerist lugging a rifle taller than he is.
   // The rifle and body are separate Meshy exports (CREDITS.md).
@@ -414,7 +440,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     lite: '/models/champions/vesk_lite.glb',
     height: 2.2,
     // Above the stowed rifle's tip, so the bar never crosses the silhouette.
-    barY: 3.6,
+    barY: 4.36,
     // Bolts leave at the rifle's front, shoulder high.
     muzzle: { forward: 3.31, y: 1.44, side: -0.2 },
     launches: {
@@ -466,9 +492,11 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // Nightbow, both halves of the string and the nocked arrows share the
   // body's clips. The simulation takes over the arrows at release.
   ashvyn: {
+    faceStep: true,
     url: '/models/champions/ashvyn.glb',
     height: 4,
-    barY: 4.9,
+    barY: 5.66,
+    duelMotion: true,
     clips: {
       idle: 'Idle',
       run: 'Run',
@@ -509,7 +537,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     castAim: { Q: 'shot', W: 'zone', E: 'shot', R: 'pending' },
     skipCastPulse: true,
     yOffset: 0.3,
-    barY: 4.34,
+    barY: 4.41,
     runSpeed: 3.65,
     clips: {
       idle: 'Idle',
@@ -529,6 +557,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   },
   // Torv, Stonehorn: a horned colossus of weathered stone.
   torv: {
+    cut: { color: 0xffc477, style: 'heavy' },
+    impactAim: { R: 'projectile' },
     flight: { key: 'Q', steps: true },
     skipCastPulse: true,
     url: '/models/champions/torv.glb',
@@ -536,7 +566,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // Broader than Sylra, between her and Elowen in height.
     height: STONEHORN_HEIGHT,
     // The far wing rises above the halo through the walk at match pitch.
-    barY: 7.8,
+    barY: 7.5,
+    strike: [0, 1.77, 2.52],
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -556,14 +587,17 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   },
   // Rhoka, Wildclaw: a raptor, all claws and forward weight.
   rhoka: {
+    cut: { color: 0xff6253 },
     url: '/models/champions/rhoka.glb',
     teamMeshes: ['Mantle'],
     height: WILDCLAW_HEIGHT,
     stridePrefix: 'Back',
-    barY: 5.72,
+    barY: 5.43,
     skipCastPulse: true,
     flight: { key: 'Q', instant: true },
     embeddedMuzzle: { node: 'Talon', position: [0, 0, 0] },
+    strike: 'weapon',
+    duelMotion: true,
     clips: {
       idle: 'Idle',
       run: 'Run',
@@ -587,7 +621,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     url: '/models/champions/nisk.glb',
     teamMeshes: ['Mantle'],
     height: 1.55,
-    barY: 2.92,
+    barY: 3.2,
     stridePrefix: 'Leg',
     skipCastPulse: true,
     castAim: { Q: 'shot' },
@@ -627,13 +661,15 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // Ostrand, the Pledgeblade: a knight in steel plate, a long blade in his
   // sword hand. The cape takes the skin's body color.
   ostrand: {
+    cut: { color: 0xffdf83 },
     url: '/models/champions/ostrand.glb',
     height: 4,
-    barY: 5.12,
+    barY: 5.37,
     skipCastPulse: true,
     castAim: { Q: 'shot', E: 'shot' },
     launches: { Q: {}, E: {} },
     flight: { key: 'E', instant: true, recast: { clip: 'Pursuit', landing: 8 / 24 } },
+    strike: 'weapon',
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -685,7 +721,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // The file stands 1.0 source metre to the hood; at the made bodies'
     // scale (Sylra, Elowen) she stands near 3.9, under Elowen's halo.
     height: 3.9,
-    barY: 5.85,
+    barY: 5.99,
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -724,7 +760,7 @@ export const CHAMPION_VISUALS: Readonly<Record<string, ChampionVisualDef>> = Obj
 );
 
 // Every def, released or not: the clip contract test pins them all.
-export const ALL_CHAMPION_VISUALS = ALL_VISUALS;
+export const ALL_CHAMPION_VISUALS: Readonly<Record<string, ChampionVisualDef>> = ALL_VISUALS;
 
 export function championVisualDef(championId: string | null): ChampionVisualDef | null {
   return (championId && CHAMPION_VISUALS[championId]) || null;

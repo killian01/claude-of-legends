@@ -12,6 +12,7 @@ import type {
   SnapUnit,
   SnapWall,
 } from '../src/net/protocol';
+import { visibleTrail } from '../src/net/visible_dash';
 import { unrootedMoveSpeed } from '../src/sim/combat/status';
 import { hasAnyFavor } from '../src/sim/favors';
 import type { Projectile } from '../src/sim/projectiles';
@@ -111,16 +112,8 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
   const fire = emberTimes(u, time);
   if (fire) snap.fire = fire;
   if (u.championId === 'ashvyn' && u.passiveStacks === 2 && !u.dead) snap.twin = 1;
-  const trail = u.activeDash?.vfx;
-  if (
-    trail === 'fenn_Q' ||
-    trail === 'fenn_R' ||
-    trail === 'ashvyn_W' ||
-    trail === 'vesk_E' ||
-    trail === 'rhoka_Q'
-  )
-    snap.trail = trail;
-  else if (u.championId === 'ostrand' && u.activeDash) snap.trail = 'ostrand_E';
+  const trail = visibleTrail(u);
+  if (trail) snap.trail = trail;
   const cc = ccChips(u, time);
   if (cc.length > 0) snap.st = cc;
   // Windup telegraph: while a champion charges a cast, everyone who can

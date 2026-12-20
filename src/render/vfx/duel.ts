@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { Vec2 } from '../../sim/types';
 import type { Unit } from '../../sim/unit';
-import { bodyEffectScale } from '../champions/manifest';
+import { bodyEffectScale, championVisualDef } from '../champions/manifest';
 import { type Figure, figure } from '../figures/duel';
 import type { SpellVisual } from './catalog';
 import { bombardment } from './eclipse';
@@ -19,14 +19,6 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 // The weapon follows the turning attacker. The bright edge crosses forward
 // on the simulation's strike beat. The hand then releases the arc.
-const edges: Record<string, number> = {
-  fenn: ice,
-  dain: 0xff8438,
-  torv: 0xffc477,
-  korrath: 0xffdba8,
-  rhoka: 0xff6253,
-  ostrand: 0xffdf83,
-};
 export function meleeCut(
   fx: VfxSystem,
   body: THREE.Object3D,
@@ -35,13 +27,15 @@ export function meleeCut(
   reach: number,
   alive: () => boolean,
 ) {
-  if (!Object.hasOwn(edges, champion) || fx.reducedEffects || fx.timed.count >= 32) return;
-  const heavy = champion === 'torv' || champion === 'korrath';
+  const cut = championVisualDef(champion)?.cut;
+  const color = champion === 'fenn' ? ice : cut?.color;
+  if (color === undefined || fx.reducedEffects || fx.timed.count >= 32) return;
+  const heavy = cut?.style === 'heavy';
   const lift = bodyEffectScale(champion);
-  const fist = champion === 'dain';
+  const fist = cut?.style === 'fist';
   const side = body.userData.backhand ? -1 : 1;
   body.userData.backhand = side > 0;
-  const arc = figure('cut', edges[champion]);
+  const arc = figure('cut', color);
   const radius = Math.max(0.94, Math.min(2.12, reach - 0.26));
   const lead = Math.min(windup, heavy ? 136 : 90);
   const tail = heavy ? 178 : 130;

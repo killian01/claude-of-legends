@@ -31,6 +31,7 @@ import type {
   ThornfrayResult,
   WirePoint,
 } from './royale_wire';
+import type { VisibleTrail } from './visible_dash';
 
 // The sealed asset pointers a match carries per forged champion, so every
 // client in it can load the generated model: the model path is relative to
@@ -163,7 +164,7 @@ export type ClientMsg =
 // first snapshot after the unit (re)enters this client's vision.
 export interface SnapUnit {
   // Visible flight only. No destination or return point on a public unit.
-  trail?: 'fenn_Q' | 'fenn_R' | 'ashvyn_W' | 'vesk_E' | 'ostrand_E' | 'rhoka_Q';
+  trail?: VisibleTrail;
   // Ashvyn's visible second arrow is ready, including after Hunter's Step.
   twin?: 1;
   // Dain only, while a visible guard or charged attack is active.

@@ -66,7 +66,7 @@ return to the stride on a move order.
 |---|---:|---|
 | Idle | 72 | Breathing loop over a fixed base. Also the windup slot since the kit has no charged cast. |
 | Walk | 20 | Alternating support on frames 0 to 8 and 10 to 18. The opposite shoulder leads each step. |
-| Attack | 19 | Load the left shoulder, punch at frame 7, follow through and return to guard. The mixer scales frame 7 to the attack windup. |
+| Attack | 19 | Step onto the right boot, turn the hips and drive the left fist to the edge at frame 7. Recover the guard. The mixer scales frame 7 to the attack windup. |
 | Cast_Q | 22 | The right fist reaches out on frame 2 as the dash starts. Hold through frame 13 to cover the 7-unit flight at 18 units/s and the stop effect. |
 | Cast_W | 19 | Gather the arms on the jump and brace low on frame 10. A shorter flight advances to the brace when the shield appears. |
 | Cast_E | 12 | The two fists meet on frame 2 during ignition and snap apart. This also supplies the generic cast. |
@@ -100,6 +100,12 @@ The checker reimports the GLB and samples the loop seams, toe drift and
 floor. Its intersection check groups triangles by dominant bone, skipping
 seams, and checks forearms and fists against each other, legs and trunk.
 The mixer tests sample the shipped skeleton at the simulation beats.
+Keep the left knuckle at 2.48 world units on contact. The stance to
+strike changes are +0.578 forward at the hip, +0.139 in the forward
+offset of Spine02 from the hip and -54.8 degrees of shoulder yaw.
+The local knuckle point in the manifest drives the contact flash.
+`tests/dain_reach.test.ts` checks the ordinary and ignited punch on
+both meshes at base cadence and with a full speed build.
 
 The checker also cuts the exported mesh across each limb. It compares
 paired lengths and convex girths in bind pose, then compares each area's

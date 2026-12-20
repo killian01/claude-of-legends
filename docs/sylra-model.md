@@ -3,14 +3,14 @@
 Sylra, Thornweaver, is the first roster champion with a body of her own:
 `public/models/champions/sylra.glb` replaces the KayKit mage she borrowed
 until now. The file carries her eight-piece mesh, her thorn staff and the
-eight clips the renderer plays, and `src/render/champions/manifest.ts`
+nine clips the renderer plays, and `src/render/champions/manifest.ts`
 names them the way every other rigged champion is named.
 
 ## What ships
 
 | In the file | What it is |
 |---|---|
-| `SylraRig` | The armature: the 75 deform bones of a Rigify rig (spine, limbs, fingers, sixteen robe bones fanned round the hips, four hair locks). Control and mechanism bones stay in the source. |
+| `SylraRig` | The armature: eight bend helpers plus the 75 deform bones of a Rigify rig (spine, limbs, fingers, sixteen robe bones fanned round the hips, four hair locks). Control and mechanism bones stay in the source. |
 | `Sylra_Hat`, `Sylra_Head`, `Sylra_Torso`, `Sylra_Skirt`, `Sylra_ArmLeft`, `Sylra_ArmRight`, `Sylra_LegLeft`, `Sylra_LegRight` | The body, skinned, one material (`Sylra_Body`, a 1024 base colour). |
 | `Sylra_Staff` | The staff, a free node under the rig with its own material and texture. Every clip animates it: in the right hand for seven of them, dropped beside her in the death. |
 
@@ -23,7 +23,8 @@ names them the way every other rigged champion is named.
 | `Cast_W` | 2.0 s | Bramble Field: the staff plants, the free hand reaches the ground. |
 | `Cast_E` | 2.0 s | Verdant Shell: the free hand raises the shell. |
 | `Cast_R` | 3.33 s | Overgrowth: a long two-handed call. |
-| `Death` | 3.0 s | The fall: knees, hips, shoulder, head, the staff released at 0.7 s. |
+| `Hit` | 0.375 s | Recoil at frame two, then settle back into the stance. |
+| `Death` | 3.0 s | The fall: knees, hips, shoulder, head, the staff released after frame 10. |
 
 Sylra's `authoredTiming` manifest entry keeps spell gestures at their source
 duration. Her attack scales with the simulation's windup so the seed releases
@@ -140,3 +141,61 @@ The Blender rig-to-rig action transfer has zero joint error.
 the four spells on the Star Orchard through `present.html` (the Vite client
 running, the dev-server skill) and writes each at its fullest frame, a sheet
 of every beat, and the kit as an animated WebP.
+
+
+## Reproducing the shipped corrections
+
+The Blender master was unavailable for this pass. From the repository
+root, set `OUT` to an external output directory and use Python with NumPy.
+
+```sh
+git show 6e74d71c:public/models/champions/sylra.glb > "$OUT/sylra-source.glb"
+python3 scripts/finish_casters.py "$OUT/sylra-source.glb" public/models/champions/sylra.glb
+```
+
+The script checks its input because the original indices and sampling
+are part of the repair. A new Blender export needs the following changes
+ported into the master before it replaces the shipped file.
+
+Keep the cane at the right fingers. The attack tips it forward at 0.35 s.
+The instant Q thrust, W plant and E shell lift reach their first poses at
+frame two. R opens on that same beat and commits both hands at the zone's
+1.25 s detonation. The attack and Q share the local staff tip and use
+different loading estimates. Preserve the 4.57 unit reference stride
+measured on the loaded toes, the fall's trailing legs and released cane,
+the clearance under the brim and the original robe and hair curves.
+
+The arm meshes include their sleeves. There is no separate bare arm
+underneath. Retain the sleeve ownership correction and the eight bend
+helpers at the elbows, wrists, knees and ankles. In quarter cuts through
+the same material over every keyed frame the smallest remaining section
+is 0.918 of bind area. The knee cuts on the leg meshes alone retain 0.924
+and 0.926. Including the same side of the skirt increases bind girth from
+1.76 to 3.13 on the left and from 1.75 to 2.72 on the right.
+
+Keep one combined weight per joint at each sleeve vertex. Blender can
+replace the first of two slots for the same bone with the smaller one,
+leaving long spikes on the fallen arms.
+
+### Cloth review
+
+Retain the original panel motion. The leg triangles below bind height
+0.45 meet the skirt in every clip, including the walk where the right
+knee is visible through the opening. The overlap is hard to distinguish
+at match pitch. On crossing skirt triangles the deepest sampled vertex
+inside the leg is 0.150 world units in idle, 0.215 in walk and 0.227 in
+the revised fall. These are local nearest surface depths, measured on
+keyed frames. The fallen hem still reaches 0.937 below the floor at
+frame 27. The floor hides the tip and shortens the visible train.
+
+In the master, fold the falling hem along the ground and review local
+panel weights at the knees. Keep the slit and exposed stride. Avoid
+widening the skirt. The shaft previously crossed the skirt in the attack,
+Q and fall. Its grip now follows the breathing hand, pivots back in the
+Q recovery and falls clear of the brim and skirt.
+
+Run `tests/caster_outline.test.ts`, `tests/caster_motion.test.ts`, `tests/caster_skin.test.ts`,
+`tests/champion_launch.test.ts` and `tests/colossus_scale.test.ts`.
+There is no light file. A light rung would need to pair meshes by name,
+keep shared boundaries and their weights together, preserve the material
+of each part and swap the complete set on the live skeleton.
