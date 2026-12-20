@@ -78,13 +78,13 @@ export const TOUCH_BAR_CSS = `
 .touchbar-btn.drink.busy { opacity: 0.45; filter: grayscale(1); }
 /* The top of a phone's 5v5 opens on the map: Shop glows until tapped. */
 .touchbar-btn.call {
-  border-color: #ffd45e; color: #fff6dc;
-  background: linear-gradient(#7a5a1ef0, #3a2a0cf0);
+  border-color: #fff1b8; color: #2a1a02; text-shadow: none;
+  background: linear-gradient(#ffe08a, #f0a92a);
   animation: touchbar-call 1.1s ease-in-out infinite alternate;
 }
 @keyframes touchbar-call {
-  from { box-shadow: inset 0 0 0 2px #08111b, 0 0 4px #ffcf5a66; }
-  to { box-shadow: inset 0 0 0 2px #08111b, 0 0 14px 3px #ffcf5acc; }
+  from { box-shadow: 0 0 8px 2px #ffcf5a99; }
+  to { box-shadow: 0 0 22px 8px #ffcf5aee; }
 }
 @media (prefers-reduced-motion: reduce) { .touchbar-btn.call { animation: none; } }
 `;

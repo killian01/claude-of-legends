@@ -6,11 +6,12 @@
 //
 // Needs the local stack (the dev-server skill; CLIENT_PORT, default 5173).
 // Writes start.png (the whole screen at the top of the match, drawn at twice
-// the pixels), crop.png (16 by 9 around the champion and the glowing Shop),
-// shop.png after the tap and bought.png after the first buy, and prints what
-// it read of the button and the shop at each step. Make the picture WebP:
-//   ffmpeg -i <outDir>/crop.png -vf scale=1280:720 -c:v libwebp -quality 80 \
-//     src/ui/news_art/<name>.webp
+// the pixels), whole.png (the whole phone screen staged for the picture, every
+// control whole), shop.png after the tap and bought.png after the first buy,
+// and prints what it read of the button and the shop at each step. Make the
+// picture WebP, the phone screen letterboxed into 16 by 9:
+//   ffmpeg -i <outDir>/whole.png -vf "scale=1280:-2,pad=1280:720:0:(oh-ih)/2:0x0a1626" \
+//     -c:v libwebp -quality 80 src/ui/news_art/<name>.webp
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -66,16 +67,6 @@ const look = (page) =>
     };
   });
 
-// 640 by 360 (1280 by 720 at twice the pixels) from the edge the glowing
-// Shop stands on (the left with the thumb controls) toward the champion.
-function cropBox(w, h) {
-  const shop = [...document.querySelectorAll('.touchbar-btn')]
-    .find((b) => b.textContent === 'Shop')
-    ?.getBoundingClientRect();
-  const left = shop && shop.left < w / 2;
-  return { x: left ? 0 : w - 640, y: (h - 360) / 2, width: 640, height: 360 };
-}
-
 mkdirSync(outDir, { recursive: true });
 const browser = await puppeteer.launch({
   executablePath: chrome,
@@ -122,11 +113,11 @@ try {
     content: `.hud-lane-card { display: none !important; }
       .hud-toast { opacity: 1 !important; transition: none !important; }
       .touchbar-btn.call { animation: none !important;
-        box-shadow: inset 0 0 0 2px #08111b, 0 0 14px 3px #ffcf5acc !important; }`,
+        box-shadow: 0 0 22px 8px #ffcf5aee !important; }`,
   });
-  await sleep(4000);
-  const clip = await page.evaluate(cropBox, width, height);
-  await page.screenshot({ path: join(outDir, 'crop.png'), type: 'png', clip });
+  // The Star Orchard can take a while to draw in a software renderer.
+  await sleep(15000);
+  await page.screenshot({ path: join(outDir, 'whole.png'), type: 'png' });
   await press(page, /^Shop$/, '.touchbar-btn');
   await sleep(3000);
   console.log('tapped', JSON.stringify(await look(page)));
