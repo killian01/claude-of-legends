@@ -11,6 +11,10 @@
 // drawing 60 a second for the fifth said 12 (2026-10-06). An interval over
 // a second is a hidden tab or a stall, left out.
 //
+// A match frame left out to read the snapshots (draw_yield.ts) is no
+// frame drawn: a page drawing once a second while it left out thirty
+// read as thirty frames a second. Those are taken off the count.
+//
 // The same loop reads the screen's refresh for the quality ladder
 // (quality_ladder.ts), from the page's start: the menus' frames are light
 // and come on every refresh, where a match on a weak GPU may take two
@@ -19,6 +23,8 @@
 // requestAnimationFrame the time of the screen's refresh, so every interval
 // is a whole number of refreshes and their common divisor is the refresh,
 // however slow the frames.
+
+import { pageYield } from './draw_yield';
 
 const LONGEST_MS = 1000;
 // The refresh is searched down to this short, over divisors up to the
@@ -61,6 +67,8 @@ let since: number | null = null;
 let running = false;
 let recent: number[] = [];
 let refresh: number | null = null;
+// The page's frames left out as of the last read.
+let leftAt = 0;
 
 function paint(at: number): void {
   if (lastPaint !== null) {
@@ -107,11 +115,13 @@ export function frameRate(now = performance.now()): number | null {
   const hidden = typeof document !== 'undefined' && document.hidden;
   const last = since;
   if (last !== null && !hidden && now - last < 500) return null;
-  const counted = frames;
+  const left = pageYield.yielded;
+  const counted = Math.max(0, frames - (left - leftAt));
   const drawn = spent;
   since = now;
   frames = 0;
   spent = 0;
+  leftAt = left;
   if (last === null || hidden || drawn < 250) return null;
   return Math.round((counted * 10000) / drawn) / 10;
 }
