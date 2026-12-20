@@ -1611,7 +1611,13 @@ export class Renderer {
         t.swingWindup = windup * 1000;
         t.bowAimUntil = undefined;
         t.swingUntil = performance.now() + t.swingWindup + RECOVERY_MS;
-        t.swingReach = attacker && attacker.stats.attackRange > RANGED_THRESHOLD ? 0.08 : 0.28;
+        // Dain transfers weight over planted boots in the clip itself.
+        t.swingReach =
+          attacker?.championId === 'dain'
+            ? 0
+            : attacker && attacker.stats.attackRange > RANGED_THRESHOLD
+              ? 0.08
+              : 0.28;
         this.creatureVisuals.get(atk.unitId)?.playAttack(windup, atk.voidmaulAttack);
         this.championVisuals.get(atk.unitId)?.playAttack(windup);
         if (target) {
@@ -1887,6 +1893,13 @@ export class Renderer {
             Math.hypot(t.curr.x - t.prev.x, t.curr.z - t.prev.z) > 0.85
           ) {
             tradeThread(this.vfx, t.prev.x, t.prev.z, t.curr.x, t.curr.z);
+          }
+          // The first visible dash step gives the punch and guard their
+          // facing before the effect samples it, even on a turn from rest.
+          if (t && caster.championId === 'dain' && def.spec.kind === 'dash') {
+            const dx = t.curr.x - t.prev.x;
+            const dz = t.curr.z - t.prev.z;
+            if (Math.hypot(dx, dz) > 0.02) t.yaw = Math.atan2(dx, dz);
           }
           if (vis?.castFx && instant) {
             const yaw = t?.yaw ?? 0;
@@ -3884,6 +3897,7 @@ export class Renderer {
         // hit, death) are fired from combat notes and sync edges. Speed is
         // the measured per-tick displacement, so slows and hastes read in
         // the stride.
+        if (t.embers?.guarding) cv.landCast('W');
         cv.update(dtMs, {
           moving,
           windingUp: this.windups.has(id),

@@ -60,6 +60,10 @@ export class Embers {
     this.fistEnd = fists;
     this.visible = true;
   }
+  get guarding(): boolean {
+    return this.guard !== undefined;
+  }
+
   tick(now: number, time: number) {
     const glow = this.guard;
     if (glow) {

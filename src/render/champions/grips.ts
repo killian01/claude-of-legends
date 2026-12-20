@@ -32,6 +32,19 @@ export function blowgunShot(clip: THREE.AnimationClip): THREE.AnimationClip {
   ]);
 }
 
+// Vesk's scan reaches sideways for a bow. Keep the standing lower body
+// and use the rifle brace from the in-place firing cycle above the hips.
+export function rifleAim(name: string, idle: THREE.AnimationClip, shot: THREE.AnimationClip) {
+  const lower = (track: THREE.KeyframeTrack) =>
+    /^(Hips|(?:Left|Right)(?:UpLeg|Leg|Foot|ToeBase))\./.test(track.name);
+  return new THREE.AnimationClip(name, idle.duration, [
+    ...idle.tracks.filter(lower),
+    ...shot.tracks
+      .filter((t) => !lower(t))
+      .map((t) => t.clone().scale(idle.duration / shot.duration)),
+  ]);
+}
+
 const up = new THREE.Vector3();
 const correction = new THREE.Quaternion();
 const hand = new THREE.Vector3();

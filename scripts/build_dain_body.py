@@ -1,225 +1,246 @@
-"""Dain's body: finishes the raw rigged generation into the shipped GLB.
+"""Rebake the finished Dain rig from 2539f124 in Blender 4.2 (docs/dain-model.md).
 
-    blender -b --factory-startup --python scripts/build_dain_body.py -- \
-        <raw dain.glb> public/models/champions/dain.glb [--blend art_src/dain/dain.blend]
-
-The raw file is the generator's rigged biped (docs/dain-model.md): one mesh of
-about 1.5 million faces, three 2048 textures, a 41-bone rig facing +X and five
-clips named `<preset>_Armature` (idle, run, box_01, cast_a_spell, fall). The
-steps are shared with the bodies after his (scripts/own_body.py). From nothing
-but that file, this script:
-
-- keeps the rig and the body, renamed `DainRig` and `Dain_Body`;
-- collapses the body to about TARGET_TRIS triangles, its bone weights kept;
-- turns him to face -Y like every body made for the game (+Z once in glTF);
-- keeps the base colour only, at 1024, as JPEG;
-- gives each hand a chain of two finger bones and curls them: the generated
-  rig ends at the wrist, so the fists stand closed in every clip;
-- sets his stance on the idle, a brawler's high guard (the fists up at the
-  chin and the chest, the chest leaning into it, the chin down), the raw
-  idle's breathing and looks about kept over it, and carries the guard on
-  the stride;
-- trims each clip to the beat it plays, starts the attack and the cast where
-  the idle stands (the raw cast begins a stride forward) and names each clip
-  as the manifest does;
-- makes his travel clip a heavy stride: the raw run is a sprint, far faster
-  than he crosses the ground, so it is closed into one cycle, put in place,
-  drawn toward his standing pose and slowed, and the speed
-  at which his feet then plant is measured for the manifest's `runSpeed`;
-- authors Emberfall's gesture (`Cast_R`) on the rig: the fists raised to
-  the sky over the fuse, the right one driven down as the comet lands;
-- authors Blazing Jab's gesture (`Cast_Q`): the right fist cocked and thrown
-  straight out as the dash sets off, held at full reach until it arrives;
-- writes the GLB and a summary (`dain.export.json`, not committed) under
-  art_src/dain/.
+blender -b --factory-startup --python-exit-code 1 -P scripts/build_dain_body.py -- \
+    <guard-and-fists.glb> public/models/champions/dain.glb [--blend <master.blend>]
 """
 
 import os
 import sys
 
 import bpy
-from mathutils import Vector
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import own_body as ob  # noqa: E402
-
-NAME = 'Dain'
-TARGET_TRIS = 26000
-TEXTURE = 1024
-
-# Clip name in the raw file -> (shipped name, first frame, last frame) at 24 fps,
-# read from contact sheets of the raw clips.
-CLIPS = {
-    'idle_Armature': ('Idle', None, None),
-    'run_Armature': ('Walk', None, None),
-    # A jab then a cross from the guard, back to the guard.
-    'box_01_Armature': ('Attack', 4, 38),
-    # The fists drawn back to the hips, then both thrust out and held.
-    'cast_a_spell_Armature': ('Cast', 40, 80),
-    # Struck, he reels, buckles and falls on his side.
-    'fall_Armature': ('Death', 2, 62),
-}
-# Frame (after the trim) where the jab is at full reach.
-ATTACK_RELEASE_FRAME = 10
-# The stride made from the run: 60% of its way from the standing pose (the
-# planted foot still meets the ground, no lift needed) and the cycle half as
-# long again, so his feet plant at 0.895 source metre a second, his move
-# speed at the manifest's height (docs/dain-model.md).
-STRIDE_SWING = 0.6
-STRIDE_HIP_LIFT = 0.0
-STRIDE_TEMPO = 1.5
-
-# Emberfall's gesture (Cast_R), authored on his rig at 24 fps. He faces -Y,
-# his right hand on -X. He throws both fists to the sky as the comet is
-# called (frame 8), holds them there over the fuse, and drives his right
-# fist down at frame 30, 1.25 s, as the comet lands at 1.3 s
-# (src/sim/content/champions/dain.ts), his left arm pulled back in guard.
-RAISED = [
-    ('Spine02', (0, 0.15, 1)),
-    ('R_Upperarm', (-0.35, -0.1, 1)),
-    ('R_Forearm', (-0.1, -0.15, 1)),
-    ('L_Upperarm', (0.35, -0.1, 1)),
-    ('L_Forearm', (0.1, -0.15, 1)),
-]
-HIGHEST = [
-    ('Spine02', (0, 0.22, 1)),
-    ('R_Upperarm', (-0.25, -0.05, 1)),
-    ('R_Forearm', (-0.05, -0.1, 1)),
-    ('L_Upperarm', (0.25, -0.05, 1)),
-    ('L_Forearm', (0.05, -0.1, 1)),
-]
-SLAM = [
-    ('Spine02', (0, -1, 0.8)),
-    ('R_Upperarm', (-0.1, -0.9, -0.25)),
-    ('R_Forearm', (0, -0.45, -1)),
-    ('L_Upperarm', (0.4, 0.3, -1)),
-    ('L_Forearm', (-0.3, -0.6, 0.7)),
-]
-CAST_R_KEYS = [(8, RAISED), (22, HIGHEST), (30, SLAM), (38, SLAM)]
-CAST_R_END = 48
-
-# Blazing Jab's gesture (Cast_Q). The dash sets off on the cast's own tick and
-# lasts at most 0.39 s (7 at 18 a second), so the right fist is cocked by
-# frame 2, thrown straight out at shoulder height by frame 5 (0.21 s), and
-# held at full reach until just after he stops, as the bell bursts (the page
-# sees him stop a tick after the sim does, about frame 12), then back to the
-# guard. The chest leans into the blow and the
-# head is held up with the chin forward, so the face reads behind the fist.
-# The left fist stays up at the chin.
-COCKED = [
-    ('Spine02', (0.12, 0.15, 1)),
-    ('Head', (0, -0.1, 1)),
-    ('R_Upperarm', (-0.45, 0.7, -0.55)),
-    ('R_Forearm', (0.1, -0.35, 0.95)),
-    ('L_Upperarm', (0.45, -0.35, -0.8)),
-    ('L_Forearm', (-0.35, -0.6, 0.75)),
-]
-THROWN = [
-    ('Spine02', (-0.08, -0.42, 1)),
-    ('Head', (0, -0.12, 1)),
-    ('R_Upperarm', (-0.05, -1, 0.1)),
-    ('R_Forearm', (0, -1, 0.08)),
-    ('L_Upperarm', (0.4, -0.3, -0.85)),
-    ('L_Forearm', (-0.35, -0.45, 0.85)),
-]
-CAST_Q_KEYS = [(2, COCKED), (5, THROWN), (13, THROWN)]
-CAST_Q_END = 21
-
-# His stance: a brawler's high guard. The right fist, the one he leads his
-# jab with, held forward at the chest, the left up by the chin, elbows in
-# front of the ribs, the chest leaning into it and the chin tucked. World
-# directions of each bone, parents first, set on the idle's first frame
-# (own_body.settle). He faces -Y, his right hand on -X.
-GUARD = [
-    ('Spine02', (0, -0.12, 1)),
-    ('Head', (0, -0.06, 1)),
-    ('R_Upperarm', (-0.32, -0.3, -1)),
-    ('R_Forearm', (0.25, -0.85, 0.6)),
-    ('R_Hand', (0.2, -0.75, 0.6)),
-    ('L_Upperarm', (0.32, -0.2, -1)),
-    ('L_Forearm', (-0.3, -0.6, 0.8)),
-    ('L_Hand', (-0.25, -0.5, 0.8)),
-]
-# On the stride the arms keep this share of their swing around the guard:
-# he walks with his fists up, pumping a little.
-ARMS = (
-    'R_Clavicle',
-    'R_Upperarm',
-    'R_Forearm',
-    'R_Hand',
-    'L_Clavicle',
-    'L_Upperarm',
-    'L_Forearm',
-    'L_Hand',
-)
-GUARD_SWING = 0.25
-# The fists: each hand's fingers bend at the knuckles (4.5 cm from the wrist)
-# and again halfway down (7.2 cm), into the palm, which faces down in the
-# generator's T pose. Read from the mesh: the hands are 11 cm long.
-FINGER_JOINTS = [(0.045, 0.016, 115), (0.072, 0.014, 120)]
-PALMS = {'R_Hand': (0, 0, -1), 'L_Hand': (0, 0, -1)}
+import own_body as ob
+from dain_motion import ACTIONS, STRIDE, Fighter
 
 
-def clips(rig, fingers):
-    out = {}
-    idle_hip = None
-    order = ['idle_Armature'] + [k for k in CLIPS if k != 'idle_Armature']
-    for raw_name in order:
-        name, first, last = CLIPS[raw_name]
-        action = bpy.data.actions.get(raw_name)
-        if action is None:
-            ob.fail(f'clip {raw_name} missing from the raw file')
-        if name == 'Walk':
-            first, last = ob.cycle_end(action)
-        frames = ob.trim(action, first, last)
-        if name == 'Idle':
-            idle_hip = Vector([c.evaluate(0) for c in ob.hip_curves(action)])
-            ob.settle(rig, action, GUARD)
-        if name == 'Walk':
-            ob.in_place(rig, action, idle_hip)
-            ob.close_cycle(action)
-            frames = ob.stride(
-                rig,
-                action,
-                bpy.data.actions['Idle'],
-                STRIDE_SWING,
-                STRIDE_HIP_LIFT,
-                STRIDE_TEMPO,
-            )
-            ob.carry(action, bpy.data.actions['Idle'], ARMS, GUARD_SWING)
-        if name in ('Attack', 'Cast'):
-            ob.start_over_idle(rig, action, idle_hip)
-        ob.name_clip(rig, action, name)
-        out[name] = {'frames': frames, 'seconds': round(frames / ob.FPS, 3)}
-    out['Cast_R'] = ob.gesture(rig, 'Cast_R', 'Idle', CAST_R_KEYS, CAST_R_END)
-    out['Cast_Q'] = ob.gesture(rig, 'Cast_Q', 'Idle', CAST_Q_KEYS, CAST_Q_END)
-    ob.drop_actions_but(out)
-    for action in bpy.data.actions:
-        ob.key_turns(action, fingers)
+def smooth(x, start, end):
+    t = min(1, max(0, (x - start) / (end - start)))
+    return t * t * (3 - 2 * t)
+
+
+def align_limbs(rig, body):
+    # The two outlines already agree at equal distances from the chest.
+    # Bring their centerlines onto the same plane, fading into the deltoid.
+    for v in body.data.vertices:
+        x, y, z = v.co
+        d = abs(x)
+        if z > .69 and d > .10:
+            sweep = .041 - .014 * smooth(d, .28, .41)
+            v.co.y += (.008 * x - sweep) * smooth(d, .10, .19)
+            # Set the two thumb tips against the side of the curled fingers.
+            thumb = smooth(-v.co.y, .046, .085) * smooth(d, .38, .43) * smooth(d, .452, .444)
+            v.co.y += .021 * thumb
+            v.co.z -= .023 * thumb
+    body.data.update()
+
+    # Translate pivots with their tails to retain the source rotation bases
+    # for the guard and stagger. The importer guesses the tails.
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    bones = rig.data.edit_bones
+    for b in bones:
+        b.use_connect = False
+    for side, sign in [('L_', 1), ('R_', -1)]:
+        def point(x, y, z):
+            return Vector((sign * x, y, z)) * .001
+
+        joints = {
+            'Upperarm': point(132, -12, 791),
+            'Forearm': point(270, -8, 775),
+            'Hand': point(400, -12, 768),
+            'Hand_Finger1': point(445, -12, 766),
+            'Hand_Finger2': point(472, -12, 764),
+            'Thigh': point(71, -20, 534),
+            'Calf': point(93, -12, 289),
+            'Foot': point(116, 31, 33),
+            'ToeBase': point(121, -7, 27),
+        }
+        for start, end in [('Upperarm', 'Forearm'), ('Forearm', 'Hand'),
+                           ('Thigh', 'Calf'), ('Calf', 'Foot')]:
+            joints[start + 'Twist01'] = joints[start]
+            joints[start + 'Twist02'] = joints[start].lerp(joints[end], .5)
+        for name, pos in joints.items():
+            b = bones[side + name]
+            b.translate(pos - b.head)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def arm_weights(side, d, y, weights):
+    # The old falloff gave the other link 15 to 26 percent a quarter
+    # of a link past the elbow. Confine the blend to the fold.
+    shoulder = smooth(d, .13, .18)
+    elbow = smooth(d, .238, .302)
+    wrist = smooth(d, .368, .429)
+    result = {n: w * (1 - shoulder) for n, w in weights.items()
+              if not n.startswith(side + 'Upperarm') and d < .19}
+    total = 1 - sum(result.values())
+    for name, share, t in [('Upperarm', 1 - elbow, smooth(d, .161, .248)),
+                           ('Forearm', elbow * (1 - wrist), smooth(d, .293, .38))]:
+        result[side + name + 'Twist01'] = total * share * (1 - t)
+        result[side + name + 'Twist02'] = total * share * t
+    # At 445 mm the first curl used to carry 37 percent on the left,
+    # 85 on the right. Match the knuckle ramps to the new pivots.
+    # Keep the thumb with the palm below the first knuckle.
+    reach = d - .015 * smooth(y, -.045, -.082)
+    first = smooth(reach, .425, .465)
+    second = smooth(reach, .452, .492)
+    result[side + 'Hand'] = wrist * (1 - first)
+    result[side + 'Hand_Finger1'] = wrist * first * (1 - second)
+    result[side + 'Hand_Finger2'] = wrist * first * second
+    return result
+
+
+def leg_weights(side, x, y, z, weights):
+    # The front panel blends both legs. Leave it and the belt alone.
+    # On the trouser legs the same blend pulled one thigh off the other
+    # during the stagger. Fade it out below the crotch.
+    if (y < -.070 and abs(x) < .068) or (z < .36 and y < -.050 and abs(x) < .032):
+        return weights
+    if z > .36:
+        own = {n: w for n, w in weights.items() if n.startswith(side + 'Thigh')}
+        total = sum(own.values())
+        if not total:
+            return weights
+        t = smooth(z, .49, .44) * smooth(abs(x), .003, .014)
+        return {n: w * (1 - t) + t * own.get(n, 0) / total for n, w in weights.items()}
+    # Limit the knee and ankle blends to the joint. On the deep slam
+    # the outer calf lost 14 percent of its section a quarter link down.
+    if z > .19:
+        thigh = smooth(z, .235, .343)
+        lower = smooth(z, .19, .26)
+        target = {side + 'ThighTwist02': thigh, side + 'CalfTwist01': 1 - thigh}
+        return {n: weights.get(n, 0) * (1 - lower) + lower * target.get(n, 0)
+                for n in weights.keys() | target.keys()}
+    if z > .055:
+        calf = smooth(z, .055, .100) * smooth(z, .17, .11)
+        return {**{n: w * (1 - calf) for n, w in weights.items()},
+                side + 'CalfTwist02': calf + (1 - calf) * weights.get(side + 'CalfTwist02', 0)}
+    return weights
+
+
+def fit_skin(body):
+    groups = body.vertex_groups
+    for v in body.data.vertices:
+        x, y, z = v.co
+        d = abs(x)
+        side = 'L_' if x > 0 else 'R_'
+        weights = {groups[g.group].name: g.weight for g in v.groups}
+        if z > .69 and d > .125 and any(n.startswith(
+                (side + 'Upperarm', side + 'Forearm', side + 'Hand')) for n in weights):
+            result = arm_weights(side, d, y, weights)
+        elif .055 < z < .49 and any(n.startswith((side + 'Thigh', side + 'Calf')) for n in weights):
+            result = leg_weights(side, x, y, z, weights)
+        else:
+            continue
+        if result == weights:
+            continue
+        for n in weights:
+            groups[n].remove([v.index])
+        largest = sorted(result.items(), key=lambda pair: (-pair[1], pair[0]))[:4]
+        total = sum(w for _, w in largest)
+        for n, w in largest:
+            if w > 0:
+                groups[n].add([v.index], w / total, 'REPLACE')
+
+
+def fall(rig, fighter, source):
+    """Keep the original stagger and side impact, entering from the new guard."""
+    scene = bpy.context.scene
+    rig.animation_data.action = source
+    _, stance = fighter.sample('Idle', 0)
+    frames = []
+    # The first ten source frames hang with the arms at the hips. Enter
+    # directly into the recoil, then let the knees buckle and shoulder land.
+    for i in range(49):
+        scene.frame_set(i + 12)
+        blend = min(1, i / 10)
+        blend *= blend * (3 - 2 * blend)
+        pose = {b.name: stance.get(b.name, Quaternion()).slerp(b.rotation_quaternion, blend)
+                for b in rig.pose.bones}
+        # Fold the source root turn into the hip so the ankle solver and
+        # the ground correction both work in the space of the ring.
+        pose['Root'] = Quaternion()
+        hip_turn = fighter.basis['Hip'].inverted() @ rig.pose.bones['Hip'].matrix.to_quaternion()
+        pose['Hip'] = stance['Hip'].slerp(hip_turn, blend)
+        pose.update(fighter.fingers)
+        hip = rig.pose.bones['Hip'].head.copy()
+        # Keep the contact side close to the ring as the feet leave the floor.
+        hip.x -= 0.145 + max(0, hip.x - 0.30) * 0.53
+        hip = Vector((0, 0, .505)).lerp(hip, blend)
+        release = min(1, max(0, (i - 10) / 14))
+        release *= release * (3 - 2 * release)
+        hip.y *= .4 + .6 * release
+        hip.x *= .55 + .45 * release
+        fighter.plant_fall(hip, pose, 1 - release)
+        offset = fighter.basis['Hip'].inverted() @ (hip - fighter.rest['Hip'])
+        frames.append((offset, pose))
+    return frames + [frames[-1]] * 9
+
+
+def bake(rig, body, fighter, name, frames):
+    action = bpy.data.actions.new(name)
+    rig.animation_data.action = action
+    bones = rig.pose.bones
+    previous = {}
+    heights = np.empty(3 * len(body.data.vertices), dtype=np.float32)
+    for i, (offset, turns) in enumerate(frames):
+        turns = fighter.twists(turns)
+        for bone, q in turns.items():
+            if bone in previous and previous[bone].dot(q) < 0:
+                q = -q
+            previous[bone] = q
+            bones[bone].rotation_quaternion = q
+            bones[bone].keyframe_insert('rotation_quaternion', frame=i)
+        hip = bones['Hip']
+        hip.location = offset
+        if name == 'Death':
+            # Let the support move from boots to hip, forearm and shoulder.
+            ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            ev.data.vertices.foreach_get('co', heights)
+            lift = Vector((0, 0, -float(heights[2::3].min())))
+            hip.location += hip.bone.matrix_local.to_quaternion().inverted() @ lift
+        hip.keyframe_insert('location', frame=i)
+    for fc in action.fcurves:
+        for key in fc.keyframe_points:
+            key.interpolation = 'LINEAR'
     rig.animation_data.action = None
-    return out
+    track = rig.animation_data.nla_tracks.new()
+    track.strips.new(name, 0, action)
+    track.mute = True
+    ob.name_clip(rig, action, name)
 
 
 def main():
-    raw, out, blend = ob.args()
-    rig, body = ob.import_raw(raw, NAME)
-    ob.decimate(body, TARGET_TRIS)
-    ob.face_minus_y(rig, body)
-    ob.material(body, NAME, TEXTURE)
-    fingers = ob.fists(rig, body, PALMS, FINGER_JOINTS)
-    summary = {'clips': clips(rig, fingers)}
-    summary.update(ob.standing(rig, body))
-    summary['release'] = ob.hand_at(rig, 'Attack', ATTACK_RELEASE_FRAME, 'R_Hand')
-    summary['release_left'] = ob.hand_at(rig, 'Attack', ATTACK_RELEASE_FRAME, 'L_Hand')
-    plant = ob.plant_speed(rig, bpy.data.actions['Walk'], summary['clips']['Walk']['frames'])
-    plant['per_height'] = round(plant['speed'] / summary['height'], 4)
-    summary['walk_plant'] = plant
-    summary['triangles'] = len(body.data.polygons)
+    source, out, blend = ob.args()
+    rig, body = ob.import_raw(source, 'Dain')
+    align_limbs(rig, body)
+    fit_skin(body)
+    tracks = {t.name: t.strips[0].action for t in rig.animation_data.nla_tracks}
+    if 'Cast_W' in tracks or 'Cast_Q' not in tracks:
+        ob.fail('Use the guard and fists export from 2539f124 as the source')
+    rig.animation_data_clear()
+    rig.animation_data_create().action = tracks['Idle']
+    bpy.context.scene.frame_set(0)
+    fighter = Fighter(rig)
+    death = fall(rig, fighter, tracks['Death'])
+    rig.animation_data_clear()
+    rig.animation_data_create()
+    ob.drop_actions_but([])
+    for b in rig.pose.bones:
+        b.matrix_basis = Matrix.Identity(4)
+    lengths = {'Idle': 72, 'Walk': STRIDE, **{k: v[-1][0] for k, v in ACTIONS.items()}}
+    for name, end in lengths.items():
+        bake(rig, body, fighter, name, [fighter.sample(name, i) for i in range(end + 1)])
+    bake(rig, body, fighter, 'Death', death)
     if blend:
-        os.makedirs(os.path.dirname(blend), exist_ok=True)
+        rig.animation_data.action = bpy.data.actions['Idle']
+        bpy.context.scene.frame_set(0)
         bpy.ops.wm.save_as_mainfile(filepath=blend)
+        rig.animation_data.action = None
     ob.export(rig, body, out)
-    ob.save_summary('dain', summary, out)
 
 
 main()

@@ -1,106 +1,125 @@
 # Dain's model
 
-Dain, Emberfist, has a body of his own: `public/models/champions/dain.glb`
-replaces the KayKit `barbarian.glb` he borrowed since his release. He is a bald,
-bare-chested brawler with a long braided beard, ember cracks running through the
-skin of his chest and arms, his forearms wrapped and his fists burning, a worked
-belt and loincloth over dark trousers and plated boots. He holds nothing: his
-fists are his weapons.
+Dain faces -Y in Blender and +Z in the game. The 26,000-triangle body,
+1024 px colour map, biped and four finger bones come from the guard and
+closed fists export of 2026-12-19. The fingers keep their two curls in
+every clip. The renderer scales the 0.9782 m bind height to 4.1 units.
 
-## What ships
+## Motion review
 
-| In the file | What it is |
-|---|---|
-| `DainRig` | The 41 bones of the generator's biped rig (`Root`, `Hip`, spine, neck, head, limbs with twist bones, `R_Hand` and `L_Hand`), the same names as Ysmer's and Elowen's, and four finger bones the build adds (`R_Hand_Finger1`, `R_Hand_Finger2` and the left pair) that close his fists. |
-| `Dain_Body` | The body, one skinned mesh of 26,000 triangles, one material (`Dain_Body`, a 1024 base colour as JPEG). |
+The old idle shifted the pelvis by 0.16 m across the ring. The stride
+matched endpoints but reversed hip travel at the seam. One supporting
+boot advanced while the ground moved back and the soles sank as much
+as 0.039 m. The auto opened 0.062 m above the floor, changed stance and
+threw a second punch after the only strike. W and E shared a long push
+that ended with the arms extended. Q and R held the legs still, and a
+move could fade R at the auto release. Hit had no clip. Death started
+with lowered hands and moved the hip about 0.8 m sideways.
 
-He faces -Y in Blender (+Z once in glTF), stands 0.975 source metre to the
-crown of his head with his feet on 0, and the file weighs about 1.7 MB.
+The new actions share a staggered guard. The right fist leads at chest
+height, the left protects the chin. Hip and rib motion precede the reach,
+with a separate head turn. The two-link leg solver places the ankle from
+the hip and boot paths at each frame. During support the toe travels back
+at 3.75 world units per second. The mixer scales that rate with movement.
+The auto already shifts weight over the lead boot, so the renderer skips
+the extra whole-body lunge.
 
-| Clip | Length | Plays when |
-|---|---|---|
-| `Idle` | 15.3 s, repeats | Standing in his guard: the right fist forward at the chest, the left up by the chin, the chest leaning in and the chin tucked; he breathes, rolls his shoulders and looks about over it. |
-| `Walk` | 0.96 s, repeats, in place | Moving: one cycle of a heavy, purposeful stride, his arms held near the guard, the fists higher than a free swing. |
-| `Attack` | 1.42 s | An auto: a jab from the guard, then a cross; the jab is at full reach 0.42 s in (`authoredTiming`), and the renderer scales the clip so that beat meets the windup. |
-| `Cast` | 1.67 s | Every spell: the fists drawn back, then both driven forward and held. |
-| `Death` | 2.5 s | Struck, he reels, his knees go, and he falls on his side. |
+## Limb fit and skin
 
-## Where it comes from
+The first guard bake used the imported pivots. A plane 55 percent down
+each upper arm then measured 0.2965 m on the left and 0.3258 m on the
+right. At a fixed 0.210 m from the center those outlines measured 0.3092
+and 0.3082 m. The left elbow was 0.054 m ahead of the center of the wrap,
+the right 0.028 m. The two nominal forearm lengths differed by 7 percent.
 
-The harness generated the raw file from his portrait (`public/portraits/dain.webp`),
-redrawn as the whole character standing in a T pose: one mesh of about 1.5 million
-faces, three 2048 textures (colour, normal, ORM), the rig facing +X, and five clips
-named `<preset>_Armature` (idle, run, box_01, cast_a_spell, fall). The raw files
-stay outside the repository, like every raw generation.
+In that bake the left elbow bent through 136 degrees in guard and the
+right through 95. At three quarters down the left upper arm the forearm
+already had a quarter of the skin weight. A quarter down the left forearm
+the upper arm still had 15 percent. At this second cut the skin kept 70.1
+percent of its bind area. Removing the roll alone gave 70.6 percent.
+Removing the bend alone gave 96.4 percent. The main loss came from
+blending the two sides of a deep fold.
 
-## Building it
+The build brings the two arm centerlines forward onto matched pivots.
+It keeps the original outlines, adjusts the thumbs for the closed grip,
+and centers the knuckle ramps on the finger joints. Upper arms measure
+0.1390 m, forearms 0.1302 m. The thigh and calf pairs measure 0.2461
+and 0.2606 m. The elbows, wrists, knees and ankles blend locally.
+The hanging front panel keeps its shared weights. Both hands roll
+toward each other during E to clear the opposite fist.
 
-```bash
-blender -b --factory-startup --python scripts/build_dain_body.py -- \
-  <raw dain.glb> public/models/champions/dain.glb [--blend art_src/dain/dain.blend]
-```
+`own_body.share_roll` projects a joint turn onto the actual link axis.
+The skin bones form a separate two-bone branch. Each receives the
+change from the previous share in its own bind basis. Elbows and knees
+carry only the swing. The remaining roll goes to the hand or boot.
+Apply this after blending the death pose and before measuring the floor.
+The light mesh protects vertices within 0.001 m of the floor during the
+fall, since it shares the full mesh's hip track.
 
-The steps live in `scripts/own_body.py`, shared with the bodies after his. The
-script builds the shipped file from the raw one and nothing else:
+## Match beats
 
-- keeps the rig and the body under their shipped names and drops the importer's
-  helper shapes;
-- collapses the body to 26,000 triangles ahead of the armature, so the weights carry over;
-- turns rig and mesh a quarter turn to face -Y, applied to the rest pose;
-- keeps the base colour only, at 1024, as JPEG at quality 82;
-- trims each clip to its gesture, starts it at frame 0 on a whole number of frames,
-  and names it as the manifest does;
-- starts the attack and the cast where the idle stands: the raw cast begins a stride
-  forward and aside, so its hips are shifted horizontally to the idle's (their height kept);
-- makes the stride. The raw run is a sprint whose planted foot travels 2.46 source
-  metres a second, about ten world units at his height, close to three times his
-  move speed: played at the renderer's slowest pace it would still slide. So the run
-  is closed into one cycle and put in place (as Ysmer's), then every bone is drawn
-  back toward his standing pose, keeping 60% of its way (the thighs swing less, the
-  knees fold less, the arms pump less, the lean straightens, together), and the
-  cycle is played half as long again (23 frames). The script then measures it:
-  over one cycle, a foot counts as planted while it lies within 1.2 cm of its
-  lowest, and its speed backward under the hips while planted is the speed the
-  body must cross the ground at. It is 0.895 source metre a second.
-- closes his fists. The generated rig ends at the wrist, so the hands stood open in
-  every clip. Each hand's axis is read from the mesh (the importer guesses a leaf
-  bone's direction), two finger bones are added along it, at the knuckles (4.5 cm from
-  the wrist) and halfway down the fingers (7.2 cm), and the fingers' share of the
-  hand's weights moves onto them, ramping in over a centimetre and a half so the
-  skin bends smoothly. Each joint is curled into the palm (115 and 120 degrees;
-  the palms face down in the generator's T pose) and keyed so in every clip;
-- sets his stance on the idle (`own_body.settle`): the arms, the chest and the head
-  are aimed into a brawler's high guard on the idle's first frame, and the turn
-  each bone took there is put before every key of the bone, so the raw idle's
-  breathing and looks about play on over the guard. On the stride the arms keep a
-  quarter of what the damped run keeps of their swing around the guard (`own_body.carry`): he walks with his
-  fists up. The legs are not touched, so the stride plants as before. The spell
-  gestures start from the idle's first frame, so they open from the guard too;
-- writes a summary under `art_src/dain/` (`dain.export.json`, gitignored): the clips
-  and their lengths, the height, both hands on the attack's release frame, and the
-  stride's planted speed.
+Frames are counted from zero at 24 fps. The simulation owns movement,
+damage and statuses. The manifest's spell release sets the earliest
+return to the stride on a move order.
 
-## In the game
+| Clip | Last frame | Motion |
+|---|---:|---|
+| Idle | 72 | Breathing loop over a fixed base. Also the windup slot since the kit has no charged cast. |
+| Walk | 20 | Alternating support on frames 0 to 8 and 10 to 18. The opposite shoulder leads each step. |
+| Attack | 19 | Load the left shoulder, punch at frame 7, follow through and return to guard. The mixer scales frame 7 to the attack windup. |
+| Cast_Q | 22 | The right fist reaches out on frame 2 as the dash starts. Hold through frame 13 to cover the 7-unit flight at 18 units/s and the stop effect. |
+| Cast_W | 19 | Gather the arms on the jump and brace low on frame 10. A shorter flight advances to the brace when the shield appears. |
+| Cast_E | 12 | The two fists meet on frame 2 during ignition and snap apart. This also supplies the generic cast. |
+| Cast_R | 46 | Lift both arms, draw the left back first and slam with the right on frames 31 to 33 across the 1.3 s detonation. While moving, the stride carries the lift until the downswing. |
+| Hit | 10 | Head recoil, knee compression and recovery in 0.35 s. |
+| Death | 57 | Blend the old stagger into the guard, release the planted feet as the knees buckle, land on the side and hold the final nine frames. The mixer fits the fall into 0.55 s. |
 
-`src/render/champions/manifest.ts` gives him a height of 4.1 world units (about 4.2
-units a source metre, the made bodies' scale), broader than Sylra and Elowen beside
-him. The stride's planted speed at that height is 3.76 world units a second
-(`runSpeed`), and he moves at 3.75: at his plain speed the clip plays at its own
-pace, and the renderer's stretch (0.55 to 1.9 of it) covers him slowed and hasted.
+## Rebuild
 
-The skins' body colours do not tint him and their accent no longer lights his fists
-(the pack body's arms carried it; the made bodies keep their painted look);
-the team ring at his feet still tells the sides apart.
+Use Blender 4.2 from the repository root. Set `OUT` to an existing art
+output directory outside the checkout. The source is the finished rig at
+2539f124. Its idle supplies the wrist roll and finger curls and its death
+clip supplies the stagger and impact. Keep this input separate from the
+output. No raw generation files are needed.
 
-`tests/champion_visuals.test.ts` holds him and the other made bodies on files of
-their own at a body's weight, with every clip the manifest plays.
+~~~sh
+git show 2539f124:public/models/champions/dain.glb > "$OUT/guard.glb"
+blender -b --factory-startup --python-exit-code 1 -P scripts/build_dain_body.py -- \
+  "$OUT/guard.glb" "$PWD/public/models/champions/dain.glb"
+blender -b --factory-startup --python-exit-code 1 -P scripts/build_body_rungs.py -- --only dain
+blender -b --factory-startup --python-exit-code 1 -P scripts/check_dain.py
+pnpm exec vitest run tests/champion_visuals.test.ts tests/body_stance.test.ts \
+  tests/body_rungs.test.ts tests/dain_effects.test.ts tests/dain_motion.test.ts tests/dain_skin.test.ts
+~~~
+
+`scripts/dain_motion.py` defines the action beats, arm directions and leg
+solver. The build keys parent-local rotations with continuous quaternion
+signs and uses the deformed skin for floor contact on the fall. Append
+`--blend "$OUT/dain.blend"` to the body build for the editable actions.
+The checker reimports the GLB and samples the loop seams, toe drift and
+floor. Its intersection check groups triangles by dominant bone, skipping
+seams, and checks forearms and fists against each other, legs and trunk.
+The mixer tests sample the shipped skeleton at the simulation beats.
+
+The checker also cuts the exported mesh across each limb. It compares
+paired lengths and convex girths in bind pose, then compares each area's
+ratio to its own bind area on all 286 frames, on both meshes. Keep the
+same triangles assigned to each link throughout. Exclude the front panel,
+hip plate and triangles spanning the crotch from thigh cuts. The outer
+wrap and trouser outlines are part of the measured surface. Check
+shoulder, hand and boot outlines in bind pose with the arms open.
+
+The local limits are 1 percent difference in link length, 4 percent in
+girth and 92 to 112 percent of bind area during motion. The wider upper
+bound allows the trousers to gather in the deep squat. The full mesh
+keeps at least 95.2 percent of the measured arm sections, the light one
+93.8 percent. In the first guard frame the left forearm quarter section
+keeps 98.7 percent on the full mesh and 97.3 percent on the light one.
+`tests/dain_skin.test.ts` takes independent cuts through the skinned
+triangles with Three.js and checks the twist tracks and hinge axes.
 
 ## Emberfall
 
-His ultimate has a gesture and a shape of its own. `Cast_R` is authored on his rig by
-`scripts/build_dain_body.py` (`own_body.gesture`, which aims bones at world directions
-from the idle's first pose): both fists swept up to the sky as the comet is called,
-held over the fuse, the right one driven down at 1.25 s as it lands at 1.3 s.
 `scripts/build_dain_effects.py` builds `public/models/effects/dain_emberfall.glb` from
 nothing, in world units at the sim's radius (6, the stunning heart 2.2): the comet
 (a basalt boulder split by molten seams, with an additive fire teardrop along its
@@ -111,12 +130,6 @@ shake; `tests/dain_effects.test.ts` holds the file to the runtime.
 
 ## Blazing Jab
 
-`Cast_Q`, authored the same way: the right fist cocked by the head (frame 2) and thrown
-straight out at shoulder height by frame 5 (0.21 s), held at full reach to frame 13
-while the dash runs (at most 0.39 s: 7 at 18 a second) and as the bell bursts where he
-stops, back to the guard by frame 21. The chest leans only a little into the blow and
-the head is aimed up on its own, so the face reads behind the fist.
-The rig has no finger bones, so the hand stays open; the fire round it hides that.
 `scripts/build_dain_jab.py` builds `public/models/effects/dain_blazing_jab.glb` (about
 8,500 triangles, 0.28 MB, in four meshes) from nothing. No part is a primitive: every one is a
 subdivided tube or strip licked by noise into flame tongues and painted with a colour
@@ -145,8 +158,3 @@ to its shadowless rungs, the body is drawn on `dain_lite.glb`: the same mesh col
 no image of its own (`src/render/champions/body_rung.ts` swaps only the geometry, so the
 clips, the texture and the material stay this file's). `tests/body_rungs.test.ts` holds it
 to the body: the same joints in the same order, the same attributes, the same bounds.
-
-## What is still to come
-
-W and E still share the one cast and the shapes the pack body cast; a gesture and a
-shape built in Blender for each is next (docs/design/own-bodies.md).

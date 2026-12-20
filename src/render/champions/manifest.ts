@@ -49,6 +49,8 @@ export interface ChampionPropDef {
   fixedPose?: boolean;
   // Distance along local +Y from the file origin to the barrel exit.
   muzzleY?: number;
+  // Offset of the bore from the center of the normalized prop.
+  muzzleX?: number;
   // Additional constraints on the grip as the arm rises and falls.
   grip?: 'staff' | 'shield' | 'maul';
   // Out-of-combat mount: while the champion idles or runs the prop rides
@@ -246,42 +248,31 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     ],
   },
   // Dain, Emberfist: a bare-chested brawler, ember cracks in his skin.
-  // His own model (docs/dain-model.md): a rigged generation from his concept
-  // art, ember cracks across his skin and wrapped fists, finished by
-  // scripts/build_dain_body.py (one body mesh at a body's weight, turned to
-  // face +Z, five clips trimmed to their beat, the run made a heavy stride).
+  // The closed guard, planted stride and spell beats are baked on DainRig
+  // by scripts/build_dain_body.py (docs/dain-model.md).
   dain: {
     url: '/models/champions/dain.glb',
     lite: '/models/champions/dain_lite.glb',
-    // The file stands 0.975 source metre to the crown of his head; at the
-    // made bodies' scale (about 4.2 world units a metre) he stands near 4.1,
-    // broader than Sylra and Elowen beside him.
     height: 4.1,
     barY: 5.0,
     clips: {
       idle: 'Idle',
       run: 'Walk',
       attack: 'Attack',
-      cast: 'Cast',
-      // His kit has no windup; the idle stands in.
+      cast: 'Cast_E',
+      // No charged spell in this kit.
       windup: 'Idle',
+      hit: 'Hit',
       death: 'Death',
     },
-    // Gestures of his own (scripts/build_dain_body.py). Blazing Jab: the
-    // right fist cocked and thrown straight out by 0.21 s, as the dash
-    // sets off, held at full reach until just after he stops, as the bell
-    // bursts. Emberfall: both fists thrown to the sky as the comet is
-    // called, the right one driven down at 1.25 s as it lands. His other keys keep the shared cast.
-    spellClips: { Q: 'Cast_Q', R: 'Cast_R' },
-    // A jab from the guard: the fist is at full reach 0.42 s into the clip
-    // (the build's summary), so the blow lands as the arm straightens.
-    authoredTiming: { attackRelease: 0.42 },
-    // The stride's planted foot travels 0.895 source metre a second under
-    // his hips: 3.76 world units at this height, his move speed, so the
-    // clip plays at its own pace when he walks and his feet stay on their
-    // marks.
-    runSpeed: 3.76,
-    portrait: { clip: 'attack', time: 0.3, yaw: 0.5 },
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 7 / 24,
+      // Keep Q extended through the stop. W can land early on the shield edge.
+      spellRelease: { Q: 13 / 24, W: 10 / 24, E: 2 / 24, R: 1.3 },
+    },
+    runSpeed: 3.75,
+    portrait: { clip: 'attack', time: 7 / 19, yaw: 0.5 },
   },
   // Sylra, Thornweaver: a forest witch leaning on her thorn staff. Her own
   // model (docs/sylra-model.md): a Tripo generation regrouped, rigged and
@@ -375,7 +366,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     portrait: { clip: 'cast', time: 0.6, yaw: 0.45 },
   },
   // Vesk, the Longshot: a goblin artillerist lugging a rifle taller than he is.
-  // Meshy-generated model with the rifle baked into the mesh (CREDITS.md).
+  // The rifle and body are separate Meshy exports (CREDITS.md).
   vesk: {
     url: '/models/champions/vesk.glb',
     lite: '/models/champions/vesk_lite.glb',
@@ -383,11 +374,11 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // Above the stowed rifle's tip, so the bar never crosses the silhouette.
     barY: 3.6,
     // Bolts leave at the rifle's front, shoulder high.
-    muzzle: { forward: 2.3, y: 1.4 },
+    muzzle: { forward: 3.35, y: 1.38 },
     firearm: true,
     // The export has no standing shot; Run_and_Shoot (0.67s) is the only
     // clip that actually fires, and the one-shot window compresses it to
-    // attack tempo. The aim scan loops while a cast charges.
+    // attack tempo. The loader fits its brace to the standing aim loop.
     clips: {
       idle: 'Long_Breathe_and_Look_Around',
       run: 'Running',
@@ -399,7 +390,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     },
     inPlaceClips: ['Run_and_Shoot'],
     runSpeed: 3.0,
-    portrait: { clip: 'run', time: 0.3, yaw: 0.3, zoom: 0.72 },
+    portrait: { clip: 'windup', time: 0.3, yaw: 0.3, zoom: 0.72 },
     // The Meshy rifle export rides the right hand, long as the goblin is
     // tall: the silhouette IS the joke. Authored muzzle-up along Y, laid
     // forward by the rotation.
@@ -408,13 +399,13 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         url: '/models/champions/vesk_rifle.glb',
         size: 3.9,
         bone: 'RightHand',
-        // X lays the Y-authored barrel forward; the Y roll turns the
-        // magazine from the side to straight down. The Z offset slides the
-        // rifle forward so the hand grips at the magazine, not the barrel.
+        // +Y runs down the bore, +X toward the scope. The trigger sits
+        // 0.91 behind center. Place it in the palm just ahead of the wrist.
         rot: [Math.PI / 2, Math.PI / 2, 0],
-        pos: [0, 0, 0.45],
+        pos: [0, 0, 1.03],
         fixedPose: true,
         muzzleY: 1.95,
+        muzzleX: 0.126,
         // Sling diagonally so even the lowest stride clears the stock.
         stowed: { bone: 'Spine02', rot: [0, 0, 0.96], pos: [0, 0.21, -0.41] },
       },

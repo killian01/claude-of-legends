@@ -24,6 +24,7 @@ import {
   setPropsArmed,
   syncPropAnchors,
 } from './assets';
+import { EmberfallStride } from './emberfall';
 
 type ShotKey = 'attack' | 'cast' | 'hit' | 'death';
 
@@ -33,6 +34,7 @@ export class ChampionVisual {
   private readonly runSpeed: number;
   private readonly timing?: ChampionTemplate['def']['authoredTiming'];
   private release?: number;
+  private readonly emberfall?: EmberfallStride;
   private readonly embeddedMuzzle?: { node: THREE.Object3D; position: THREE.Vector3 };
   private readonly mixer: THREE.AnimationMixer;
   private readonly baseActions: Partial<Record<ChampionBaseState, THREE.AnimationAction>> = {};
@@ -53,6 +55,8 @@ export class ChampionVisual {
   // the breathing idle while the armed window runs: a marksman between two
   // autos keeps the rifle shouldered.
   private readonly combatIdles: boolean;
+  private readonly armedRun?: THREE.AnimationAction;
+  private carrying = false;
   // Time lived, to arm the prop rest-pose capture after the idle fade-in.
   private ageMs = 0;
 
@@ -82,12 +86,20 @@ export class ChampionVisual {
     this.baseActions.run = action(clips.run);
     this.baseActions.windup = action(clips.windup);
     this.shotActions.attack = action(clips.attack);
+    // A separate loop keeps the support hand on the rifle without
+    // changing the one-shot action's time scale, loop mode or weight.
+    if (this.combatIdles && template.def.firearm && this.shotActions.attack) {
+      this.armedRun = this.mixer.clipAction(this.shotActions.attack.getClip().clone());
+    }
     this.shotActions.cast = action(clips.cast);
     this.shotActions.hit = action(clips.hit);
     this.shotActions.death = action(clips.death);
     for (const key of ['Q', 'W', 'E', 'R'] as const) {
       const own = action(template.def.spellClips?.[key]);
       if (own) this.spellActions[key] = own;
+    }
+    if (rig.getObjectByName('DainRig') && this.spellActions.R && this.baseActions.run) {
+      this.emberfall = new EmberfallStride(this.mixer, this.spellActions.R, this.baseActions.run);
     }
     this.mixer.addEventListener('finished', (e) => {
       if (e.action !== this.shot) return;
@@ -109,7 +121,10 @@ export class ChampionVisual {
   }
 
   private beginBase(state: ChampionBaseState, force: boolean): void {
-    const next = this.baseActions[state === 'dead' ? 'idle' : state] ?? this.baseActions.idle;
+    const next =
+      state === 'run' && this.carrying && this.armedRun
+        ? this.armedRun
+        : (this.baseActions[state === 'dead' ? 'idle' : state] ?? this.baseActions.idle);
     this.base = state;
     if (!next || (next === this.current && !force)) return;
     const prev = this.current;
@@ -135,6 +150,10 @@ export class ChampionVisual {
     const a = override ?? this.shotActions[key];
     if (!a) return;
     const prevShot = this.shot;
+    if (this.emberfall) {
+      if (a === this.emberfall.cast) this.emberfall.start();
+      else if (prevShot === this.emberfall.cast) this.emberfall.interrupt();
+    }
     this.shot = a;
     this.release = release;
     this.combatShot = key === 'attack' || key === 'cast';
@@ -192,6 +211,13 @@ export class ChampionVisual {
     );
   }
 
+  // A short or blocked flight can land before the clip's full-range beat.
+  landCast(key: 'Q' | 'W' | 'E' | 'R'): void {
+    if (this.shot && this.shot === this.spellActions[key] && this.release) {
+      this.shot.time = Math.max(this.shot.time, this.release);
+    }
+  }
+
   playHit(): void {
     // A hit react must never eat an attack or cast mid-swing.
     if (this.shot) return;
@@ -209,7 +235,9 @@ export class ChampionVisual {
     const armed = fighting || combatReady;
     let desired = desiredBaseState(input);
     if (desired === 'idle' && combatReady && this.combatIdles) desired = 'windup';
-    if (desired !== this.base) {
+    const switchRun = desired === 'run' && this.armedRun && this.carrying !== armed;
+    this.carrying = armed;
+    if (desired !== this.base || switchRun) {
       if (desired === 'dead') {
         // Death edge: override any one-shot with the fall, then clamp.
         this.base = 'dead';
@@ -243,7 +271,12 @@ export class ChampionVisual {
     // Feet stay planted: the run clip's time scale tracks the champion's
     // actual ground speed (slows, Zephyr) against the def's reference.
     if (input.speed !== undefined) {
-      this.baseActions.run?.setEffectiveTimeScale(runTimeScale(input.speed, this.runSpeed));
+      const pace = runTimeScale(input.speed, this.runSpeed);
+      this.baseActions.run?.setEffectiveTimeScale(pace);
+      this.armedRun?.setEffectiveTimeScale(pace);
+    }
+    if (this.emberfall && this.shot === this.emberfall.cast) {
+      this.emberfall.update(input.moving, dtMs / 1000);
     }
     this.mixer.update(dtMs / 1000);
     this.ageMs += dtMs;

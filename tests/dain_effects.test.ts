@@ -329,8 +329,8 @@ describe("Dain's Cast_Q gesture", () => {
 
   it('keeps the fire on the cocked fist until the throw, then ahead of the knuckles', () => {
     expect(ramAhead(0)).toBe(0);
-    expect(ramAhead(100)).toBeLessThan(RAM_AHEAD);
-    expect(ramAhead(210)).toBe(RAM_AHEAD);
+    expect(ramAhead(40)).toBeLessThan(RAM_AHEAD);
+    expect(ramAhead((2 / 24) * 1000)).toBe(RAM_AHEAD);
     expect(ramAhead(600)).toBe(RAM_AHEAD);
   });
 });

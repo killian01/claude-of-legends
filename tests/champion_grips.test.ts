@@ -1,44 +1,13 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   instantiateChampion,
   preloadChampion,
   whenChampionTemplateReady,
 } from '../src/render/champions/assets';
-import { ChampionVisual } from '../src/render/champions/visual';
-
-// Load the shipped rigs, clips and weapons through the production loader,
-// substituting only file IO and untextured materials for the GPU paths.
-beforeAll(() => {
-  vi.spyOn(KTX2Loader.prototype, 'detectSupport').mockReturnThis();
-  const reader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(() => ({
-    name: 'untextured',
-    loadMaterial: async () => new THREE.MeshStandardMaterial(),
-  }));
-  vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation((url) => {
-    const data = readFileSync(new URL(`../public${url}`, import.meta.url));
-    return reader.parseAsync(Uint8Array.from(data).buffer, '');
-  });
-});
-afterAll(() => vi.restoreAllMocks());
-
-const idle = { moving: false, dead: false, windingUp: false };
-async function pose(id: string) {
-  preloadChampion(id, {} as THREE.WebGLRenderer);
-  const template = await whenChampionTemplateReady(id);
-  if (!template) throw new Error(id);
-  const { root, rig, anchors } = instantiateChampion(id, template, 0xffffff, 0, { ring: false });
-  expect(anchors.length).toBe(template.def.props?.length ?? 0);
-  if (id !== 'ashvyn') expect(anchors.length).toBeGreaterThan(0);
-  const visual = new ChampionVisual(template, root, rig, anchors);
-  visual.update(180, idle);
-  root.updateMatrixWorld(true);
-  return { root, rig, anchors, visual, template };
-}
+import { BodyRung, soleSkinnedMesh } from '../src/render/champions/body_rung';
+import { idle, pose } from './champion_pose';
 
 describe('champion weapon grips', () => {
   it('carries a single flexing Nightbow and keeps the grip in the palm through the stride and shots', async () => {
@@ -117,6 +86,67 @@ describe('champion weapon grips', () => {
       visual.update(65, idle);
       expect(rig.getObjectByName('Eclipse')!.scale.length()).toBeLessThan(0.002);
       expect(bow.morphTargetInfluences?.[0]).toBeLessThan(0.01);
+    },
+  );
+
+  it.each([false, true])(
+    'keeps the rifle upright on the sling and in both hands (lite %s)',
+    async (lite) => {
+      const { root, rig, visual, anchors, template } = await pose('vesk');
+      if (lite) {
+        const rung = new BodyRung();
+        const light = await new GLTFLoader().loadAsync(template.def.lite!);
+        rung.pair(soleSkinnedMesh(rig)!.geometry, soleSkinnedMesh(light.scene)!.geometry);
+        rung.lite = true;
+        expect(rung.apply(root)).toBe(1);
+      }
+      const a = anchors[0]!;
+      // Sample the shipped rifle itself. The scope turret, magazine base,
+      // bore and trigger guard are vertices on the one rigid mesh.
+      const mesh = a.prop.getObjectByProperty('isMesh', true) as THREE.Mesh;
+      const point = (index: number) =>
+        mesh.localToWorld(mesh.getVertexPosition(index, new THREE.Vector3()));
+      const check = (armed: boolean) => {
+        root.updateMatrixWorld(true);
+        expect(a.armed).toBe(armed);
+        const scope = point(2928);
+        const magazine = point(842);
+        const muzzle = point(2465);
+        expect(scope.y).toBeGreaterThan(magazine.y + 0.4);
+        if (!armed) {
+          expect(muzzle.y).toBeGreaterThan(scope.y);
+          expect(muzzle.z).toBeLessThan(0);
+          return;
+        }
+        const wrist = a.hand.bone.getWorldPosition(new THREE.Vector3());
+        expect(point(2010).distanceTo(wrist)).toBeLessThan(0.2);
+        expect(muzzle.z).toBeGreaterThan(wrist.z + 2.6);
+        const barrel = new THREE.Vector3(0, 1, 0).transformDirection(a.prop.matrixWorld);
+        expect(barrel.z).toBeGreaterThan(0.999);
+        const tip = new THREE.Vector3();
+        expect(visual.muzzleWorld(tip)).toBe(true);
+        expect(tip.distanceTo(muzzle)).toBeLessThan(0.02);
+        const support = rig.getObjectByName('LeftHand')!.getWorldPosition(new THREE.Vector3());
+        expect(support.z).toBeGreaterThan(wrist.z + 0.15);
+        expect(Math.abs(support.x - wrist.x)).toBeLessThan(0.35);
+      };
+      check(false);
+      visual.update(300, { ...idle, moving: true });
+      check(false);
+      for (let i = 0; i < 20; i++) {
+        visual.update(250, { ...idle, windingUp: true });
+        check(true);
+      }
+      visual.playAttack();
+      visual.update(210, idle);
+      check(true);
+      for (let i = 0; i < 12; i++) {
+        visual.update(100, { ...idle, moving: true });
+        check(true);
+      }
+      visual.update(4000, idle);
+      visual.update(16, idle);
+      check(false);
     },
   );
 

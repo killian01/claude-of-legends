@@ -649,3 +649,27 @@ def key_turns(action, turns):
             for f in sorted({lo, hi}):
                 c.keyframe_points.insert(f, q[i], options={'FAST'}).interpolation = 'LINEAR'
             c.update()
+
+
+def share_roll(pose, basis, joint, child, direction, fractions, hinge=False):
+    """Split the axial part of a local rotation over a pair of nested skin bones.
+
+    The joint and its twist chain have different bind bases. Use the actual
+    joint-to-child axis in rig space. When the joint is a hinge, pass its
+    roll on to the child so the hand or boot keeps its authored orientation.
+    """
+    frame = basis[joint]
+    q = frame @ pose[joint] @ frame.inverted()
+    axis = direction.normalized()
+    angle = 2 * math.atan2(Vector((q.x, q.y, q.z)).dot(axis), q.w)
+    angle = (angle + math.pi) % (2 * math.pi) - math.pi
+    if hinge:
+        roll = Quaternion(axis, angle)
+        pose[joint] = frame.inverted() @ q @ roll.inverted() @ frame
+        pose[child] = basis[child].inverted() @ roll @ basis[child] @ pose[child]
+    previous = 0 if hinge else 1
+    for i, fraction in enumerate(fractions, 1):
+        bone = joint + f'Twist{i:02}'
+        delta = Quaternion(axis, (fraction - previous) * angle)
+        pose[bone] = basis[bone].inverted() @ delta @ basis[bone]
+        previous = fraction

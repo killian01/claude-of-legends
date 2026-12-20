@@ -27,7 +27,7 @@ const poses: Readonly<Record<string, { yaw: number; depth?: number; width?: numb
   fenn: { yaw: -0.73 },
   ostrand: { yaw: -0.61 },
   ysmer: { yaw: 0.53 },
-  vesk: { yaw: -0.4, width: 2, depth: 2.95 },
+  vesk: { yaw: -0.4, width: 2, depth: 3.5 },
   nisk: { yaw: -0.49, depth: 1.65 },
   korrath: { yaw: -0.4, depth: 3.2 },
   rhoka: { yaw: -0.38, depth: 2.15 },

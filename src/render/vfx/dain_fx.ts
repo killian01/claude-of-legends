@@ -279,7 +279,7 @@ export interface JabRider {
 
 // Where the thrown fist sits on Dain's body (his Cast_Q at full reach,
 // scripts/build_dain_body.py): ahead of his chest, at his right shoulder.
-const FIST = new THREE.Vector3(-0.3, 2.75, 1.35);
+const FIST = new THREE.Vector3(-0.25, 2.85, 1.83);
 // The bone of the hand that throws the jab (scripts/build_dain_body.py).
 const HAND_BONE = 'R_Hand';
 const handAt = new THREE.Vector3();
@@ -289,9 +289,9 @@ const handAt = new THREE.Vector3();
 export const RAM_AHEAD = 0.3;
 const RAM_SCALE = 0.75;
 const RAM_OPACITY = 0.62;
-// The gesture throws the fist out by 0.21 s: until then the flame stays on
+// The gesture throws the fist out by frame 2: until then the flame stays on
 // the cocked hand, then slides ahead of the knuckles with the throw.
-const THROWN_MS = 210;
+const THROWN_MS = (2 / 24) * 1000;
 export function ramAhead(ageMs: number): number {
   return RAM_AHEAD * Math.min(1, Math.max(0, ageMs / THROWN_MS));
 }

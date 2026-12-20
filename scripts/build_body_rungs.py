@@ -65,16 +65,40 @@ def import_body(champion):
     return rigs[0], bodies[0]
 
 
-def collapse(body, target):
+def fall_contacts(rig, body):
+    """Protect the vertices used to ground the full rig during its fall."""
+    tracks = rig.animation_data.nla_tracks
+    for track in tracks:
+        track.mute = True
+    action = tracks['Death'].strips[0].action
+    rig.animation_data.action = action
+    support = set()
+    for frame in range(round(action.frame_range[1]) + 1):
+        bpy.context.scene.frame_set(frame)
+        ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        support.update(v.index for v in ev.data.vertices if v.co.z < .001)
+    rig.animation_data.action = None
+    group = body.vertex_groups.new(name='FallContact')
+    group.add(sorted(support), 1, 'REPLACE')
+    return group.name
+
+
+def collapse(body, target, protect=None):
     tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
     mod = body.modifiers.new('Decimate', 'DECIMATE')
     mod.decimate_type = 'COLLAPSE'
     mod.ratio = min(1.0, target / tris)
     mod.use_collapse_triangulate = True
+    if protect:
+        mod.vertex_group = protect
+        mod.invert_vertex_group = True
+        mod.vertex_group_factor = 1
     bpy.context.view_layer.objects.active = body
     # Ahead of the armature, so the bone weights carry over.
     bpy.ops.object.modifier_move_to_index(modifier='Decimate', index=0)
     bpy.ops.object.modifier_apply(modifier='Decimate')
+    if protect:
+        body.vertex_groups.remove(body.vertex_groups[protect])
     # The collapse drops the imported normals: smooth the surface again, the
     # creases of the costume kept.
     bpy.ops.object.select_all(action='DESELECT')
@@ -188,7 +212,8 @@ def main():
     names = [only] if only else list(LITE_TRIS)
     for champion in names:
         rig, body = import_body(champion)
-        collapse(body, LITE_TRIS[champion])
+        protect = fall_contacts(rig, body) if champion == 'dain' else None
+        collapse(body, LITE_TRIS[champion], protect)
         export_mesh(rig, body, os.path.join(MODELS, f'{champion}_lite.glb'))
     if '--render' in argv:
         for champion in names:
