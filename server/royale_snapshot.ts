@@ -355,6 +355,9 @@ function royaleEvents(
       case 'royale_last_light':
         out.push({ e: 'royale_last_light', step: ev.step });
         break;
+      case 'royale_fevertide':
+        out.push({ e: 'royale_fevertide', step: ev.step, endsAt: round2(ev.endsAt) });
+        break;
       // Where it lands is where the slammer stands: only to who sees them,
       // as royale_pad. Fogged on purpose, the one new event that is not
       // everyone's: sent to all, it would show a champion through the fog.

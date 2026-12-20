@@ -30,9 +30,14 @@ storms of them.
 - For a person: nothing new to press. On a phone, the same buttons, more often.
 - For a bot: the house bots cast whenever a spell is ready and an enemy is in reach, so
   they cast more by the same rule (eight bots on seeds 1 to 6: 150 casts in the half minute
-  without it, 202 with it). Their answer to the call comes with slice 2: while it runs, a
-  bot with no enemy in sight walks toward the nearest champion it knows of rather than a
-  cache, so the storm finds a fight; bots fight on sight as always.
+  without it, 202 with it). From the call to the end, a bot with no enemy in sight, 60
+  percent of its health or more and no other call (a Seedfall, a Clamor, a Rising, the
+  Burr, a mark) walks toward the nearest champion it knows of, within 80 m and inside the
+  light, rather than to a cache (`royale/bot/fevertide_call.ts`): its team's fresh
+  sightings and the takedowns that rang out, never more than its own eyes and ears tell
+  it. A weaker bot keeps to its way, so it is not held at the edge of a strong foe's
+  sight. The observation carries `fevertide`, the time it ends, from the call on, as a
+  person hears the call. Bots fight on sight as always.
 - How a foe deals with it: the same as any fight, faster; it favours whoever stands in a
   fight when it begins, so the call is the moment to choose where to be.
 
@@ -52,13 +57,16 @@ spells, which are the point.
 
 ## Its look and sound
 
-- The banner: "The Fevertide in 0:20", then "Fevertide: spells come back twice as fast",
-  in the event colour of the Last light's line.
-- On the planet: while it runs, the light warms toward sap amber and each champion's cast
-  flash (the shared one) is drawn amber; a ring of sap light pulses outward from the
-  champion when it begins. Placeholders from the shared vocabulary until the artists' pass.
-- For the artists (vfx): a sap surge on the planet's surface when it begins; (sound): a
-  rising sap boil for the call and a deep pulse when it begins and ends.
+- The calls (`ui/royale_moments.ts`): "The Fevertide in 20 s" with the gong, kept on its
+  line; at its start FEVERTIDE in the spotlight with the Last light's swell and "Spells
+  come back twice as fast"; at its end "The Fevertide cools". Sap amber, `#ffb347`.
+- While it runs (`ui/royale_hud.ts`): a pill beside the rank line counting its half minute
+  down, "Fevertide 0:17", beating, and the edge of the screen burning warm amber, pulsing.
+  On a phone the same, the glow narrower. Nothing new is drawn in the world.
+- For the artists (vfx): a sap surge on the planet's surface when it begins, and each
+  champion's cast drawn in sap amber while it runs; (sound): a rising sap boil for the
+  call and a deep pulse when it begins and ends. Until then the shared gong and the Last
+  light's swell.
 
 ## What could go wrong
 
@@ -83,7 +91,8 @@ spells, which are the point.
 
 1. The rule (2026-12-19): the clock, the cooldown and the mana, its events, behind
    `FEVERTIDE_RELEASED` (false), with its test. No player meets it.
-2. The release: the wire (`server/royale_snapshot.ts`, `src/net/royale_client.ts`), the
-   banner and the rank line, the planet's tint and pulse, the bots' answer to the call, the
-   balance read (24 Respawn seeds), `ROYALE_RULES_VERSION` moved with the goldens,
-   `FEVERTIDE_RELEASED` true, the News with a picture taken in a match while it runs.
+2. The release (2026-12-20): the wire (`server/royale_snapshot.ts`,
+   `src/net/royale_client.ts`), the calls, the pill and the warm screen edge, the bots'
+   walk toward a fight while it runs, the balance read (24 Respawn seeds, below),
+   `ROYALE_RULES_VERSION` 32 with the goldens, `FEVERTIDE_RELEASED` true, the News with a
+   picture taken in a match while it runs. A Thornfray bout is tested to have none of it.

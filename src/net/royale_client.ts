@@ -7,6 +7,7 @@
 // does not send yet must cost nothing but the line that would show it.
 
 import type {
+  FevertideStep,
   LastLightStep,
   MarkKind,
   RisingKind,
@@ -110,6 +111,7 @@ export type RoyaleNote =
   | { kind: 'reprieve'; unitId: number; backAt: number }
   | { kind: 'hastens'; by: number; alive: number }
   | { kind: 'last_light'; step: LastLightStep }
+  | { kind: 'fevertide'; step: FevertideStep; endsAt: number }
   | { kind: 'pad_slam'; unitId: number; at: WirePoint; hit: number[] };
 
 // A point on the wire, or on the sim's event ({x, y, z}).
@@ -133,6 +135,7 @@ function nameOf<K extends string>(v: unknown, key: K): Partial<Record<K, string>
 const RISINGS: readonly string[] = ['pyrefang', 'voidmaul', 'warden'];
 const MARKS: readonly string[] = ['lodestar', 'ablaze', 'wrath', 'slayer'];
 const LAST_LIGHT: readonly string[] = ['double'];
+const FEVERTIDE: readonly string[] = ['called', 'begins', 'ends'];
 
 export function royaleNotes(events: readonly unknown[] | undefined): RoyaleNote[] {
   const notes: RoyaleNote[] = [];
@@ -237,6 +240,11 @@ export function royaleNotes(events: readonly unknown[] | undefined): RoyaleNote[
       case 'royale_last_light':
         if (typeof ev.step === 'string' && LAST_LIGHT.includes(ev.step)) {
           notes.push({ kind: 'last_light', step: ev.step as LastLightStep });
+        }
+        break;
+      case 'royale_fevertide':
+        if (typeof ev.step === 'string' && FEVERTIDE.includes(ev.step) && num(ev.endsAt)) {
+          notes.push({ kind: 'fevertide', step: ev.step as FevertideStep, endsAt: ev.endsAt });
         }
         break;
       case 'royale_pad_slam': {

@@ -208,6 +208,31 @@ describe('the Last light', () => {
   });
 });
 
+describe('the Fevertide', () => {
+  const note = (step: 'called' | 'begins' | 'ends') => ({
+    kind: 'fevertide' as const,
+    step,
+    endsAt: 200,
+  });
+
+  it('calls it with the seconds to go, then its name and what it changes, then its end', () => {
+    const called = watching('respawn').onNotes([note('called')], 150.2);
+    expect(texts(called)).toEqual(['The Fevertide in 20 s']);
+    expect(called[0]).toMatchObject({ keep: true, sfx: 'gong' });
+    const begins = watching('respawn').onNotes([note('begins')], 170);
+    expect(texts(begins)).toEqual(['FEVERTIDE', 'Spells come back twice as fast']);
+    expect(begins[0]).toMatchObject({ spotlight: true });
+    expect(begins[1]).toMatchObject({ keep: true });
+    expect(texts(watching('respawn').onNotes([note('ends')], 200))).toEqual([
+      'The Fevertide cools',
+    ]);
+  });
+
+  it('says nothing of it in One life', () => {
+    expect(watching('one_life').onNotes([note('begins')])).toEqual([]);
+  });
+});
+
 describe('the voice', () => {
   it('speaks only lines recorded on disk, never rampage', () => {
     const m = watching('one_life');

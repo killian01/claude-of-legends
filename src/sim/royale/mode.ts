@@ -58,7 +58,7 @@ import {
 } from './crews';
 import { dealEscorts, ESCORTS, escortLandings, normalizePick, resolveLandings } from './drop';
 import { type DuskSchedule, drawDusk, duskAt, insideCap } from './dusk';
-import { stepFevertide } from './fevertide';
+import { observeFevertide, stepFevertide } from './fevertide';
 import { arrive, beginGrace, type Grace, observeGrace, stepGraces } from './grace';
 import {
   clearOffers,
@@ -1281,6 +1281,7 @@ export class RoyaleMode {
       ...observeGrace(this, sim, u),
       ...(this.crew > 1 ? { anchor: this.obsAnchors.get(u.team) ?? null } : {}),
       ...observeBout(this, sim, u),
+      ...observeFevertide(this, sim),
     };
   }
 

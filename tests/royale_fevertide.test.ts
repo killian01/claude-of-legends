@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { buildRoyaleSim } from '../src/net/replay';
+import { SAPCHASE } from '../src/sim/content/bouts/sapchase';
 import {
   FEVERTIDE_AT_S,
   FEVERTIDE_CALL_S,
@@ -13,6 +14,7 @@ import {
   FEVERTIDE_MANA_BACK,
   FEVERTIDE_RELEASED,
 } from '../src/sim/content/royale_events';
+import { boutSeed, drawBouts } from '../src/sim/royale/bouts/ledger';
 import {
   fevertideOn,
   fevertideStep,
@@ -26,6 +28,7 @@ import type { Sim, SimEvent } from '../src/sim/sim';
 import { DT } from '../src/sim/types';
 import { landed, picks } from './royale_contract_fixture';
 import { loadPlanet } from './royale_planet';
+import { buildBout } from './thornfray_fixture';
 
 // A landed match whose Fevertide is `left` seconds from its call, its
 // switch set as asked (the landing moved back; the Dusk and the Seedfalls
@@ -87,9 +90,32 @@ describe('the Fevertide clock', () => {
 });
 
 describe('the Fevertide in a match', () => {
-  it('waits behind its release switch', () => {
-    expect(FEVERTIDE_RELEASED).toBe(false);
-    expect(landed('respawn').sim.royaleMode!.fevertide).toBe(false);
+  it('is released in Respawn, and a Thornfray bout has none of it', () => {
+    expect(FEVERTIDE_RELEASED).toBe(true);
+    expect(landed('respawn').sim.royaleMode!.fevertide).toBe(true);
+    const region = drawBouts(1, [SAPCHASE])[0]!.region;
+    const bout = buildBout({
+      kind: SAPCHASE,
+      matchSeed: 1,
+      seed: boutSeed(1, 0),
+      index: 0,
+      region,
+    });
+    expect(bout.sim.royaleMode!.fevertide).toBe(false);
+  });
+
+  it('tells every champion when it ends from its call to its end, and nothing before or after', () => {
+    const { sim, mode } = nearCall('respawn', true, 1);
+    const u = [...sim.units.values()].find((x) => x.kind === 'champion')!;
+    const seen = () => mode.observe(sim, u).fevertide;
+    const { calledAt, from, to } = fevertideTimes(sim.royale!.dropEndsAt);
+    expect(seen()).toBeUndefined();
+    runTo(sim, calledAt + 0.5);
+    expect(seen()).toBe(to);
+    runTo(sim, from + 1);
+    expect(seen()).toBe(to);
+    runTo(sim, to + 1);
+    expect(seen()).toBeUndefined();
   });
 
   it('is called, begins and ends once, then stays quiet', () => {
@@ -138,16 +164,19 @@ describe('the Fevertide in a match', () => {
 
   it('has the house bots cast more while it runs, by the same rule', () => {
     // Eight house bots, seeds 1 to 6 with the switch off and on: the same
-    // match to the Fevertide, then a third more spells while it runs (150
-    // against 202 when measured; a single seed's fights can go either way).
+    // match to the call, then a third more spells while it runs (150
+    // against 202 when measured before the bots walked to it; a single
+    // seed's fights can go either way).
     const window = (on: boolean, seed: number) => {
       const bots = picks(8).map((p) => ({ ...p, bot: 'royale' }));
       const { sim } = buildRoyaleSim(loadPlanet(), seed, bots, 'respawn');
       (sim.royaleMode as { fevertide: boolean }).fevertide = on;
       runTo(sim, DROP_S + 1);
-      const { from, to } = fevertideTimes(sim.royale!.dropEndsAt);
-      runTo(sim, from);
+      // The same match to the call, where the bots start walking to it.
+      const { calledAt, from, to } = fevertideTimes(sim.royale!.dropEndsAt);
+      runTo(sim, calledAt - DT);
       const before = sim.checksum();
+      runTo(sim, from);
       return { before, casts: casts(runTo(sim, to)) };
     };
     let off = 0;

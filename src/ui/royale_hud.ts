@@ -82,6 +82,7 @@ import {
   duskLine,
   duskPill,
   duskTurn,
+  fevertideBadge,
   isBot,
   levelText,
   markBadge,
@@ -139,6 +140,17 @@ const CSS = `
   font-size: 11px; font-weight: 900; line-height: 16px; letter-spacing: 0.4px;
   box-shadow: 0 0 8px rgba(255, 211, 107, 0.7); }
 .br-x2[hidden] { display: none; }
+/* Respawn's Fevertide: its pill, and the screen's edge running warm. */
+.br-fever { padding: 0 7px; border-radius: 6px; color: #2a1404; font-size: 11px; font-weight: 900;
+  line-height: 16px; letter-spacing: 0.4px; background: linear-gradient(180deg, #ffd08a, #ff9a3c);
+  box-shadow: 0 0 10px rgba(255, 154, 60, 0.85); animation: br-fever-beat 0.9s ease-in-out infinite; }
+.br-fever[hidden], .br-fever-glow[hidden] { display: none; }
+.br-fever-glow { position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 160px 36px rgba(255, 128, 30, 0.5), inset 0 0 28px 6px rgba(255, 196, 110, 0.6);
+  background: radial-gradient(ellipse at center, rgba(255, 150, 50, 0) 50%, rgba(255, 120, 30, 0.24) 100%);
+  animation: br-fever-glow 1.8s ease-in-out infinite; }
+@keyframes br-fever-beat { 50% { box-shadow: 0 0 16px rgba(255, 180, 90, 1); } }
+@keyframes br-fever-glow { 50% { opacity: 0.6; } }
 .br-leader { display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
   border: 1px solid #8a7430; background: rgba(30, 26, 12, 0.88); color: #ffe08a;
   font-size: 12px; font-weight: 800; white-space: nowrap; }
@@ -279,6 +291,10 @@ const CSS = `
 .hud.compact .br-dusk i { width: 10px; height: 10px; }
 .hud.compact .br-count { font-size: 11px; gap: 4px; }
 .hud.compact .br-x2 { font-size: 10px; line-height: 14px; padding: 0 4px; }
+.hud.compact .br-fever { font-size: 10px; line-height: 14px; padding: 0 5px; }
+.hud.compact .br-fever-glow { box-shadow: inset 0 0 80px 16px rgba(255, 128, 30, 0.5);
+  background: radial-gradient(ellipse at center, rgba(255, 150, 50, 0) 60%, rgba(255, 120, 30, 0.14) 100%); }
+@media (prefers-reduced-motion: reduce) { .br-fever, .br-fever-glow { animation: none; } }
 .hud.compact .br-leader { font-size: 10.5px; padding: 2px 8px; }
 .hud.compact .br-burn { font-size: 11px; padding: 3px 10px; }
 .hud.compact .br-drop { top: calc(66px + var(--safe-top, env(safe-area-inset-top, 0px)));
@@ -359,6 +375,10 @@ export class RoyaleHud {
   private readonly countText: HTMLElement;
   // Respawn's Last light: "x2" beside the rank line while it lasts.
   private readonly doubleEl: HTMLElement;
+  // Respawn's Fevertide: its pill in the count line and the warm edge of
+  // the screen while it runs.
+  private readonly feverEl: HTMLElement;
+  private readonly feverGlow: HTMLElement;
   private readonly leaderEl: HTMLElement;
   private readonly leaderText: HTMLElement;
   private readonly burnEl: HTMLElement;
@@ -412,7 +432,11 @@ export class RoyaleHud {
     this.countText = el('span', '');
     this.doubleEl = el('b', 'br-x2');
     this.doubleEl.hidden = true;
-    this.countEl.append(this.countText, this.doubleEl);
+    this.feverEl = el('b', 'br-fever');
+    this.feverEl.hidden = true;
+    this.countEl.append(this.countText, this.doubleEl, this.feverEl);
+    this.feverGlow = el('div', 'br-fever-glow');
+    this.feverGlow.hidden = true;
     this.leaderEl = el('div', 'br-leader');
     this.leaderText = el('span', '');
     this.leaderEl.append(el('i', 'br-crown'), this.leaderText);
@@ -436,7 +460,7 @@ export class RoyaleHud {
     this.openEl.append(this.ring, el('b', '', 'Opening'));
     this.openEl.hidden = true;
     this.notes = el('div', 'br-notes');
-    this.layer.append(top, this.dropEl, this.feed, this.openEl, this.notes);
+    this.layer.append(this.feverGlow, top, this.dropEl, this.feed, this.openEl, this.notes);
     host.root.appendChild(this.layer);
     const bout = host.bout
       ? new RoyaleHudBout({
@@ -544,6 +568,10 @@ export class RoyaleHud {
     const double = bout ? bout.badge(r) : doubleBadge(r, time);
     setHidden(this.doubleEl, double === null);
     if (double !== null && this.doubleEl.textContent !== double) this.doubleEl.textContent = double;
+    const fever = bout ? null : fevertideBadge(r, time);
+    setHidden(this.feverEl, fever === null);
+    setHidden(this.feverGlow, fever === null);
+    if (fever !== null && this.feverEl.textContent !== fever) this.feverEl.textContent = fever;
     // The Dusk's turns, said once each as they come.
     const turn = duskTurn(this.lastDusk, r.dusk);
     if (turn) this.announce(turn, r.dusk.p >= 6 ? '#f5a3a3' : '#ffb27a');

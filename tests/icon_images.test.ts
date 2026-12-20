@@ -62,7 +62,8 @@ describe('painted icon manifest', () => {
 
   it('addresses a Graft painting only when it ships', () => {
     expect(graftImageUrl('quakestep')).toMatch(/^\/icons\/grafts\/quakestep\.webp/);
-    expect(graftImageUrl('keen_edge')).toBeNull();
+    expect(graftImageUrl('keen_edge')).toMatch(/^\/icons\/grafts\/keen_edge\.webp/);
+    expect(graftImageUrl('quick_sap')).toBeNull();
   });
 
   it('paints all four abilities of every released champion', () => {

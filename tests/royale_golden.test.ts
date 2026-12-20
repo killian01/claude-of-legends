@@ -18,7 +18,8 @@
 // 27, Ysmer joining the pool; and under 28, three Boughs joining the draw
 // and the house bot answering a Rising from farther with Giantfell;
 // Respawn's again under 29, the house bot playing Quakestep and Dusksap;
-// all three again under 30, Ostrand's planet damage share.
+// all three again under 30, Ostrand's planet damage share; Respawn's again
+// under 32, the Fevertide.
 //
 // A red run means a seam moved the battle royale: a changed order of random
 // draws in the Dusk, the Seedfalls, the caches, the Grafts, the drop or the
@@ -47,7 +48,7 @@ interface Golden {
 }
 
 const GOLDEN = {
-  respawnSolo7: { landed60: 1484677698, end: 2604764859 },
+  respawnSolo7: { landed60: 1484677698, end: 1150256869 },
   oneLifeSolo7: { landed60: 2863256014, end: 1118200801 },
   oneLifeTrios5: { landed60: 1970350917, end: 124218922 },
 } satisfies Record<string, Golden>;

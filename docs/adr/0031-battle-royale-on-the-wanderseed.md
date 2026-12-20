@@ -403,3 +403,14 @@ light as before. No draw from the match's stream. Every seat alike: the house br
 nothing, so a bot's return comes down beside a cache too. A pick is unchanged, One life is
 unchanged, and a Thornfray bout keeps its return at the edge as it keeps its own landing. Rules 24 (`src/sim/royale/return_pick.ts` cacheReturn,
 `tests/royale_return_pick.test.ts`).
+
+## Amended: the Fevertide (2026-12-20)
+
+Respawn's middle minutes had no moment of their own between the first Seedfalls and the
+Last light. **The Fevertide** (CONTEXT.md, `docs/design/fevertide.md`): from 2:30 to 3:00
+after the landing, called twenty seconds ahead, every spell a champion casts comes back in
+half its time and gives half its mana back (`royale/fevertide.ts`), for people and bots
+alike. One life and the Thornfray have none of it. It is told on the wire as
+`royale_fevertide` (called, begins, ends, with its end), shown as calls, a pill beside the
+rank line and a warm screen edge, and read by the bots through an additive observation
+field, `ObsRoyale.fevertide` (its end, from the call on). `ROYALE_RULES_VERSION` 32.

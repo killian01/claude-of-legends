@@ -18,6 +18,7 @@ import type { AbilityKey, ScoreRow, TeamId, Vec2 } from '../sim/types';
 import type { StructureMeta, UnitKind } from '../sim/unit';
 import type {
   BoutStart,
+  FevertideStep,
   LastLightStep,
   MarkKind,
   RisingKind,
@@ -415,6 +416,7 @@ export type RoyaleSnapEvent =
   | { e: 'royale_reprieve'; unitId: number; backAt: number }
   | { e: 'royale_dusk_hastens'; by: number; alive: number }
   | { e: 'royale_last_light'; step: LastLightStep }
+  | { e: 'royale_fevertide'; step: FevertideStep; endsAt: number }
   | { e: 'royale_pad_slam'; unitId: number; at: WirePoint; hit: number[] };
 
 // A scoreboard line as the wire carries it: the sim's, the seat's player

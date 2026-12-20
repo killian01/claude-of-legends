@@ -142,7 +142,11 @@ export const CLAMOR_S = 3;
 // (content/royale_tuning.ts).
 // 31: a sixth Heartwood joins the draw (content/grafts.ts): Sapstride, a burst
 // of speed on every spell cast.
-export const ROYALE_RULES_VERSION = 31;
+// 32: Respawn's Fevertide (royale/fevertide.ts): from 2:30 to 3:00 every
+// cast comes back in half its time with half its mana back; from its call,
+// a healthy house bot with no other call walks toward the nearest champion
+// it knows of.
+export const ROYALE_RULES_VERSION = 32;
 
 // One of the Dusk's caps: a circle on the sphere, its radius a chord.
 export interface DuskCap {

@@ -421,6 +421,9 @@ export interface ObsRoyale {
   // A Thornfray's bout (ADR 0035; additive v0 field, absent in a battle
   // royale).
   bout?: ObsBout;
+  // Respawn's Fevertide (royale/fevertide.ts; additive v0 field): from its
+  // call to its end, the sim time it ends; absent otherwise.
+  fevertide?: number;
 }
 
 // A ring's clock as the team reads it (additive v0 block, ADR 0022): the

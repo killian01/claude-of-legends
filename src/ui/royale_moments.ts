@@ -21,7 +21,12 @@ import type {
   SnapSeedfall,
   WirePoint,
 } from '../net/royale_wire';
-import { SEEDFALL_IMPACT_M, SEEDFALL_WARN_S } from '../sim/content/royale_events';
+import {
+  FEVERTIDE_CALL_S,
+  FEVERTIDE_LASTS_S,
+  SEEDFALL_IMPACT_M,
+  SEEDFALL_WARN_S,
+} from '../sim/content/royale_events';
 import { CLAMOR_S } from '../sim/royale/types';
 import { MultikillLadder, multikillLook, ROYALE_MULTIKILL_LEASH } from './multikill';
 import { SEAT_LINES_MAX } from './seat_lines';
@@ -243,6 +248,8 @@ export class RoyaleMoments {
         landed += 1;
       } else if (n.kind === 'last_light' && this.variant === 'respawn') {
         calls.push(...LAST_LIGHT_CALLS);
+      } else if (n.kind === 'fevertide' && this.variant === 'respawn') {
+        calls.push(...fevertideCalls(n.step, n.endsAt, time));
       }
     }
     if (called > 0) {
@@ -287,6 +294,51 @@ export const LAST_LIGHT_CALLS: readonly MomentCall[] = [
     holdMs: 4200,
   },
 ];
+
+// Respawn's Fevertide (src/sim/royale/fevertide.ts): its call with the
+// seconds to go, then its name in the spotlight and what it changes, kept
+// on its line, then its end.
+export const FEVERTIDE_COLOR = '#ffb347';
+export function fevertideCalls(
+  step: 'called' | 'begins' | 'ends',
+  endsAt: number,
+  time?: number,
+): MomentCall[] {
+  if (step === 'called') {
+    const secs =
+      time !== undefined
+        ? Math.max(1, Math.round(endsAt - FEVERTIDE_LASTS_S - time))
+        : FEVERTIDE_CALL_S;
+    return [
+      {
+        text: `The Fevertide in ${secs} s`,
+        color: FEVERTIDE_COLOR,
+        sfx: 'gong',
+        keep: true,
+        holdMs: 4000,
+      },
+    ];
+  }
+  if (step === 'begins') {
+    return [
+      {
+        text: 'FEVERTIDE',
+        color: FEVERTIDE_COLOR,
+        spotlight: true,
+        holdMs: 3000,
+        sfx: 'lastlight',
+        duckMs: RUN_DUCK_MS,
+      },
+      {
+        text: 'Spells come back twice as fast',
+        color: FEVERTIDE_COLOR,
+        keep: true,
+        holdMs: 4200,
+      },
+    ];
+  }
+  return [{ text: 'The Fevertide cools', color: FEVERTIDE_COLOR }];
+}
 
 function countWord(n: number): string {
   return n === 2 ? 'Two' : n === 3 ? 'Three' : String(n);
