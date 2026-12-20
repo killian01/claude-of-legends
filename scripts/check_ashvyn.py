@@ -12,7 +12,7 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ashvyn_motion import CLIPS, DROP, HOOK, RELEASE, Y, basis
 
-source = Path(bpy.data.filepath).with_name("ashvyn-nightbow.glb")
+source = Path(bpy.data.filepath).parent / "ashvyn-nightbow.glb"
 
 
 def select_clip(scene, name):
@@ -34,6 +34,59 @@ def points(obj, graph):
     vertices.foreach_get("co", local)
     m = np.asarray(evaluated.matrix_world, dtype=np.float32)
     return local.reshape((-1, 3)) @ m[:3, :3].T + m[:3, 3]
+
+
+def check_match():
+    """Check the match file independently of the untracked Blender master."""
+    path = Path(__file__).resolve().parents[1] / "public/models/champions/ashvyn.glb"
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.fps = 100
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    rig = scene.objects["AshvynRig"]
+
+    def pose(name, seconds):
+        for obj in scene.objects:
+            data = obj.animation_data
+            if data is None or name not in data.nla_tracks:
+                continue
+            strip = data.nla_tracks[name].strips[0]
+            data.use_nla = False
+            data.action = strip.action
+            if hasattr(strip, "action_slot"):
+                data.action_slot = strip.action_slot
+        scene.frame_set(round(seconds * scene.render.fps))
+        return [rig.matrix_world @ rig.pose.bones[n].head for n in ("Pelvis", "Head")]
+
+    # Match +Z is Blender -Y. Check the signed lean before the effects
+    # pass. The mixer, visibility and first draw are checked in Vitest.
+    scale = 4 / 2.25
+    hips, head = pose("Idle", 0)
+    top = max(points(scene.objects["Hood"], bpy.context.evaluated_depsgraph_get())[:, 2])
+    if abs(top * scale - 4) > 0.03:
+        raise ValueError(f"Standing height {top * scale}")
+    low, forward = pose("Cast_W", 0.16)
+    dip = scale * (hips.z - low.z)
+    lead = scale * ((head - hips).y - (forward - low).y)
+    print("Match height, W dip and forward shift", top * scale, dip, lead)
+    if dip < 0.30 or lead < 0.42:
+        raise ValueError("Hunter's Step lost its forward drive")
+    for clip, beat, expected in (
+        ("Nightbow", 0.30, (-0.45, 3.28, 1.63)),
+        ("Cast_E", 0.08, (-0.48, 2.87, 1.71)),
+    ):
+        pose(clip, beat)
+        # Grip local XYZ in glTF is X, -Z, Y in Blender.
+        tip = scene.objects["BowGrip"].matrix_world @ Vector((0, -0.076, 0.1))
+        exit_point = Vector((tip.x, tip.z, -tip.y)) * scale
+        print(clip, exit_point)
+        if (exit_point - Vector(expected)).length > 0.02:
+            raise ValueError(f"Recalibrate {clip} in the manifest")
+
+
+if "--match" in sys.argv:
+    check_match()
+    sys.exit(0)
 
 
 # glTF stores joints without bone lengths. Track the original fingertips

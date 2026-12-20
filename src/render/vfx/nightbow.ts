@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { championVisualDef } from '../champions/manifest';
 import { type Figure, figure } from '../figures/duel';
 import type { VfxSystem } from './system';
 import { disposeEffect } from './timed';
 
+// The wake and signs were authored around the old 2.25 unit figure.
+export const BOW_SCALE = (championVisualDef('ashvyn')?.height ?? 4) / 2.25;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 
 // A snapshot in the archer's local space. Only sample at the cast, never
@@ -46,7 +49,7 @@ function apparition(model: THREE.Object3D, split: boolean) {
         color: name.endsWith('Eyes') ? 0xfceaff : face || bow ? 0xd7bdff : 0x9970ff,
         map: material.map ?? null,
         transparent: true,
-        depthWrite: split,
+        depthWrite: false,
         toneMapped: false,
         opacity: split ? 0.94 : 0.42,
       }),
@@ -74,14 +77,13 @@ class ScatteredBones {
   private readonly body: THREE.Group;
   private peak = 0;
   private readonly threads = figure('soulSmoke');
-  private readonly hidden: THREE.Object3D[];
   private readonly parts: {
     node: THREE.Object3D;
     rest: THREE.Vector3;
     delay: number;
     offset: THREE.Vector3;
   }[];
-  constructor(private readonly model: THREE.Object3D) {
+  constructor(model: THREE.Object3D) {
     this.body = apparition(model, true);
     this.parts = this.body.children.map((node, i) => {
       const head = /Head|Jaw|Hood|Eyes/.test(node.name);
@@ -103,10 +105,8 @@ class ScatteredBones {
         delay: head ? 0 : bow ? 0.12 : (0.23 * (i % 4)) / 3,
       };
     });
-    this.hidden = model.children.filter((c) => c.visible && c.name !== 'teamRing');
-    for (const child of this.hidden) child.visible = false;
     this.threads.material.blending = THREE.AdditiveBlending;
-    this.threads.position.set(0, 1.66, 0.44);
+    this.threads.position.set(0, 1.3, 0.44).multiplyScalar(BOW_SCALE);
     this.body.add(this.threads);
     model.add(this.body);
   }
@@ -115,12 +115,15 @@ class ScatteredBones {
     // A wall can end a short step before it fully opens.
     this.peak = Math.max(this.peak, clamp(distance / 1.49));
     const amount = this.peak * (1 - closing * closing * (3 - 2 * closing));
-    this.threads.scale.set(2.4 * amount, 0.81 * amount, 0.75 * amount);
+    // Only the echo scatters. Leave the live skeleton and bow in front.
+    this.body.position.z = -1.32 * BOW_SCALE * amount;
+    this.threads.scale.set(2.4, 0.81, 0.75).multiplyScalar(amount * BOW_SCALE);
     this.threads.rotation.set(amount * 3.1, -Math.PI / 2, 0.38, 'YZX');
     this.threads.material.opacity = 0.82 * amount;
     for (const { node, rest, offset, delay } of this.parts) {
       const t = clamp((amount - delay) / (1 - delay));
-      node.position.copy(rest).addScaledVector(offset, t);
+      (node as Figure).material.opacity = 0.28 * amount;
+      node.position.copy(rest).addScaledVector(offset, t * BOW_SCALE);
       node.rotation.z = t * offset.x * 0.68;
       node.rotation.x = t * offset.z * 0.22;
     }
@@ -128,7 +131,6 @@ class ScatteredBones {
 
   clear() {
     discard(this.body);
-    for (const c of this.hidden) if (c.parent === this.model) c.visible = true;
   }
 }
 
@@ -190,6 +192,7 @@ export class Nightbow {
     }
     if (this.ready && !this.sign) {
       this.sign = figure('twinSign');
+      this.sign.scale.setScalar(BOW_SCALE);
       this.sign.rotation.y = Math.PI / 2;
       this.holder.add(this.sign);
     } else if (!this.ready && this.sign) {
@@ -206,17 +209,9 @@ export class Nightbow {
       twinArrow(shot);
       arrowFlight(shot, 4, this.reduced);
     }
-    if (this.reduced) return;
-    const { x, z } = this.holder.position;
-    const yaw = this.holder.rotation.y;
-    fx.glowFlash(
-      x + 0.78 * Math.sin(yaw),
-      1.17,
-      z + 0.78 * Math.cos(yaw),
-      this.ready ? 1.56 : 1.04,
-      0xa873ff,
-      0.129,
-    );
+    if (this.reduced || fx.reducedEffects) return;
+    // The draw pass has yet to put this arrow on the live bow.
+    shot.userData.bowFlash = this.ready ? 1.56 : 1.04;
     if (this.ready) this.pendingShade = true;
     this.showShade(model);
   }
@@ -234,7 +229,9 @@ export class Nightbow {
     const closing = clamp((now - this.reformedAt) / 110);
     if (this.sign) {
       this.sign.visible = !dash;
-      this.sign.position.set(0, 1.61 + (this.reduced ? 0 : 0.058 * Math.sin(now * 0.008)), -0.77);
+      this.sign.position
+        .set(0, 1.61 + (this.reduced ? 0 : 0.058 * Math.sin(now * 0.008)), -0.77)
+        .multiplyScalar(BOW_SCALE);
       this.sign.material.opacity = this.reduced ? 0.62 : 0.91;
     }
     if (dash && !this.reduced && distance > 0 && model && !this.split)
@@ -250,7 +247,9 @@ export class Nightbow {
     if (this.shade) {
       const t = clamp(age / 316);
       const draw = 1 - (1 - clamp(age / 95)) ** 3;
-      this.shade.position.set(-1.32 * draw, 0.13 + t * 0.33, -0.21 * draw);
+      this.shade.position
+        .set(-1.32 * draw, 0.13 + t * 0.33, -0.21 * draw)
+        .multiplyScalar(BOW_SCALE);
       for (const child of this.shade.children)
         (child as Figure).material.opacity = 0.34 * (1 - t * t);
       if (t >= 1 || dash || this.reduced) {

@@ -6,7 +6,7 @@ import type { Unit } from '../../sim/unit';
 import { type Figure, figure } from '../figures/duel';
 import type { SpellVisual } from './catalog';
 import { bombardment } from './eclipse';
-import { Nightbow } from './nightbow';
+import { BOW_SCALE, Nightbow } from './nightbow';
 import { arrowTravel, chargeArrow, pinningArrow } from './pinning_arrow';
 import { SPRITE } from './sprites';
 import type { VfxSystem } from './system';
@@ -173,6 +173,18 @@ export const DUEL_SPELLS: Readonly<Record<string, SpellVisual>> = {
     modeledTrail: true,
     projectile: quickArrow,
     projectileTick: (fx, x, z, dt, _, now, mesh) => {
+      if (mesh.userData.bowFlash) {
+        const at = mesh.position;
+        fx.glowFlash(
+          at.x,
+          at.y - fx.groundAt(at.x, at.z),
+          at.z,
+          mesh.userData.bowFlash,
+          0xa873ff,
+          0.129,
+        );
+        mesh.userData.bowFlash = 0;
+      }
       mesh.scale.x = Math.min(0.69, (0.55 + arrowTravel(mesh, x, z, dt)) / 4.11);
       mesh.children[0]!.visible = !fx.reducedEffects;
       flecks(fx, x, z, dt, ash, now, mesh);
@@ -202,14 +214,16 @@ export const DUEL_SPELLS: Readonly<Record<string, SpellVisual>> = {
         });
       }
     },
-    release: (fx, x, z, ax, az) => {
+    release: (fx, x, z, ax, az, _colors, exit) => {
       const shot = figure('volley');
-      shot.position.set(x, fx.groundAt(x, z) + 1.08, z);
+      const center = new THREE.Vector3(x, fx.groundAt(x, z) + 1.08, z);
+      const start = exit ?? center;
+      shot.position.copy(start);
       shot.rotation.y = -Math.atan2(az - z, ax - x);
       fx.glowFlash(
-        x + 0.7 * Math.cos(shot.rotation.y),
-        1.08,
-        z - 0.7 * Math.sin(shot.rotation.y),
+        start.x,
+        start.y - fx.groundAt(start.x, start.z),
+        start.z,
         1.91,
         ash.glow,
         0.205,
@@ -218,9 +232,10 @@ export const DUEL_SPELLS: Readonly<Record<string, SpellVisual>> = {
         for (let i = -3; i <= 3; i++) {
           const a = i * 0.157 - shot.rotation.y;
           fx.particles.spawn({
-            x,
-            y: 1.08,
-            z,
+            x: start.x,
+            y: start.y,
+            absoluteY: true,
+            z: start.z,
             vx: Math.cos(a) * 38,
             vz: Math.sin(a) * 38,
             life: 0.17,
@@ -241,7 +256,10 @@ export const DUEL_SPELLS: Readonly<Record<string, SpellVisual>> = {
       }
       fx.timed.attach(shot, 258, (age) => {
         const t = age / 258;
-        const s = fx.reducedEffects ? 1 : 1 - 0.87 * (1 - clamp(t * 2.7)) ** 2;
+        // The narrow fan leaves the grip, then opens over the original cone.
+        const open = 1 - (1 - clamp(t * 2.7)) ** 2;
+        if (exit) shot.position.lerpVectors(start, center, open);
+        const s = fx.reducedEffects && !exit ? 1 : 0.13 + 0.87 * open;
         shot.scale.set(s, 1, s);
         if (light) {
           light.material.opacity = 0.86 * (1 - clamp((t - 0.34) / 0.59));
@@ -377,7 +395,7 @@ export class DuelMotion {
       }
       if (!this.wake) {
         this.wake = figure(tag === 'ashvyn_W' ? 'shroud' : 'wake');
-        this.wake.position.y = 0.87;
+        this.wake.position.y = 0.87 * (tag === 'ashvyn_W' ? BOW_SCALE : 1);
         if (tag === 'ashvyn_W' && !this.reduced) {
           const smoke = figure('soulSmoke');
           smoke.material.blending = THREE.AdditiveBlending;

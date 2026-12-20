@@ -42,7 +42,7 @@ export function muzzleSpawnOffset(
 export function estimatedMuzzleOffset(
   shooter: Vec2,
   at: Vec2,
-  muzzle: { forward: number; y: number },
+  muzzle: { forward: number; y: number; side?: number },
 ): SpawnOffset | null {
   let dx = at.x - shooter.x;
   let dz = at.z - shooter.z;
@@ -51,8 +51,8 @@ export function estimatedMuzzleOffset(
   dx /= d;
   dz /= d;
   return {
-    x: shooter.x + dx * muzzle.forward - at.x,
+    x: shooter.x + dx * muzzle.forward + dz * (muzzle.side ?? 0) - at.x,
     y: muzzle.y - PROJECTILE_Y,
-    z: shooter.z + dz * muzzle.forward - at.z,
+    z: shooter.z + dz * muzzle.forward - dx * (muzzle.side ?? 0) - at.z,
   };
 }

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Group, InstancedMesh, PerspectiveCamera, Scene } from 'three';
+import { Group, InstancedMesh, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { previewSpell } from '../src/render/pick_spell';
 import { CHAMPION_LIST, CHAMPIONS } from '../src/sim/content/champions';
@@ -16,6 +16,23 @@ describe('the standalone champion stage', () => {
     vi.restoreAllMocks();
   });
   const cam = new PerspectiveCamera(34, 1, 0.05, 110);
+  it.each(['Q', 'E'] as const)('starts the preview of %s at the posed bow', (key) => {
+    const tip = new Vector3(1.7, 2.85, 0.48);
+    const preview = previewSpell(
+      CHAMPIONS.ashvyn!,
+      key,
+      new Group(),
+      false,
+      undefined,
+      undefined,
+      () => tip,
+    );
+    time += 300;
+    preview.update(time, 16, cam, 384);
+    const mesh = preview.scene.getObjectByName(key === 'E' ? 'arrow' : 'volley')!;
+    expect(mesh.position.distanceTo(tip)).toBeLessThan(0.01);
+    preview.dispose();
+  });
   it('only fires a charged shot on release and ends its trail once', () => {
     const sounds: string[] = [];
     const aim = () =>

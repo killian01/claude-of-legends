@@ -104,7 +104,7 @@ export interface ChampionVisualDef {
   // Where projectiles visually leave the weapon: world units ahead of the
   // unit center along the fire direction, and height above the feet. The
   // renderer converges the bolt onto the sim-true path right after spawn.
-  muzzle?: { forward: number; y: number };
+  muzzle?: { forward: number; y: number; side?: number };
   // The autos crack like a rifle instead of whipping air: a gun in the
   // model, not any champion whose projectiles leave a muzzle.
   firearm?: boolean;
@@ -119,6 +119,8 @@ export interface ChampionVisualDef {
     // A move order can cut the recovery once this spell reaches its own beat.
     spellRelease?: Partial<Record<keyof SpellClipNames, number>>;
   };
+  // A lower draw can have a different exit from the ordinary attack.
+  pinMuzzle?: { forward: number; y: number; side: number };
   // A weapon included in the character GLB, in its own local coordinates.
   embeddedMuzzle?: { node: string; position: readonly [number, number, number] };
   // Node names removed from the clone (baked accessories we replace or drop).
@@ -415,8 +417,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // body's clips. The simulation takes over the arrows at release.
   ashvyn: {
     url: '/models/champions/ashvyn.glb',
-    height: 2.25,
-    barY: 2.95,
+    height: 4,
+    barY: 4.9,
     clips: {
       idle: 'Idle',
       run: 'Run',
@@ -431,12 +433,14 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       attackRelease: 0.3,
       spellRelease: { Q: 0.25, W: 0.3, E: 0.08, R: 0.43 },
     },
-    runSpeed: 3.7,
-    muzzle: { forward: 0.92, y: 1.845 },
+    // The exported feet move at 3.7 at the original 2.25 height.
+    runSpeed: 6.58,
+    muzzle: { forward: 1.63, y: 3.28, side: -0.45 },
+    pinMuzzle: { forward: 1.71, y: 2.87, side: -0.48 },
     embeddedMuzzle: { node: 'BowGrip', position: [0, 0.1, 0.076] },
     teamMeshes: ['Mantle'],
     accentGlowMeshes: ['StringUpper', 'StringLower', 'Eclipse', 'VolleyLeft', 'VolleyRight'],
-    portrait: { clip: 'attack', time: 0.54, yaw: 0.55 },
+    portrait: { clip: 'attack', time: 0.54, yaw: 0.55, zoom: 0.73 },
   },
   // Maera, Tidecaller: a small winged water spirit riding its own swell.
   maera: {

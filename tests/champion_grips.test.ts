@@ -27,11 +27,11 @@ describe('champion weapon grips', () => {
       for (let i = 0; i <= 12; i++) {
         mixer.setTime((clip.duration * i) / 12);
         root.updateMatrixWorld(true);
-        // Wrist-space grip measured in the master. The fall lets go after frame 8.
+        // Measure the wrist-space grip in master units. The fall lets go after frame 8.
         if (clip.name !== 'Death' || i <= 1) {
           const palm = hand.localToWorld(new THREE.Vector3(-0.035273, 0.076, -0.02149));
           expect(
-            palm.distanceTo(grip.getWorldPosition(new THREE.Vector3())),
+            palm.distanceTo(grip.getWorldPosition(new THREE.Vector3())) / template.scale,
             clip.name,
           ).toBeLessThan(0.018);
         }

@@ -15,6 +15,7 @@ from mathutils import Quaternion, Vector
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from ashvyn_motion import CLIPS, RELEASE, ease
+from ashvyn_step import hunter_step
 
 scene = bpy.context.scene
 objects = scene.objects
@@ -317,4 +318,5 @@ bpy.ops.export_scene.gltf(
     export_morph_normal=False,
 )
 match_tracks(out, arrows)
+hunter_step(out, out)
 print(out, out.stat().st_size)

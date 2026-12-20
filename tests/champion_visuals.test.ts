@@ -175,6 +175,24 @@ describe('the bodies made for the game', () => {
     }
   });
 
+  it('stand as grown champions unless their design keeps them small', () => {
+    // A body made for the game takes its height from its design, never from
+    // the body it replaces: a pack body stood near 2, a grown made body near 4.
+    // A champion whose design keeps it small is named here with its reason.
+    // The painted bodies still stand at the packs' scale and are measured the
+    // day each gets a body of its own, when it leaves PAINTED_BODIES.
+    const SMALL_BY_DESIGN: Readonly<Record<string, string>> = {
+      vesk: 'a goblin artillerist lugging a rifle taller than he is',
+    };
+    const GROWN = 3.3;
+    for (const id of OWN_BODIES) {
+      if ((PAINTED_BODIES as readonly string[]).includes(id)) continue;
+      const height = ALL_CHAMPION_VISUALS[id]?.height ?? 0;
+      if (id in SMALL_BY_DESIGN) expect(height, id).toBeLessThan(GROWN);
+      else expect(height, id).toBeGreaterThanOrEqual(GROWN);
+    }
+  });
+
   it('never fall back to a pack body', () => {
     for (const id of OWN_BODIES) {
       const url = ALL_CHAMPION_VISUALS[id]?.url ?? '';

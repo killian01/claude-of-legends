@@ -81,13 +81,13 @@ describe('Ashvyn', () => {
     u.passiveStacks = 2;
     motion.sync({ ...u, trail: 'ashvyn_W' }, spot, 0.05, fx, true);
     motion.tick(100, 0.05, 1, model);
-    expect(head.visible).toBe(false);
+    expect(head.visible).toBe(true);
     expect(ring.visible).toBe(true);
     expect(body.getObjectByName('soulSmoke')).toBeDefined();
     const parts = model.getObjectByName('scatteredBones')!;
     const skull = parts.getObjectByName(head.name)!;
     const before = skull.position.clone();
-    expect(before.z).toBeGreaterThan(0);
+    expect(parts.position.z).toBeLessThan(0);
     motion.sync(u, u.pos, 0.1, fx, true);
     motion.tick(101, 0.1, 1, model);
     expect(skull.position.distanceTo(before)).toBeLessThan(0.002);
@@ -106,7 +106,7 @@ describe('Ashvyn', () => {
     u.passiveStacks = 2;
     motion.sync({ ...u, trail: 'ashvyn_W' }, spot, 0.05, fx, true);
     motion.tick(100, 0.05, 1, model);
-    expect(head.visible).toBe(false);
+    expect(head.visible).toBe(true);
     body.visible = reason !== 'fog';
     u.dead = reason === 'death';
     motion.sync(u, u.pos, 0.1, fx, true);
@@ -143,6 +143,21 @@ describe('Ashvyn', () => {
     motion.tick(450, 0.4, 1, model);
     expect(model.position.z).toBeCloseTo(0);
     expect(body.children).toEqual([model]);
+  });
+
+  it('lights the attack at its first drawn position exactly once', () => {
+    const { motion, model } = archer();
+    const vis = spellVisualOf('ashvyn_A')!;
+    const mesh = vis.projectile!(0.35, colors);
+    const flash = vi.spyOn(fx, 'glowFlash');
+    motion.nightbow!.fire(fx, mesh, model);
+    expect(flash).not.toHaveBeenCalled();
+    mesh.position.set(3.1, 3.28, 5.4);
+    vis.projectileTick!(fx, 3, 5, 16, colors, 116, mesh);
+    vis.projectileTick!(fx, 3, 6, 16, colors, 132, mesh);
+    expect(flash).toHaveBeenCalledTimes(1);
+    expect(flash.mock.calls[0]!.slice(0, 3)).toEqual(mesh.position.toArray());
+    motion.clear();
   });
 
   it('shows the echo once when the entire flight falls between snapshots', () => {

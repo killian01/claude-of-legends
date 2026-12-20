@@ -165,6 +165,7 @@ export interface SpellVisual {
     aimX: number,
     aimZ: number,
     colors: SchoolColors,
+    exit?: THREE.Vector3 | null,
   ) => void;
   // Sound played by the renderer when the windup resolves, distance
   // attenuated like combat sfx (a rifle shot banging at release).

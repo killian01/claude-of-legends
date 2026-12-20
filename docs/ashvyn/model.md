@@ -61,12 +61,29 @@ The game and the server build need only the committed GLB. To regenerate it from
 
 ~~~powershell
 blender -b --factory-startup art_src/ashvyn/ashvyn.blend --python-exit-code 1 -P scripts/export_ashvyn.py
-pnpm exec vitest run tests/champion_grips.test.ts tests/champion_visuals.test.ts tests/armory.test.ts
+blender -b --factory-startup --python-exit-code 1 -P scripts/check_ashvyn.py -- --match
+pnpm exec vitest run tests/ashvyn_aim.test.ts tests/champion_grips.test.ts tests/champion_visuals.test.ts tests/armory.test.ts tests/duel_effects.test.ts tests/pick_preview.test.ts
 ~~~
 
 The export reduces the body to about 16,500 triangles and the bow to 3,200. It keeps two colour maps, a 1024 px body and a 512 px bow. Splitting the reduced mesh keeps the hood and arms separate for Hunter's Step. The mantle takes the team or skin colour. Avoid attaching an extra prop in the manifest.
 
-The stance pivots into the aim line during the draw. The run stays on local +Z at 3.7 units/s. Nightbow releases at 0.30 s in the file, scaled to the actual attack windup by the mixer. Shadow Volley draws for its 0.25 s windup. Hunter's Step lasts 0.32 s. Pinning Arrow uses a short 0.08 s gesture because the simulation fires immediately. Eclipse Rain reaches its upward release at 0.43 s. The simulation owns the projectile paths and damage throughout. The arrows on the string disappear at release, including the outer pair on Shadow Volley.
+### Match stature and releases
+
+Ashvyn is a grown, lightly built archer. The hood stands at 4.0 world units, between Ysmer at 3.9 and Dain at 4.1. The bar sits at 4.9. The source run plants at 3.7 along local +Z at the old 2.25 height. At this scale its reference speed is 6.58. Movement at 3.7 plays it at 0.562 of native speed. The pick camera follows manifest height. Portrait zoom 0.73 keeps the hood, raised bow and feet in the frame.
+
+- Nightbow releases at 0.30 s in the file. The mixer scales that beat to the attack windup. Shadow Volley braces for 0.25 s and opens from the grip into the seven unit cone. Eclipse Rain drops through the hips and reaches its upward release at 0.43 s. The rain belongs to the target zone.
+- Hunter's Step turns to face the first visible displacement. It sinks through the hips, drives the chest and head forward, lifts the trailing foot and recovers over 0.32 s for 5 units at 16 units/s. At 0.16 s the hips have dropped 0.37 and the head has advanced 0.54 relative to them. Keep the rig visible. Only the translucent echo breaks apart behind it.
+- Pinning Arrow fires immediately. The low draw reaches full extension at 0.08 s in the clip. When the shot arrives, show the first key with an empty string on that draw. The attack and pin sample the live BowGrip exit once after facing and animation. In local coordinates the exit is (0, 0.1, 0.076). In world units the fallback offsets (side, height, forward) are (-0.45, 3.28, 1.63) for the attack and (-0.48, 2.87, 1.71) for the pin. The shot stays in world space while the archer recovers. The simulation owns the path and damage.
+
+### Rebuilding Hunter's Step
+
+The match correction was made from the shipped file at 61367700 without the local Blender master. To repeat it from that file, run the following with the input and output paths supplied separately.
+
+~~~sh
+blender -b --factory-startup --python-exit-code 1 -P scripts/ashvyn_step.py -- input.glb output.glb
+~~~
+
+Keep the call to `hunter_step` after `match_tracks` in `scripts/export_ashvyn.py` on future exports. It edits only the 17-sample Cast_W tracks for the spine, chest, head, bow and strings. The source leg and cape keys stay in place. If the master gains the forward drive itself, compare both versions at mid-step before retiring this pass. Run the match checker and tests above in addition to the master round trip. A master round trip cannot see the final clip adjustment or the renderer's effect visibility.
 
 ## Spell showcase
 

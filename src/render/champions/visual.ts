@@ -211,6 +211,23 @@ export class ChampionVisual {
     );
   }
 
+  // An instant projectile is already in flight. Show the keyed release
+  // on its first draw, even during the fade from a different shot or gait.
+  looseArrow(key: 'Q' | 'E' | 'A'): void {
+    const action = key === 'A' ? this.shotActions.attack : this.spellActions[key];
+    const beat = this.release;
+    if (!action || action !== this.shot || !beat) return;
+    // The string still carries a full arrow at the draw key. Hand the
+    // shaft to the effect on the first sample with an empty string.
+    const nock = action.getClip().tracks.find((track) => track.name === 'Eclipse.scale');
+    const loose = nock?.times.find((t) => t > beat + 0.0001) ?? beat;
+    if (action.time >= loose) return;
+    this.mixer.stopAllAction();
+    action.reset().setEffectiveWeight(1).play();
+    action.time = loose;
+    this.mixer.update(0);
+  }
+
   // A short or blocked flight can land before the clip's full-range beat.
   landCast(key: 'Q' | 'W' | 'E' | 'R'): void {
     if (this.shot && this.shot === this.spellActions[key] && this.release) {

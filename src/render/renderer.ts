@@ -71,6 +71,7 @@ import {
 } from './champions';
 import { onBodyRung, releaseLightBodies, setLightBodies } from './champions/body_rung';
 import { CHAMPION_VISUALS } from './champions/manifest';
+import { bowExit, isArrow, type LaunchOffset, launchArrow } from './champions/nightbow_launch';
 import { blendMotion, RECOVERY_MS, strideStep, swingPose } from './combat_motion';
 import { ContactShadows, footprint, SUN_OFFSET } from './contact_shadows';
 import { creatureRest, HOME_RADIUS, REST_AFTER_SWING_MS } from './creature_facing';
@@ -110,12 +111,7 @@ import {
 import { LOW_HEALTH_STYLE, lowHealthOpacity } from './low_health';
 import { buildMinionMesh } from './minion_shapes';
 import { facingRingGeometry, moveMarkerGeometry } from './move_marker';
-import {
-  estimatedMuzzleOffset,
-  muzzleSpawnOffset,
-  PROJECTILE_Y,
-  type SpawnOffset,
-} from './muzzle_spawn';
+import { estimatedMuzzleOffset, muzzleSpawnOffset, PROJECTILE_Y } from './muzzle_spawn';
 import { orchardSky } from './orchard_sky';
 import { type PictureWatch, watchPicture } from './picture_watch';
 import { attachGhosts, ghostColor, ghostMaterial } from './planet_ghost';
@@ -343,7 +339,7 @@ interface TrackedMobile {
   // Muzzle spawn offset, decaying over the first instants of flight so a
   // rifle bolt visibly leaves the barrel tip while the sim path stays the
   // truth for every hit test. Null once converged (or never authored).
-  spawnOfs: SpawnOffset | null;
+  spawnOfs: LaunchOffset | null;
   bornAt: number;
   // A bolt born at a structure's crown: it comes down onto the flight
   // line by distance flown, from the structure to the edge of its victim
@@ -1896,7 +1892,11 @@ export class Renderer {
           }
           // The first visible dash step gives the punch and guard their
           // facing before the effect samples it, even on a turn from rest.
-          if (t && caster.championId === 'dain' && def.spec.kind === 'dash') {
+          if (
+            t &&
+            (caster.championId === 'dain' || caster.championId === 'ashvyn') &&
+            def.spec.kind === 'dash'
+          ) {
             const dx = t.curr.x - t.prev.x;
             const dz = t.curr.z - t.prev.z;
             if (Math.hypot(dx, dz) > 0.02) t.yaw = Math.atan2(dx, dz);
@@ -2376,21 +2376,87 @@ export class Renderer {
     attachGhosts(body, mat);
   }
 
+  private drawProjectiles(now: number, alpha: number, dtMs: number): void {
+    for (const t of this.trackedProjectiles.values()) {
+      const x = t.prev.x + (t.curr.x - t.prev.x) * alpha;
+      const z = t.prev.z + (t.curr.z - t.prev.z) * alpha;
+      let px = x;
+      let py = PROJECTILE_Y + this.groundHeight(x, z);
+      let pz = z;
+      if (t.spawnOfs?.bowSource !== undefined) {
+        launchArrow(t, this.scene, this.championVisuals.get(t.spawnOfs.bowSource), x, py, z, now);
+      }
+      if (t.spawnOfs) {
+        // A newly spawned arrow can sit behind the bow until the next
+        // snapshot. Do not slide it backwards while the path is stationary.
+        if (isArrow(t.tag) && t.prev.x === t.curr.x && t.prev.z === t.curr.z) t.bornAt = now;
+        // Muzzle convergence: at the barrel tip at birth, on the sim path
+        // a beat later.
+        const k = 1 - (now - t.bornAt) / MUZZLE_BLEND_MS;
+        if (k <= 0) t.spawnOfs = null;
+        else {
+          px += t.spawnOfs.x * k;
+          py += t.spawnOfs.y * k;
+          pz += t.spawnOfs.z * k;
+        }
+      }
+      if (t.crown) {
+        py += this.crownLiftAt(t.crown, x, z);
+        // The sim's bolt ends at the edge of its victim's body; the drawn
+        // missile carries on into the body as it closes, so it strikes
+        // the victim and not the air in front of it.
+        const reach = this.crownReachAt(t.crown, x, z);
+        px += reach.x;
+        pz += reach.z;
+      } else if (!t.vis?.modeledTrail) {
+        t.trailDistance = projectileTrail(
+          this.vfx.particles,
+          t.mesh.position,
+          px,
+          py,
+          pz,
+          t.trailDistance,
+          t.colors,
+          !!t.tag && !t.tag.endsWith('_A'),
+          this.vfx.lean || this.vfx.particles.crowded,
+        );
+      }
+      t.mesh.position.set(px, py, pz);
+      const ddx = t.curr.x - t.prev.x;
+      const ddz = t.curr.z - t.prev.z;
+      if (Math.hypot(ddx, ddz) > 0.01) {
+        t.mesh.rotation.y = -Math.atan2(ddz, ddx);
+        // Catalog meshes author their own proportions.
+        if (t.mesh.userData.stretch !== false) t.mesh.scale.set(1.7, 0.85, 0.85);
+      }
+      if (t.twinTarget !== undefined) {
+        const target = t.twinTarget === null ? undefined : this.tracked.get(t.twinTarget)?.mesh;
+        const remaining = target?.visible
+          ? Math.hypot(target.position.x - x, target.position.z - z)
+          : 4;
+        arrowFlight(t.mesh, remaining, this.vfx.reducedEffects);
+      }
+      if (t.crown) this.towerShots.tickProjectile(t.mesh, dtMs, now, this.vfx);
+      else t.vis?.projectileTick?.(this.vfx, x, z, dtMs, t.colors, now, t.mesh);
+    }
+  }
+
   // Visual muzzle spawn: a projectile fired by a champion with an authored
   // muzzle begins its rendered flight at the barrel tip. The live rigged
   // weapon gives the exact tip; the manifest's forward/y estimate covers
   // the procedural figure while the asset loads. Returns the offset from
   // the sim position, or null when the shooter is unknown or muzzle-less.
-  private muzzleOffset(p: Readonly<Projectile>): SpawnOffset | null {
+  private muzzleOffset(p: Readonly<Projectile>): LaunchOffset | null {
     const src = p.sourceId ? this.world.units.get(p.sourceId) : undefined;
     if (src?.kind !== 'champion') return null;
-    const muzzle = championVisualDef(src.championId)?.muzzle;
+    const def = championVisualDef(src.championId);
+    const muzzle = p.vfx === 'ashvyn_E' ? def?.pinMuzzle : def?.muzzle;
     if (!muzzle) return null;
-    // Pinning Arrow spawns before the cast note even starts the draw.
-    // Use its baked release reach along the flight line. The live grip
-    // still belongs to the previous pose at this point.
-    if (p.vfx === 'ashvyn_E')
-      return estimatedMuzzleOffset(src.pos, p.pos, { forward: 0.96, y: 1.61 });
+    // Keep an estimate in reserve if the rig has not loaded by first draw.
+    if (isArrow(p.vfx)) {
+      const fallback = estimatedMuzzleOffset(src.pos, p.pos, muzzle);
+      return { ...(fallback ?? { x: 0, y: 0, z: 0 }), bowSource: src.id };
+    }
     const cv = this.championVisuals.get(src.id);
     // The rig answers in world space, on the far side of the z mirror; the
     // bolt lives in scene space, in sim coordinates. Measured naively the
@@ -3589,7 +3655,11 @@ export class Renderer {
         });
       }
       if (w.vis?.release) {
-        w.vis.release(this.vfx, fromX, fromZ, w.aim.x, w.aim.z, w.colors);
+        const exit =
+          w.key === 'Q' && this.world.units.get(id)?.championId === 'ashvyn'
+            ? bowExit(this.scene, this.championVisuals.get(id), 'Q')
+            : null;
+        w.vis.release(this.vfx, fromX, fromZ, w.aim.x, w.aim.z, w.colors, exit);
       } else if (w.specKind === 'dash') {
         // A landing dash without authored art still thumps.
         this.vfx.sparkBurst(w.aim.x, 0.7, w.aim.z, w.colors.main, 8, 7, { life: 0.4 });
@@ -3998,62 +4068,7 @@ export class Renderer {
     if (this.planet) this.planet.setFadeTargets(fadeAt, this.followId);
     this.placeIndicators(now, alpha);
     this.updateAimPreview();
-    for (const t of this.trackedProjectiles.values()) {
-      const x = t.prev.x + (t.curr.x - t.prev.x) * alpha;
-      const z = t.prev.z + (t.curr.z - t.prev.z) * alpha;
-      let px = x;
-      let py = PROJECTILE_Y + this.groundHeight(x, z);
-      let pz = z;
-      if (t.spawnOfs) {
-        // Muzzle convergence: at the barrel tip at birth, on the sim path
-        // a beat later.
-        const k = 1 - (now - t.bornAt) / MUZZLE_BLEND_MS;
-        if (k <= 0) t.spawnOfs = null;
-        else {
-          px += t.spawnOfs.x * k;
-          py += t.spawnOfs.y * k;
-          pz += t.spawnOfs.z * k;
-        }
-      }
-      if (t.crown) {
-        py += this.crownLiftAt(t.crown, x, z);
-        // The sim's bolt ends at the edge of its victim's body; the drawn
-        // missile carries on into the body as it closes, so it strikes
-        // the victim and not the air in front of it.
-        const reach = this.crownReachAt(t.crown, x, z);
-        px += reach.x;
-        pz += reach.z;
-      } else if (!t.vis?.modeledTrail) {
-        t.trailDistance = projectileTrail(
-          this.vfx.particles,
-          t.mesh.position,
-          px,
-          py,
-          pz,
-          t.trailDistance,
-          t.colors,
-          !!t.tag && !t.tag.endsWith('_A'),
-          this.vfx.lean || this.vfx.particles.crowded,
-        );
-      }
-      t.mesh.position.set(px, py, pz);
-      const ddx = t.curr.x - t.prev.x;
-      const ddz = t.curr.z - t.prev.z;
-      if (Math.hypot(ddx, ddz) > 0.01) {
-        t.mesh.rotation.y = -Math.atan2(ddz, ddx);
-        // Catalog meshes author their own proportions.
-        if (t.mesh.userData.stretch !== false) t.mesh.scale.set(1.7, 0.85, 0.85);
-      }
-      if (t.twinTarget !== undefined) {
-        const target = t.twinTarget === null ? undefined : this.tracked.get(t.twinTarget)?.mesh;
-        const remaining = target?.visible
-          ? Math.hypot(target.position.x - x, target.position.z - z)
-          : 4;
-        arrowFlight(t.mesh, remaining, this.vfx.reducedEffects);
-      }
-      if (t.crown) this.towerShots.tickProjectile(t.mesh, dtMs, now, this.vfx);
-      else t.vis?.projectileTick?.(this.vfx, x, z, dtMs, t.colors, now, t.mesh);
-    }
+    this.drawProjectiles(now, alpha, dtMs);
     // An authored shield body lives exactly as long as the status it
     // dresses: ticked every frame with the time left, ended (with its
     // burst) the frame the status is gone, dropped silently on death.

@@ -44,6 +44,7 @@ export function previewSpell(
   reduced: boolean,
   onRelease?: () => void,
   onSound?: VfxSystem['onSound'],
+  bowExit?: () => THREE.Vector3 | null,
 ) {
   const { reach, radius } = pickAim(c, key);
   const ability = c.abilities[key];
@@ -86,7 +87,8 @@ export function previewSpell(
   function release() {
     onRelease?.();
     if (wind && vis?.releaseSfx) fx.onSound(vis.releaseSfx, 0, 0);
-    vis?.release?.(fx, 0, 0, reach, 0, colors);
+    const exit = bowExit?.();
+    vis?.release?.(fx, 0, 0, reach, 0, colors, exit);
     vis?.castFx?.(fx, 0, 0, 1, 0, colors, 0, 0, {
       holder: body,
       at: () => ({ x: body.position.x, z: 0 }),
@@ -109,6 +111,7 @@ export function previewSpell(
       fx.timed.attach(bolt, duration, (age) => {
         const x = (reach * age) / duration;
         bolt.position.set(x, 1, 0);
+        if (exit) bolt.position.lerp(exit, 1 - Math.min(1, Math.max(0, age) / 130));
         vis?.projectileTick?.(fx, x, 0, dt, colors, performance.now(), bolt);
       });
       fx.schedule(duration, hit);
