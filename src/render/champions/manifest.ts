@@ -222,39 +222,31 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // Clear the standing armor and stride. The maul may cross on a strike.
     barY: 6.8,
     clips: {
-      idle: 'Short_Breathe_and_Look_Around',
-      // A giant's gait: the Walking clip's leg swing is amplified 1.6x in
-      // the GLB (hips lowered to keep ground contact), so he covers ground
-      // in long slow strides instead of a sped-up stroll.
-      run: 'Walking',
-      // Autos and ability casts both swing the maul; the windup braces
-      // behind the tower shield while a cast charges.
-      attack: 'Right_Hand_Sword_Slash',
-      cast: 'Charged_Slash',
-      windup: 'Shield_Push_Left',
-      death: 'Dead',
+      idle: 'Idle',
+      run: 'Stride',
+      attack: 'Attack',
+      cast: 'Cast_Q',
+      windup: 'Brace',
+      hit: 'Hit',
+      death: 'Death',
     },
-    // The combat clips shipped from Meshy with baked hip lunges; the GLB's
-    // hip tracks were flattened horizontally in Blender (vertical weight
-    // kept), so no runtime inPlaceClips pinning here. Dead keeps its full
-    // travel: the fall to the ground is the clip.
-    // Measured stance-phase ground speed of the amplified stride: at his
-    // real move speed the clip plays at ~0.59x, slow and heavy.
-    runSpeed: 6.2,
-    portrait: { clip: 'idle', time: 0.2, yaw: -0.25, zoom: 0.74 },
-    // Both weapon GLBs are authored in Blender against the idle rest pose
-    // (the runtime's rest capture), hand-placed on the posed model: file
-    // origin on the wrist bone, weapon offset baked inside the file so both
-    // mount with no offsets here. The fists are sculpted closed in the mesh
-    // (the rig has no finger bones), handles pass through the fist volume.
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 0.35,
+      // Earthbreak holds the pose through the flight after its 0.40 windup.
+      spellRelease: { Q: 0.3, W: 2 / 24, E: 2 / 24, R: 0.9 },
+    },
+    runSpeed: 3.65,
+    portrait: { clip: 'idle', time: 0.2, yaw: -0.25, zoom: 0.69 },
+    // Sculpted closed fists. Choke up along the shaft so the head
+    // meets the target edge at the strike, even at rampart scale.
     props: [
-      // The siege maul projects forward from his closed right fist.
-      // Its head clears the ground as the hand swings back on each step.
       {
         url: '/models/champions/korrath_maul.glb',
         size: 2.91 * RAMPART_SCALE,
         bone: 'RightHand',
         grip: 'maul',
+        pos: [-0.364, 0.02, -0.82],
         anchor: 'origin',
       },
       // Carried on the left flank, lion face outward, bottom at the ground,
@@ -266,6 +258,8 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         bone: 'LeftHand',
         anchor: 'origin',
         grip: 'shield',
+        rot: [0, -Math.PI / 10, 0],
+        pos: [0.09, 0, 0],
         fixedPose: true,
       },
     ],
@@ -496,14 +490,18 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       idle: 'Idle',
       run: 'Walk',
       attack: 'Punch',
-      cast: 'Punch',
-      windup: 'Punch',
+      cast: 'Cast_Q',
+      windup: 'Brace',
       death: 'Death',
       hit: 'HitReact',
     },
-    // Median backward travel of the planted soles at the new height.
-    runSpeed: 4.27,
-    portrait: { clip: 'attack', time: 0.28, yaw: 0.5, zoom: 0.54 },
+    spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+    authoredTiming: {
+      attackRelease: 0.35,
+      spellRelease: { Q: 0.25 + 6 / 13, W: 0.25, E: 0.3, R: 2 / 24 },
+    },
+    runSpeed: 3.7,
+    portrait: { clip: 'attack', time: 0.28, yaw: 0.5, zoom: 0.49 },
   },
   // Rhoka, Wildclaw: a raptor, all claws and forward weight.
   rhoka: {

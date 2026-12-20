@@ -70,6 +70,7 @@ import {
   preloadChampionAssets,
 } from './champions';
 import { onBodyRung, releaseLightBodies, setLightBodies } from './champions/body_rung';
+import { fitCharge, heavyCastYaw, stompPoint, strikePoint } from './champions/heavy_melee';
 import {
   type LaunchOffset,
   launch,
@@ -1608,9 +1609,11 @@ export class Renderer {
         t.swingWindup = windup * 1000;
         t.bowAimUntil = undefined;
         t.swingUntil = performance.now() + t.swingWindup + RECOVERY_MS;
-        // Dain transfers weight over planted boots in the clip itself.
+        // These melee clips transfer weight over planted boots in the clip itself.
         t.swingReach =
-          attacker?.championId === 'dain'
+          attacker?.championId === 'dain' ||
+          attacker?.championId === 'korrath' ||
+          attacker?.championId === 'torv'
             ? 0
             : attacker && attacker.stats.attackRange > RANGED_THRESHOLD
               ? 0.08
@@ -1736,13 +1739,15 @@ export class Renderer {
             } else if (attacker.kind === 'camp') {
               this.vfx.onSound('grove_impact', px, pz);
             }
+            const strike = strikePoint(attacker.championId, actor.mesh);
             this.vfx.contact(
-              px,
-              pz,
+              strike?.x ?? px,
+              strike?.z ?? pz,
               px - from.x,
               pz - from.z,
               sparkColor,
               attacker.kind === 'champion' ? 1 : 0.7,
+              strike ? strike.y - from.y : undefined,
             );
           },
           true,
@@ -1902,6 +1907,10 @@ export class Renderer {
             const dz = t.curr.z - t.prev.z;
             if (Math.hypot(dx, dz) > 0.02) t.yaw = Math.atan2(dx, dz);
           }
+          if (t && (caster.championId === 'korrath' || caster.championId === 'torv')) {
+            t.yaw = heavyCastYaw(this.world, caster, cast.key) ?? t.yaw;
+            t.bowAimUntil = performance.now() + 1000 * (def.windup ?? 2 / 24);
+          }
           if (vis?.castFx && instant) {
             const yaw = t?.yaw ?? 0;
             // The sim already moved a blink's caster: `prev` is where the
@@ -1966,7 +1975,8 @@ export class Renderer {
       if (caster.championId !== 'ashvyn' && caster.championId !== 'fenn')
         this.flashMarker(caster.pos.x, caster.pos.z, color);
       // A quick body pulse on the caster sells the cast without a rig.
-      if (t) t.pulseUntil = performance.now() + 280;
+      if (t && caster.championId !== 'korrath' && caster.championId !== 'torv')
+        t.pulseUntil = performance.now() + 280;
     }
   }
 
@@ -3644,8 +3654,18 @@ export class Renderer {
       const release = w.vis?.release;
       if (release) {
         const tag = `${this.world.units.get(id)?.championId}_${w.key}`;
-        releaseEffect(this.vfx, this.scene, this.championVisuals.get(id), tag, (exit) =>
-          release(this.vfx, fromX, fromZ, w.aim.x, w.aim.z, w.colors, exit),
+        const visual = this.championVisuals.get(id);
+        fitCharge(visual, tag, Math.hypot(w.aim.x - fromX, w.aim.z - fromZ));
+        releaseEffect(this.vfx, this.scene, visual, tag, (exit) =>
+          release(
+            this.vfx,
+            fromX,
+            fromZ,
+            w.aim.x,
+            w.aim.z,
+            w.colors,
+            tag === 'torv_E' && t ? stompPoint(t.mesh) : exit,
+          ),
         );
       } else if (w.specKind === 'dash') {
         // A landing dash without authored art still thumps.

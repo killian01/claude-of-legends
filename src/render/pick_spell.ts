@@ -59,9 +59,13 @@ export function previewSpell(
   fx.setReducedEffects(reduced);
   if (onSound) fx.onSound = onSound;
   const target = new THREE.Group();
-  const dummy = createStrikepost(1, STRIKEPOSTS.bare, { x: reach, z: 0 });
+  // The charge lands at the centre of its burst. Put the dummy just
+  // beyond that centre so the body and its landing effect travel together.
+  const charge = tag === 'torv_Q' || tag === 'korrath_R';
+  const postX = charge ? reach + 0.84 : reach;
+  const dummy = createStrikepost(1, STRIKEPOSTS.bare, { x: postX, z: 0 });
   const { post } = buildPostMesh(dummy, target);
-  target.position.x = reach;
+  target.position.x = postX;
   target.rotation.y = Math.PI / 2;
   target.scale.setScalar(0.7);
   target.visible = reach > 0 && spec.kind !== 'zone' && spec.kind !== 'trap';
@@ -163,7 +167,7 @@ export function previewSpell(
       }
       if (fired && spec.kind === 'dash') {
         const t = spec.speed ? Math.min(1, ((age - wind) * spec.speed) / (1000 * reach)) : 1;
-        body.position.x = t * (reach - 0.84);
+        body.position.x = t * (postX - 0.84);
         if (t < 1) fx.glowFlash(body.position.x, 0.75, 0, 1, colors.main, 0.15);
       }
       post.tick(now);

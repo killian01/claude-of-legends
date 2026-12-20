@@ -347,6 +347,22 @@ export function setPropsArmed(anchors: readonly PropAnchor[], armed: boolean): v
 const ANCHOR_POS = new THREE.Vector3();
 const ROOT_QUAT_INV = new THREE.Quaternion();
 const BONE_QUAT = new THREE.Quaternion();
+const localGrip = new THREE.Matrix4();
+const gripScale = new THREE.Vector3();
+
+function readGripRotation(root: THREE.Object3D, anchor: PropAnchor) {
+  const bone = anchor.hand.bone;
+  if (anchor.grip === 'maul') {
+    // Cancel the scene reflection before extracting a rotation. Decomposing
+    // two reflected world matrices separately reverses the wrist turn.
+    bone.updateWorldMatrix(true, false);
+    localGrip.copy(root.matrixWorld).invert().multiply(bone.matrixWorld);
+    localGrip.decompose(ANCHOR_POS, BONE_QUAT, gripScale);
+  } else {
+    bone.getWorldQuaternion(BONE_QUAT).premultiply(ROOT_QUAT_INV);
+  }
+}
+
 // The rest orientation every authored grip is relative to, taken from ONE
 // named frame of the idle rather than from whatever frame happened to be
 // on screen. Sampling on a wall clock ("300 ms in") could not be right
@@ -358,7 +374,7 @@ export function captureRestPose(root: THREE.Object3D, anchors: readonly PropAnch
   root.updateMatrixWorld(true);
   root.getWorldQuaternion(ROOT_QUAT_INV).invert();
   for (const a of anchors) {
-    a.hand.bone.getWorldQuaternion(BONE_QUAT).premultiply(ROOT_QUAT_INV);
+    readGripRotation(root, a);
     a.restInv = BONE_QUAT.clone().invert();
   }
 }
@@ -372,7 +388,7 @@ export function syncPropAnchors(
   for (const a of anchors) {
     // The hand rest orientation captures regardless of the active mount, so
     // a stowed weapon still learns its in-hand rest pose during idle.
-    a.hand.bone.getWorldQuaternion(BONE_QUAT).premultiply(ROOT_QUAT_INV);
+    readGripRotation(root, a);
     if (a.restInv === null && captureRest) a.restInv = BONE_QUAT.clone().invert();
     const inHand = a.armed || !a.stowed;
     const mount = inHand ? a.hand : (a.stowed as PropMount);

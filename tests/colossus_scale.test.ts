@@ -14,8 +14,8 @@ import { CHAMPIONS } from '../src/sim/content/champions';
 import './champion_pose';
 
 it.each([
-  ['korrath', 3.6, 6.2 / 4.7],
-  ['torv', 3.3, 4.27 / 4.25],
+  ['korrath', 3.6, 3.65 / 4.7],
+  ['torv', 3.3, 3.7 / 4.25],
 ] as const)('%s keeps the stride, shadow and portrait at body scale', async (id, source, pace) => {
   preloadChampion(id, {} as THREE.WebGLRenderer);
   const template = await whenChampionTemplateReady(id);
@@ -23,8 +23,7 @@ it.each([
   const { def, clips } = template;
   const h = def.height;
   const scale = h / source;
-  // At 96 intervals per stride, take the median backward speed of
-  // sole vertices within 1.2 percent of standing height from the floor.
+  // Both gaits are authored at base speed. Their motion tests measure the plants.
   expect(def.runSpeed).toBeCloseTo(pace * h);
   const radius = CHAMPIONS[id]!.base.radius;
   expect(footprint({ kind: 'champion', championId: id, radius })).toBeCloseTo(

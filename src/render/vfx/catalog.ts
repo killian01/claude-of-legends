@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type { SfxName } from '../../game/sfx';
 import type { IWorld } from '../../world_api';
 import { resolveLook } from '../ability_vfx';
+import { wallContact } from '../champions/heavy_melee';
 import { blazingJab, buildEmberfallComet, emberfallEruption } from './dain_fx';
 import { DUEL_SPELLS } from './duel';
 import {
@@ -810,15 +811,18 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // its rise and crumble in the renderer's wall tracking).
   korrath_W: {
     castFx: (fx, x, z, dirX, dirZ) => {
-      fx.sparkBurst(x, 0.4, z, 0xd8b890, 10, 6, { life: 0.4, gravity: 20 });
-      fx.debris.burst(x, z, 0x6a5a48, 6, { speed: 5, up: 8, size: 0.16 });
-      fx.rings.spawn(x, z, 1.8, EARTH.main, 420, { alpha: 0.6 });
+      const hit = wallContact(x, z, dirX, dirZ);
+      fx.rings.spawn(hit.x, hit.z, 1.8, EARTH.main, 420, { alpha: 0.6 });
+      fx.schedule(2000 / 24, () => {
+        fx.sparkBurst(hit.x, 0.4, hit.z, 0xd8b890, 10, 6, { life: 0.4, gravity: 20 });
+        fx.debris.burst(hit.x, hit.z, 0x6a5a48, 6, { speed: 5, up: 8, size: 0.16 });
+        fx.onShake(0.18);
+      });
       for (let i = 1; i <= 4; i++) {
         fx.schedule(i * 45, () => {
           fx.smokePuffs(x + dirX * i * 1.5, z + dirZ * i * 1.5, 0xb09878, 2, 0.7);
         });
       }
-      fx.onShake(0.18);
     },
   },
 
@@ -830,10 +834,10 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Torv E: a stomp that kicks dust and gravel.
   torv_E: {
     releaseSfx: 'stomp_wave',
-    release: (fx, x, z) => {
+    release: (fx, x, z, _ax, _az, _colors, boot) => {
       fx.rings.spawn(x, z, 3.2, EARTH.main, 480, { alpha: 0.6 });
-      fx.debris.burst(x, z, 0x6a5a48, 6, { speed: 5, up: 8, size: 0.16 });
-      fx.smokePuffs(x, z, 0xb09878, 4, 1.8);
+      fx.debris.burst(boot?.x ?? x, boot?.z ?? z, 0x6a5a48, 6, { speed: 5, up: 8, size: 0.16 });
+      fx.smokePuffs(boot?.x ?? x, boot?.z ?? z, 0xb09878, 4, 1.8);
       fx.onShake(0.18);
     },
   },

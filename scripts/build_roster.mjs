@@ -6,6 +6,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { torvMotion } from './torv_motion.mjs';
 
 const folder = 'public/models/champions/';
 const rigs = {
@@ -438,6 +439,8 @@ function gargoyle({ point, bind, cloth, ell, rod, line, ring }) {
   for (let i = 0; i < 3; i++)
     ell(slate, [0, 1.176 + i * 0.167, 0.165], [0.36 + i * 0.04, 0.142, 0.144], [], 0);
   for (const s of sides) {
+    // Each side ends on the thumb. Both wings and chest plates ride the torso.
+    bind('Torso');
     ell(crag, [s * 0.341, 1.762, 0.106], [0.435, 0.291, 0.281], [0, 0, s * 0.2]);
     line(
       ember,
@@ -469,7 +472,9 @@ function gargoyle({ point, bind, cloth, ell, rod, line, ring }) {
     rod(crag, thigh, knee, 0.332, 0.244);
     ell(basalt, thigh, [0.327, 0.308, 0.342]);
     bind(`LowerLeg${suffix}`);
-    rod(basalt, knee, ankle, 0.239, 0.193);
+    // End the greave inside the boot collar. The old cap protruded
+    // below the sole whenever the knee bent.
+    rod(basalt, knee, mix(knee, ankle, 0.79), 0.239, 0.115);
     ell(slate, knee, [0.264, 0.255, 0.289]);
     bind(`Foot${suffix}`);
     ell(crag, [ankle[0], 0.142, -0.18], [0.32, 0.194, 0.383]);
@@ -801,12 +806,15 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(r
   else if (id === 'rhoka') raptor(tools);
   else biped(id, tools);
   tools.finish();
-  groundFall(rig);
-  const clips = rig.animations.filter((a) =>
-    /^(Idle|Idle_Combat|Running_A|Run|Walk|Flying_Idle|Fast_Flying|Velociraptor_.*|Punch|Attack|Death|Death_A|Hit_A|HitReact|HitRecieve|Spellcast_Shoot|Spellcasting|Block|Dualwield_Melee_Attack_Chop|1H_Melee_Attack_Chop|1H_Melee_Attack_Slice_Diagonal|2H_Ranged_Shoot)$/.test(
-      a.name,
-    ),
-  );
+  if (id !== 'torv') groundFall(rig);
+  const clips =
+    id === 'torv'
+      ? torvMotion(rig)
+      : rig.animations.filter((a) =>
+          /^(Idle|Idle_Combat|Running_A|Run|Walk|Flying_Idle|Fast_Flying|Velociraptor_.*|Punch|Attack|Death|Death_A|Hit_A|HitReact|HitRecieve|Spellcast_Shoot|Spellcasting|Block|Dualwield_Melee_Attack_Chop|1H_Melee_Attack_Chop|1H_Melee_Attack_Slice_Diagonal|2H_Ranged_Shoot)$/.test(
+            a.name,
+          ),
+        );
   const output = await new GLTFExporter()
     .register(() => ({
       writeMesh(mesh, def) {

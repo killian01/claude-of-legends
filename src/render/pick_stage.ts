@@ -13,6 +13,7 @@ import {
   forgedBarY,
 } from './champions';
 import { preloadChampion } from './champions/assets';
+import { fitCharge, stompPoint } from './champions/heavy_melee';
 import { launchExit } from './champions/launch';
 import { RAMPART_SCALE } from './champions/manifest';
 import { disposeDeep } from './dispose';
@@ -166,17 +167,27 @@ export class PickStage {
     const tag = `${this.champion.id}_${key}`;
     const archer = this.champion.id === 'ashvyn';
     const volley = archer && key === 'Q';
-    if (volley) this.actor.playCast(key);
+    const held =
+      (this.champion.id === 'korrath' || this.champion.id === 'torv') && !!ability.windup;
+    if (volley || held) this.actor.playCast(key);
     this.effect = previewSpell(
       this.champion,
       key,
       this.body,
       this.reduced,
-      volley ? undefined : () => this.actor?.playCast(key),
+      volley
+        ? undefined
+        : held
+          ? () => {
+              if (this.effect) fitCharge(this.actor, tag, this.effect.reach);
+            }
+          : () => this.actor?.playCast(key),
       (name, x) => playSfx(name, name === 'blunt' ? 0.32 : 0.8, { pan: Math.min(0.55, x / 14) }),
-      volley || ability.spec.kind === 'skillshot'
-        ? () => launchExit(this.scene, this.actor, tag)
-        : undefined,
+      tag === 'torv_E'
+        ? () => stompPoint(this.body)
+        : volley || ability.spec.kind === 'skillshot'
+          ? () => launchExit(this.scene, this.actor, tag)
+          : undefined,
     );
     this.scene.add(this.effect.scene);
     if (this.effect.reach) this.body.rotation.y = Math.PI / 2;

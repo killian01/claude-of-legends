@@ -47,28 +47,12 @@ export function rifleAim(name: string, idle: THREE.AnimationClip, shot: THREE.An
 }
 
 const up = new THREE.Vector3();
-const correction = new THREE.Quaternion();
 const hand = new THREE.Vector3();
 
 export function adjustGrip(a: PropAnchor, grip: NonNullable<PropAnchor['grip']>): void {
   const { holder, prop } = a;
   const height = holder.position.y;
-  if (grip === 'maul') {
-    // Limit downward travel of the head, keeping the pivot in the fist.
-    hand.set(0.33, -0.4, 2.06).multiplyScalar(RAMPART_SCALE).applyQuaternion(holder.quaternion);
-    if (hand.y + height < 1.1 * RAMPART_SCALE) {
-      up.copy(hand);
-      up.y = 1.1 * RAMPART_SCALE - height;
-      const scale =
-        Math.sqrt(Math.max(0, hand.lengthSq() - up.y * up.y)) /
-        Math.max(0.001, Math.hypot(hand.x, hand.z));
-      up.x *= scale;
-      up.z *= scale;
-      holder.quaternion.premultiply(
-        correction.setFromUnitVectors(hand.normalize(), up.normalize()),
-      );
-    }
-  } else if (grip === 'shield') {
+  if (grip === 'shield') {
     prop.position.y = Math.max(0, 1.61 * RAMPART_SCALE - height);
   } else if (grip === 'staff' && a.hand.pos) {
     // Let the shaft slide through the fist as the lamplighter bends down.

@@ -92,6 +92,24 @@ describe('the standalone champion stage', () => {
       }
     },
   );
+  it.each([
+    ['torv', 'Q'],
+    ['korrath', 'R'],
+  ] as const)('lands %s on its preview burst', (id, key) => {
+    const champion = CHAMPIONS[id]!;
+    const ability = champion.abilities[key];
+    if (ability.spec.kind !== 'dash') throw Error(key);
+    const body = new Group();
+    const preview = previewSpell(champion, key, body, false);
+    time += 1000 * ability.windup!;
+    preview.update(time, 16, cam, 384);
+    for (const fraction of [0.5, 1]) {
+      time += (500 * preview.reach) / ability.spec.speed!;
+      preview.update(time, 16, cam, 384);
+      expect(body.position.x).toBeCloseTo(fraction * preview.reach);
+    }
+    preview.dispose();
+  });
   it('shows the spectral bombardment and removes it when interrupted', () => {
     const preview = previewSpell(CHAMPIONS.ashvyn!, 'R', new Group(), true);
     for (let i = 0; i < 18; i++) {

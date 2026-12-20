@@ -26,6 +26,9 @@ import {
 } from './assets';
 import { EmberfallStride } from './emberfall';
 
+import { hornStride } from './heavy_melee';
+import { championVisualDef } from './manifest';
+
 type ShotKey = 'attack' | 'cast' | 'hit' | 'death';
 
 export class ChampionVisual {
@@ -34,6 +37,8 @@ export class ChampionVisual {
   private readonly runSpeed: number;
   private readonly timing?: ChampionTemplate['def']['authoredTiming'];
   private release?: number;
+  private readonly charge?: ReturnType<typeof hornStride>;
+  private flight?: THREE.AnimationAction;
   private readonly emberfall?: EmberfallStride;
   private readonly otherHand?: { tag: string; node: THREE.Object3D; position: THREE.Vector3 };
   private readonly embeddedMuzzle?: { node: THREE.Object3D; position: THREE.Vector3 };
@@ -103,6 +108,10 @@ export class ChampionVisual {
       const own = action(template.def.spellClips?.[key]);
       if (own) this.spellActions[key] = own;
     }
+    if (template.def === championVisualDef('torv') && this.spellActions.Q) {
+      this.charge = hornStride(this.spellActions.Q.getClip());
+      this.spellActions.Q = this.mixer.clipAction(this.charge.clip);
+    }
     if (rig.getObjectByName('DainRig') && this.spellActions.R && this.baseActions.run) {
       this.emberfall = new EmberfallStride(this.mixer, this.spellActions.R, this.baseActions.run);
     }
@@ -159,6 +168,7 @@ export class ChampionVisual {
       if (a === this.emberfall.cast) this.emberfall.start();
       else if (prevShot === this.emberfall.cast) this.emberfall.interrupt();
     }
+    this.flight = undefined;
     this.shot = a;
     this.release = release;
     this.combatShot = key === 'attack' || key === 'cast';
@@ -199,6 +209,7 @@ export class ChampionVisual {
   // With an ability key, that spell's own picked clip plays when the
   // creator gave it one; the shared cast otherwise.
   playCast(key?: 'Q' | 'W' | 'E' | 'R'): void {
+    if (key === 'Q') this.charge?.fit(1);
     const action = (key ? this.spellActions[key] : undefined) ?? this.shotActions.cast;
     this.playShot(
       'cast',
@@ -223,6 +234,18 @@ export class ChampionVisual {
     action.reset().setEffectiveWeight(1).play();
     action.time = loose;
     this.mixer.update(0);
+  }
+
+  // At takeoff the clamped aim is known. Compress only the airborne
+  // interval. The mixer resumes normal speed on the landing key.
+  fitFlight(key: 'Q' | 'R', takeoff: number, seconds: number): void {
+    const action = this.spellActions[key];
+    if (!action || action !== this.shot || !this.release) return;
+    if (key === 'Q') this.charge?.fit(seconds / (this.release - takeoff));
+    action.time = takeoff;
+    this.flight = action;
+    if (seconds <= 0) this.landCast(key);
+    else action.setEffectiveTimeScale((this.release - action.time) / seconds);
   }
 
   // A short or blocked flight can land before the clip's full-range beat.
@@ -291,6 +314,17 @@ export class ChampionVisual {
     }
     if (this.emberfall && this.shot === this.emberfall.cast) {
       this.emberfall.update(input.moving, dtMs / 1000);
+    }
+    const flight = this.flight;
+    if (flight && this.shot === flight && this.release) {
+      const remaining = Math.max(0, this.release - flight.time);
+      const dt = dtMs / 1000;
+      // A single slow frame can straddle the landing on a short charge.
+      if (dt > 0 && remaining <= flight.timeScale * dt) {
+        flight.time += remaining - remaining / flight.timeScale;
+        flight.setEffectiveTimeScale(1);
+        this.flight = undefined;
+      }
     }
     this.mixer.update(dtMs / 1000);
     this.ageMs += dtMs;

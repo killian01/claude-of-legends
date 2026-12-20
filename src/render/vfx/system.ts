@@ -172,13 +172,21 @@ export class VfxSystem {
 
   // A short, bright cross at contact and a fan that carries the hit
   // forward. Reuse the particle atlas, including on the shadowless rung.
-  contact(x: number, z: number, dx: number, dz: number, color: number, size = 1): void {
+  contact(
+    x: number,
+    z: number,
+    dx: number,
+    dz: number,
+    color: number,
+    size = 1,
+    height = 1.05,
+  ): void {
     const heading = Math.atan2(dz, dx);
     const axis = Math.atan2(dx, -dz * 0.85);
     for (const along of [true, false]) {
       this.particles.spawn({
         x,
-        y: 1.05,
+        y: height,
         z,
         rot: along ? axis : axis + Math.PI / 2,
         sprite: SPRITE.spark,
@@ -195,7 +203,7 @@ export class VfxSystem {
       const streak = Math.abs(i) === 1;
       this.particles.spawn({
         x,
-        y: 1,
+        y: height - 0.05,
         z,
         vx: Math.cos(angle) * speed,
         vz: Math.sin(angle) * speed,
