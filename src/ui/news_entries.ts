@@ -44,6 +44,20 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-20',
+    title: 'On a phone, the 5v5 opens on the map',
+    body: [
+      'A 5v5 on a phone used to open with the shop over the whole screen, so the first thing ' +
+        'you saw of the match was a list of items. Now it opens on the map, your champion and ' +
+        'your base in view.',
+      'The Shop button at the edge glows until you tap it, and a line says so. Tap it, buy ' +
+        'the glowing item, and the shop steps aside by itself. On a desktop the opening shop ' +
+        'is as before.',
+    ],
+    image: 'phone-shop-glow.webp',
+    link: { label: 'Play 5v5', to: 'play' },
+  },
+  {
+    day: '2026-12-20',
     title: 'The Fevertide: spells come back twice as fast',
     body: [
       'Once every Respawn match, the sap of the Wanderseed runs hot. From 2:30 to 3:00 after ' +

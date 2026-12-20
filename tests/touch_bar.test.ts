@@ -22,4 +22,11 @@ describe('the touch bar', () => {
       'left: calc(8px + var(--safe-left, env(safe-area-inset-left, 0px)))',
     );
   });
+
+  it('lights the Shop button while the match calls it, and stills it for reduced motion', () => {
+    expect(TOUCH_BAR_CSS).toContain('.touchbar-btn.call {');
+    expect(TOUCH_BAR_CSS).toMatch(
+      /prefers-reduced-motion: reduce\) \{ \.touchbar-btn\.call \{ animation: none/,
+    );
+  });
 });

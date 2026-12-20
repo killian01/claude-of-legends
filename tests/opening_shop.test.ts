@@ -8,16 +8,25 @@ import {
   OPENING_SHOP_LINE,
   openingShop,
   openingShopLine,
+  SHOP_CALL_LINE,
   shopAsideLine,
+  shopCallOn,
   shopHeightOverBar,
 } from '../src/ui/opening_shop';
 
 describe('openingShop', () => {
-  const top = { time: 0, finished: false, guide: 'play' as const, range: false };
+  const top = { time: 0, finished: false, guide: 'play' as const, range: false, touch: false };
 
   it('opens the shop at the top of a match', () => {
     expect(openingShop(top)).toBe('open');
     expect(openingShop({ ...top, time: 4.9 })).toBe('open');
+  });
+
+  it('opens a phone on the map, the Shop button glowing instead', () => {
+    expect(openingShop({ ...top, touch: true })).toBe('call');
+    expect(openingShop({ ...top, touch: true, range: true })).toBe('none');
+    expect(openingShop({ ...top, touch: true, time: 5 })).toBe('late');
+    expect(openingShop({ ...top, touch: true, guide: 'coach' })).toBe('late');
   });
 
   it('keeps it shut in the Range, where it would cover the posts', () => {
@@ -33,6 +42,22 @@ describe('openingShop', () => {
   it('leaves a coach seat and a replay to themselves', () => {
     expect(openingShop({ ...top, guide: 'coach' })).toBe('late');
     expect(openingShop({ ...top, guide: 'watch', time: 30 })).toBe('late');
+  });
+});
+
+describe('shopCallOn', () => {
+  it('glows from the call until the first tap or the first item', () => {
+    expect(shopCallOn({ called: true, opened: false, items: 0 })).toBe(true);
+    expect(shopCallOn({ called: true, opened: true, items: 0 })).toBe(false);
+    expect(shopCallOn({ called: true, opened: false, items: 1 })).toBe(false);
+  });
+
+  it('never glows where the match did not call', () => {
+    expect(shopCallOn({ called: false, opened: false, items: 0 })).toBe(false);
+  });
+
+  it('names the button it lights', () => {
+    expect(SHOP_CALL_LINE).toContain('Tap Shop');
   });
 });
 
