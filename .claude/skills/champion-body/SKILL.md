@@ -148,7 +148,10 @@ Two routes, chosen from the brief:
 Either way: one non-deforming `Root` on the floor between the feet, a pelvis, a spine of
 at least two bones, a head, clavicles, three bones per limb, hands with fingers, feet.
 A limb that rolls about its own length (upper arm, forearm, thigh) carries twist bones
-along it, and joints sit alike on both sides. Cloth and hair get their own chains. Names
+along it, and joints sit alike on both sides. Cloth and hair get their own chains. A
+rigid link that carries two parts which must move apart (a hand on a straight arm, a
+foot on a shin) gets its joint before any gesture is made, and each palm, sole and cuff
+has a named owner. Names
 are stable and sided (`.L`, `.R` or `L_`, `R_`): tests and the manifest look bones up by
 name, and the loader strips dots.
 
@@ -232,6 +235,11 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
 - A gesture made in a stride runs on two clocks. The planted foot is followed through
   the gesture's first frame, its release and the return to travel: the trigger never
   restarts the step.
+- A second press of a key can be a gesture of its own. Follow it from the sim's event
+  through the snapshot to the mixer, and play both presses while the first one's
+  effect is still showing.
+- Every gesture is in the file. A loader that rewrites a clip's rotations at run time
+  makes a gesture no checker can read.
 - No foot passes under the floor, on the plant or on its way back.
 - The fall ends on the floor, inside the body's own footprint, with no cloth or limb
   under it.
@@ -271,12 +279,18 @@ key: it names its exit, or it is written down as rising from the ground or as an
 with its reason. The tolerance is the width of the posed hand or weapon at the body's
 size, not one number for the roster.
 
+A weapon grows where it is built: when its body changes size, its file is rebuilt at
+the new size, never stretched by the manifest.
+
 A grip is read with the whole parent transform removed first, and looked at in the
 match scene, which is mirrored, and in a presentation scene, which is not. It is proven
 by contact, not by an offset: on every keyed frame and on both rungs, the held thing's
 triangles touch the parts named for it (each palm, the shoulder for a stock) and clear
 the parts named for it (the face, the belt, the legs). The hand that makes a gesture is
-the hand the shot leaves.
+the hand the shot leaves. Both ends of a long weapon are checked against the body
+through the stroke, and a thing held to the mouth is measured at the mouth: a right exit
+does not prove a right grip. The rest grip is taken once the body is attached to the
+scene that will draw it.
 
 Whichever route: the weapon is checked in every clip, not in the idle alone. Which way is
 up, which way is forward, which hand, where the second hand is, and that it never crosses
@@ -318,7 +332,8 @@ cloth through a leg, nothing under the floor.
   pick stage and of the portrait: project the posed silhouette into both cameras and
   name any crop that is meant. At a new size, compare the footprint and the swing with
   the sim's radius and range again, and look at the body from close: a body drawn
-  larger than it was made shows its facets.
+  larger than it was made shows its facets. Whether a body holds at a size is found by
+  drawing it at that size, never guessed.
 - The bar sits just above the silhouette the body holds standing and on the move, at
   the match camera, as far above it on screen as the roster's other bars are above
   theirs. What always stands above the head (a wing, a crown, a weapon carried upright)
@@ -326,7 +341,9 @@ cloth through a leg, nothing under the floor.
   clear of every swing floats far from its champion.
 - The tests that pin a body are extended in the same change (`reference.md` lists what
   each one needs): the body joins `OWN_BODIES`, its stance, its grips and its timings
-  are pinned against the shipped file and the sim's numbers.
+  are pinned against the shipped file and the sim's numbers. Before a body is handed
+  over, every test file that names the champion or one of its files is run, not only
+  the ones the change touched.
 
 Gate: `pnpm check`, `pnpm lint` and the body's test files pass, and the lineup is
 measured: its standing height at the match camera against the roster's, where the brief
@@ -391,7 +408,8 @@ preview. A held gesture starts on the cast in the preview as it does in the matc
 where a body lands, the body, the effect and the destination agree. A dash is played
 through the online mirror as well as the local sim: its first visible step, the end of
 its flight, a journey that fits inside one snapshot. What the snapshot says of a unit
-in flight never tells where it will land.
+in flight never tells where it will land. Beside the match-camera sheet, keep one close
+picture of the contact that matters, both measured points marked, with their distance.
 
 Gate: every line answered. A line that cannot be answered on this machine, a thing with
 no anchor to measure, a case that was not played: each is written down as not seen,

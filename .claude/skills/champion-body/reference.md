@@ -192,7 +192,7 @@ The numbers are in `src/sim/content/champions/<id>.ts`. A test ties the clip to 
 | `tests/body_stance.test.ts` | Its stance on the idle's first frame, its hands, its fingers keyed in every clip |
 | `tests/body_rungs.test.ts` | Its id in `LIGHT_BODIES` when it has a light rung |
 | `tests/champion_grips.test.ts` | Its prop above the floor through the run and an attack, and the way its weapon faces |
-| `tests/armory.test.ts` | A new held prop: its size, its weight, its materials, its credit |
+| `tests/armory.test.ts` | A new held prop, or one whose body changed size: its size (the manifest's `size` is the file's own span), its weight, its materials, its credit |
 | A motion test of its own | Its clips exist, one a key, and last what the sim times; the release of each gesture against the sim's number; the whole-body measures with their signs; the reach at the strike frame and the widest radius of the swing; the feet on the floor (`tests/korrath_motion.test.ts`, `tests/torv_motion.test.ts`, `tests/dain_motion.test.ts`, `tests/ashvyn_aim.test.ts` are the models) |
 | `tests/champion_launch.test.ts` | Each thing it launches, key by key: the first drawn position at its named exit within its tolerance (four facings, standing, on the move, after a turn, on raised ground), or its entry among the launches that do not leave the body, with its reason |
 | A skin test of its own | Each limb's sections through the stance and the deepest bends against rest, the twist bones driven, no roll on a hinge (`tests/dain_skin.test.ts` is the model) |

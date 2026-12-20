@@ -31,6 +31,8 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A generated rig ends at the wrist, so the hands stand open whatever the arm does: add
   fingers and key their curl in every clip.
 - The importer guesses a leaf bone's direction: read the hand's axis from the mesh.
+- On a painted body the hands belonged to straight arm links and the feet turned with
+  the shins: bringing a tube to the mouth drove a sleeve through the jaw.
 - A body built in a loop over its parts gave a second wing and a chest plate the
   binding of the part built just before them, a thumb.
 - Armour weighted across a knee let a thigh fall to six tenths of its section on the
@@ -75,6 +77,8 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A hidden projectile still counts in the body's bounds: park it where it was released.
 - A weapon is judged in every clip. A turn that looks right standing can be wrong
   running or aiming, and nothing but a test of its orientation will say so.
+- A blade grew with its body through the manifest's size alone. The test that holds a
+  weapon to the size it was built at sat in a file nobody had run.
 - A caster made its gesture with the free hand while the shot left the other, and its
   staff slid a third of a unit through the palm: the grip had been judged by an offset.
 - A weapon's turn was read from two world matrices of the mirrored match scene, each
@@ -109,6 +113,10 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A library sword slash swung a maul, and the renderer added a lunge on top of the
   clip's own travel: the reach was the sum, and nobody had added it up.
 - A stance stood a sixth of a unit above the floor and its walk dipped as far under.
+- A loader replaced a library attack's arm rotations at run time: the gesture was in
+  no file, and no checker had ever seen it.
+- The second press of a key played the first press's gesture online: the sim said it
+  was a recast and the snapshot dropped the word.
 - One running shot played for every action and the standing aim was rebuilt at load:
   the boots hung a tenth of a unit over the floor through every shot.
 - A dash had its flight in the local sim and no word of it in the online snapshot: a
@@ -129,6 +137,8 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   tall as its peers. Its stills were taken alone, never in the lineup.
 - With the height, the old scale also stayed in the stride's speed, the bar, the muzzle
   estimate and the portrait's framing: a height is never changed alone.
+- A grown man in armour was left at two thirds of his peers on the guess that his body
+  would not hold larger. Drawn at a grown size, it held.
 - A bar set above the highest reach of every clip stood three units over a tall body's
   head, because one swing raises the weapon that far. The rule had been written that
   way here. The bar follows the body at rest, not the weapon at its peak.
