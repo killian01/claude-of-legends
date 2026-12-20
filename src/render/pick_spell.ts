@@ -7,6 +7,7 @@ import { STRIKEPOSTS } from '../sim/content/strikeposts';
 import type { AbilityKey } from '../sim/types';
 import { createStrikepost } from '../sim/unit';
 import { schoolColorOf } from './ability_vfx';
+import { MUZZLE_BLEND_MS } from './champions/launch';
 import { disposeDeep } from './dispose';
 import { buildPostMesh } from './post_shapes';
 import { genericDetonate, genericImpact, type SpellVisual, spellVisualOf } from './vfx/catalog';
@@ -44,7 +45,7 @@ export function previewSpell(
   reduced: boolean,
   onRelease?: () => void,
   onSound?: VfxSystem['onSound'],
-  bowExit?: () => THREE.Vector3 | null,
+  weaponExit?: () => THREE.Vector3 | null,
 ) {
   const { reach, radius } = pickAim(c, key);
   const ability = c.abilities[key];
@@ -85,9 +86,8 @@ export function previewSpell(
   };
   let dt = 0;
   function release() {
-    onRelease?.();
     if (wind && vis?.releaseSfx) fx.onSound(vis.releaseSfx, 0, 0);
-    const exit = bowExit?.();
+    const exit = weaponExit?.();
     vis?.release?.(fx, 0, 0, reach, 0, colors, exit);
     vis?.castFx?.(fx, 0, 0, 1, 0, colors, 0, 0, {
       holder: body,
@@ -111,8 +111,16 @@ export function previewSpell(
       fx.timed.attach(bolt, duration, (age) => {
         const x = (reach * age) / duration;
         bolt.position.set(x, 1, 0);
-        if (exit) bolt.position.lerp(exit, 1 - Math.min(1, Math.max(0, age) / 130));
-        vis?.projectileTick?.(fx, x, 0, dt, colors, performance.now(), bolt);
+        if (exit) bolt.position.lerp(exit, 1 - Math.min(1, Math.max(0, age) / MUZZLE_BLEND_MS));
+        vis?.projectileTick?.(
+          fx,
+          bolt.position.x,
+          bolt.position.z,
+          dt,
+          colors,
+          performance.now(),
+          bolt,
+        );
       });
       fx.schedule(duration, hit);
     } else if (spec.kind === 'dash') {
@@ -136,9 +144,18 @@ export function previewSpell(
     radius,
     finished: (now: number) =>
       now - start > wind + (spec.kind === 'zone' || spec.kind === 'trap' ? 4600 : 2600),
-    update(now: number, delta: number, camera: THREE.PerspectiveCamera, px: number) {
+    update(
+      now: number,
+      delta: number,
+      camera: THREE.PerspectiveCamera,
+      px: number,
+      pose?: (winding: boolean) => void,
+    ) {
       dt = delta;
       const age = now - start;
+      // Start the gesture before advancing the mixer. Read its exit after.
+      if (age >= wind && !fired) onRelease?.();
+      pose?.(age < wind);
       if (age < wind) vis?.windupTick?.(fx, 0, 0, age / wind, colors, dt);
       else if (!fired) {
         fired = true;

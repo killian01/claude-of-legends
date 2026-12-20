@@ -87,7 +87,7 @@ export interface ChampionPortraitPose {
   clip?: keyof ChampionClipNames;
   time?: number;
   yaw?: number;
-  // Camera distance multiplier; below 1 frames tighter.
+  // Camera distance multiplier; below 1 frames wider.
   zoom?: number;
 }
 
@@ -123,6 +123,15 @@ export interface ChampionVisualDef {
   pinMuzzle?: { forward: number; y: number; side: number };
   // A weapon included in the character GLB, in its own local coordinates.
   embeddedMuzzle?: { node: string; position: readonly [number, number, number] };
+  // A spell thrown from the free hand instead of the primary weapon.
+  otherHand?: {
+    tag: string;
+    node: string;
+    position: readonly [number, number, number];
+    forward: number;
+    y: number;
+    side: number;
+  };
   // Node names removed from the clone (baked accessories we replace or drop).
   hide?: readonly string[];
   // Mesh names tinted with the skin body color (team color on default skins):
@@ -190,6 +199,17 @@ function armory(
 
 const FENN_DAGGER = armory('fenn_dagger', 0.8846);
 
+// The measurements for these grips and contact effects were
+// made at the old import heights. Keep the floor and strike range fixed.
+const RAMPART_HEIGHT = 4.7;
+const STONEHORN_HEIGHT = 4.25;
+export const RAMPART_SCALE = RAMPART_HEIGHT / 3.6;
+const STONEHORN_SCALE = STONEHORN_HEIGHT / 3.3;
+
+export function bodyEffectScale(id: string | null | undefined): number {
+  return id === 'korrath' ? RAMPART_SCALE : id === 'torv' ? STONEHORN_SCALE : 1;
+}
+
 const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // Korrath, the Bulwark: a living rampart golem forged from fortress iron
   // and masonry. Meshy-generated model; the tower shield and siege maul are
@@ -198,8 +218,9 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     url: '/models/champions/korrath.glb',
     lite: '/models/champions/korrath_lite.glb',
     // The tallest silhouette on the roster: a rampart should dwarf even Torv.
-    height: 3.6,
-    barY: 4.4,
+    height: RAMPART_HEIGHT,
+    // Clear the standing armor and stride. The maul may cross on a strike.
+    barY: 6.8,
     clips: {
       idle: 'Short_Breathe_and_Look_Around',
       // A giant's gait: the Walking clip's leg swing is amplified 1.6x in
@@ -218,9 +239,9 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // kept), so no runtime inPlaceClips pinning here. Dead keeps its full
     // travel: the fall to the ground is the clip.
     // Measured stance-phase ground speed of the amplified stride: at his
-    // real move speed the clip plays at ~0.76x, slow and heavy.
-    runSpeed: 4.9,
-    portrait: { clip: 'attack', time: 0.35, yaw: 0.55 },
+    // real move speed the clip plays at ~0.59x, slow and heavy.
+    runSpeed: 6.2,
+    portrait: { clip: 'idle', time: 0.2, yaw: -0.25, zoom: 0.74 },
     // Both weapon GLBs are authored in Blender against the idle rest pose
     // (the runtime's rest capture), hand-placed on the posed model: file
     // origin on the wrist bone, weapon offset baked inside the file so both
@@ -231,7 +252,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       // Its head clears the ground as the hand swings back on each step.
       {
         url: '/models/champions/korrath_maul.glb',
-        size: 2.91,
+        size: 2.91 * RAMPART_SCALE,
         bone: 'RightHand',
         grip: 'maul',
         anchor: 'origin',
@@ -241,7 +262,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       // Position-only follow keeps it planted vertical through arm swings.
       {
         url: '/models/champions/korrath_shield.glb',
-        size: 2.35,
+        size: 2.35 * RAMPART_SCALE,
         bone: 'LeftHand',
         anchor: 'origin',
         grip: 'shield',
@@ -447,6 +468,9 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     url: '/models/champions/maera.glb',
     teamMeshes: ['Mantle'],
     height: 1.85,
+    // The bolt forms on the front of the water spirit's chest.
+    embeddedMuzzle: { node: 'Torso', position: [0, 0, 0.0074] },
+    muzzle: { forward: 0.36, y: 1.1 },
     yOffset: 0.3,
     barY: 2.7,
     clips: {
@@ -464,8 +488,10 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   torv: {
     url: '/models/champions/torv.glb',
     teamMeshes: ['Mantle'],
-    height: 3.3,
-    barY: 4.0,
+    // Broader than Sylra, between her and Elowen in height.
+    height: STONEHORN_HEIGHT,
+    // The far wing rises above the halo through the walk at match pitch.
+    barY: 7.8,
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -475,9 +501,9 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       death: 'Death',
       hit: 'HitReact',
     },
-    // A slow colossus gait: the Walk clip reads planted around this speed.
-    runSpeed: 2.2,
-    portrait: { clip: 'attack', time: 0.3, yaw: 0.5, zoom: 0.8 },
+    // Median backward travel of the planted soles at the new height.
+    runSpeed: 4.27,
+    portrait: { clip: 'attack', time: 0.28, yaw: 0.5, zoom: 0.54 },
   },
   // Rhoka, Wildclaw: a raptor, all claws and forward weight.
   rhoka: {
@@ -548,7 +574,19 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     teamMeshes: ['Mantle'],
     runSpeed: 3.9,
     portrait: { clip: 'attack', time: 0.4, yaw: 0.5 },
-    props: [{ ...armory('ostrand_blade', 1.53), bone: 'handslot.r', rot: [1.27, 0, 0.21] }],
+    // Lance Drive extends the blade. Gauntlet Throw leaves the empty left fist.
+    muzzle: { forward: 1.3, y: 1.45, side: -0.78 },
+    otherHand: {
+      tag: 'ostrand_E',
+      node: 'handslotl',
+      position: [0, 0, 0],
+      forward: 0.11,
+      y: 1.07,
+      side: 0.52,
+    },
+    props: [
+      { ...armory('ostrand_blade', 1.53), bone: 'handslot.r', rot: [1.27, 0, 0.21], muzzleY: 1.28 },
+    ],
   },
   // Ysmer, the Turnlamp: a hooded lamplighter in a tattered violet coat.
   // Her own model (docs/ysmer-model.md): a rigged generation from her

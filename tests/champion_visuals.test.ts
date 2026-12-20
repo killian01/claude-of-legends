@@ -193,6 +193,15 @@ describe('the bodies made for the game', () => {
     }
   });
 
+  it('keeps the Bulwark tallest and Stonehorn above the grown fighters', () => {
+    const { korrath, torv, elowen, sylra } = ALL_CHAMPION_VISUALS;
+    for (const [id, body] of Object.entries(ALL_CHAMPION_VISUALS)) {
+      if (id !== 'korrath') expect.soft(korrath!.height, id).toBeGreaterThan(body.height);
+    }
+    expect.soft(torv!.height).toBeGreaterThan(elowen!.height);
+    expect(torv!.height).toBeLessThan(sylra!.height);
+  });
+
   it('never fall back to a pack body', () => {
     for (const id of OWN_BODIES) {
       const url = ALL_CHAMPION_VISUALS[id]?.url ?? '';

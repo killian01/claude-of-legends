@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PropAnchor } from './assets';
+import { RAMPART_SCALE } from './manifest';
 
 // The goblin has a rigid arm from shoulder to fist. Its melee clip swings
 // both hands overhead. Keep the bounce but bring the tube to the mouth,
@@ -54,10 +55,10 @@ export function adjustGrip(a: PropAnchor, grip: NonNullable<PropAnchor['grip']>)
   const height = holder.position.y;
   if (grip === 'maul') {
     // Limit downward travel of the head, keeping the pivot in the fist.
-    hand.set(0.33, -0.4, 2.06).applyQuaternion(holder.quaternion);
-    if (hand.y + height < 1.06) {
+    hand.set(0.33, -0.4, 2.06).multiplyScalar(RAMPART_SCALE).applyQuaternion(holder.quaternion);
+    if (hand.y + height < 1.1 * RAMPART_SCALE) {
       up.copy(hand);
-      up.y = 1.06 - height;
+      up.y = 1.1 * RAMPART_SCALE - height;
       const scale =
         Math.sqrt(Math.max(0, hand.lengthSq() - up.y * up.y)) /
         Math.max(0.001, Math.hypot(hand.x, hand.z));
@@ -68,7 +69,7 @@ export function adjustGrip(a: PropAnchor, grip: NonNullable<PropAnchor['grip']>)
       );
     }
   } else if (grip === 'shield') {
-    prop.position.y = Math.max(0, 1.61 - height);
+    prop.position.y = Math.max(0, 1.61 * RAMPART_SCALE - height);
   } else if (grip === 'staff' && a.hand.pos) {
     // Let the shaft slide through the fist as the lamplighter bends down.
     hand.fromArray(a.hand.pos).applyQuaternion(holder.quaternion);

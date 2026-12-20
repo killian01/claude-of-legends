@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Vec2 } from '../../sim/types';
 import type { Unit } from '../../sim/unit';
+import { bodyEffectScale } from '../champions/manifest';
 import { type Figure, figure } from '../figures/duel';
 import type { SpellVisual } from './catalog';
 import { bombardment } from './eclipse';
@@ -36,6 +37,7 @@ export function meleeCut(
 ) {
   if (!Object.hasOwn(edges, champion) || fx.reducedEffects || fx.timed.count >= 32) return;
   const heavy = champion === 'torv' || champion === 'korrath';
+  const lift = bodyEffectScale(champion);
   const fist = champion === 'dain';
   const side = body.userData.backhand ? -1 : 1;
   body.userData.backhand = side > 0;
@@ -51,13 +53,13 @@ export function meleeCut(
     const b = clamp(d / tail);
     const sweep = a * a + 0.68 * (1 - (1 - b) ** 3);
     const size = radius * (0.66 + 0.34 * a + 0.12 * b);
-    arc.scale.set(size, heavy ? 1.65 : 1, size * (fist ? 0.45 : 0.82) * (0.28 + 0.72 * a));
+    arc.scale.set(size, heavy ? 1.65 * lift : 1, size * (fist ? 0.45 : 0.82) * (0.28 + 0.72 * a));
     arc.rotation.set(
       side * (heavy ? 0.65 : 0.26),
       -Math.PI / 2 + side * (sweep - 1),
       0.32 * (1 - sweep),
     );
-    arc.position.y = (heavy ? 1.28 : 1.02) - 0.42 * sweep;
+    arc.position.y = lift * ((heavy ? 1.28 : 1.02) - 0.42 * sweep);
     arc.material.opacity = 0.94 * a * (1 - b) ** 2;
   });
 }

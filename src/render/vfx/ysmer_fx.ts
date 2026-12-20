@@ -33,10 +33,11 @@ export function buildWick(radius: number): THREE.Object3D {
 }
 
 // Embers falling off the bolt as it flies.
-export function wickTrail(fx: VfxSystem, x: number, z: number): void {
+export function wickTrail(fx: VfxSystem, x: number, z: number, y: number): void {
   fx.particles.spawn({
     x: x + (Math.random() - 0.5) * 0.2,
-    y: 1.0 + (Math.random() - 0.5) * 0.2,
+    absoluteY: true,
+    y: y + (Math.random() - 0.5) * 0.2,
     z: z + (Math.random() - 0.5) * 0.2,
     vy: -0.4,
     life: 0.4,
@@ -144,7 +145,8 @@ export function sparkTick(
   if (Math.random() > dtMs / 36) return;
   fx.particles.spawn({
     x,
-    y: 1.0,
+    absoluteY: true,
+    y: holder.position.y,
     z,
     life: 0.3,
     size0: 0.25,

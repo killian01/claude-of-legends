@@ -47,10 +47,11 @@ export function buildDart(tip: number, length = 1): THREE.Object3D {
 }
 
 // Stinging dust shed behind the pepper dart.
-export function pepperTrail(fx: VfxSystem, x: number, z: number): void {
+export function pepperTrail(fx: VfxSystem, x: number, z: number, y: number): void {
   fx.particles.spawn({
     x: x + (Math.random() - 0.5) * 0.3,
-    y: 1.0 + (Math.random() - 0.5) * 0.2,
+    absoluteY: true,
+    y: y + (Math.random() - 0.5) * 0.2,
     z: z + (Math.random() - 0.5) * 0.3,
     vy: 0.4,
     life: 0.45,

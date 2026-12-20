@@ -13,7 +13,8 @@ import {
   forgedBarY,
 } from './champions';
 import { preloadChampion } from './champions/assets';
-import { bowExit } from './champions/nightbow_launch';
+import { launchExit } from './champions/launch';
+import { RAMPART_SCALE } from './champions/manifest';
 import { disposeDeep } from './dispose';
 import { previewSpell } from './pick_spell';
 import { preloadDainEffects } from './vfx/dain_fx';
@@ -30,7 +31,8 @@ const poses: Readonly<Record<string, { yaw: number; depth?: number; width?: numb
   ysmer: { yaw: 0.53 },
   vesk: { yaw: -0.4, width: 2, depth: 3.5 },
   nisk: { yaw: -0.49, depth: 1.65 },
-  korrath: { yaw: -0.4, depth: 3.2 },
+  korrath: { yaw: -0.4, depth: 3.2 * RAMPART_SCALE, width: 3.3 * RAMPART_SCALE },
+  torv: { yaw: -0.28, width: 5.2, depth: 3.2 },
   rhoka: { yaw: -0.38, depth: 2.15 },
 };
 
@@ -161,6 +163,7 @@ export class PickStage {
     this.rest();
     const ability = this.champion.abilities[key];
     playCastSfx(castSoundOf(ability, `${this.champion.id}_${key}`));
+    const tag = `${this.champion.id}_${key}`;
     const archer = this.champion.id === 'ashvyn';
     const volley = archer && key === 'Q';
     if (volley) this.actor.playCast(key);
@@ -171,8 +174,8 @@ export class PickStage {
       this.reduced,
       volley ? undefined : () => this.actor?.playCast(key),
       (name, x) => playSfx(name, name === 'blunt' ? 0.32 : 0.8, { pan: Math.min(0.55, x / 14) }),
-      archer && (key === 'E' || key === 'Q')
-        ? () => bowExit(this.scene, this.actor, key)
+      volley || ability.spec.kind === 'skillshot'
+        ? () => launchExit(this.scene, this.actor, tag)
         : undefined,
     );
     this.scene.add(this.effect.scene);
@@ -228,14 +231,15 @@ export class PickStage {
         Math.cos(turn) * distance,
       );
       this.camera.lookAt(center, y, 0);
-      const windingUp =
-        this.effect?.update(now, dt, this.camera, this.gl.domElement.height) ?? false;
-      this.actor.update(dt, {
-        moving: false,
-        stowAfterShot: true,
-        windingUp,
-        dead: false,
-      });
+      const advance = (windingUp: boolean) =>
+        this.actor?.update(dt, {
+          moving: false,
+          stowAfterShot: true,
+          windingUp,
+          dead: false,
+        });
+      if (this.effect) this.effect.update(now, dt, this.camera, this.gl.domElement.height, advance);
+      else advance(false);
       this.gl.render(this.scene, this.camera);
       this.report(true);
     } catch (error) {

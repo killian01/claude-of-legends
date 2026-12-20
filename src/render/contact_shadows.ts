@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import type { Unit } from '../sim/unit';
+import { bodyEffectScale } from './champions/manifest';
 import type { GroundHeight } from './terrain';
 
 export const SUN_OFFSET = new THREE.Vector3(84, 108, 52);
 
-export function footprint(unit: Pick<Unit, 'kind' | 'radius'>): number {
+export function footprint(
+  unit: Pick<Unit, 'kind' | 'radius'> & Partial<Pick<Unit, 'championId'>>,
+): number {
   if (unit.kind === 'sanctum') return 0;
   if (unit.kind === 'tower') return 2.8;
-  if (unit.kind === 'champion') return 2.25 * unit.radius;
+  if (unit.kind === 'champion') return 2.25 * unit.radius * bodyEffectScale(unit.championId);
   return 1.75 * unit.radius;
 }
 

@@ -52,6 +52,7 @@ import {
   oathfieldRise,
   standardTick,
 } from './ostrand_fx';
+import { arrowTravel } from './pinning_arrow';
 import { basicMat, growSweep, pulseRim, telegraphZone } from './shapes';
 import { SPRITE } from './sprites';
 import {
@@ -272,6 +273,20 @@ export function buildBulletMesh(color: number): THREE.Object3D {
   return holder;
 }
 
+// The tracer is centered on the round. Reveal the tail over distance
+// already flown, so a long shot never reaches back through the rifle.
+const rifleTracer: NonNullable<SpellVisual['projectileTick']> = (
+  _fx,
+  x,
+  z,
+  dt,
+  _colors,
+  _now,
+  mesh,
+) => {
+  mesh.scale.x = Math.min(1, (0.24 + arrowTravel(mesh, x, z, dt)) / 1.36);
+};
+
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ...DUEL_SPELLS,
   rhoka_W: { releaseSfx: 'claw_arc' },
@@ -446,6 +461,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // never the generic team orb the minions share.
   vesk_A: {
     projectile: () => buildBulletMesh(GOLD.main),
+    projectileTick: rifleTracer,
     impact: (fx, x, z) => {
       fx.sparkBurst(x, 1.0, z, GOLD.main, 6, 5, { life: 0.25, size: 0.3 });
       fx.glowFlash(x, 1.1, z, 1.0, 0xfff0b0, 0.12);
@@ -456,8 +472,10 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // the release is the muzzle flash.
   vesk_Q: {
     projectilePalette: GOLD,
-    release: (fx, fromX, fromZ) => {
-      fx.glowFlash(fromX, 1.4, fromZ, 1.5, 0xfff0b0, 0.1);
+    projectileTick: (fx, x, z, dt, colors, now, mesh) => {
+      if (mesh.userData.distance === undefined)
+        fx.glowFlash(x, mesh.position.y - fx.groundAt(x, z), z, 1.5, 0xfff0b0, 0.1);
+      rifleTracer(fx, x, z, dt, colors, now, mesh);
     },
     releaseSfx: 'rifle_crack',
     projectile: () => buildBulletMesh(GOLD.main),
@@ -495,7 +513,8 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       holder.add(sheath);
       return holder;
     },
-    projectileTick: (fx, x, z, _dtMs, _colors, nowMs, holder) => {
+    projectileTick: (fx, x, z, dtMs, _colors, nowMs, holder) => {
+      holder.scale.x = Math.min(1, (0.34 + arrowTravel(holder, x, z, dtMs)) / 5.27);
       const last = (holder.userData.lastRingAt as number | undefined) ?? 0;
       if (nowMs - last > 150) {
         holder.userData.lastRingAt = nowMs;
@@ -503,7 +522,8 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       }
       fx.particles.spawn({
         x: x + (Math.random() - 0.5) * 0.4,
-        y: 1.2,
+        y: holder.position.y,
+        absoluteY: true,
         z: z + (Math.random() - 0.5) * 0.4,
         life: 0.28,
         size0: 0.8,
@@ -629,11 +649,12 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   sylra_Q: {
     projectilePalette: { main: BRAMBLE.sap, glow: BRAMBLE.pollen },
     projectile: () => buildThornBolt(),
-    projectileTick: (fx, x, z) => {
+    projectileTick: (fx, x, z, _dt, _colors, _now, mesh) => {
       if (Math.random() < 0.6) return;
       fx.particles.spawn({
         x: x + (Math.random() - 0.5) * 0.3,
-        y: 1.4 + (Math.random() - 0.5) * 0.3,
+        absoluteY: true,
+        y: mesh.position.y + (Math.random() - 0.5) * 0.3,
         z: z + (Math.random() - 0.5) * 0.3,
         vy: 0.8,
         life: 0.3,
@@ -651,10 +672,11 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // The basic attack uses the seed authored in Blender, separate from Q.
   sylra_A: {
     projectile: () => buildAttackSeed(),
-    projectileTick: (fx, x, z, dtMs) => {
+    projectileTick: (fx, x, z, dtMs, _colors, _now, mesh) => {
       fx.particles.spawn({
         x,
-        y: 1.4,
+        absoluteY: true,
+        y: mesh.position.y,
         z,
         vy: 0.3,
         life: 0.18,
@@ -834,7 +856,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   nisk_Q: {
     projectilePalette: PEPPER,
     projectile: () => buildDart(PEPPER.main, 1.1),
-    projectileTick: (fx, x, z) => pepperTrail(fx, x, z),
+    projectileTick: (fx, x, z, _dt, _colors, _now, mesh) => pepperTrail(fx, x, z, mesh.position.y),
     impact: (fx, x, z) => pepperImpact(fx, x, z),
   },
   // Hightail: dust at the heels and wind streaks behind.
@@ -864,7 +886,11 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ostrand_Q: {
     projectilePalette: OATH,
     projectile: () => buildLancePoint(),
-    castFx: (fx, x, z, dirX, dirZ) => lanceThrust(fx, x, z, dirX, dirZ),
+    projectileTick: (fx, x, z, _dt, _colors, _now, mesh) => {
+      if (mesh.userData.thrust) return;
+      mesh.userData.thrust = true;
+      lanceThrust(fx, x, z, Math.cos(mesh.rotation.y), -Math.sin(mesh.rotation.y), mesh.position.y);
+    },
     impact: (fx, x, z) => driveImpact(fx, x, z),
   },
   // Standard: the banner planted at his feet, its ward circle around it.
@@ -877,7 +903,8 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ostrand_E: {
     projectilePalette: OATH,
     projectile: () => buildGauntlet(),
-    projectileTick: (fx, x, z) => gauntletTrail(fx, x, z),
+    projectileTick: (fx, x, z, _dt, _colors, _now, mesh) =>
+      gauntletTrail(fx, x, z, mesh.position.y),
     impact: (fx, x, z) => gauntletImpact(fx, x, z),
   },
   // Oathfield: the ground breaks where the stones rise (rampart.ts draws
@@ -896,7 +923,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ysmer_Q: {
     projectilePalette: LAMP,
     projectile: (radius) => buildWick(radius),
-    projectileTick: (fx, x, z) => wickTrail(fx, x, z),
+    projectileTick: (fx, x, z, _dt, _colors, _now, mesh) => wickTrail(fx, x, z, mesh.position.y),
     impact: (fx, x, z) => wickImpact(fx, x, z),
   },
   // Hung Lantern: an iron post and its lantern, light pooled under it.

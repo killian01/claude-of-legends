@@ -35,6 +35,7 @@ export class ChampionVisual {
   private readonly timing?: ChampionTemplate['def']['authoredTiming'];
   private release?: number;
   private readonly emberfall?: EmberfallStride;
+  private readonly otherHand?: { tag: string; node: THREE.Object3D; position: THREE.Vector3 };
   private readonly embeddedMuzzle?: { node: THREE.Object3D; position: THREE.Vector3 };
   private readonly mixer: THREE.AnimationMixer;
   private readonly baseActions: Partial<Record<ChampionBaseState, THREE.AnimationAction>> = {};
@@ -76,6 +77,10 @@ export class ChampionVisual {
     if (muzzle && muzzleNode) {
       this.embeddedMuzzle = { node: muzzleNode, position: new THREE.Vector3(...muzzle.position) };
     }
+    const hand = template.def.otherHand;
+    const node = hand && rig.getObjectByName(hand.node);
+    if (hand && node)
+      this.otherHand = { tag: hand.tag, node, position: new THREE.Vector3(...hand.position) };
     this.mixer = new THREE.AnimationMixer(rig);
     const clips = template.def.clips;
     const action = (name: string | undefined): THREE.AnimationAction | undefined => {
@@ -165,26 +170,18 @@ export class ChampionVisual {
     else if (!prevShot) this.current?.fadeOut(FADE_SHOT);
   }
 
-  // World position of the weapon's muzzle: the tip of the first GLB prop,
-  // posed in hand as if armed, so even the first shot out of the stow
-  // leaves the barrel and not the back. Only fixedPose props qualify (the
-  // pose math assumes the identity holder orientation). False when the rig
-  // carries no such weapon.
-  muzzleWorld(out: THREE.Vector3): boolean {
-    if (this.embeddedMuzzle) {
-      const { node, position } = this.embeddedMuzzle;
-      node.updateWorldMatrix(true, false);
-      out.copy(position).applyMatrix4(node.matrixWorld);
+  // Read the same transform that draws the weapon, including a blade's
+  // rotation about the wrist. Sampling must never move or rearm a prop.
+  muzzleWorld(out: THREE.Vector3, tag?: string): boolean {
+    const exit =
+      this.otherHand && this.otherHand.tag === tag ? this.otherHand : this.embeddedMuzzle;
+    if (exit) {
+      exit.node.localToWorld(out.copy(exit.position));
       return true;
     }
     for (const a of this.anchors) {
-      if (!a.tip || !a.fixedPose) continue;
-      setPropsArmed([a], true);
-      a.hand.bone.getWorldPosition(out);
-      a.holder.position.copy(this.root.worldToLocal(out));
-      a.holder.quaternion.identity();
-      a.holder.updateMatrixWorld(true);
-      out.copy(a.tip).applyMatrix4(a.prop.matrixWorld);
+      if (!a.tip) continue;
+      a.prop.localToWorld(out.copy(a.tip));
       return true;
     }
     return false;

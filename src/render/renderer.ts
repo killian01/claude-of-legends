@@ -70,8 +70,14 @@ import {
   preloadChampionAssets,
 } from './champions';
 import { onBodyRung, releaseLightBodies, setLightBodies } from './champions/body_rung';
+import {
+  type LaunchOffset,
+  launch,
+  MUZZLE_BLEND_MS,
+  pendingLaunch,
+  releaseEffect,
+} from './champions/launch';
 import { CHAMPION_VISUALS } from './champions/manifest';
-import { bowExit, isArrow, type LaunchOffset, launchArrow } from './champions/nightbow_launch';
 import { blendMotion, RECOVERY_MS, strideStep, swingPose } from './combat_motion';
 import { ContactShadows, footprint, SUN_OFFSET } from './contact_shadows';
 import { creatureRest, HOME_RADIUS, REST_AFTER_SWING_MS } from './creature_facing';
@@ -111,7 +117,7 @@ import {
 import { LOW_HEALTH_STYLE, lowHealthOpacity } from './low_health';
 import { buildMinionMesh } from './minion_shapes';
 import { facingRingGeometry, moveMarkerGeometry } from './move_marker';
-import { estimatedMuzzleOffset, muzzleSpawnOffset, PROJECTILE_Y } from './muzzle_spawn';
+import { PROJECTILE_Y } from './muzzle_spawn';
 import { orchardSky } from './orchard_sky';
 import { type PictureWatch, watchPicture } from './picture_watch';
 import { attachGhosts, ghostColor, ghostMaterial } from './planet_ghost';
@@ -347,17 +353,12 @@ interface TrackedMobile {
   crown: { from: Vec2; targetId: number; reach: number; topY: number } | null;
 }
 
-// How long a projectile takes to converge from its muzzle spawn onto the
-// sim-true path, milliseconds.
-const MUZZLE_BLEND_MS = 130;
-
 // How long a rigged creature's fall plays before its body fades.
 const CREATURE_FALL_MS = 3200;
 
 // Zoom bounds shared by the mouse wheel and the touch pinch.
 const ZOOM_MIN = 0.65;
 const ZOOM_MAX = 1.45;
-const MUZZLE_V3 = new THREE.Vector3();
 
 interface TrackedZone {
   started?: number;
@@ -2383,13 +2384,13 @@ export class Renderer {
       let px = x;
       let py = PROJECTILE_Y + this.groundHeight(x, z);
       let pz = z;
-      if (t.spawnOfs?.bowSource !== undefined) {
-        launchArrow(t, this.scene, this.championVisuals.get(t.spawnOfs.bowSource), x, py, z, now);
+      if (t.spawnOfs?.source !== undefined) {
+        launch(t, this.scene, this.championVisuals.get(t.spawnOfs.source), x, py, z, now);
       }
       if (t.spawnOfs) {
-        // A newly spawned arrow can sit behind the bow until the next
+        // A new projectile can sit behind the weapon until the next
         // snapshot. Do not slide it backwards while the path is stationary.
-        if (isArrow(t.tag) && t.prev.x === t.curr.x && t.prev.z === t.curr.z) t.bornAt = now;
+        if (t.prev.x === t.curr.x && t.prev.z === t.curr.z) t.bornAt = now;
         // Muzzle convergence: at the barrel tip at birth, on the sim path
         // a beat later.
         const k = 1 - (now - t.bornAt) / MUZZLE_BLEND_MS;
@@ -2437,7 +2438,7 @@ export class Renderer {
         arrowFlight(t.mesh, remaining, this.vfx.reducedEffects);
       }
       if (t.crown) this.towerShots.tickProjectile(t.mesh, dtMs, now, this.vfx);
-      else t.vis?.projectileTick?.(this.vfx, x, z, dtMs, t.colors, now, t.mesh);
+      else t.vis?.projectileTick?.(this.vfx, px, pz, dtMs, t.colors, now, t.mesh);
     }
   }
 
@@ -2448,21 +2449,7 @@ export class Renderer {
   // the sim position, or null when the shooter is unknown or muzzle-less.
   private muzzleOffset(p: Readonly<Projectile>): LaunchOffset | null {
     const src = p.sourceId ? this.world.units.get(p.sourceId) : undefined;
-    if (src?.kind !== 'champion') return null;
-    const def = championVisualDef(src.championId);
-    const muzzle = p.vfx === 'ashvyn_E' ? def?.pinMuzzle : def?.muzzle;
-    if (!muzzle) return null;
-    // Keep an estimate in reserve if the rig has not loaded by first draw.
-    if (isArrow(p.vfx)) {
-      const fallback = estimatedMuzzleOffset(src.pos, p.pos, muzzle);
-      return { ...(fallback ?? { x: 0, y: 0, z: 0 }), bowSource: src.id };
-    }
-    const cv = this.championVisuals.get(src.id);
-    // The rig answers in world space, on the far side of the z mirror; the
-    // bolt lives in scene space, in sim coordinates. Measured naively the
-    // spawn landed about (size - 2z) away and the bullet flew in from nowhere.
-    if (cv?.muzzleWorld(MUZZLE_V3)) return muzzleSpawnOffset(this.scene, MUZZLE_V3, p.pos);
-    return estimatedMuzzleOffset(src.pos, p.pos, muzzle);
+    return pendingLaunch(src, p);
   }
 
   // A bolt fired by a structure: born at its crown, down onto its victim
@@ -3654,12 +3641,12 @@ export class Renderer {
           pan: id === this.followId ? 0 : this.sfxPan(fromX, fromZ),
         });
       }
-      if (w.vis?.release) {
-        const exit =
-          w.key === 'Q' && this.world.units.get(id)?.championId === 'ashvyn'
-            ? bowExit(this.scene, this.championVisuals.get(id), 'Q')
-            : null;
-        w.vis.release(this.vfx, fromX, fromZ, w.aim.x, w.aim.z, w.colors, exit);
+      const release = w.vis?.release;
+      if (release) {
+        const tag = `${this.world.units.get(id)?.championId}_${w.key}`;
+        releaseEffect(this.vfx, this.scene, this.championVisuals.get(id), tag, (exit) =>
+          release(this.vfx, fromX, fromZ, w.aim.x, w.aim.z, w.colors, exit),
+        );
       } else if (w.specKind === 'dash') {
         // A landing dash without authored art still thumps.
         this.vfx.sparkBurst(w.aim.x, 0.7, w.aim.z, w.colors.main, 8, 7, { life: 0.4 });

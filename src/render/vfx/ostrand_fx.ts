@@ -47,12 +47,20 @@ export function buildLancePoint(): THREE.Object3D {
 }
 
 // The thrust leaving: a crimson streak down the line he drives along.
-export function lanceThrust(fx: VfxSystem, x: number, z: number, dx: number, dz: number): void {
+export function lanceThrust(
+  fx: VfxSystem,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  y: number,
+): void {
   for (let i = 1; i <= 6; i++) {
     const d = i * 0.7;
     fx.particles.spawn({
       x: x + dx * d,
-      y: 1.0,
+      absoluteY: true,
+      y,
       z: z + dz * d,
       vx: dx * 6,
       vz: dz * 6,
@@ -66,7 +74,7 @@ export function lanceThrust(fx: VfxSystem, x: number, z: number, dx: number, dz:
       rot: Math.atan2(dx, dz),
     });
   }
-  fx.glowFlash(x + dx * 0.8, 1.0, z + dz * 0.8, 1.1, OATH.glow, 0.14);
+  fx.glowFlash(x, y - fx.groundAt(x, z), z, 1.1, OATH.glow, 0.14);
 }
 
 // The point striking home: steel sparks and a crimson burst.
@@ -196,10 +204,11 @@ export function buildGauntlet(): THREE.Object3D {
 }
 
 // The ribbon of light it sheds while it flies.
-export function gauntletTrail(fx: VfxSystem, x: number, z: number): void {
+export function gauntletTrail(fx: VfxSystem, x: number, z: number, y: number): void {
   fx.particles.spawn({
     x: x + (Math.random() - 0.5) * 0.2,
-    y: 1.0 + (Math.random() - 0.5) * 0.15,
+    absoluteY: true,
+    y: y + (Math.random() - 0.5) * 0.15,
     z: z + (Math.random() - 0.5) * 0.2,
     life: 0.35,
     size0: 0.4,
