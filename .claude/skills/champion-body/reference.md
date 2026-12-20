@@ -87,6 +87,7 @@ The shared steps of `scripts/own_body.py`:
 | `carry` | Holds bones near the idle's pose through another clip |
 | `fists` | Adds finger bones to a rig that ends at the wrist and returns their curl |
 | `key_turns` | Keys a constant turn through a clip |
+| `share_roll` | Splits the roll of a joint about its limb over the twist bones, none left on a hinge |
 | `name_clip` | Names the action and its track as the manifest plays it |
 | `export`, `save_summary` | The GLB, and the measured numbers into `art_src/<id>/<id>.export.json` |
 
@@ -109,6 +110,14 @@ blender -b --factory-startup art_src/ashvyn/ashvyn.blend --python-exit-code 1 -P
 - `scripts/export_ashvyn.py`: reduction, the texture atlas, the split into named meshes,
   the bow's light version, and `match_tracks`, which retimes each clip so the authored
   release frame lands on the game's beat.
+
+A checker for a body on the generator's rig, the exported file read back and every frame
+sampled (ground, stride, limbs through the body, each limb's sections against rest, on
+the full body and the light rung):
+
+```
+blender -b --factory-startup --python-exit-code 1 -P scripts/check_dain.py
+```
 
 Stills, a body beside the best of its family:
 
@@ -179,12 +188,14 @@ The numbers are in `src/sim/content/champions/<id>.ts`. A test ties the clip to 
 | `tests/body_rungs.test.ts` | Its id in `LIGHT_BODIES` when it has a light rung |
 | `tests/champion_grips.test.ts` | Its prop above the floor through the run and an attack, and the way its weapon faces |
 | `tests/armory.test.ts` | A new held prop: its size, its weight, its materials, its credit |
-| A timing test of its own | The release of each gesture against the sim's number (`tests/ashvyn_aim.test.ts`, `tests/dain_effects.test.ts` are the models) |
+| A timing test of its own | The release of each gesture against the sim's number (`tests/ashvyn_aim.test.ts`, `tests/dain_motion.test.ts` are the models) |
+| A skin test of its own | Each limb's sections through the stance and the deepest bends against rest, the twist bones driven, no roll on a hinge (`tests/dain_skin.test.ts` is the model) |
 | `tests/champion_readiness.test.ts` | A new effect file is preloaded with the models |
 
 ## Looking at it
 
-- The dev gallery: `/dev_champions.html`, `?focus=<id>` for one champion, `&cam=game` for
+- The dev gallery: `/dev_champions.html`, `?focus=<id>` for one champion (the page still
+  loads the whole roster), `&cam=game` for
   the match angle, `&cam=side` or `&cam=top` to line up a prop, `&yaw=<radians>`,
   `&bones=<names>` to mark bones.
 - The presentation stage: `present.html?champion=<id>`, driven by

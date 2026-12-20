@@ -109,9 +109,11 @@ from a better reference. A bad generation costs less to redo than to repair.
   as Lambert. Repaint visible seams and any light baked into the colour. Detail too
   fine for the budget is painted into the colour (occlusion may be, a highlight or a
   cast shadow never).
-- A generated body is never symmetric. Measure every paired limb against its twin, its
-  length and its girth at several stations along it, and even out in the build what a
-  viewer would notice. The eye misses it on a T pose and sees it in the stance.
+- Measure every paired limb against its twin, its girth at several stations, taken at
+  the same place on the body (the same distance from its centre line) and not at the
+  same fraction of a bone: joints placed unevenly make equal limbs measure unequal.
+  Leave overlapping layers (a skirt panel, a hip plate) out of a limb's section. Even
+  out in the build what really differs.
 
 Gate: a still of the bare mesh beside the roster's best body, front and three quarters,
 at the manifest's height. Check the triangle count and the texture size against the
@@ -135,7 +137,9 @@ are stable and sided (`.L`, `.R` or `L_`, `R_`): tests and the manifest look bon
 name, and the loader strips dots.
 
 Gate: the rig imports, has exactly the bones the brief needs, and the rest pose is the
-generation's own pose.
+generation's own pose. Each joint sits on the centre of the limb's section at that
+place, and paired bones are as long on one side as on the other: a pivot off the centre
+caves the skin in as soon as the joint bends, on that side only.
 
 ## 6. The skin
 
@@ -151,8 +155,10 @@ generation's own pose.
 - Twist bones own the limb's skin in order along its length, the same way on both sides.
 
 Gate: the extreme poses render clean from front and side, and measure: cut each limb
-across at several stations in each pose, a section keeps the area it has at rest. Fix
-weights here, not in the clips: no clip is authored on a skin that has not passed.
+across at several stations in each pose, a section keeps the area it has at rest, to
+within a tenth. When one collapses, find which motion does it before touching anything:
+pose the bend alone, then the roll alone. Fix the pivot or the weights here, not in the
+clips: no clip is authored on a skin that has not passed.
 
 ## 7. The clips
 
@@ -229,7 +235,9 @@ cloth through a leg, nothing under the floor.
 
 - Export from the script. Clips take the names the manifest plays. Sizes stay inside the
   budget.
-- A body of one skinned mesh gets a light rung (`scripts/build_body_rungs.py`).
+- A body of one skinned mesh gets a light rung (`scripts/build_body_rungs.py`). It is
+  another mesh: its sections are measured again, and what touches the floor in the fall
+  is kept through the reduction.
 - The manifest entry: clips, `spellClips`, `authoredTiming`, `runSpeed`, `muzzle`,
   `teamMeshes`, `props`, `portrait`, `lite`.
 - The tests that pin a body are extended in the same change (`reference.md` lists what

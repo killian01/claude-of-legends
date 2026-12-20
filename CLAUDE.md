@@ -112,6 +112,10 @@ the `.env` knobs, and how to read a red run. The project's own skills under
 - **Module-first.** New logic lands as its own small tested module behind an existing seam,
   never appended to a coordinator file. Data-as-code tables are exempt: large declarative
   tables are correctly big.
+- **A champion's body follows the `champion-body` skill**, whoever makes it: its stages in
+  order, each gate passed by a number or a picture before the next stage. A body that
+  fails a gate goes back to the stage that made the defect; it does not ship and is not
+  patched further on. `AGENTS.md` says the same to every other tool.
 - **Content is data.** Champions, items, sigils, and map records live under
   `src/sim/content/`, merged by one data module; never content tables inline in sim logic.
 - **A screen reads one request.** What a screen shows is built by a pure

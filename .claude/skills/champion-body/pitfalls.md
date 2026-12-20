@@ -15,12 +15,19 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 
 ## The skeleton and the skin
 
-- A generated body's limbs differ from one side to the other by several percent in
-  girth. Nobody saw it on the T pose; in a guard it read as one thin arm. Measure the
-  pairs, do not trust the eye.
-- Twist bones keyed at rest in every clip leave a limb's whole roll on one joint: the
-  skin wrings at the elbow and loses a third of its section. Share the roll along the
-  limb, and measure sections through every clip.
+- One arm read thinner than the other in a guard and lost a third of its section at
+  the elbow. The roll was blamed first. Posing the bend alone, then the roll alone,
+  showed the bend did it: the elbow's pivot sat off the centre of the arm and the skin
+  was shared unevenly across the joint. Isolate each motion before fixing anything.
+- The same two arms, cut at the same fraction of their bones, differed by a tenth in
+  girth; cut at the same distance from the body's centre they were the same. The
+  joints were placed unevenly, not the flesh.
+- A skirt panel and a hip plate over the thighs made two equal legs measure unequal:
+  leave overlapping layers out of a limb's section.
+- Twist bones keyed at rest in every clip leave a limb's whole roll on one joint. Share
+  it along the limb, and keep it off the elbows and the knees.
+- The light rung lost the vertices the fall rested on, and its joints moved with the
+  reduction: it is measured again like a body of its own.
 - A generated rig ends at the wrist, so the hands stand open whatever the arm does: add
   fingers and key their curl in every clip.
 - The importer guesses a leaf bone's direction: read the hand's axis from the mesh.
