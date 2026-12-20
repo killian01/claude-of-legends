@@ -76,6 +76,17 @@ export const TOUCH_BAR_CSS = `
 .touchbar-btn.drink { position: absolute; bottom: 0; right: calc(100% + 8px); }
 .touchbar.left .touchbar-btn.drink { position: static; }
 .touchbar-btn.drink.busy { opacity: 0.45; filter: grayscale(1); }
+/* The top of a phone's 5v5 opens on the map: Shop glows until tapped. */
+.touchbar-btn.call {
+  border-color: #fff1b8; color: #2a1a02; text-shadow: none;
+  background: linear-gradient(#ffe08a, #f0a92a);
+  animation: touchbar-call 1.1s ease-in-out infinite alternate;
+}
+@keyframes touchbar-call {
+  from { box-shadow: 0 0 8px 2px #ffcf5a99; }
+  to { box-shadow: 0 0 22px 8px #ffcf5aee; }
+}
+@media (prefers-reduced-motion: reduce) { .touchbar-btn.call { animation: none; } }
 `;
 
 // The Drink button's look for the champion: hidden with no Sapdraught
@@ -90,6 +101,9 @@ export function drinkButton(me: Unit | undefined, time: number): DrinkButton {
 export interface TouchBar {
   // Shows the Drink button as `drinkButton` says; the match calls it every tick.
   setDrink(look: DrinkButton): void;
+  // Lights the Shop button while the opening shop waits for a tap
+  // (ui/opening_shop.ts shopCallOn); the match calls it every tick.
+  setShopCall(on: boolean): void;
   // Removes the bar and its stylesheet, like the HUD's teardown.
   dispose(): void;
 }
@@ -113,7 +127,7 @@ export function buildTouchBar(
     return btn;
   };
   add('Menu', actions.onToggleMenu);
-  if (actions.onToggleShop) add('Shop', actions.onToggleShop);
+  const shop = actions.onToggleShop ? add('Shop', actions.onToggleShop) : null;
   if (actions.onRecall) add('Recall', actions.onRecall);
   add('Center', actions.onRecenterCamera);
   const drink = actions.onDrink ? add('Drink', actions.onDrink) : null;
@@ -129,6 +143,9 @@ export function buildTouchBar(
       drinkLook = look;
       drink.style.display = look === 'hidden' ? 'none' : '';
       drink.classList.toggle('busy', look === 'busy');
+    },
+    setShopCall(on) {
+      if (shop && shop.classList.contains('call') !== on) shop.classList.toggle('call', on);
     },
     dispose() {
       root.remove();

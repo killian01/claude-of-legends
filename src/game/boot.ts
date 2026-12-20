@@ -924,6 +924,7 @@ export function startPresentation(
     selfPrev = selfCurr;
     selfCurr = me ? copy(me.pos) : null;
     touchBar?.setDrink(drinkButton(me, world.time));
+    touchBar?.setShopCall(hud.shopCalling());
     stepPendingCast();
     // Warden spawn: ping its pit on the minimap and flash the ground so
     // nobody misses it (the HUD adds the announcement and the voice).

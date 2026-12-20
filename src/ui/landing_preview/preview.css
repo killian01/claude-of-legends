@@ -556,8 +556,11 @@
     font-size: 11px;
     gap: 7px;
   }
-  .pg.land.landing-preview .own-who {
+  /* The name takes the whole first row and the tiles the second, so neither
+     is cut. Scoped under .pg-ownbar to outweigh the landing's own flex. */
+  .pg.land.landing-preview .pg-ownbar .own-who {
     flex-basis: 100%;
+    padding-right: 0;
   }
   .pg.land.landing-preview .own p.own-sub {
     max-width: none;

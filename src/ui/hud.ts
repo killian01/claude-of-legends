@@ -133,7 +133,9 @@ import {
   closesForMove,
   openingShop,
   openingShopLine,
+  SHOP_CALL_LINE,
   shopAsideLine,
+  shopCallOn,
   shopHeightOverBar,
 } from './opening_shop';
 import { resultHero } from './result_hero';
@@ -1449,6 +1451,10 @@ export class Hud {
   // The opening buy is the easiest thing in the genre to forget, so the
   // shop is already open when the match starts. Once, and only at the top.
   private openedOpeningShop = false;
+  // On a phone the match opens on the map and the Shop button glows
+  // (ui/opening_shop.ts shopCallOn): called, and opened since.
+  private shopCalled = false;
+  private shopCallOpened = false;
   // That opening shop is still up: from the moment it opens by itself to
   // the first time it closes. A practice match holds its clock meanwhile
   // (game/practice_clock.ts); the shop opened again later does not.
@@ -2738,8 +2744,25 @@ export class Hud {
     // No shop in a battle royale: loot is the build (ADR 0031). Nor in a
     // coach seat, whose bot buys its own.
     if (this.royale || !seatShops(this.guideMode)) return;
+    const opening = !this.shop.classList.contains('open') && this.shopCalling();
     this.setShopOpen(!this.shop.classList.contains('open'));
+    // The glowing Shop's first tap opens the opening shop proper: it
+    // steps aside after the first buy and holds a practice clock.
+    if (opening) {
+      this.shopCallOpened = true;
+      this.openingShopUp = true;
+    }
     this.update();
+  }
+
+  // Whether the touch bar's Shop button glows (ui/opening_shop.ts).
+  shopCalling(): boolean {
+    const u = this.world.units.get(this.selfId);
+    return shopCallOn({
+      called: this.shopCalled,
+      opened: this.shopCallOpened,
+      items: u ? u.items.length : 0,
+    });
   }
 
   toggleScoreboard(): void {
@@ -3716,8 +3739,12 @@ export class Hud {
         finished: this.world.winner !== null,
         guide: this.guideMode,
         range: this.range,
+        touch: this.coarsePointer,
       });
-      if (opening === 'open') {
+      if (opening === 'call') {
+        this.shopCalled = true;
+        this.toast(SHOP_CALL_LINE);
+      } else if (opening === 'open') {
         this.setShopOpen(true);
         this.openingShopUp = true;
       } else if (opening === 'late') {

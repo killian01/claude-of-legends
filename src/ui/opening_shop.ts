@@ -5,8 +5,10 @@ import type { GuideMode } from './lane_guide';
 // What the top of a match does about the shop, decided without the DOM:
 // 'open' the shop opens itself over the base; 'none' it stays shut but the
 // start of the match still runs (the feedback line); 'late' this is not the
-// top of a live match (a rejoin, a replay), so neither happens.
-export type OpeningShop = 'open' | 'none' | 'late';
+// top of a live match (a rejoin, a replay), so neither happens. 'call' on a
+// phone: the shop would fill the whole screen, so the match opens on the
+// map and the Shop button glows until it is tapped (shopCallOn).
+export type OpeningShop = 'open' | 'call' | 'none' | 'late';
 
 export function openingShop(at: {
   time: number;
@@ -15,12 +17,25 @@ export function openingShop(at: {
   // The Range (CONTEXT.md): the Strikeposts stand in front of the base,
   // where the shop would cover them; the shop stays one press away.
   range: boolean;
+  // A phone (a coarse pointer), where the shop covers the whole map.
+  touch: boolean;
 }): OpeningShop {
   if (at.time >= 5 || at.finished) return 'late';
   // A coach seat's bot buys its own kit (coach_bar.ts seatShops).
   if (!seatShops(at.guide)) return 'late';
-  return at.range ? 'none' : 'open';
+  if (at.range) return 'none';
+  return at.touch ? 'call' : 'open';
 }
+
+// Whether the Shop button still glows: called at the top of the match, and
+// neither opened since nor an item owned. The first tap on it opens the
+// opening shop proper (it closes after the first buy, as on a desktop).
+export function shopCallOn(at: { called: boolean; opened: boolean; items: number }): boolean {
+  return at.called && !at.opened && at.items === 0;
+}
+
+// What the toast says at the top of a phone's match, so the glow reads.
+export const SHOP_CALL_LINE = 'Tap Shop to buy your first item.';
 
 // The opening shop closes itself after a buy that leaves the gold short of
 // every item but a drink: the first item is in hand and the match waits
