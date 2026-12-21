@@ -41,6 +41,7 @@ import { onlineLineup, practiceLineup } from './game/match_lineup';
 import { CHAMPION_GRACE_MS, ROYALE_GRACE_MS, withinGrace } from './game/model_grace';
 import { warmModelFiles } from './game/model_warmup';
 import { appNav, installNav, sectionFromHash } from './game/nav';
+import { makePictureCheck, NO_PICTURE_BODY, NO_PICTURE_TITLE } from './game/picture_check';
 import { loadPlanetRecords, planetWalk } from './game/planet_records';
 import type { PracticeBots } from './game/practice_bots';
 import { advancePracticeClock, type PracticeClock, practiceHeld } from './game/practice_clock';
@@ -2327,6 +2328,15 @@ async function royaleLoop(
   }
 }
 
+// A browser that will not start the 3D picture is told so at the match's
+// door (game/picture_check.ts), before a queue, a select or a download.
+const drawsAMatch = makePictureCheck(() => document.createElement('canvas'));
+async function pictureOrNotice(): Promise<boolean> {
+  if (drawsAMatch()) return true;
+  await showNotice(container, NO_PICTURE_TITLE, NO_PICTURE_BODY, 'Back');
+  return false;
+}
+
 async function boot(): Promise<void> {
   // Every address the renderer's loaders fetch carries the build's stamp
   // (src/game/asset_version.ts), before the first model is asked for.
@@ -2439,6 +2449,8 @@ async function boot(): Promise<void> {
       }
       // Shown once: the next landing is the plain one.
       discordResult = null;
+      // Every way on from here is a match.
+      if (!(await pictureOrNotice())) continue;
       // A Guest's way in (ADR 0024), on the ladder from the first points
       // (ADR 0027): Play again plays again, a private lobby goes back to
       // its lobby (ADR 0036), anything else is back to the way in. No
@@ -2493,6 +2505,8 @@ async function boot(): Promise<void> {
     next = null;
     const back = returning;
     returning = false;
+    // Every choice the home hands back is a match to draw.
+    if (!(await pictureOrNotice())) continue;
     let action: PostMatchAction;
     let lobby: string | null = null;
     if (choice.mode === 'practice') {
