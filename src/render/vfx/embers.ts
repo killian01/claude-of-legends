@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import { type EmberTimes, emberTimes } from '../../net/ember';
 import type { Unit } from '../../sim/unit';
 import { ornament } from '../figures/spellwork';
+import { CinderWard, guardLanding } from './dain_guard';
 import type { VfxSystem } from './system';
 import { disposeEffect } from './timed';
 
@@ -11,7 +12,11 @@ type Flame = ReturnType<typeof ornament>;
 // One per visible Dain. The two spells can overlap. Guard begins at
 // landing and only a break before expiry produces the second shockwave.
 export class Embers {
+  // The shared glow stands in until the authored ward's file is in.
   private guard?: Flame;
+  private ward?: CinderWard;
+  // The slabs sinking after the guard ran out, still on the body.
+  private sinking?: THREE.Object3D;
   private guardEnd = 0;
   private fists?: [Flame, Flame];
   private fistEnd = 0;
@@ -28,22 +33,32 @@ export class Embers {
     const guard = active?.[0] ?? 0;
     const fists = active?.[1] ?? 0;
     const { x, z } = u.pos;
-    if (guard > time && !this.guard) {
-      this.guard = ornament('guard');
-      this.holder.add(this.guard);
+    if (guard > time && !this.guarding) {
+      this.ward = CinderWard.on(this.holder);
+      if (!this.ward) {
+        this.guard = ornament('guard');
+        this.holder.add(this.guard);
+      }
       if (this.visible) {
         fx.rings.spawn(x, z, GUARD_RADIUS, 0xff973e, 370, { width: 0.17, alpha: 0.8 });
         fx.sparkBurst(x, 0.6, z, 0xffbe55, 10, 5, { life: 0.38, up: 5 });
         fx.onSound('cinder_land', x, z);
+        guardLanding(fx, x, z, GUARD_RADIUS);
       }
-    } else if (guard <= time && this.guard) {
-      if (this.guardEnd > time + 0.005) {
+    } else if (guard <= time && this.guarding) {
+      const broken = this.guardEnd > time + 0.005;
+      if (broken) {
         fx.rings.spawn(x, z, GUARD_RADIUS, 0xff4a22, 300, { width: 0.26, alpha: 0.95 });
         fx.sparkBurst(x, 1, z, 0xffac20, 16, 7, { life: 0.38, size: 0.39 });
         fx.onSound('cinder_break', x, z);
       }
-      this.drop(this.guard);
+      if (this.ward) {
+        if (broken) this.ward.burst(fx, x, z, GUARD_RADIUS);
+        else this.sinking = this.ward.sink(fx);
+      }
+      if (this.guard) this.drop(this.guard);
       this.guard = undefined;
+      this.ward = undefined;
     }
     if (fists > time && !this.fists) {
       this.fists = [ornament('fist'), ornament('fist')];
@@ -61,10 +76,11 @@ export class Embers {
     this.visible = true;
   }
   get guarding(): boolean {
-    return this.guard !== undefined;
+    return this.guard !== undefined || this.ward !== undefined;
   }
 
   tick(now: number, time: number) {
+    this.ward?.tick(now, this.guardEnd - time);
     const glow = this.guard;
     if (glow) {
       const remaining = this.guardEnd - time;
@@ -92,6 +108,13 @@ export class Embers {
     disposeEffect(mesh);
   }
   clear() {
+    if (this.sinking?.parent) {
+      this.sinking.removeFromParent();
+      disposeEffect(this.sinking);
+    }
+    this.sinking = undefined;
+    this.ward?.drop();
+    this.ward = undefined;
     if (this.guard) this.drop(this.guard);
     if (this.fists) for (const flame of this.fists) this.drop(flame);
     this.guard = this.fists = undefined;

@@ -1,4 +1,5 @@
-// Dain's spells built in Blender. Blazing Jab (scripts/build_dain_jab.py):
+// Dain's spells built in Blender (Cinder Guard's file loads here and plays
+// from dain_guard.ts). Blazing Jab (scripts/build_dain_jab.py):
 // the fire that rides his fist down the dash, the furrow it burns and the
 // bell of fire where he stops. Emberfall (scripts/build_dain_effects.py): the
 // comet that falls over the fuse and the eruption where it lands. Authored
@@ -27,7 +28,15 @@ const COMET_LEAN = -Math.atan2(9, 42);
 
 let template: THREE.Group | undefined;
 let jabTemplate: THREE.Group | undefined;
+let guardTemplate: THREE.Group | undefined;
 let loading: Promise<void> | undefined;
+
+// Cinder Guard's file (scripts/build_dain_guard.py), played by dain_guard.ts.
+export const CINDER_GUARD_FILE = 'dain_cinder_guard.glb';
+export function cinderGuardTemplate(): THREE.Group | undefined {
+  if (!guardTemplate) void preloadDainEffects();
+  return guardTemplate;
+}
 
 export const BLAZING_JAB_FILE = 'dain_blazing_jab.glb';
 // The sim's dash (src/sim/content/champions/dain.ts), held by
@@ -50,6 +59,11 @@ export function preloadDainEffects(): Promise<void> {
     load('dain_blazing_jab.glb')
       .then((g) => {
         jabTemplate = g.scene;
+      })
+      .catch(warn),
+    load('dain_cinder_guard.glb')
+      .then((g) => {
+        guardTemplate = g.scene;
       })
       .catch(warn),
   ]).then(() => undefined);
@@ -242,7 +256,7 @@ function jabPart(name: string, opacity: number): THREE.Object3D | undefined {
 
 // Fire has no hard edge: a face seen edge-on fades to nothing, so the rim of
 // every part goes soft from any side (the furrow lies flat and keeps its line).
-function softRim(material: THREE.MeshBasicMaterial): void {
+export function softRim(material: THREE.MeshBasicMaterial): void {
   material.customProgramCacheKey = () => 'dain-jab-soft-rim';
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -261,7 +275,7 @@ function softRim(material: THREE.MeshBasicMaterial): void {
   };
 }
 
-function setOpacity(root: THREE.Object3D, opacity: number): void {
+export function setOpacity(root: THREE.Object3D, opacity: number): void {
   root.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!(mesh as { isMesh?: boolean }).isMesh) return;

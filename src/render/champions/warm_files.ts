@@ -20,6 +20,7 @@ export const EFFECT_FILES: readonly string[] = [
   'elowen_whiteout.glb',
   'dain_blazing_jab.glb',
   'dain_emberfall.glb',
+  'dain_cinder_guard.glb',
 ];
 
 export function championWarmFiles(): string[] {

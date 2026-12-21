@@ -12,6 +12,7 @@ import type { IWorld } from '../../world_api';
 import { resolveLook } from '../ability_vfx';
 import { wallContact } from '../champions/heavy_melee';
 import { blazingJab, buildEmberfallComet, emberfallEruption } from './dain_fx';
+import { cinderLeap } from './dain_guard';
 import { DUEL_SPELLS } from './duel';
 import {
   buildAttackWisp,
@@ -842,9 +843,11 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     },
   },
 
-  // The travelling guard opens on the shield edge in Embers.sync.
+  // Dain W: Cinder Guard. The ground he leaps from cracks and spits sparks
+  // (dain_guard.ts); the landing, the ward of cinders and its burst open on
+  // the shield's edge in Embers.sync.
   dain_W: {
-    castFx: (fx, x, z) => fx.glowFlash(x, 1.35, z, 1.36, FIRE.glow, 0.11),
+    castFx: (fx, x, z, _dx, _dz, _colors, fromX, fromZ) => cinderLeap(fx, fromX ?? x, fromZ ?? z),
   },
 
   // Torv E: a stomp that kicks dust and gravel.

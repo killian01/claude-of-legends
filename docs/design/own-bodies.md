@@ -86,7 +86,9 @@ finished only once the champion before it has all six.
 3. Dain's Emberfall (2026-12-14): its gesture (`Cast_R`) and its shapes built in Blender
    (`scripts/build_dain_effects.py`).
 4. Dain's Blazing Jab (2026-12-15: `Cast_Q` and `scripts/build_dain_jab.py`), then
-   Cinder Guard and Ember Flurry: a gesture and a shape each. The presentation stage
+   Cinder Guard (2026-12-21: `Cast_W` and `scripts/build_dain_guard.py`, the landing's
+   wall of flame, the ward of cinder slabs, its throw and its scorch) and Ember Flurry
+   (its shape still to make): a gesture and a shape each. The presentation stage
    now shows a champion alone for its standing and stride pictures, its face toward
    the lens, with no team rings or numbers, and stands an ally by it for a spell that
    needs one. His stance (2026-12-19): the slack idle with open hands became a
