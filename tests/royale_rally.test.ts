@@ -5,6 +5,7 @@ import { parseSoloInvite, soloInviteUrl } from '../src/game/solo_invite';
 import { parseClientMsg, type ServerMsg } from '../src/net/protocol';
 import type { RoyaleVariant } from '../src/net/royale_wire';
 import { DT } from '../src/sim/types';
+import { SoloRivals } from '../src/ui/solo_rivals';
 import { fakeFactory, near, RADIUS } from './royale_fake';
 
 const center = { x: RADIUS, y: 0, z: 0 };
@@ -699,6 +700,36 @@ describe('Solo Respawn rendezvous', () => {
     tick();
     expect(rally(1)).toBe('open');
   });
+
+  it.each([false, true])(
+    'tells both seats about the other human, public offer available=%s',
+    (available) => {
+      const h = room(1);
+      if (!available) {
+        h.sim.royale.caches[1]!.present = false;
+        h.sim.royale.dusk.next!.radius = 3;
+      }
+      const incumbent = new SoloRivals();
+      const arrival = new SoloRivals();
+      const sounds: number[] = [];
+      const read = (id: number, view: SoloRivals) => {
+        const snap = h.last.get(id)!;
+        return view.step(snap.royale!, snap.time, false, () => sounds.push(id));
+      };
+      h.play();
+      expect(read(1, incumbent)).toBeNull();
+      h.connect(2);
+      h.tick();
+      expect(h.rally(1)).toBe(available ? 'open' : undefined);
+      expect(read(1, incumbent)).toBe('Human rival joined!');
+      expect(read(2, arrival)).toBe('1 human rival here');
+      expect(sounds).toEqual([1, 2]);
+      h.service.handle(h.client(2), { t: 'leave' });
+      h.tick();
+      expect(read(1, incumbent)).toBeNull();
+      expect(sounds).toEqual([1, 2]);
+    },
+  );
 
   it.each([
     ['a lone human', () => room(1)],

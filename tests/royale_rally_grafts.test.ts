@@ -81,7 +81,7 @@ function mount(compact = false) {
     win.update(r, 10 + age, age, dead);
     return row.hidden ? null : row.children[0]!.textContent;
   }
-  return { cards, chip, pick, update, row, rally: win.rally! };
+  return { cards, chip, pick, update, row, rally: win.rally!, line: win.line };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -103,9 +103,24 @@ describe('the Solo duel row and the Graft cards', () => {
     expect(cards.isOpen()).toBe(false);
   });
 
+  it.each([true, false])('keeps a truthful count between offers, compact=%s', (compact) => {
+    const { update, line } = mount(compact);
+    expect(update(3, { people: 2 })).toBeNull();
+    expect(line.textContent).toBe('1 human rival · 9:57 left');
+    expect(update(4, { people: 3 })).toBeNull();
+    expect(line.textContent).toBe('2 human rivals · 9:56 left');
+    expect(update(5, { rally: 'open' })).toContain('Human here · Offer duel');
+    expect(line.hidden).toBe(true);
+    expect(update(6, { rally: 'asked' })).toContain('Accept');
+    expect(update(7, { people: 1 })).toBeNull();
+    expect(line.hidden).toBe(false);
+    expect(line.textContent).not.toContain('human');
+    expect(line.textContent).toContain('9:53');
+  });
+
   it('lets a public offer wait, then keeps every action visible through the desktop reveal', () => {
     const { cards, chip, pick, update } = mount();
-    expect(update(11, { rally: 'open' })).toContain('Find a player duel');
+    expect(update(11, { rally: 'open' })).toContain('Human here · Offer duel');
     expect(update(12, { rally: 'open' })).toBeNull();
     expect(cards.isOpen()).toBe(true);
     expect(update(13, { rally: 'asked' })).toContain('Accept');
@@ -147,7 +162,7 @@ describe('the Solo duel row and the Graft cards', () => {
 
   it('honors the local opt-out and makes room after restoring offers', () => {
     const { cards, update, row, rally } = mount();
-    expect(update(9, { rally: 'open' })).toContain('Find a player duel');
+    expect(update(9, { rally: 'open' })).toContain('Human here · Offer duel');
     row.children[1]!.click();
     expect(update(13, { rally: 'asked' })).toBeNull();
     expect(cards.isOpen()).toBe(true);

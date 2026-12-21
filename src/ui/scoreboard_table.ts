@@ -5,9 +5,10 @@
 // other; the playtest complaint was that the match ended and the build you
 // had spent the whole game assembling vanished from the summary.
 
+import type { WireScoreRow } from '../net/protocol';
 import { ITEMS } from '../sim/content/items';
 import { INVENTORY_SLOTS } from '../sim/sim';
-import type { ScoreRow, TeamId } from '../sim/types';
+import type { TeamId } from '../sim/types';
 import { describeItem, statLabel } from './describe';
 import { itemIconUrl } from './icons';
 import { attachTooltip } from './tooltips';
@@ -65,7 +66,7 @@ export function scoreboardHead(): HTMLElement {
 // One team's rows, head included, appended into `box` (which is cleared).
 export function renderScoreboardTeam(
   box: HTMLElement,
-  rows: readonly ScoreRow[],
+  rows: readonly WireScoreRow[],
   team: TeamId,
   selfId: number,
 ): void {
@@ -77,6 +78,10 @@ export function renderScoreboardTeam(
     // Player and champion are two different facts and get two columns:
     // offline nobody is named, so the seat says what it is.
     const player = span('hud-score-player', r.player ?? (r.unitId === selfId ? 'You' : 'Bot'));
+    if (r.h === 1 && r.unitId !== selfId) {
+      player.prepend(span('hud-human', 'Human '));
+      player.title = r.player ?? r.name;
+    }
     const champ = span('hud-score-champ');
     champ.append(document.createTextNode(r.name), span('lv', ` Lv ${r.level}`));
     const kda = span('hud-score-kda', `${r.kills} / ${r.deaths} / ${r.assists ?? 0}`);

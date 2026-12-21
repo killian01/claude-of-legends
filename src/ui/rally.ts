@@ -223,7 +223,7 @@ export class RallyView {
     } else if (linked) {
       action = 'Duel via invite';
     } else {
-      action = time < this.retryUntil ? 'Retry player duel' : 'Find a player duel';
+      action = time < this.retryUntil ? 'Retry player duel' : 'Human here · Offer duel';
     }
     const clock = paired
       ? clockText(status.until - time)

@@ -9,6 +9,7 @@ import {
   GUARD_FLANK,
   nexusOffset,
 } from '../../sim/content/orchard_courts';
+import { teamLook } from '../../ui/team_look';
 
 // These batches contain only the raised strips or dial marks. Lamp fittings,
 // arch feet and bridge bearings in mixed batches are separated in metres below.
@@ -135,7 +136,7 @@ const ward = /* glsl */ `
   }
 `;
 const avenue = /* glsl */ `
-  vec3 enamel = mix(vec3(.028,.086,.173),vec3(.195,.042,.058),step(0.,dir.x));
+  vec3 enamel = mix(vec3(.028,.086,.173),vec3(.195,.042,.058),courtSide);
   vec3 slate = vec3(.045,.081,.127);
   float verge=abs(perimeter-2.54);
   float roadEdge = abs(flank-5.31);
@@ -326,6 +327,7 @@ export function engrave(
   geometry: THREE.BufferGeometry,
   name: string,
   spawns?: readonly SpawnSpot[],
+  viewerTeam = 0,
 ) {
   if (/web_floor_0[2-8] .*\| Limestone longitudinal$/.test(name)) {
     const id = Number(name.match(/web_floor_(\d+)/)?.[1]);
@@ -355,7 +357,7 @@ export function engrave(
     dial.y += delta.z;
     const seats = spawns
       ?.filter((s) => s.team === team)
-      .map((s) => new THREE.Vector3(s.x, s.z, team));
+      .map((s) => new THREE.Vector3(s.x, s.z, teamLook(team, viewerTeam)));
     if (seats?.length !== 5) return { shape: 'landing', dial, code: radial + stone };
     return { shape: 'spawn', dial, seats, code: radial + stone + spawn + fill };
   }
@@ -368,7 +370,14 @@ export function engrave(
     geometry.computeBoundingBox();
     const centre = geometry.boundingBox!.getCenter(new THREE.Vector3());
     const dial = new THREE.Vector3(centre.x, -centre.z, Math.hypot(n.x, n.z));
-    return { shape: 'court', axis, dial, code: ward + stone + avenue + fill };
+    // Preserve each base's geometry and emblem. Only the enamel changes sides.
+    return {
+      shape: 'court',
+      axis,
+      dial,
+      courtSide: teamLook(team, viewerTeam),
+      code: ward + stone + avenue + fill,
+    };
   }
   const terrace = /web_floor_25[25] .*Limestone concentrique$/.test(name);
   if (!terrace && !/web_floor_(14|16|47) .*\| (Limestone|Obsidian) concentrique$/.test(name))

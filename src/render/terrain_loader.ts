@@ -15,6 +15,7 @@ import { STAR_ORCHARD_TOWERS } from '../sim/content/star_orchard';
 import type { TerrainNavGrid } from '../sim/terrain_nav';
 import type { TeamId } from '../sim/types';
 import type { Unit } from '../sim/unit';
+import { teamLook } from '../ui/team_look';
 import { prepareFoliage } from './foliage';
 import bastionsUrl from './orchard/bastions.glb?url';
 import { dressCourts } from './orchard/courts';
@@ -38,7 +39,7 @@ import { bitmapDecoder, sourceSpans, TerrainImages } from './terrain_images';
 // The export marks the attackable towers with this role in the node extras.
 const TOWER_ROLE = 'defensive_tower';
 
-const TEAM_RING_COLORS = [0x59bdff, 0xff7970];
+const TEAM_RING_COLORS = [0x59bdff, 0xff7970] as const;
 
 const SANCTUM_RING = { inner: 3.4, outer: 3.6 };
 const TOWER_RING = { inner: 2.15, outer: 2.35 };
@@ -65,11 +66,11 @@ function towerCompass(): THREE.BufferGeometry {
 }
 
 // The bright ring under a team's structure, on the authored ground.
-function teamRing(team: TeamId, size: { inner: number; outer: number }): THREE.Mesh {
+function teamRing(slot: 0 | 1, size: { inner: number; outer: number }): THREE.Mesh {
   const ring = new THREE.Mesh(
     size === TOWER_RING ? towerCompass() : new THREE.RingGeometry(size.inner, size.outer, 48),
     new THREE.MeshBasicMaterial({
-      color: TEAM_RING_COLORS[team] ?? 0xffffff,
+      color: TEAM_RING_COLORS[slot],
       transparent: true,
       opacity: 0.8,
       side: THREE.DoubleSide,
@@ -230,6 +231,7 @@ export async function loadTerrain(
   model: ArrayBuffer,
   nav: TerrainNavGrid,
   map: GameMap,
+  viewerTeam: TeamId = 0,
 ): Promise<RenderTerrain> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const preview =
@@ -303,6 +305,7 @@ export async function loadTerrain(
       garden,
       paving,
       map.spawns?.map((s) => ({ ...s, x: s.x - ORCHARD_MARGIN, z: s.z - ORCHARD_MARGIN })),
+      viewerTeam,
     );
     finishRailings(walls, garden.atlas);
     if (rails) finishRailings(rails, garden.atlas);
@@ -310,8 +313,8 @@ export async function loadTerrain(
   if (rails) scenery.add(rails);
   scenery.add(walls);
   const updateCourts = dressCourts(scenery, map.fountains);
-  buildCrescents(map.fountains, root);
-  const sentinels = buildSentinels(map.towers, root, (x, z) => nav.heightAt(x, z));
+  buildCrescents(map.fountains, root, viewerTeam);
+  const sentinels = buildSentinels(map.towers, root, (x, z) => nav.heightAt(x, z), viewerTeam);
   const sight = playerSight(map.size);
   sight.dress(root);
   const instances = new Set<THREE.InstancedMesh>();
@@ -366,7 +369,10 @@ export async function loadTerrain(
       if (unit.kind !== 'tower' && unit.kind !== 'sanctum') return null;
       const structure = sentinels.structure(
         unit,
-        teamRing(unit.team, unit.kind === 'tower' ? TOWER_RING : SANCTUM_RING),
+        teamRing(
+          teamLook(unit.team, viewerTeam),
+          unit.kind === 'tower' ? TOWER_RING : SANCTUM_RING,
+        ),
       );
       sight.dress(structure.holder);
       return structure;

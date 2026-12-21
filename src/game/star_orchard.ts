@@ -119,9 +119,10 @@ export function prefetchStarOrchard(): Promise<void> {
 export async function loadStarOrchardTerrain(
   orchard: StarOrchard,
   onProgress: ProgressReport,
+  viewerTeam = 0,
 ): Promise<RenderTerrain> {
   const bytes = await loadStarOrchardModel(orchard, onProgress);
-  return loadTerrain(bytes, new TerrainNavGrid(orchard.navigation), orchard.map);
+  return loadTerrain(bytes, new TerrainNavGrid(orchard.navigation), orchard.map, viewerTeam);
 }
 
 export interface LoadedOrchard {

@@ -9,6 +9,7 @@ import type { SnapRoyale } from '../net/royale_wire';
 import type { SoloCrestAward } from '../net/solo_crests';
 import type { RoyaleVariant } from '../sim/royale/types';
 import { setHidden } from './dom_write';
+import { humanCount } from './human_arrival';
 import {
   cacheWords,
   type DuelInput,
@@ -18,6 +19,7 @@ import {
 } from './opening_duel';
 import { activeRally, type RallyControls, RallyView } from './rally';
 import { type ReturnControls, ReturnWalkView } from './return_walk_view';
+import { clockText } from './royale_text';
 import {
   closeWinCard,
   holdsSteps,
@@ -50,6 +52,7 @@ import {
   winLine,
   winLineAside,
 } from './royale_win_line';
+import { humanRivals } from './solo_rivals';
 
 const SAFE_LEFT = 'var(--safe-left, env(safe-area-inset-left, 0px))';
 const SAFE_TOP = 'var(--safe-top, env(safe-area-inset-top, 0px))';
@@ -76,6 +79,7 @@ const CSS = `
   padding: 1px ${WIN_COMPACT_LINE_PAD_PX}px; }
 .br-win.challenge { color: #ffe192; background: rgba(37, 22, 8, 0.9);
   box-shadow: inset 0 0 0 1px #b58b3b; }
+.br-win.with-rivals { color: #aeffe7; background: #07252bea; }
 .br-rally:not([hidden]) { display:flex; gap:4px; pointer-events:auto; }
 .br-rally button { position:relative; border:1px solid #6abec7; background:#0b2836ed;
   border-radius:14px; color:#dcfeff; font:700 12px/20px Arial,sans-serif;
@@ -315,10 +319,15 @@ export class RoyaleWinView {
       aside || burning || !!walking || (passive && (up || !!prompt || !!progress)),
       invite,
     );
+    const rivals =
+      this.rally && !up && !prompt && !progress && !meeting && !walking ? humanRivals(r) : 0;
     const text =
       walking || meeting || winLineAside({ compact, cardsOpen, burning })
         ? null
-        : (prompt ?? progress ?? said);
+        : rivals
+          ? `${humanCount(0, rivals)} · ${clockText(r.end - time)} left`
+          : (prompt ?? progress ?? said);
+    this.line.classList.toggle('with-rivals', rivals > 0);
     this.line.classList.toggle('challenge', !!progress);
     setHidden(this.line, text === null);
     if (text !== null && this.line.textContent !== text) this.line.textContent = text;

@@ -8,6 +8,27 @@ import { dressGarden } from '../src/render/orchard/garden';
 import { sceneryVisibility } from '../src/render/orchard/visibility';
 
 describe('Star Orchard scenery', () => {
+  it('sets the base enamel uniform even when the friendly slot is zero', () => {
+    const root = new THREE.Group();
+    const materials = [0, 1].map((team) => {
+      const material = new THREE.MeshStandardMaterial();
+      material.name = `Limestone Esplanade_${team}`;
+      root.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+      return material;
+    });
+    dressGarden(root, { atlas: new THREE.Texture(), plants: new THREE.Group() }, true, [], 1);
+    for (const [team, material] of materials.entries()) {
+      const shader = {
+        uniforms: {},
+        vertexShader: THREE.ShaderLib.standard.vertexShader,
+        fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+      } as THREE.WebGLProgramParametersWithUniforms;
+      material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+      expect(shader.uniforms.courtSide?.value).toBe(team === 1 ? 0 : 1);
+      expect(shader.fragmentShader).toContain('uniform float courtSide;');
+    }
+  });
+
   it('keeps only the visible transforms and restores them on a return pan', () => {
     const group = new THREE.Group();
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 3);

@@ -18,7 +18,7 @@ export function plateHalfWidth(height: number): number {
   return ((BAR + 22) / 2 / PIXELS_PER_METER) * plateScale(height);
 }
 const COLORS = {
-  self: ['#87ef96', '#24934c', '#ffe49a'],
+  self: ['#b0f2ff', '#328ee1', '#ffe49a'],
   ally: ['#87d9ff', '#357bcc', '#b6dcff'],
   enemy: ['#ff8870', '#cd3938', '#ffc3b1'],
 } as const;

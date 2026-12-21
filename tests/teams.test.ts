@@ -327,12 +327,14 @@ describe('the two-team default', () => {
 });
 
 describe('the look a team wears', () => {
-  it('keeps the 5v5 sides for every viewer, and reads a free-for-all as you against all', () => {
-    expect(teamLook(0, 1)).toBe(0);
-    expect(teamLook(1, 1)).toBe(1);
-    expect(teamLook(1, 0, 2)).toBe(1);
-    expect(teamLook(37, 37, TEAMS)).toBe(0);
-    expect(teamLook(0, 37, TEAMS)).toBe(1);
-    expect(teamLook(36, 37, TEAMS)).toBe(1);
+  it.each([0, 1])('paints allies blue and opponents red for 5v5 team %i', (viewer) => {
+    expect(teamLook(viewer, viewer)).toBe(0);
+    expect(teamLook(1 - viewer, viewer)).toBe(1);
+  });
+
+  it('keeps the same convention in a free-for-all', () => {
+    expect(teamLook(37, 37)).toBe(0);
+    expect(teamLook(0, 37)).toBe(1);
+    expect(teamLook(36, 37)).toBe(1);
   });
 });

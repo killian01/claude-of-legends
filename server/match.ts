@@ -469,9 +469,14 @@ export class Match {
   // Scoreboard rows carrying the seat's real player or bot name alongside
   // the champion name the sim already put in `name`.
   buildScore(): ServerMsg {
+    // House bots, pool bots and stand-ins have no connected player.
+    // A coach is connected but their bot still drives the champion.
+    const hands = new Set<number>();
+    for (const p of this.players.values()) if (!p.coach) hands.add(p.unitId);
     const rows = this.sim.scoreboard().map((r) => ({
       ...r,
       player: this.unitNames.get(r.unitId) ?? null,
+      ...(hands.has(r.unitId) ? { h: 1 as const } : {}),
     }));
     return { t: 'score', rows };
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CrescentShot } from '../../game/attack_notes';
 import type { Vec2 } from '../../sim/types';
+import { teamLook } from '../../ui/team_look';
 import { CRESCENT_MUZZLE } from '../structure_fire';
 import type { VfxSystem } from './system';
 
@@ -11,9 +12,10 @@ export function crescentVolley(
   tower: Vec2,
   shots: readonly CrescentShot[],
   crowded: boolean,
+  viewerTeam = 0,
 ): void {
   if (!shots.length) return;
-  const color = shots[0]!.team === 0 ? 0x459cff : 0xff5148;
+  const color = teamLook(shots[0]!.team, viewerTeam) === 0 ? 0x459cff : 0xff5148;
   // The outcrop stands beyond navigation. The bolt pool adds local terrain
   // height to each end, so anchor the muzzle at its absolute model height.
   const source = new THREE.Vector3(

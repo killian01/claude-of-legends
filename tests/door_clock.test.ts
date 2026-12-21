@@ -59,7 +59,7 @@ describe('wiring', () => {
       ),
     ).toHaveLength(2);
     expect(main).toMatch(
-      /matchDoor\.open\(performance\.now\(\), document\.hidden\);\s*const loaded = await loadOrchard\(forgedIds/,
+      /matchDoor\.open\(performance\.now\(\), document\.hidden\);\s*const loaded = await loadOrchard\(world\.selfTeam, forgedIds/,
     );
   });
 

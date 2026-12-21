@@ -130,6 +130,7 @@ function groundPaint(
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     if (metal?.axis) shader.uniforms.axis = { value: metal.axis };
+    if (metal?.courtSide !== undefined) shader.uniforms.courtSide = { value: metal.courtSide };
     if (metal?.seats) shader.uniforms.seats = { value: metal.seats };
     if (metal?.dial) shader.uniforms.dial = { value: metal.dial };
     shader.uniforms.orchardGround = { value: atlas };
@@ -145,6 +146,7 @@ function groundPaint(
       );
     shader.fragmentShader =
       (metal?.axis ? 'uniform vec2 axis;\n' : '') +
+      (metal?.courtSide !== undefined ? 'uniform float courtSide;\n' : '') +
       (metal?.seats ? 'uniform vec3 seats[5];\n' : '') +
       (metal?.dial ? 'uniform vec3 dial;\n' : '') +
       'varying vec3 vOrchard;\nuniform sampler2D orchardGround;\n' +
@@ -175,6 +177,7 @@ export function dressGarden(
   garden: Awaited<ReturnType<typeof loadGarden>>,
   paving = true,
   spawns?: readonly SpawnSpot[],
+  viewerTeam = 0,
 ) {
   const discs = new Map<string, THREE.Vector4>();
   const dressed = new Set<THREE.Material>();
@@ -202,7 +205,7 @@ export function dressGarden(
     }
     if (m.name.includes('pointes lunaires')) groundPaint(m, 'orchard', garden.atlas);
     if (m.name.includes('terre mousse')) groundPaint(m, 'moss', garden.atlas);
-    const metal = paving ? engrave(part.geometry, m.name, spawns) : undefined;
+    const metal = paving ? engrave(part.geometry, m.name, spawns, viewerTeam) : undefined;
     if (metal?.shape === 'compass') groundPaint(m, 'obsidian', garden.atlas, metal);
     if (/Limestone|Pierre grise|gradins concentriques/.test(m.name)) {
       groundPaint(m, 'pavement', garden.atlas, metal);

@@ -11,10 +11,10 @@ import { buildSentinels } from '../src/render/orchard/towers';
 import { crownHeight } from '../src/render/structure_fire';
 import { courtOffset, nexusOffset, ORCHARD_MARGIN } from '../src/sim/content/orchard_courts';
 
-function models() {
+function models(viewerTeam = 0) {
   const sim = orchardSim(starOrchard(), 7);
   const terrain = new THREE.Group();
-  const figures = buildSentinels(sim.map.towers, terrain, () => 1.63);
+  const figures = buildSentinels(sim.map.towers, terrain, () => 1.63, viewerTeam);
   const draw = (kind: 'tower' | 'sanctum') =>
     [...sim.units.values()]
       .filter((unit) => unit.kind === kind)
@@ -28,6 +28,26 @@ function models() {
 }
 
 describe('Orchard defences and spawn terrace', () => {
+  it('swaps crystal colors by allegiance without moving either base', () => {
+    const home = models(0);
+    const away = models(1);
+    for (const kind of ['tower', 'sanctum'] as const) {
+      const original = home.draw(kind);
+      const other = away.draw(kind);
+      const colors = (gem: THREE.Mesh) => gem.geometry.getAttribute('color').array;
+      for (const team of [0, 1]) {
+        const first = original.find((t) => t.unit.team === team)!;
+        const opposite = original.find(
+          (t) => t.unit.team !== team && t.body.name === first.body.name,
+        )!;
+        const next = other.find((t) => t.unit.id === first.unit.id)!;
+        expect(next.unit.pos).toEqual(first.unit.pos);
+        expect(colors(next.gem)).toEqual(colors(opposite.gem));
+        expect(colors(next.gem)).not.toEqual(colors(first.gem));
+      }
+    }
+  });
+
   it('mates 22 permanent plinths to their live towers and fires from inside each crown', () => {
     const { draw, terrain, figures } = models();
     const towers = draw('tower');
@@ -147,19 +167,27 @@ describe('Orchard defences and spawn terrace', () => {
       expect(Math.max(...width) - Math.min(...width)).toBeCloseTo(51.6, 2);
       expect(vertices.every((v) => Math.abs(v.y - 1.63) < 0.001)).toBe(true);
       const geometry = new THREE.BufferGeometry().setFromPoints(vertices);
-      const pattern = engrave(geometry, `Limestone Esplanade_${team}`);
-      expect(pattern?.shape).toBe('court');
-      expect(pattern?.dial?.x).toBeCloseTo(front.x + d.x / 2, 2);
-      const seats = engrave(
-        geometry,
-        `web_floor_${team ? 213 : 208} gradins concentriques`,
-        map.spawns?.map((s) => ({ ...s, x: s.x - ORCHARD_MARGIN, z: s.z - ORCHARD_MARGIN })),
-      )?.seats;
-      expect(seats?.map((v) => v.toArray())).toEqual(
-        map.spawns
-          ?.filter((s) => s.team === team)
-          .map((s) => [s.x - ORCHARD_MARGIN, s.z - ORCHARD_MARGIN, s.team]),
-      );
+      const spawns = map.spawns?.map((s) => ({
+        ...s,
+        x: s.x - ORCHARD_MARGIN,
+        z: s.z - ORCHARD_MARGIN,
+      }));
+      for (const viewer of [0, 1]) {
+        const slot = team === viewer ? 0 : 1;
+        const pattern = engrave(geometry, `Limestone Esplanade_${team}`, spawns, viewer);
+        expect(pattern?.shape).toBe('court');
+        expect(pattern?.courtSide).toBe(slot);
+        expect(pattern?.dial?.x).toBeCloseTo(front.x + d.x / 2, 2);
+        const seats = engrave(
+          geometry,
+          `web_floor_${team ? 213 : 208} gradins concentriques`,
+          spawns,
+          viewer,
+        )?.seats;
+        expect(seats?.map((v) => v.toArray())).toEqual(
+          spawns?.filter((s) => s.team === team).map((s) => [s.x, s.z, slot]),
+        );
+      }
     }
   });
 });

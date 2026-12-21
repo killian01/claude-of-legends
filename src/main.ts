@@ -264,6 +264,7 @@ function errorText(err: unknown): string {
 // figure, and only until each model lands. forgedIds: the forged
 // champions this match brought, waited on beside the roster's.
 async function loadOrchard(
+  viewerTeam: TeamId,
   forgedIds: readonly string[] = [],
   decorate?: (card: HTMLElement) => void,
 ): Promise<LoadedOrchard | null> {
@@ -283,13 +284,17 @@ async function loadOrchard(
   const stopTurnAsk = attachTurnAsk(card);
   try {
     const orchard = await loadStarOrchard();
-    const terrain = await loadStarOrchardTerrain(orchard, (fraction) => {
-      line.textContent =
-        fraction >= 1
-          ? 'Preparing the scenery'
-          : `Loading the terrain: ${Math.round(fraction * 100)}%`;
-      showDone(fraction * 0.75);
-    });
+    const terrain = await loadStarOrchardTerrain(
+      orchard,
+      (fraction) => {
+        line.textContent =
+          fraction >= 1
+            ? 'Preparing the scenery'
+            : `Loading the terrain: ${Math.round(fraction * 100)}%`;
+        showDone(fraction * 0.75);
+      },
+      viewerTeam,
+    );
     // The champions get a short grace once the map is in (game/
     // model_grace.ts): any still coming then stand in as the figure and
     // take their model when it lands, so a slow line opens its match.
@@ -427,7 +432,7 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
     { championId: pick.championId, role: pick.forged?.role, lane: pick.lane },
     pick.bots,
   );
-  const loaded = await loadOrchard(pick.forged ? [pick.forged.id] : [], (card) =>
+  const loaded = await loadOrchard(0, pick.forged ? [pick.forged.id] : [], (card) =>
     showLineup(card, seats.lineup),
   );
   if (!loaded) return 'menu';
@@ -657,13 +662,17 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
     return 'menu';
   }
   const rec = record;
-  const loaded = await loadOrchard();
+  // The terrain bakes the two sides' crystal colors while it loads.
+  // Decide which seat we follow before building its copy of the map.
+  const { sim: first, unitIds } = buildMatchSim(orchard, rec.seed, rec.picks, rec.forged ?? []);
+  const viewerIdx = followedSeat(rec.picks, unitIds, follow);
+  const viewerTeam = rec.picks[viewerIdx]!.team;
+  const loaded = await loadOrchard(viewerTeam);
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
     const build = (): Sim => buildMatchSim(orchard, rec.seed, rec.picks, rec.forged ?? []).sim;
     // Unit ids are deterministic too: the first build names the seats and
     // every rebuild lands the same ids.
-    const { sim: first, unitIds } = buildMatchSim(orchard, rec.seed, rec.picks, rec.forged ?? []);
     let sim = first;
     const unitTeams = new Map<number, TeamId>();
     const seatNames = new Map<number, string>();
@@ -675,7 +684,6 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
     // Match sheet asked for, else the first seat that is not a house bot.
     // Their team, their fog, their story; their deaths are the red marks
     // on the bar.
-    const viewerIdx = followedSeat(rec.picks, unitIds, follow);
     const ownUnitId = unitIds[viewerIdx] ?? null;
     const world = new ReplayWorld(sim, seatNames);
     // A probe for the tour's camera (scripts/tour_match.mjs reads a unit's
@@ -707,7 +715,7 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
       container,
       world,
       unitIds[viewerIdx]!,
-      rec.picks[viewerIdx]!.team,
+      viewerTeam,
       finish,
       // A replay tells nobody where to walk: the seat is not the viewer's,
       // and the tour's frames stay clean (ADR 0026).
@@ -822,6 +830,7 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
       bar?.setTime(sim.tickCount, false);
     };
     bar = buildReplayBar({
+      viewerTeam,
       ticks: rec.ticks,
       onSpeed: (m) => {
         if (m >= 0) cursor.dropRing();
@@ -897,7 +906,7 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
 // Watch a live match: a seatless mirror world on one team's fog, driven
 // by the server's spectator snapshot stream.
 async function runSpectate(matchId: number, team: TeamId): Promise<PostMatchAction> {
-  const loaded = await loadOrchard();
+  const loaded = await loadOrchard(team);
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
@@ -1147,7 +1156,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
     };
     const openPresentation = async (): Promise<void> => {
       matchDoor.open(performance.now(), document.hidden);
-      const loaded = await loadOrchard(forgedIds, (card) => {
+      const loaded = await loadOrchard(world.selfTeam, forgedIds, (card) => {
         loadingCard = card;
         showLoadingTeams();
       });

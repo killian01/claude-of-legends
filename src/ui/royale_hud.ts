@@ -97,6 +97,7 @@ import {
 } from './royale_text';
 import { RoyaleWinView } from './royale_win_view';
 import type { SeatLine } from './seat_lines';
+import { SoloRivals } from './solo_rivals';
 import { thornfrayEndParts } from './thornfray_end_view';
 
 // An enemy champion this close counts as near, for the fight and takedown
@@ -139,6 +140,14 @@ const CSS = `
 @keyframes br-ember { 50% { transform: scale(1.25); } }
 .br-count { font-size: 12.5px; font-weight: 700; color: #e6dcb8; letter-spacing: 0.3px;
   white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.br-rivals:not(:empty) { padding: 0 8px; border-radius: 6px; line-height: 16px;
+  background: #98ffe1; color: #062a31; text-shadow: none; font-weight: 900;
+  box-shadow: 0 0 0 1px #082a36, 0 0 12px #58ffdc88; }
+.br-rivals:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .br-rivals:not(:empty) { animation: br-arrive 420ms ease-out; }
+  @keyframes br-arrive { from { background: white; transform: translateY(3px); } }
+}
 /* Respawn's Last light: takedowns count double while it shows. */
 .br-x2 { padding: 0 6px; border-radius: 6px; background: #ffd36b; color: #2a1c04;
   font-size: 11px; font-weight: 900; line-height: 16px; letter-spacing: 0.4px;
@@ -382,6 +391,11 @@ export class RoyaleHud {
   private readonly duskText: HTMLElement;
   private readonly countEl: HTMLElement;
   private readonly countText: HTMLElement;
+  private readonly rivals = new SoloRivals();
+  private readonly arrival = el('span', 'br-rivals');
+  // The planet can keep warming up after the first snapshot. Give the
+  // person arriving their full notice once the joining card lifts.
+  private joining: Element | null = null;
   // Respawn's Last light: "x2" beside the rank line while it lasts.
   private readonly doubleEl: HTMLElement;
   // Respawn's Fevertide: its pill in the count line and the warm edge of
@@ -452,6 +466,9 @@ export class RoyaleHud {
     this.duskEl.append(el('i', ''), this.duskText);
     this.countEl = el('div', 'br-count');
     this.countText = el('span', '');
+    this.arrival.setAttribute('role', 'status');
+    this.arrival.setAttribute('aria-atomic', 'true');
+    this.countEl.append(this.arrival);
     this.doubleEl = el('b', 'br-x2');
     this.doubleEl.hidden = true;
     this.feverEl = el('b', 'br-fever');
@@ -542,7 +559,10 @@ export class RoyaleHud {
         : {}),
     });
     sub.prepend(this.win.line);
-    if (this.win.rally) sub.prepend(this.win.rally.row);
+    if (this.win.rally) {
+      sub.prepend(this.win.rally.row);
+      this.joining = document.querySelector('.br-join-over');
+    }
     if (this.win.returning) sub.prepend(this.win.returning.row);
     this.moments = new RoyaleHudMoments({
       root: host.root,
@@ -664,6 +684,22 @@ export class RoyaleHud {
     setClassName(this.duskEl, `br-dusk ${line.tone}`);
     const bout = this.bout;
     const count = bout ? bout.topLine(r, time, compact) : countLine(r, compact);
+    if (this.joining && !this.joining.isConnected) this.joining = null;
+    // Share the rank slot briefly. Never cover the clock, hazard badges,
+    // movement controls or a duel the other player has already offered.
+    const arrival = this.win.rally
+      ? this.rivals.step(
+          r,
+          time,
+          !!this.joining ||
+            covered ||
+            document.hidden ||
+            own?.dead === true ||
+            root.classList.contains('overlay-open'),
+        )
+      : null;
+    if (this.arrival.textContent !== (arrival ?? '')) this.arrival.textContent = arrival ?? '';
+    setHidden(this.countText, arrival !== null);
     if (this.countText.textContent !== count) this.countText.textContent = count;
     // In a Thornfray the x2 is the Final's, the Last light never running.
     const double = bout ? bout.badge(r) : doubleBadge(r, time);
@@ -1057,7 +1093,7 @@ export class RoyaleHud {
     const id =
       own?.championId ??
       this.host.world.scoreboard().find((r) => r.unitId === this.host.selfId)?.championId;
-    if (id) card.append(resultHero(id, own?.skin ?? 0, this.host.selfTeam, model.won));
+    if (id) card.append(resultHero(id, own?.skin ?? 0, model.won));
     const lines = el('div', 'end-lines');
     for (const line of model.lines) lines.appendChild(el('p', 'br-end-line', line));
     const last = this.host.previousScore;

@@ -12,6 +12,7 @@ import { type DeathScene, SCENE_RADIUS } from '../sim/playbook/death_context';
 import type { ScoreRow, TeamId } from '../sim/types';
 import { el } from './menu';
 import { buildIcons } from './scoreboard_table';
+import { teamClass } from './team_look';
 
 const CSS = `
 .rv { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
@@ -259,8 +260,8 @@ export function sheet(entry: RecordEntry, opts: RecordViewOptions): HTMLElement 
     box.append(
       el(
         'div',
-        `rv-team ${team === 0 ? 'blue' : 'red'}`,
-        `${team === 0 ? 'Blue' : 'Red'} side${team === entry.team ? ' (the bot)' : ''}`,
+        `rv-team ${teamClass(team, entry.team)}`,
+        `${team === entry.team ? 'Blue' : 'Red'} side${team === entry.team ? ' (the bot)' : ''}`,
       ),
     );
     box.append(teamTable(entry.score, team, entry.botUnitId));

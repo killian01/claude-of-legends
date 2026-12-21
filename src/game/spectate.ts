@@ -8,6 +8,7 @@ import type { RenderTerrain } from '../render/terrain';
 import type { TeamId } from '../sim/types';
 import { Minimap } from '../ui/minimap';
 import { SEAT_LINE_MS, type SeatLine, seatLinesPast } from '../ui/seat_lines';
+import { teamLook } from '../ui/team_look';
 import type { IWorld } from '../world_api';
 import type { WorldNotes } from './boot';
 import { pageYield } from './draw_yield';
@@ -154,7 +155,7 @@ export function startSpectator(
       entry.className = 'spec-feed-entry seat-line';
       const who = document.createElement('span');
       who.textContent = line.name;
-      who.style.color = SIDE_COLORS[line.team] ?? '#c9d8ae';
+      who.style.color = SIDE_COLORS[teamLook(line.team, team)] ?? '#c9d8ae';
       entry.append(who, ` ${line.words}`);
       feed.appendChild(entry);
       for (const old of seatLinesPast([...feed.querySelectorAll('.seat-line')])) old.remove();

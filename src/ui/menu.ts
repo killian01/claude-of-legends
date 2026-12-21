@@ -85,6 +85,7 @@ import {
 import { pickPreview } from './pick_preview';
 import { NAME_FIELD_MAX } from './points_text';
 import { queueText } from './queue_text';
+import { TEAM_TINT, teamClass } from './team_look';
 import { attachTooltip, hideTooltip } from './tooltips';
 
 const CSS = `
@@ -573,14 +574,14 @@ export function showLobby(container: HTMLElement, h: LobbyHandlers): LobbyContro
   // against the bot fill, or split into two human sides.
   const teamsWrap = el('div', 'menu-teams');
   const cols = ([0, 1] as const).map((team) => {
-    const box = el('div', `menu-team ${team === 0 ? 'blue' : 'red'}`);
+    const box = el('div', 'menu-team');
     box.appendChild(el('h4', '', `Team ${team + 1}`));
     const list = el('div', 'menu-lobby-rows');
     const btn = el('button', 'menu-btn', 'Play on this side');
     btn.addEventListener('click', () => h.onPickTeam(team));
     box.append(list, btn);
     teamsWrap.appendChild(box);
-    return { list, btn };
+    return { box, list, btn };
   });
 
   // A Guest's own name, changed in place (the own panel's rules): the
@@ -713,6 +714,7 @@ export function showLobby(container: HTMLElement, h: LobbyHandlers): LobbyContro
       const rows = lobbyRows(msg, h.guest);
       for (const team of [0, 1] as const) {
         const col = cols[team]!;
+        col.box.className = `menu-team ${teamClass(team, msg.team)}`;
         const members = rows.filter((r) => r.team === team);
         col.list.replaceChildren(
           ...(members.length > 0
@@ -857,7 +859,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
   if (roster) {
     const teams = el('div', 'menu-teams');
     for (const t of [0, 1] as const) {
-      const box = el('div', `menu-team ${t === 0 ? 'blue' : 'red'}`);
+      const box = el('div', `menu-team ${teamClass(t, team)}`);
       box.appendChild(el('h4', '', t === team ? `Team ${t + 1} (you)` : `Team ${t + 1}`));
       if (t === team) {
         box.classList.add('board');
@@ -997,8 +999,8 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
   renderLanes();
 
   // Skin picker: cosmetic variants of the picked champion (CONTEXT.md).
-  const teamCss = team === 0 ? '#4a7dd6' : '#d65c5c';
-  const preview = pickPreview(team === 0 ? 0x4a7dd6 : 0xd65c5c);
+  const teamCss = '#4a7dd6';
+  const preview = pickPreview(TEAM_TINT[0]);
   const skinRow = el('div', 'menu-skins');
   const renderSkins = (): void => {
     skinRow.textContent = '';
@@ -1031,7 +1033,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     const btn = el('button', 'menu-champ') as HTMLButtonElement;
     const portrait = document.createElement('img');
     portrait.className = 'menu-champ-portrait';
-    setPortrait(portrait, c.id, team === 0 ? 0x4a7dd6 : 0xd65c5c);
+    setPortrait(portrait, c.id, TEAM_TINT[0]);
     portrait.alt = '';
     btn.appendChild(portrait);
     const body = el('div', 'menu-champ-body');
@@ -1141,7 +1143,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
       btn.appendChild(el('span', 'menu-champ-badge', 'BOT'));
       const portrait = document.createElement('img');
       portrait.className = 'menu-champ-portrait';
-      setPortrait(portrait, b.championId, team === 0 ? 0x4a7dd6 : 0xd65c5c);
+      setPortrait(portrait, b.championId, TEAM_TINT[0]);
       portrait.alt = '';
       btn.appendChild(portrait);
       const body = el('div', 'menu-champ-body');

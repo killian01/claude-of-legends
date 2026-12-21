@@ -191,7 +191,7 @@ export class Minimap {
     for (const u of this.world.units.values()) {
       if (u.dead) continue;
       if (!this.world.isVisible(this.viewerTeam, u.id)) continue;
-      const color = TEAM_COLORS[teamLook(u.team, this.viewerTeam, this.world.teamCount)] ?? '#fff';
+      const color = TEAM_COLORS[teamLook(u.team, this.viewerTeam)] ?? '#fff';
       const x = this.px(u.pos.x);
       const z = this.pz(u.pos.z);
       if (u.kind === 'tower') {
@@ -273,19 +273,19 @@ export class Minimap {
         g.strokeStyle = '#041b18';
         g.lineWidth = 2.5;
         g.stroke();
-        g.fillStyle = '#b8ffbd';
+        g.fillStyle = '#ffe49a';
         g.fill();
         g.restore();
       }
-      const blue = teamLook(u.team, this.viewerTeam, this.world.teamCount) === 0;
+      const blue = teamLook(u.team, this.viewerTeam) === 0;
       g.beginPath();
       g.arc(x, z, own ? 6.5 : 5.5, 0, Math.PI * 2);
-      g.fillStyle = own ? '#155036' : blue ? '#153667' : '#721f2b';
+      g.fillStyle = own ? '#11477c' : blue ? '#153667' : '#721f2b';
       g.fill();
       g.strokeStyle = '#080f1c';
       g.lineWidth = 3;
       g.stroke();
-      g.strokeStyle = own ? '#91ffa6' : blue ? '#84caff' : '#ff8271';
+      g.strokeStyle = own ? '#b0f2ff' : blue ? '#84caff' : '#ff8271';
       g.lineWidth = 1.5;
       g.stroke();
       g.fillStyle = '#ffffff';

@@ -20,7 +20,7 @@
 
 import { pointOnStage, rectOnStage } from '../game/match_stage';
 import type { ReplayMark } from '../game/replay_marks';
-import { DT } from '../sim/types';
+import { DT, type TeamId } from '../sim/types';
 import { creatureName } from './objective_line';
 import {
   clampToView,
@@ -29,6 +29,7 @@ import {
   readPrefs,
   writePrefs,
 } from './replay_bar_place';
+import { teamLook } from './team_look';
 
 const CSS = `
 .replay-bar {
@@ -169,6 +170,7 @@ export interface ReplayBar {
 }
 
 export function buildReplayBar(opts: {
+  viewerTeam: TeamId;
   ticks: number;
   onSpeed: (mult: number) => void;
   onSeek: (tick: number) => void;
@@ -337,7 +339,7 @@ export function buildReplayBar(opts: {
       case 'creature':
         return `${by} slew the ${m.creature ? creatureName(m.creature, m.ascendant === true) : 'ring creature'}`;
       case 'wrath':
-        return `${m.team === 0 ? 'Blue' : 'Red'} holds the Wrath${m.creature ? ` (${creatureName(m.creature, true)})` : ''}`;
+        return `${m.team === opts.viewerTeam ? 'Blue' : 'Red'} holds the Wrath${m.creature ? ` (${creatureName(m.creature, true)})` : ''}`;
     }
   };
   const drawMarks = (marks: readonly ReplayMark[], ownUnitId: number | null): void => {
@@ -355,9 +357,9 @@ export function buildReplayBar(opts: {
       const kills = list.filter((m) => m.kind === 'kill');
       if (kills.length > 0) {
         const heat = document.createElement('div');
-        const blue = kills.some((m) => m.team === 0);
-        const red = kills.some((m) => m.team === 1);
-        heat.className = `replay-heat ${blue && red ? 'mixed' : blue ? 'blue' : 'red'}`;
+        const blue = kills.some((m) => m.team !== null && teamLook(m.team, opts.viewerTeam) === 0);
+        const red = kills.some((m) => m.team !== null && teamLook(m.team, opts.viewerTeam) === 1);
+        heat.className = `replay-heat ${blue === red ? 'mixed' : blue ? 'blue' : 'red'}`;
         heat.style.height = `${Math.round((4 + (14 * kills.length) / most) * 10) / 10}px`;
         heat.style.opacity = String(0.45 + (0.55 * kills.length) / most);
         slice.appendChild(heat);

@@ -1,14 +1,15 @@
 import { resultPortrait } from '../render/champions/portrait';
 import { setPortrait } from './champion_art';
+import { TEAM_TINT } from './team_look';
 
-export function resultHero(id: string, skin: number, team: number, won: boolean) {
+export function resultHero(id: string, skin: number, won: boolean) {
   const host = document.createElement('div');
   host.className = 'result-hero';
   host.setAttribute('aria-hidden', 'true');
   const image = document.createElement('img');
   image.alt = '';
   host.append(image);
-  const tint = team === 1 ? 0xd65c5c : 0x4a7dd6;
+  const tint = TEAM_TINT[0];
   setPortrait(image, id, tint);
   void resultPortrait(id, skin, tint, won)
     .then((url) => {

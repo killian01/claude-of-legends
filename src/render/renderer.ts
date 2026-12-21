@@ -46,7 +46,7 @@ import { type AimFocus, FOCUS_COLOR } from '../ui/aim_focus';
 import { buildPictureNotice } from '../ui/picture_notice';
 import { MARK_COLORS, markAuras } from '../ui/royale_hunted';
 import { duskDepth, duskTickOnly, frostLevel } from '../ui/royale_moments';
-import { teamLook } from '../ui/team_look';
+import { TEAM_TINT, teamLook } from '../ui/team_look';
 import type { IWorld } from '../world_api';
 import {
   buildProjectileMesh,
@@ -190,7 +190,6 @@ import { VOIDMAUL_WARM_ART } from './voidmaul_warm';
 import { buildWardenMesh } from './warden_shape';
 import { sliced, texturesOf, type WarmBody, warmFights } from './warm_samples';
 
-const TEAM_COLORS: readonly number[] = [0x4a7dd6, 0xd65c5c];
 // How much of a frame the fights' warm-up may take before it waits for
 // the next, milliseconds: light samples share a frame, a heavy one waits.
 const WARM_SLICE_MS = 4;
@@ -1154,10 +1153,8 @@ export class Renderer {
     this.viewerTeam = team;
   }
 
-  // The look a team wears for the viewer (src/ui/team_look.ts): the 5v5's
-  // sides, or the viewer's team against everyone else.
-  private look(team: TeamId): TeamId {
-    return teamLook(team, this.viewerTeam, this.world.teamCount);
+  private look(team: TeamId): 0 | 1 {
+    return teamLook(team, this.viewerTeam);
   }
 
   // The unit the player last ordered an attack on; null clears the reticle.
@@ -1627,7 +1624,13 @@ export class Renderer {
         if (!f.crescent) continue;
         const volley = notes.crescentShots.filter((s) => s.team === f.team);
         if (!volley.length) continue;
-        crescentVolley(this.vfx, f.crescent, volley, notes.crescentShots.length > 5);
+        crescentVolley(
+          this.vfx,
+          f.crescent,
+          volley,
+          notes.crescentShots.length > 5,
+          this.viewerTeam,
+        );
         let gain = 0;
         for (const shot of volley) gain = Math.max(gain, this.sfxGain(shot.x, shot.z));
         if (gain > 0) playSfx('towershot', gain);
@@ -2375,7 +2378,7 @@ export class Renderer {
       return authored;
     }
     const kind = u.kind;
-    const color = TEAM_COLORS[this.look(u.team)] ?? 0xffffff;
+    const color = TEAM_TINT[this.look(u.team)];
     const holder = new THREE.Group();
     if (kind === 'minion') {
       const built = buildMinionMesh(u, color);
@@ -3496,12 +3499,12 @@ export class Renderer {
 
     for (const [id, z] of this.world.zones) {
       if (!this.trackedZones.has(id)) {
-        const colors = spellColorsOf(z.vfx, this.world, TEAM_COLORS[this.look(z.team)] ?? 0xffffff);
+        const colors = spellColorsOf(z.vfx, this.world, TEAM_TINT[this.look(z.team)]);
         const vis = spellVisualOf(z.vfx, this.world);
         const hostile = z.team !== this.viewerTeam;
         const mesh = vis?.zone
           ? vis.zone(z.radius, colors, hostile)
-          : buildZoneMesh(z, this.world, TEAM_COLORS[this.look(z.team)] ?? 0xffffff, hostile);
+          : buildZoneMesh(z, this.world, TEAM_TINT[this.look(z.team)], hostile);
         mesh.position.set(z.pos.x, this.groundHeight(z.pos.x, z.pos.z) + 0.1, z.pos.z);
         mesh.visible = !this.world.zoneSeen || this.world.zoneSeen(this.viewerTeam, z);
         // Telegraphs must never lose the draw-order lottery against the

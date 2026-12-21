@@ -237,7 +237,7 @@ import { unlearnedFace } from './slot_face';
 import { rankable } from './slot_tap';
 import { SpellCall } from './spell_call';
 import { targetBadge } from './target_badge';
-import { teamLook } from './team_look';
+import { TEAM_TINT, teamClass, teamLook } from './team_look';
 import { firstWaveIn, TeamScore } from './team_score';
 import { attachTooltip, hideTooltip, LONG_PRESS_MS } from './tooltips';
 import { TURN_ASK, TURN_LOCK_LINE } from './turn_ask';
@@ -269,7 +269,6 @@ const TEAM_TEXT_COLORS = ['#9dbcf5', '#f5a3a3'];
 // of it (ui/first_steps.ts): the lane's reach, a little more than a spell's.
 const STEPS_MINION_NEAR_M = 14;
 const STEPS_CHAMPION_NEAR_M = 11;
-const TEAM_PORTRAIT_COLORS = [0x4a7dd6, 0xd65c5c];
 
 function itemInitials(id: string): string {
   return id
@@ -792,6 +791,7 @@ const CSS = `
   background: rgba(184, 155, 62, 0.12); box-shadow: inset 0 0 0 1px rgba(184, 155, 62, 0.4);
 }
 .hud-score-player { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud-score-player .hud-human { color: #a7f9e3; font-weight: 800; font-size: 11px; margin-right: 4px; }
 .hud-score-champ { color: #b6cc92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hud-score-champ .lv { color: #93a87c; font-size: 11px; }
 .hud-score-row.self .hud-score-champ { color: #e4f0cc; }
@@ -833,6 +833,18 @@ const CSS = `
   border-left: 1px solid #9c8057; padding-left: 10px;
 }
 .hud-teamscore-wave:empty { display: none; }
+.hud-teamscore-detail:not(:has(> :not(:empty))), .hud-teamscore-people:empty { display: none; }
+.hud-teamscore-people {
+  color: #a7f9e3; font-weight: 700; font-size: 12px; line-height: 15px;
+  white-space: nowrap; padding: 0 6px; border-radius: 5px;
+  max-width: 15em; overflow: hidden; text-overflow: ellipsis;
+}
+.hud-teamscore-people.joined {
+  background: #98ffe1; color: #062a31; text-shadow: none; box-shadow: 0 0 10px #58ffdc88;
+}
+.hud.compact .hud-teamscore:has(.hud-teamscore-people:not(:empty)) { gap: 5px; padding-inline: 6px; }
+.hud.compact .hud-teamscore-people { font-size: 11px; line-height: 13px; padding-inline: 3px; }
+.hud-teamscore-detail:has(.hud-teamscore-people:not(:empty)) .hud-teamscore-wave { line-height: 12px; }
 .hud.compact .hud-teamscore:has(.hud-teamscore-wave:not(:empty)) { gap: 5px; padding-inline: 6px; }
 /* Make room for a single prompt. An outgoing card stops taking clicks immediately. */
 .hud.lanes > :is(.hud-steps, .hud-lane-card, .hud-nudge):not(.on),
@@ -1731,11 +1743,13 @@ export class Hud {
     }
     this.statusRow = el('div', 'hud-statuses');
     this.metaText = el('div', 'hud-meta');
-    this.teamScore = new TeamScore(TEAM_TEXT_COLORS, selfTeam);
+    this.teamScore = new TeamScore(
+      TEAM_TEXT_COLORS,
+      selfTeam,
+      mode === 'online' && guide === 'play' && !royale && !range ? selfId : undefined,
+    );
     this.allies =
-      !royale && !range && guide !== 'watch'
-        ? new Allies(selfTeam, selfId, TEAM_PORTRAIT_COLORS[selfTeam] ?? 0x4a7dd6)
-        : null;
+      !royale && !range && guide !== 'watch' ? new Allies(selfTeam, selfId, TEAM_TINT[0]) : null;
     if (this.allies) root.appendChild(this.allies.el);
 
     const bars = el('div', 'hud-bars');
@@ -2046,7 +2060,7 @@ export class Hud {
       if (def) {
         const portrait = el('img', 'hud-face');
         portrait.alt = def.name;
-        setPortrait(portrait, def.id, TEAM_PORTRAIT_COLORS[selfTeam] ?? 0x4a7dd6);
+        setPortrait(portrait, def.id, TEAM_TINT[0]);
         deck.appendChild(portrait);
       }
       deck.append(mainRow, slots, inv);
@@ -2322,7 +2336,10 @@ export class Hud {
       teamsWrap.appendChild(box);
       return rows;
     };
-    this.scoreTeams = [mkTeam('blue', 'Team 1'), mkTeam('red', 'Team 2')];
+    this.scoreTeams = [
+      mkTeam(teamClass(0, selfTeam), 'Team 1'),
+      mkTeam(teamClass(1, selfTeam), 'Team 2'),
+    ];
     this.score.appendChild(teamsWrap);
 
     this.deathOverlay = el('div', 'hud-overlay');
@@ -2425,7 +2442,7 @@ export class Hud {
     this.pauseWait.hidden = true;
     // Its boxes laid over the screen (ui/pause_menu.ts).
     const pauseArt = def ? el('img', '') : undefined;
-    if (def && pauseArt) setPortrait(pauseArt, def.id, TEAM_PORTRAIT_COLORS[selfTeam] ?? 0x4a7dd6);
+    if (def && pauseArt) setPortrait(pauseArt, def.id, TEAM_TINT[0]);
     this.updateInvite = fillPauseMenu(this.escapeOverlay, {
       online: mode === 'online',
       inviteView: guide === 'play' && royale === 'respawn' ? () => world.royaleView?.() : undefined,
@@ -3275,10 +3292,8 @@ export class Hud {
     this.chatInput.blur();
   }
 
-  // The look a team wears on this screen (src/ui/team_look.ts): the 5v5's
-  // sides, or the viewer's team against everyone else.
-  private look(team: TeamId): TeamId {
-    return teamLook(team, this.selfTeam, this.world.teamCount);
+  private look(team: TeamId): 0 | 1 {
+    return teamLook(team, this.selfTeam);
   }
 
   pushChat(from: string, team: TeamId, text: string): void {
@@ -4250,7 +4265,7 @@ export class Hud {
         this.targetKey = key;
         const allied = target.team === this.selfTeam;
         if (target.kind === 'champion' && target.championId) {
-          const tint = TEAM_PORTRAIT_COLORS[this.look(target.team)] ?? 0xd65c5c;
+          const tint = TEAM_TINT[this.look(target.team)];
           this.targetPortrait.src = championPortraitUrl(target.championId, target.skin, tint);
           const row = this.world.scoreboard().find((r) => r.unitId === target.id);
           this.targetName.textContent = `${row?.name ?? target.championId} (Lv ${target.level})`;
@@ -4273,7 +4288,11 @@ export class Hud {
     // The always-on score widgets: the team totals at the top, the personal
     // line at the right. One scoreboard read feeds both.
     const scoreRows = this.world.scoreboard();
-    this.teamScore.update(scoreRows);
+    this.teamScore.update(
+      scoreRows,
+      this.world.time,
+      !this.royale && (this.nudgeBlocked() || document.hidden),
+    );
     this.allies?.update(scoreRows, this.world.units, this.world.time);
     const selfRow = scoreRows.find((r) => r.unitId === this.selfId);
     if (selfRow) {
@@ -4418,16 +4437,14 @@ export class Hud {
           'classic',
           this.mode === 'online' && this.scores(),
         );
-        this.endHead.prepend(
-          resultHero(me.championId, u.skin, this.selfTeam, winner === this.selfTeam),
-        );
+        this.endHead.prepend(resultHero(me.championId, u.skin, winner === this.selfTeam));
         this.endHead.querySelector('.end-lines')?.before(honors);
       }
       // The place the match left the player on the ladder, when it scored.
       if (this.scores()) this.endLadder.refresh();
       for (const t of [0, 1] as const) {
         const box = document.createElement('div');
-        box.className = `hud-score-team ${t === 0 ? 'blue' : 'red'}`;
+        box.className = `hud-score-team ${teamClass(t, this.selfTeam)}`;
         const h = document.createElement('h4');
         h.textContent = t === winner ? `Team ${t + 1} (winner)` : `Team ${t + 1}`;
         box.appendChild(h);

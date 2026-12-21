@@ -447,8 +447,10 @@ export type RoyaleSnapEvent =
   | { e: 'royale_pad_slam'; unitId: number; at: WirePoint; hit: number[] };
 
 // A scoreboard line as the wire carries it: the sim's, the seat's player
-// filled in by the server, and in a battle royale 1 when a bot holds it.
-export type WireScoreRow = ScoreRow & { b?: 1 };
+// filled in by the server. Battle royale marks bots with b. Classic
+// marks connected players controlling a champion by hand with h.
+// Neither mark is inferred from a name or from the other being absent.
+export type WireScoreRow = ScoreRow & { b?: 1; h?: 1 };
 
 export interface SelectPlayer {
   name: string;

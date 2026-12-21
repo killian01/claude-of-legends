@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { FountainSpot, TowerSpot } from '../../sim/content/map';
 import { crescentSite } from '../../sim/content/orchard_courts';
 import type { Unit } from '../../sim/unit';
+import { teamLook } from '../../ui/team_look';
 import { readFigure } from '../figures/mesh';
 import data from '../figures/towers.json';
 import { CRESCENT_BASE, CRESCENT_CRYSTAL, crescentYaw } from '../structure_fire';
@@ -79,10 +80,14 @@ function stone(color: number, focus = 8.83) {
   return mat;
 }
 
-export function buildCrescents(fountains: readonly FountainSpot[], root: THREE.Group) {
+export function buildCrescents(
+  fountains: readonly FountainSpot[],
+  root: THREE.Group,
+  viewerTeam = 0,
+) {
   for (const { team, crescent } of fountains) {
     if (!crescent) continue;
-    const color = colors[team === 0 ? 0 : 1];
+    const color = colors[teamLook(team, viewerTeam)];
     const tower = new THREE.Group();
     tower.name = 'Crescent';
     tower.position.set(crescent.x, CRESCENT_BASE, -crescent.z);
@@ -108,6 +113,7 @@ export function buildSentinels(
   sites: readonly TowerSpot[],
   root: THREE.Group,
   heightAt: GroundHeight,
+  viewerTeam = 0,
 ) {
   const pool = new Map<string, THREE.BufferGeometry>();
   function model(part: Part, color: number) {
@@ -131,7 +137,7 @@ export function buildSentinels(
     base.scale.z = -1;
     base.position.set(site.x, heightAt(site.x, site.z), -site.z);
     base.receiveShadow = true;
-    ruins.add(base, site, design, colors[site.team === 0 ? 0 : 1]);
+    ruins.add(base, site, design, colors[teamLook(site.team, viewerTeam)]);
     root.add(base);
   }
   function towerAt(unit: Readonly<Unit>) {
@@ -147,8 +153,7 @@ export function buildSentinels(
     structure(unit: Readonly<Unit>, ring: THREE.Mesh) {
       // Remote units need not carry lane metadata. Use the same coordinates
       // as the simulation instead of depending on node or snapshot order.
-      const team = unit.team === 0 ? 0 : 1;
-      const color = colors[team];
+      const color = colors[teamLook(unit.team, viewerTeam)];
       const design = unit.kind === 'sanctum' ? 'sanctum' : towerAt(unit);
       const body = new THREE.Mesh(
         model(design, color),
