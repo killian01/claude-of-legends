@@ -27,6 +27,9 @@ import os
 import statistics
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack_body
+
 import bpy
 from mathutils import Matrix, Vector
 
@@ -450,6 +453,7 @@ def main(out_path):
             export_morph=False,
             export_extras=False,
         )
+    pack_body.finish(out_path)
     report = {
         'source': bpy.data.filepath,
         'output': os.path.abspath(out_path),

@@ -3,6 +3,8 @@ import math
 import struct
 from pathlib import Path
 
+import pack_body
+
 import numpy as np
 from numpy.linalg import norm
 
@@ -176,3 +178,4 @@ class Rig(File):
         meta += b" " * (-len(meta) % 4)
         head = struct.pack("<4sIII4s", b"glTF", 2, len(meta) + len(data) + 28, len(meta), b"JSON")
         Path(path).write_bytes(head + meta + struct.pack("<I4s", len(data), b"BIN\0") + data)
+        pack_body.finish(path)

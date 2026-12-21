@@ -542,3 +542,5 @@ if __name__ == "__main__":
         elowen()
         hinge_helpers([(87, [15, 12])], 91)
     write(sys.argv[2])
+    import pack_body
+    pack_body.finish(sys.argv[2])

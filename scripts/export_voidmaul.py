@@ -15,6 +15,9 @@ import math
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack_body
+
 import bpy
 from mathutils import Matrix
 
@@ -289,6 +292,7 @@ def main(out_path=None, rig=None, meshes=None, clip_actions=None):
             export_skins=True, export_morph=False, export_apply=False,
             export_yup=True, export_image_format='AUTO',
         )
+        limit = pack_body.finish_paint(out_path, "voidmaul")
         report = {
             'glb': os.path.basename(out_path), 'fps': FPS, 'clips': durations,
             'source_actions': {canonical: actions[canonical].name for canonical, _ in CLIPS},
@@ -317,6 +321,8 @@ def main(out_path=None, rig=None, meshes=None, clip_actions=None):
             'native_samples_units': 'armature/model metres; glTF sample basis x,z,-y',
             'source_scene_preserved': True,
         }
+        for texture in report["textures"]:
+            texture["size"] = [min(limit, n) for n in texture["size"]]
         report_path = os.path.splitext(out_path)[0]+'.export.json'
         with open(report_path, 'w', encoding='utf8') as handle:
             json.dump(report, handle, indent=2)

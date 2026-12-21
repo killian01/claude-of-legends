@@ -28,6 +28,10 @@ import os
 import sys
 
 import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack_body
+
 from mathutils import Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -136,6 +140,7 @@ def export_mesh(rig, body, out):
         export_tangents=False,
         export_extras=False,
     )
+    pack_body.finish(out)
     print(f'body_rungs: wrote {out} ({os.path.getsize(out)} bytes)')
 
 

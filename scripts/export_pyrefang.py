@@ -26,6 +26,9 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack_body
+
 import bpy
 
 FPS = 24
@@ -196,6 +199,7 @@ def main(out_path):
         export_yup=True,
         export_image_format='AUTO',
     )
+    pack_body.finish_paint(out_path, "pyrefang")
     report = {
         'glb': os.path.basename(out_path),
         'fps': FPS,

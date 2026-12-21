@@ -111,12 +111,12 @@
   "textures": [
     {
       "name": "tripo_rgb_7b9abce3-ac99-4be7-aec3-3c3ee92c624d.001",
-      "size": [4096, 4096],
+      "size": [2048, 2048],
       "packed": true,
       "colorspace": "sRGB"
     }
   ],
-  "size_bytes": 5392696,
+  "size_bytes": 2037328,
   "spawn_ground_occlusion_until_s": 2.02,
   "spawn_beats_s": {
     "rupture": 0.45,

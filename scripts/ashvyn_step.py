@@ -5,6 +5,7 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/ashvyn_step.py -- i
 
 import json
 import struct
+import os
 import sys
 from collections import Counter
 from math import pi, sin
@@ -74,4 +75,8 @@ def hunter_step(source, target):
 
 
 if __name__ == "__main__":
-    hunter_step(*map(Path, sys.argv[sys.argv.index("--") + 1 :]))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import pack_body
+    source, target = map(Path, sys.argv[sys.argv.index("--") + 1 :])
+    hunter_step(source, target)
+    pack_body.finish(target)

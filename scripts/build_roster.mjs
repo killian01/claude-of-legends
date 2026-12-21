@@ -1,6 +1,8 @@
 // Rebuild the six faceted, vertex-painted models from the CC0 motion libraries.
 // Run with node scripts/build_roster.mjs from the repository root.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import * as T from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -893,6 +895,11 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(r
       },
     }))
     .parseAsync(rig.scene, { binary: true, animations: clips, trs: true });
-  writeFileSync(`${folder + id}.glb`, new Uint8Array(output));
-  console.log(id, output.byteLength);
+  const path = `${folder + id}.glb`;
+  writeFileSync(path, new Uint8Array(output));
+  if (id !== 'fenn')
+    execFileSync('python3', [fileURLToPath(new URL('./pack_body.py', import.meta.url)), path], {
+      stdio: 'inherit',
+    });
+  console.log(id, readFileSync(path).byteLength);
 }

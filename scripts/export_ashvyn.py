@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from ashvyn_motion import CLIPS, RELEASE, ease
 from ashvyn_step import hunter_step
+import pack_body
 
 scene = bpy.context.scene
 objects = scene.objects
@@ -319,4 +320,5 @@ bpy.ops.export_scene.gltf(
 )
 match_tracks(out, arrows)
 hunter_step(out, out)
+pack_body.finish(out)
 print(out, out.stat().st_size)

@@ -1,6 +1,8 @@
 // Finish Run on the exported skin. The ankle follows an arc between
 // quaternion keys even when both endpoint soles are level.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -19,6 +21,9 @@ const counts = channels.map(({ sampler }) => doc.accessors[clip.samplers[sampler
 if (counts.length !== 6) throw Error('Missing Run joints');
 if (counts.every((n) => n === 161)) {
   writeFileSync(target, bytes);
+  execFileSync('python3', [fileURLToPath(new URL('./pack_body.py', import.meta.url)), target], {
+    stdio: 'inherit',
+  });
   process.exit(0);
 }
 if (counts.some((n) => n !== 21)) throw Error('Check the new stride before fitting Run');
@@ -128,3 +133,6 @@ writeFileSync(
     ...chunks,
   ]),
 );
+execFileSync('python3', [fileURLToPath(new URL('./pack_body.py', import.meta.url)), target], {
+  stdio: 'inherit',
+});

@@ -26,6 +26,9 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack_body
+
 import bpy
 from mathutils import Matrix
 
@@ -255,6 +258,7 @@ def main(out_path, only):
     )
 
     # 7. The report beside the GLB.
+    pack_body.finish(out_path)
     report = {
         'source': bpy.data.filepath,
         'output': os.path.abspath(out_path),

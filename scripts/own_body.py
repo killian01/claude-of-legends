@@ -36,6 +36,31 @@ def fail(msg):
     sys.exit(1)
 
 
+def _action_defaults(rig):
+    """Restore rest channels when selecting imported actions directly in Blender.
+
+    Unlike a mixer fade, assigning animation_data.action leaves an unkeyed
+    transform at its previous value. Only fill the channels another action
+    can leave behind. Blender pose channels are relative to the rest bones.
+    """
+    if not rig.animation_data:
+        return
+    defaults = {'location': (0, 0, 0), 'rotation_quaternion': (1, 0, 0, 0), 'scale': (1, 1, 1)}
+    actions = {}
+    for track in rig.animation_data.nla_tracks:
+        for strip in track.strips:
+            action = strip.action
+            actions[action] = {(c.data_path, c.array_index) for c in action.fcurves}
+    channels = set().union(*actions.values())
+    for action, keyed in actions.items():
+        start = action.frame_range[0]
+        for path, index in sorted(channels - keyed):
+            field = path.rsplit('.', 1)[-1]
+            if path.startswith('pose.bones[') and field in defaults:
+                curve = action.fcurves.new(path, index=index)
+                curve.keyframe_points.insert(start, defaults[field][index])
+
+
 def import_raw(raw, name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = FPS
@@ -44,6 +69,7 @@ def import_raw(raw, name):
     if len(rigs) != 1:
         fail(f'expected one armature, found {len(rigs)}')
     rig = rigs[0]
+    _action_defaults(rig)
     bodies = [o for o in bpy.data.objects if o.type == 'MESH' and o.parent == rig]
     if len(bodies) != 1:
         fail(f'expected one skinned mesh, found {len(bodies)}')
@@ -416,6 +442,8 @@ def export(rig, body, out):
         export_tangents=False,
         export_extras=False,
     )
+    import pack_body
+    pack_body.finish(out)
 
 
 def save_summary(champion, summary, out):

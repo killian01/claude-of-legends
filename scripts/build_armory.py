@@ -29,6 +29,10 @@ import sys
 
 import bmesh
 import bpy
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pack_body
+
 from mathutils import Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -555,6 +559,8 @@ def export(ob, name):
         export_animations=False,
         export_materials='EXPORT',
     )
+    if name != 'fenn_dagger':
+        pack_body.finish(path)
     print(f'armory: wrote {path} ({os.path.getsize(path)} bytes)')
 
 
