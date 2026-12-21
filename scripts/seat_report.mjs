@@ -105,6 +105,79 @@ if (v3.length > 0) {
     `since the quality step is told (${v3.length} seats): below the top at some point ${v3.filter((r) => r.stepDeep > 0).length}, still below at the end ${v3.filter((r) => r.step > 0).length}, lean ${v3.filter((r) => r.lean > 0).length}, median megapixels ${med(v3.map((r) => mpx(r.px)))}`,
   );
 }
+// How the game ran for the seats that played: frames, the round trip, the
+// page standing still, the load. A stall is a round trip a second or more
+// over the seat's own median: the page stood still, or the link dropped,
+// while the usual trip says how far the seat is from the server.
+const played = rows.filter((r) => r.orders > 0);
+const drewAny = played.filter((r) => r.fps !== null && r.fps !== undefined);
+if (drewAny.length > 0) {
+  const of = (n, all) =>
+    `${n}/${all.length} (${all.length ? Math.round((100 * n) / all.length) : 0}%)`;
+  const quarter = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 4)];
+  const ninth = (xs) => {
+    const v = xs.filter((x) => x !== null && x !== undefined).sort((a, b) => a - b);
+    return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * 0.9))] : '-';
+  };
+  const timed = played.filter((r) => r.pingMs);
+  const phones = drewAny.filter((r) => r.mobile);
+  const desks = drewAny.filter((r) => !r.mobile);
+  console.log('');
+  console.log(`how it ran (${played.length} seats that gave an order):`);
+  console.log(
+    `  frames a second: median ${med(drewAny.map((r) => r.fps))}, a quarter under ${quarter(drewAny.map((r) => r.fps))}, under 30: ${of(drewAny.filter((r) => r.fps < 30).length, drewAny)}, lowest moment under 20: ${of(drewAny.filter((r) => r.fpsLow < 20).length, drewAny)}`,
+  );
+  console.log(
+    `  computers: median ${med(desks.map((r) => r.fps))} (lowest ${med(desks.map((r) => r.fpsLow))}), ${desks.length} seats; phones: median ${med(phones.map((r) => r.fps))} (lowest ${med(phones.map((r) => r.fpsLow))}), ${phones.length} seats`,
+  );
+  const top = drewAny.filter((r) => r.fps < 30 && r.stepDeep === 0);
+  const floor = drewAny.filter((r) => r.fps < 30 && r.stepDeep >= 3);
+  console.log(
+    `  under 30 and never stepped down: ${top.length} (median held ${med(top.map((r) => r.heldS))} s); under 30 three steps down or more: ${floor.length} (median held ${med(floor.map((r) => r.heldS))} s)`,
+  );
+  console.log(
+    `  round trip: median ${med(timed.map((r) => r.pingMs))} ms, over 150 ms: ${of(timed.filter((r) => r.pingMs > 150).length, timed)}, over 250 ms: ${of(timed.filter((r) => r.pingMs > 250).length, timed)}`,
+  );
+  console.log(
+    `  stalled a second or more: ${of(timed.filter((r) => r.pingMaxMs > r.pingMs + 1000).length, timed)}, three seconds or more: ${of(timed.filter((r) => r.pingMaxMs > r.pingMs + 3000).length, timed)}`,
+  );
+  const queues = new Map();
+  for (const r of played) {
+    const k = r.variant ?? r.queue ?? '?';
+    if (!queues.has(k)) queues.set(k, []);
+    queues.get(k).push(r.loadS);
+  }
+  console.log(
+    `  load, median and nine in ten under: ${[...queues].map(([k, xs]) => `${k} ${med(xs)} s / ${ninth(xs)} s (${xs.length})`).join(', ')}`,
+  );
+  // Where the seats are from the server, coarsely: the round trip follows
+  // the distance, so a region is read before a country with three seats.
+  const REGIONS = {
+    Europe:
+      'AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LT LU LV MT NL NO PL PT RO RS SE SI SK UA',
+    'North America': 'CA US MX',
+    'South and Central America': 'AR BO BR CL CO CR DO EC GT PA PE PY UY VE',
+    'East Asia': 'CN HK JP KR MO TW',
+    'South and South-east Asia': 'BD ID IN KH LK MM MY NP PH PK SG TH VN',
+    'Western Asia and Africa': 'AE AZ DZ EG GE IL IQ IR JO KE KZ MA NG QA SA TN TR ZA',
+    Oceania: 'AU NZ',
+  };
+  const regionOf = (cc) =>
+    Object.keys(REGIONS).find((k) => REGIONS[k].split(' ').includes(cc)) ?? 'elsewhere';
+  const byRegion = new Map();
+  for (const r of played) {
+    const k = regionOf(r.country);
+    if (!byRegion.has(k)) byRegion.set(k, []);
+    byRegion.get(k).push(r);
+  }
+  console.log('  by region: seats, median round trip, over 250 ms, median fps, median held');
+  for (const [k, rs] of [...byRegion].sort((a, b) => b[1].length - a[1].length)) {
+    const t = rs.filter((r) => r.pingMs);
+    console.log(
+      `    ${pad(k, 28)}${pad(rs.length, 5)}${pad(`${med(t.map((r) => r.pingMs))} ms`, 10)}${pad(`${t.filter((r) => r.pingMs > 250).length}/${t.length}`, 8)}${pad(med(rs.map((r) => r.fps)), 6)}${Math.round(med(rs.map((r) => r.heldS)))} s`,
+    );
+  }
+}
 // Since the browser and the system are told (version 5 on): how each
 // pair draws, so a browser the game runs badly in stands out from a slow
 // machine or a far connection. A stall is a round trip a second or more
