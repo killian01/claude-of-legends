@@ -198,15 +198,19 @@ import { sealChampion, unsealChampion } from './seal';
 import { seasonTotals, standings } from './season';
 import { type ChangedSeat, matchSeatSends, type SeatChange } from './seat_change';
 import {
+  browserOf,
   buildSeatReport,
   countryOf,
   fpsOnWire,
   isMobileAgent,
   qualityOnWire,
+  type SeatBrowser,
   type SeatEnd,
   type SeatQueue,
+  type SeatSystem,
   type SeenQuality,
   seeQuality,
+  systemOf,
 } from './seat_report';
 import { leaveAbsentToBots } from './select_absent';
 import { COOKIE_NAME, SESSION_TTL_MS, SessionStore } from './sessions';
@@ -316,9 +320,12 @@ interface Client {
   guest: boolean;
   // For the seat report (server/seat_report.ts, PRIVACY.md): the country
   // Cloudflare names for the connection, whether the browser says it is a
-  // phone, and the last round trips measured with WebSocket pings.
+  // phone and which family of browser and of system it says it is, and the
+  // last round trips measured with WebSocket pings.
   country: string | null;
   mobile: boolean;
+  browser: SeatBrowser;
+  system: SeatSystem;
   pings: number[];
   // The frames a second the page said it drew with each probe's echo, and
   // how finely over the whole socket.
@@ -1285,6 +1292,8 @@ function reportSeat(client: Client, entry: MatchEntry, how: SeatEnd): void {
     guest: client.guest,
     dropIn: entry.dropIns.has(client.accountId),
     mobile: client.mobile,
+    browser: client.browser,
+    system: client.system,
     country: client.country,
     stats: p.stats,
     tickCount: entry.match.sim.tickCount,
@@ -3315,6 +3324,8 @@ wss.on('connection', (ws, req) => {
     budgetKey: budgetKey(ip),
     country: countryOf(req.headers['cf-ipcountry']),
     mobile: isMobileAgent(req.headers['user-agent']),
+    browser: browserOf(req.headers['user-agent']),
+    system: systemOf(req.headers['user-agent']),
     pings: [],
     fps: [],
     quality: null,

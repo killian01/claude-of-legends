@@ -4,8 +4,9 @@
 // fought a laggy connection, and nothing more. No name, no account
 // id, no address: whether the seat was a Guest's, what the seat did, how
 // long the match took to load, the measured round trip to the server, the
-// country Cloudflare names for the connection and whether the browser said
-// it was a phone, the seat's first moments (a blow given and taken, a
+// country Cloudflare names for the connection, whether the browser said
+// it was a phone and which family of browser and of system it said it
+// was, the seat's first moments (a blow given and taken, a
 // takedown, a fall, a cache), the frames a second the page drew and how
 // finely it drew them. Pure, so a test reads every field without a socket.
 
@@ -17,7 +18,8 @@ import type { SeatStats } from './match';
 // 2: the seat's first moments and the page's frame rate (2026-10-03).
 // 3: how finely the page drew, its quality step and pixels (2026-10-06).
 // 4: a Thornfray's seat, with its bouts' replay ids (2026-10-20).
-export const SEAT_REPORT_VERSION = 4;
+// 5: the browser's family and the system's (2026-12-21).
+export const SEAT_REPORT_VERSION = 5;
 
 // How the seat ended: the pause menu's Leave or the end screen's way out
 // ('menu'), the socket closing with no word (a closed tab, a lost network:
@@ -28,6 +30,21 @@ export type SeatEnd = 'menu' | 'closed' | 'idle' | 'ended';
 // beside it. 'thornfray': a Thornfray's seat over its bouts
 // (server/thornfray_service.ts), its bouts' replay ids beside it.
 export type SeatQueue = 'public' | 'lobby' | 'forge' | 'royale' | 'thornfray';
+// The family of browser a seat was held in and the family of system under
+// it, as the browser said: what a slow seat is read beside, never a
+// version. Every browser on an iPhone or an iPad draws with Safari's
+// engine, so it is told as Safari; a page shown inside another app is a
+// 'webview'.
+export type SeatBrowser =
+  | 'firefox'
+  | 'chrome'
+  | 'edge'
+  | 'safari'
+  | 'opera'
+  | 'samsung'
+  | 'webview'
+  | 'other';
+export type SeatSystem = 'windows' | 'mac' | 'linux' | 'android' | 'ios' | 'chromeos' | 'other';
 
 export interface SeatReport {
   v: number;
@@ -44,6 +61,9 @@ export interface SeatReport {
   guest: boolean;
   dropIn: boolean;
   mobile: boolean;
+  // The browser's family and the system's (version 5 lines on).
+  browser: SeatBrowser;
+  system: SeatSystem;
   country: string | null;
   // Seconds the seat was held, and the match clock when it ended.
   heldS: number;
@@ -111,6 +131,37 @@ export function isMobileAgent(userAgent: unknown): boolean {
   return typeof userAgent === 'string' && /Mobi|Android|iPhone|iPad|iPod/i.test(userAgent);
 }
 
+const APPLE_HANDHELD = /iPhone|iPad|iPod/;
+
+// The family of browser the user agent names. The order matters: Edge,
+// Opera and Samsung's browser all say Chrome as well, and Chrome says
+// Safari.
+export function browserOf(userAgent: unknown): SeatBrowser {
+  if (typeof userAgent !== 'string') return 'other';
+  if (APPLE_HANDHELD.test(userAgent)) return /Safari\//.test(userAgent) ? 'safari' : 'webview';
+  if (/; wv\)/.test(userAgent)) return 'webview';
+  if (/Edg(e|A)?\//.test(userAgent)) return 'edge';
+  if (/OPR\/|Opera/.test(userAgent)) return 'opera';
+  if (/SamsungBrowser\//.test(userAgent)) return 'samsung';
+  if (/Firefox\//.test(userAgent)) return 'firefox';
+  if (/Chrom(e|ium)\//.test(userAgent)) return 'chrome';
+  if (/Safari\//.test(userAgent)) return 'safari';
+  return 'other';
+}
+
+// The family of system the user agent names. An Android says Linux and
+// an iPhone says Mac OS X as well, so they are asked first.
+export function systemOf(userAgent: unknown): SeatSystem {
+  if (typeof userAgent !== 'string') return 'other';
+  if (/Android/.test(userAgent)) return 'android';
+  if (APPLE_HANDHELD.test(userAgent)) return 'ios';
+  if (/Windows/.test(userAgent)) return 'windows';
+  if (/CrOS/.test(userAgent)) return 'chromeos';
+  if (/Mac OS X|Macintosh/.test(userAgent)) return 'mac';
+  if (/Linux|X11/.test(userAgent)) return 'linux';
+  return 'other';
+}
+
 export function median(xs: readonly number[]): number | null {
   if (xs.length === 0) return null;
   const s = [...xs].sort((a, b) => a - b);
@@ -130,6 +181,8 @@ export interface SeatReportInput {
   guest: boolean;
   dropIn: boolean;
   mobile: boolean;
+  browser: SeatBrowser;
+  system: SeatSystem;
   country: string | null;
   stats: Readonly<SeatStats>;
   tickCount: number;
@@ -157,6 +210,8 @@ export function buildSeatReport(i: SeatReportInput): SeatReport {
     guest: i.guest,
     dropIn: i.dropIn,
     mobile: i.mobile,
+    browser: i.browser,
+    system: i.system,
     country: i.country,
     heldS: seconds(i.tickCount - s.startTick),
     matchS: seconds(i.tickCount),

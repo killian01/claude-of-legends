@@ -117,6 +117,8 @@ function harness(
       matchId: null,
       country: null,
       mobile: false,
+      browser: 'other',
+      system: 'other',
       pings: [],
       fps: [],
       quality: null,

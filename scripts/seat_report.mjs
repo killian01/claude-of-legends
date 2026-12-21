@@ -105,6 +105,31 @@ if (v3.length > 0) {
     `since the quality step is told (${v3.length} seats): below the top at some point ${v3.filter((r) => r.stepDeep > 0).length}, still below at the end ${v3.filter((r) => r.step > 0).length}, lean ${v3.filter((r) => r.lean > 0).length}, median megapixels ${med(v3.map((r) => mpx(r.px)))}`,
   );
 }
+// Since the browser and the system are told (version 5 on): how each
+// pair draws, so a browser the game runs badly in stands out from a slow
+// machine or a far connection. A stall is a round trip a second or more
+// over the seat's median: the page stood still, not the network.
+const v5 = rows.filter((r) => r.v >= 5 && r.orders > 0);
+if (v5.length > 0) {
+  const byAgent = new Map();
+  for (const r of v5) {
+    const k = `${r.browser} on ${r.system}`;
+    if (!byAgent.has(k)) byAgent.set(k, []);
+    byAgent.get(k).push(r);
+  }
+  console.log('');
+  console.log(
+    'by browser (seats that gave an order): seats, median fps, median lowest, under 30 fps, stalled, median held',
+  );
+  for (const [k, rs] of [...byAgent].sort((a, b) => b[1].length - a[1].length)) {
+    const drew = rs.filter((r) => r.fps !== null && r.fps !== undefined);
+    const slow = drew.filter((r) => r.fps < 30).length;
+    const stalled = rs.filter((r) => r.pingMs && r.pingMaxMs > r.pingMs + 1000).length;
+    console.log(
+      `  ${pad(k, 22)}${pad(rs.length, 5)}${pad(med(drew.map((r) => r.fps)), 6)}${pad(med(drew.map((r) => r.fpsLow)), 6)}${pad(`${slow}/${drew.length}`, 8)}${pad(`${stalled}/${rs.length}`, 8)}${med(rs.map((r) => r.heldS))} s`,
+    );
+  }
+}
 const byCountry = new Map();
 for (const r of rows) {
   const k = r.country ?? '??';
@@ -112,9 +137,9 @@ for (const r of rows) {
   byCountry.get(k).push(r);
 }
 console.log('');
-console.log('by country: seats, median held, median ping');
+console.log('by country: seats, median held, median ping, median fps');
 for (const [k, rs] of [...byCountry].sort((a, b) => b[1].length - a[1].length)) {
   console.log(
-    `  ${pad(k, 4)}${pad(rs.length, 4)}${pad(`${med(rs.map((r) => r.heldS))} s`, 9)}${med(rs.map((r) => r.pingMs))} ms`,
+    `  ${pad(k, 4)}${pad(rs.length, 4)}${pad(`${med(rs.map((r) => r.heldS))} s`, 9)}${pad(`${med(rs.map((r) => r.pingMs))} ms`, 9)}${med(rs.map((r) => r.fps))}`,
   );
 }

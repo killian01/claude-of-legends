@@ -269,12 +269,13 @@ page's, whether it drew shadows, and whether it smoothed edges and let
 spells light the ground; never the name of your graphics card), when the
 seat's first moments came (the first blow your champion gave and took, its
 first takedown, its first fall, the first cache it opened, in seconds from
-the seat's start), the country Cloudflare names for the connection, and
-whether your browser says it is a phone. No name, no account id, no
-address. The line lands in a file on this machine (`seats.jsonl`) with the
+the seat's start), the country Cloudflare names for the connection,
+whether your browser says it is a phone, and which family of browser and
+of system it says it is (Firefox on Windows, say; never a version, never
+the rest of what it sends). No name, no account id, no address. The line lands in a file on this machine (`seats.jsonl`) with the
 time it was written, read by the maintainer with `scripts/seat_report.mjs`,
-and it exists to tell a slow connection or a slow load from a match that
-gave a newcomer nothing to do. The country is the coarsest place there is,
+and it exists to tell a slow connection, a slow load or a browser the
+game draws badly in from a match that gave a newcomer nothing to do. The country is the coarsest place there is,
 and it is only ever read beside the round trip it explains.
 
 Your browser also keeps, in its own storage and for itself alone, for each

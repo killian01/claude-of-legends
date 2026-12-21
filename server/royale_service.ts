@@ -25,7 +25,14 @@ import { respawnSeatTally } from './royale_ranking';
 import { type RoyalePerson, type RoyalePick, royalePick } from './royale_seats';
 import type { RoyaleSimFactory } from './royale_sim';
 import { type ChangedSeat, type SeatChange, seatChangeSends } from './seat_change';
-import { buildSeatReport, type SeatEnd, type SeatReport, type SeenQuality } from './seat_report';
+import {
+  buildSeatReport,
+  type SeatBrowser,
+  type SeatEnd,
+  type SeatReport,
+  type SeatSystem,
+  type SeenQuality,
+} from './seat_report';
 import { pacedEvents, type SnapPace } from './snap_pace';
 
 // What a match of fifty champions costs the server, counted in 5v5
@@ -58,6 +65,8 @@ export interface RoyaleClient {
   matchId: number | null;
   readonly country: string | null;
   readonly mobile: boolean;
+  readonly browser: SeatBrowser;
+  readonly system: SeatSystem;
   readonly pings: readonly number[];
   readonly fps: readonly number[];
   readonly quality: SeenQuality | null;
@@ -427,6 +436,8 @@ export class RoyaleService {
           guest: client.guest,
           dropIn: p.dropIn,
           mobile: client.mobile,
+          browser: client.browser,
+          system: client.system,
           country: client.country,
           stats: p.stats,
           tickCount: entry.match.sim.tickCount,

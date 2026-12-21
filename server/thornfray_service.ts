@@ -712,6 +712,8 @@ export class ThornfrayService {
           guest: client.guest,
           dropIn: h.dropIn,
           mobile: client.mobile,
+          browser: client.browser,
+          system: client.system,
           country: client.country,
           stats: h.tally.stats,
           tickCount: this.matchTick(entry),

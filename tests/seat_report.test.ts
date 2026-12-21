@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { freshStats, Match, noteMoments, WALK_STEP_MAX } from '../server/match';
 import {
+  browserOf,
   buildSeatReport,
   countryOf,
   fpsOnWire,
@@ -17,6 +18,7 @@ import {
   qualityOnWire,
   SEAT_REPORT_VERSION,
   seeQuality,
+  systemOf,
 } from '../server/seat_report';
 import { QUALITY_KEY } from '../src/game/quality_memory';
 import { stepOnWire } from '../src/net/protocol';
@@ -50,6 +52,68 @@ describe('the seat report', () => {
     );
     expect(isMobileAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0')).toBe(false);
     expect(isMobileAgent(undefined)).toBe(false);
+  });
+
+  it('tells the family of browser and of system, never a version', () => {
+    const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)';
+    const webkit = 'AppleWebKit/537.36 (KHTML, like Gecko)';
+    const seats: [string, string, string][] = [
+      [`${windows}; rv:133.0) Gecko/20100101 Firefox/133.0`, 'firefox', 'windows'],
+      [
+        'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0',
+        'firefox',
+        'linux',
+      ],
+      [`${windows} ${webkit} Chrome/131.0.0.0 Safari/537.36`, 'chrome', 'windows'],
+      [`${windows} ${webkit} Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0`, 'edge', 'windows'],
+      [`${windows} ${webkit} Chrome/131.0.0.0 Safari/537.36 OPR/116.0.0.0`, 'opera', 'windows'],
+      [
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+        'safari',
+        'mac',
+      ],
+      [
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Mobile/15E148 Safari/604.1',
+        'safari',
+        'ios',
+      ],
+      [
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+        'webview',
+        'ios',
+      ],
+      [
+        `Mozilla/5.0 (Linux; Android 14; Pixel 8) ${webkit} Chrome/131.0.0.0 Mobile Safari/537.36`,
+        'chrome',
+        'android',
+      ],
+      [
+        `Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) ${webkit} Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36`,
+        'webview',
+        'android',
+      ],
+      [
+        `Mozilla/5.0 (Linux; Android 14; SM-S918B) ${webkit} SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36`,
+        'samsung',
+        'android',
+      ],
+      [
+        'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0',
+        'firefox',
+        'android',
+      ],
+      [
+        `Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) ${webkit} Chrome/131.0.0.0 Safari/537.36`,
+        'chrome',
+        'chromeos',
+      ],
+    ];
+    for (const [agent, browser, system] of seats) {
+      expect([agent, browserOf(agent), systemOf(agent)]).toEqual([agent, browser, system]);
+    }
+    expect(browserOf(undefined)).toBe('other');
+    expect(systemOf(['x'])).toBe('other');
+    expect(browserOf('curl/8.5.0')).toBe('other');
   });
 
   it('takes the median and the worst of the round trips', () => {
@@ -114,6 +178,8 @@ describe('the seat report', () => {
       guest: true,
       dropIn: false,
       mobile: false,
+      browser: 'chrome',
+      system: 'windows',
       country: 'IT',
       stats: {
         startTick: 100,
@@ -150,6 +216,8 @@ describe('the seat report', () => {
       guest: true,
       dropIn: false,
       mobile: false,
+      browser: 'chrome',
+      system: 'windows',
       country: 'IT',
       heldS: 60,
       matchS: 65,
@@ -188,6 +256,8 @@ describe('the seat report', () => {
       guest: false,
       dropIn: true,
       mobile: true,
+      browser: 'safari',
+      system: 'ios',
       country: null,
       stats: {
         startTick: 0,
@@ -232,6 +302,8 @@ describe('the seat report', () => {
       guest: true,
       dropIn: false,
       mobile: false,
+      browser: 'chrome',
+      system: 'windows',
       country: null,
       stats: freshStats(0, 0, 0),
       tickCount: 4000,
@@ -240,7 +312,12 @@ describe('the seat report', () => {
       fps: [],
       quality: null,
     });
-    expect(rec).toMatchObject({ v: 4, queue: 'thornfray', replays: [41, 43, 47], matchS: 200 });
+    expect(rec).toMatchObject({
+      v: SEAT_REPORT_VERSION,
+      queue: 'thornfray',
+      replays: [41, 43, 47],
+      matchS: 200,
+    });
     expect(rec).not.toHaveProperty('variant');
   });
 
