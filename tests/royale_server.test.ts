@@ -65,6 +65,7 @@ function server() {
       browser: 'other',
       system: 'other',
       pings: [],
+      gaps: [],
       fps: [],
       quality: null,
     };

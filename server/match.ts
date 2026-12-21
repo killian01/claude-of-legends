@@ -90,6 +90,9 @@ interface MatchPlayer {
 export interface SeatStats {
   startTick: number;
   loadedTick: number | null;
+  // How long the player waited for the match's first picture, as their
+  // page timed it (the 'loaded' message); null when it never said.
+  doorMs: number | null;
   orders: number;
   // The orders by kind (SEAT_ORDER_KINDS), the rest as 'other': a seat that
   // gave orders and never walked says which ones it gave.
@@ -195,6 +198,7 @@ export function freshStats(tick: number, x: number, z: number): SeatStats {
   return {
     startTick: tick,
     loadedTick: null,
+    doorMs: null,
     orders: 0,
     kinds: {},
     firstOrderTick: null,
@@ -290,9 +294,11 @@ export class Match {
   // The client says its match is on screen (the 'loaded' message): the
   // first time only, so the seat report can tell a slow load from a
   // player who saw the match and did nothing.
-  markLoaded(clientId: number): void {
+  markLoaded(clientId: number, doorMs: number | null = null): void {
     const p = this.players.get(clientId);
-    if (p && p.stats.loadedTick === null) p.stats.loadedTick = this.sim.tickCount;
+    if (!p || p.stats.loadedTick !== null) return;
+    p.stats.loadedTick = this.sim.tickCount;
+    p.stats.doorMs = doorMs;
   }
 
   // A first step the client did, or 'off' (ClientMsg step), checked on

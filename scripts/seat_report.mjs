@@ -141,11 +141,34 @@ if (drewAny.length > 0) {
   console.log(
     `  stalled a second or more: ${of(timed.filter((r) => r.pingMaxMs > r.pingMs + 1000).length, timed)}, three seconds or more: ${of(timed.filter((r) => r.pingMaxMs > r.pingMs + 3000).length, timed)}`,
   );
+  // What a stall of a second or more was made of, for the seats whose page
+  // said how long it stood still (version 5 lines on): the page's own
+  // standstill, or the line under a page that drew along.
+  const told = timed.filter((r) => typeof r.hitchMs === 'number');
+  if (told.length > 0) {
+    const pageStill = told.filter((r) => r.hitchMs >= 1000);
+    const lineStall = told.filter(
+      (r) => typeof r.lineMaxMs === 'number' && r.lineMaxMs > r.pingMs + 1000,
+    );
+    console.log(
+      `  of ${told.length} seats that said: the page stood still a second or more on ${of(pageStill.length, told)}, the line stalled a second or more on ${of(lineStall.length, told)}`,
+    );
+  }
   const queues = new Map();
+  const doors = new Map();
   for (const r of played) {
     const k = r.variant ?? r.queue ?? '?';
     if (!queues.has(k)) queues.set(k, []);
     queues.get(k).push(r.loadS);
+    if (typeof r.doorS === 'number') {
+      if (!doors.has(k)) doors.set(k, []);
+      doors.get(k).push(r.doorS);
+    }
+  }
+  if (doors.size > 0) {
+    console.log(
+      `  wait to the first picture, median and nine in ten under: ${[...doors].map(([k, xs]) => `${k} ${med(xs)} s / ${ninth(xs)} s (${xs.length})`).join(', ')}`,
+    );
   }
   console.log(
     `  load, median and nine in ten under: ${[...queues].map(([k, xs]) => `${k} ${med(xs)} s / ${ninth(xs)} s (${xs.length})`).join(', ')}`,

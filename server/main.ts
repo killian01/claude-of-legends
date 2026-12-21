@@ -201,7 +201,10 @@ import {
   browserOf,
   buildSeatReport,
   countryOf,
+  doorOnWire,
   fpsOnWire,
+  GAP_UNKNOWN,
+  gapOnWire,
   isMobileAgent,
   qualityOnWire,
   type SeatBrowser,
@@ -327,6 +330,9 @@ interface Client {
   browser: SeatBrowser;
   system: SeatSystem;
   pings: number[];
+  // The longest the page stood still before each of those echoes, as it
+  // said (server/seat_report.ts gapOnWire), GAP_UNKNOWN where it did not.
+  gaps: number[];
   // The frames a second the page said it drew with each probe's echo, and
   // how finely over the whole socket.
   fps: number[];
@@ -1301,6 +1307,7 @@ function reportSeat(client: Client, entry: MatchEntry, how: SeatEnd): void {
       ? { level: u.level, kills: u.kills, deaths: u.deaths, assists: u.assists, cs: u.cs }
       : null,
     pings: client.pings,
+    gaps: client.gaps,
     fps: client.fps,
     quality: client.quality,
   });
@@ -3327,6 +3334,7 @@ wss.on('connection', (ws, req) => {
     browser: browserOf(req.headers['user-agent']),
     system: systemOf(req.headers['user-agent']),
     pings: [],
+    gaps: [],
     fps: [],
     quality: null,
     pace: new SnapPace({
@@ -3358,7 +3366,7 @@ wss.on('connection', (ws, req) => {
     if (ws.readyState !== ws.OPEN || !client.pace.wantsProbe) return;
     send(id, { t: 'probe', n: probes.send(performance.now(), true) });
   }, CATCH_UP_PROBE_MS);
-  const probeAnswered = (n: unknown, fps: unknown, q: unknown): void => {
+  const probeAnswered = (n: unknown, fps: unknown, q: unknown, gap: unknown): void => {
     const rtt = probes.answered(n, performance.now());
     if (rtt === null) return;
     client.pace.echoed(rtt);
@@ -3366,6 +3374,9 @@ wss.on('connection', (ws, req) => {
     if (probes.lastWasExtra) return;
     client.pings.push(rtt);
     if (client.pings.length > PINGS_KEPT) client.pings.shift();
+    // What the page says of itself over the same stretch, one for one.
+    client.gaps.push(gapOnWire(gap) ?? GAP_UNKNOWN);
+    if (client.gaps.length > PINGS_KEPT) client.gaps.shift();
     const rate = fpsOnWire(fps);
     if (rate !== null) {
       client.fps.push(rate);
@@ -3597,13 +3608,13 @@ wss.on('connection', (ws, req) => {
       }
       // The echo of the round-trip probe (above). Never a match command.
       case 'probe':
-        probeAnswered(msg.n, msg.fps, msg.q);
+        probeAnswered(msg.n, msg.fps, msg.q, msg.gap);
         break;
       // The client's match is on screen (src/main.ts): for the seat
       // report's load time. Never a match command.
       case 'loaded': {
         if (client.matchId === null) break;
-        matches.get(client.matchId)?.match.markLoaded(id);
+        matches.get(client.matchId)?.match.markLoaded(id, doorOnWire(msg.ms));
         break;
       }
       // A first step done, or the guide hidden (src/ui/first_steps.ts):

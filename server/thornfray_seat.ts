@@ -39,6 +39,7 @@ export function foldStats(into: SeatStats | null, stint: SeatStats, offset: numb
   return {
     startTick: into?.startTick ?? stint.startTick + offset,
     loadedTick: into?.loadedTick ?? later(stint.loadedTick, offset),
+    doorMs: into?.doorMs ?? stint.doorMs,
     orders: (into?.orders ?? 0) + stint.orders,
     kinds,
     firstOrderTick: into?.firstOrderTick ?? later(stint.firstOrderTick, offset),

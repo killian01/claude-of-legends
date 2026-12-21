@@ -10,6 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 let painters: ((at: number) => void)[] = [];
 let hidden = false;
 let clock = 0;
+// What the page listens to on the document (the tab going away or back).
+let heard: Record<string, (() => void)[]> = {};
+const tabTurns = (away: boolean): void => {
+  hidden = away;
+  for (const fn of heard.visibilitychange ?? []) fn();
+};
 
 beforeEach(() => {
   painters = [];
@@ -19,9 +25,13 @@ beforeEach(() => {
     painters.push(cb);
     return painters.length;
   });
+  heard = {};
   vi.stubGlobal('document', {
     get hidden() {
       return hidden;
+    },
+    addEventListener: (kind: string, fn: () => void) => {
+      heard[kind] = [...(heard[kind] ?? []), fn];
     },
   });
   vi.resetModules();
@@ -39,6 +49,47 @@ function paint(n: number, every: number): void {
     cb?.(clock);
   }
 }
+
+describe('the longest the page stood still', () => {
+  it('is the longest wait between two paints since the last read', async () => {
+    const { longestGap } = await import('../src/game/frame_rate');
+    // Before the first paint there is nothing to say.
+    expect(longestGap(clock)).toBeNull();
+    paint(30, 16);
+    expect(longestGap(clock)).toBe(16);
+    paint(10, 16);
+    paint(1, 2900);
+    paint(10, 16);
+    expect(longestGap(clock)).toBe(2900);
+    // Read and forgotten: the next stretch starts from nothing.
+    paint(5, 20);
+    expect(longestGap(clock)).toBe(20);
+  });
+
+  it('counts a freeze still running when the probe is answered', async () => {
+    const { longestGap } = await import('../src/game/frame_rate');
+    longestGap(clock);
+    paint(10, 16);
+    // The page froze, and the echo is written before the paint that ends it.
+    clock += 3100;
+    expect(longestGap(clock)).toBe(3100);
+  });
+
+  it('says nothing of a wait the tab spent in the background', async () => {
+    const { longestGap } = await import('../src/game/frame_rate');
+    longestGap(clock);
+    paint(10, 16);
+    tabTurns(true);
+    clock += 40_000;
+    expect(longestGap(clock)).toBeNull();
+    tabTurns(false);
+    // Back: the first paint closes a wait that was the browser's doing.
+    expect(longestGap(clock)).toBeNull();
+    paint(1, 16);
+    paint(10, 16);
+    expect(longestGap(clock)).toBe(16);
+  });
+});
 
 describe("the page's frame rate", () => {
   it('counts the frames painted between two reads, in frames a second', async () => {

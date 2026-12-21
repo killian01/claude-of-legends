@@ -474,9 +474,11 @@ export class RoyaleMatch {
     applyRoyaleCommand(this.sim, p.team, p.unitId, cmd);
   }
 
-  markLoaded(clientId: number): void {
+  markLoaded(clientId: number, doorMs: number | null = null): void {
     const p = this.players.get(clientId);
-    if (p && p.stats.loadedTick === null) p.stats.loadedTick = this.sim.tickCount;
+    if (!p || p.stats.loadedTick !== null) return;
+    p.stats.loadedTick = this.sim.tickCount;
+    p.stats.doorMs = doorMs;
   }
 
   noteStep(clientId: number, id: WireStepId | 'off'): void {

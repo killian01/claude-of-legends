@@ -253,7 +253,9 @@ first.
 
 When you leave a match played on the server, or it ends, the server writes
 one line about the seat you held (`src/net/protocol.ts`, `server/seat_report.ts`):
-how long you held it, how long the match took to load in your browser, how
+how long you held it, how long the match took to show in your browser (to
+its first picture, and how long you waited for it by your page's own clock
+from the moment you were sent to wait), how
 many orders you gave and when the first one came, how far your champion
 walked, the points it banked, its level, kills, deaths, assists and
 minions, how the seat ended (the menu, a closed tab, the inactivity rule, or
@@ -261,7 +263,10 @@ the match's end), which of the first steps you did in that match and
 whether you hid them (`src/ui/first_steps.ts`), whether it was a Guest's,
 the round trip between your
 browser and the server as the game measured it (a small message the server
-sends every five seconds and the page answers), how many frames a second
+sends every five seconds and the page answers, more often for a moment
+when an answer came back late), the longest your page stood still between
+two pictures (so a page that froze is told from a line that stalled), how
+many frames a second
 the page drew and how finely it drew them (the same answer carries it: the
 step it stood on in its quality ladder and the deepest it went, the size
 of the picture in pixels, how many pixels it drew for each one of the

@@ -12,11 +12,15 @@ import {
   browserOf,
   buildSeatReport,
   countryOf,
+  doorOnWire,
   fpsOnWire,
+  GAP_UNKNOWN,
+  gapOnWire,
   isMobileAgent,
   median,
   qualityOnWire,
   SEAT_REPORT_VERSION,
+  STILL_MS,
   seeQuality,
   systemOf,
 } from '../server/seat_report';
@@ -127,11 +131,12 @@ describe('the seat report', () => {
     const p = match.players.get(1)!;
     expect(p.stats.orders).toBe(0);
     for (let i = 0; i < 20; i++) match.tick();
-    match.markLoaded(1);
+    match.markLoaded(1, 4200);
     const loadedAt = p.stats.loadedTick;
-    match.markLoaded(1);
-    // Only the first word counts.
+    match.markLoaded(1, 9000);
+    // Only the first word counts, and the wait it came with.
     expect(p.stats.loadedTick).toBe(loadedAt);
+    expect(p.stats.doorMs).toBe(4200);
     const self = match.sim.units.get(p.unitId)!;
     match.handleCommand(1, { t: 'move', x: self.pos.x + 30, z: self.pos.z });
     for (let i = 0; i < 60; i++) match.tick();
@@ -184,6 +189,7 @@ describe('the seat report', () => {
       stats: {
         startTick: 100,
         loadedTick: 160,
+        doorMs: 8460,
         orders: 4,
         kinds: { buy: 1, skill: 2, move: 1 },
         firstOrderTick: 200,
@@ -201,6 +207,8 @@ describe('the seat report', () => {
       tickCount: 1300,
       unit: { level: 2, kills: 0, deaths: 1, assists: 0, cs: 2 },
       pings: [62, 58, 140],
+      // The page drew along through all three: the worst trip is the line's.
+      gaps: [17, 40, 110],
       fps: [58.2, 31.4, 60],
       quality: [
         { step: 0, lean: 0, ratio: 1.25, w: 1920, h: 1080, shadows: true },
@@ -235,6 +243,9 @@ describe('the seat report', () => {
       cs: 2,
       pingMs: 62,
       pingMaxMs: 140,
+      hitchMs: 110,
+      lineMaxMs: 140,
+      doorS: 8.5,
       firstHitS: 10,
       firstHurtS: 8,
       firstTakedownS: null,
@@ -262,6 +273,7 @@ describe('the seat report', () => {
       stats: {
         startTick: 0,
         loadedTick: null,
+        doorMs: null,
         orders: 0,
         kinds: {},
         firstOrderTick: null,
@@ -279,18 +291,74 @@ describe('the seat report', () => {
       tickCount: 0,
       unit: null,
       pings: [],
+      gaps: [],
       fps: [],
       quality: null,
     });
     expect(none.loadS).toBeNull();
     expect(none.firstOrderS).toBeNull();
     expect(none.pingMs).toBeNull();
+    expect(none.hitchMs).toBeNull();
+    expect(none.lineMaxMs).toBeNull();
+    expect(none.doorS).toBeNull();
     expect(none.fps).toBeNull();
     expect(none.step).toBeNull();
     expect(none.px).toBeNull();
     expect(none.firstHitS).toBeNull();
     expect(rec).not.toHaveProperty('replays');
     for (const key of Object.keys(rec)) expect(key).not.toMatch(/name|account|addr|ip|id$/i);
+  });
+
+  it('tells a page that stood still from a line that stalled', () => {
+    const seat = (pings: number[], gaps: number[]) =>
+      buildSeatReport({
+        at: 0,
+        how: 'menu',
+        queue: 'royale',
+        guest: true,
+        dropIn: false,
+        mobile: false,
+        browser: 'firefox',
+        system: 'windows',
+        country: 'US',
+        stats: freshStats(0, 0, 0),
+        tickCount: 100,
+        unit: null,
+        pings,
+        gaps,
+        fps: [],
+        quality: null,
+      });
+    // A page that froze for three seconds: the worst round trip is the
+    // page's, and the line's own worst is an ordinary trip.
+    const froze = seat([300, 3200, 310], [16, 2900, 33]);
+    expect(froze.pingMaxMs).toBe(3200);
+    expect(froze.hitchMs).toBe(2900);
+    expect(froze.lineMaxMs).toBe(310);
+    // A line that stalled under a page drawing along: the worst is the line's.
+    const stalled = seat([300, 3200, 310], [16, 17, 33]);
+    expect(stalled.hitchMs).toBe(33);
+    expect(stalled.lineMaxMs).toBe(3200);
+    // A page that said nothing (hidden, an older page): nothing is claimed.
+    const silent = seat([300, 3200], [GAP_UNKNOWN, GAP_UNKNOWN]);
+    expect(silent.pingMaxMs).toBe(3200);
+    expect(silent.hitchMs).toBeNull();
+    expect(silent.lineMaxMs).toBeNull();
+    // Every echo across a standstill: the line's worst is not known.
+    expect(seat([900], [STILL_MS]).lineMaxMs).toBeNull();
+  });
+
+  it('reads what the page says of itself off the wire, or nothing', () => {
+    expect(gapOnWire(16.6)).toBe(17);
+    expect(gapOnWire(0)).toBe(0);
+    expect(gapOnWire(-1)).toBeNull();
+    expect(gapOnWire(120_001)).toBeNull();
+    expect(gapOnWire('40')).toBeNull();
+    expect(gapOnWire(Number.NaN)).toBeNull();
+    expect(doorOnWire(8460.4)).toBe(8460);
+    expect(doorOnWire(600_001)).toBeNull();
+    expect(doorOnWire(undefined)).toBeNull();
+    expect(doorOnWire(-5)).toBeNull();
   });
 
   it("carries a Thornfray seat's bouts by their replay ids", () => {
@@ -309,6 +377,7 @@ describe('the seat report', () => {
       tickCount: 4000,
       unit: null,
       pings: [],
+      gaps: [],
       fps: [],
       quality: null,
     });

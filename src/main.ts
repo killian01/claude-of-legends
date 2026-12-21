@@ -20,12 +20,13 @@ import {
 } from './game/boot';
 import { creatureNowFrom, riseCreatureNow } from './game/creature_now';
 import { measureMovement } from './game/cursor_lock';
+import { DoorClock } from './game/door_clock';
 import { pageYield } from './game/draw_yield';
 import { drawnQuality } from './game/drawn_quality';
 import { FIRST_FRAME_WAIT_MS, untilDrawn } from './game/first_frame';
 import { nextStep, type OnlineEnd, type PostMatchAction } from './game/flow';
 import { registerForgedAssets } from './game/forged_visuals';
-import { frameRate, watchFrames } from './game/frame_rate';
+import { frameRate, longestGap, watchFrames } from './game/frame_rate';
 import { requestGameFullscreen } from './game/fullscreen';
 import { guestLoop } from './game/guest_route';
 import { normalizeJoinCode, parseJoinCode } from './game/invite';
@@ -1116,6 +1117,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
       loadingCard = null;
     };
     const openPresentation = async (): Promise<void> => {
+      matchDoor.open(performance.now(), document.hidden);
       const loaded = await loadOrchard(forgedIds, (card) => {
         loadingCard = card;
         showLoadingTeams();
@@ -1130,9 +1132,6 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
       // reports above.
       trackStep('played');
       trackStart({ mode: 'online' });
-      // The match is on screen: the server's seat report reads its load
-      // time off this (server/seat_report.ts, PRIVACY.md).
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ t: 'loaded' }));
       const opened = startPresentation(container, world, world.selfUnitId, world.selfTeam, finish, {
         terrain: loaded.terrain,
         mode: 'online',
@@ -1147,6 +1146,11 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
         scores: world.scores,
       });
       pres = opened;
+      // The match's first picture: the server's seat report reads its load
+      // time off this (server/seat_report.ts, PRIVACY.md).
+      tellLoaded(opened.drawn, (msg) => {
+        if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+      });
       ends = matchEndReporter('online', () => ({ winner: world.winner, seconds: world.time }));
       layer.guard(() => pres?.toggleEscapeMenu());
       // A coach seat (ADR 0013): the bar for the orders with no place to
@@ -1456,7 +1460,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
         // once, so the time to the echo is the round trip this page lives.
         case 'probe':
           if (ws.readyState === ws.OPEN) {
-            ws.send(JSON.stringify({ t: 'probe', n: msg.n, fps: frameRate(), q: drawnQuality() }));
+            ws.send(JSON.stringify(probeEcho(msg.n)));
           }
           break;
         case 'ping':
@@ -1732,6 +1736,7 @@ async function runRoyale(
   pick: RoyalePick,
   guest: boolean,
 ): Promise<PostMatchAction> {
+  matchDoor.open(performance.now(), document.hidden);
   const loaded = await loadRoyaleGround(pick.championId);
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
@@ -1821,10 +1826,8 @@ async function runRoyale(
       // black until then (game/first_frame.ts). Bounded, so a renderer
       // that never draws never leaves the card up.
       joining.overMatch();
-      // The match is on screen at last (server/seat_report.ts reads it).
       trackStep('played');
       trackStart({ mode: 'royale', variant });
-      send({ t: 'loaded' });
       const opening = startPresentation(
         container,
         world,
@@ -1840,6 +1843,8 @@ async function runRoyale(
         },
       );
       pres = opening;
+      // The first picture (server/seat_report.ts reads it).
+      tellLoaded(opening.drawn, send);
       void untilDrawn(opening.drawn, FIRST_FRAME_WAIT_MS, (run, ms) => {
         const id = window.setTimeout(run, ms);
         return () => window.clearTimeout(id);
@@ -1942,7 +1947,7 @@ async function runRoyale(
           pres?.showPing(msg.x, msg.z, msg.from, msg.team);
           break;
         case 'probe':
-          send({ t: 'probe', n: msg.n, fps: frameRate(), q: drawnQuality() });
+          send(probeEcho(msg.n));
           break;
         // A seat changing hands: a line of the feed, and the scoreboard the
         // server sends with it carries the seat's new name and bot mark.
@@ -2035,6 +2040,7 @@ async function runRoyale(
 // then the end screen from thornfray_result. Resolves with the exit the end
 // screen or the pause menu gave.
 async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatchAction> {
+  matchDoor.open(performance.now(), document.hidden);
   const loaded = await loadRoyaleGround(pick.championId);
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
@@ -2098,7 +2104,6 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
       gathering.overMatch();
       trackStep('played');
       trackStart({ mode: 'thornfray' });
-      send({ t: 'loaded' });
       const opening = startPresentation(
         container,
         world,
@@ -2114,6 +2119,7 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
         },
       );
       pres = opening;
+      tellLoaded(opening.drawn, send);
       shownSelf = world.selfUnitId;
       if (bout) opening.setBout(bout.variant, bout.start);
       void untilDrawn(opening.drawn, FIRST_FRAME_WAIT_MS, (run, ms) => {
@@ -2208,7 +2214,7 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
           pres?.showPing(msg.x, msg.z, msg.from, msg.team);
           break;
         case 'probe':
-          send({ t: 'probe', n: msg.n, fps: frameRate(), q: drawnQuality() });
+          send(probeEcho(msg.n));
           break;
         case 'player_joined':
         case 'player_back':
@@ -2326,6 +2332,32 @@ async function royaleLoop(
     if (next.to === 'match') rules = next.variant;
     else return 'menu';
   }
+}
+
+// The wait for a match, from the moment the player is sent to wait for it
+// to its first picture (game/door_clock.ts), and the two things the page
+// tells the server for the seat report (server/seat_report.ts,
+// PRIVACY.md): the echo of its round-trip probe, and that the match is
+// on screen.
+const matchDoor = new DoorClock();
+document.addEventListener('visibilitychange', () =>
+  matchDoor.seen(performance.now(), document.hidden),
+);
+function probeEcho(n: number): Extract<ClientMsg, { t: 'probe' }> {
+  return { t: 'probe', n, fps: frameRate(), q: drawnQuality(), gap: longestGap() };
+}
+function tellLoaded(
+  drawn: Promise<unknown>,
+  tell: (msg: Extract<ClientMsg, { t: 'loaded' }>) => void,
+): void {
+  void drawn.then(
+    () => {
+      const ms = matchDoor.drawn(performance.now());
+      tell(ms === null ? { t: 'loaded' } : { t: 'loaded', ms });
+    },
+    // A renderer that never drew: nothing was on screen to tell of.
+    () => matchDoor.close(),
+  );
 }
 
 // A browser that will not start the 3D picture is told so at the match's

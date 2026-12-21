@@ -119,14 +119,23 @@ export type ClientMsg =
   // first served inside the team, answered with a select_update either
   // way, so a refused claim reverts. Meaningless once the match runs.
   | { t: 'lane'; lane: LanePreference }
-  // The match is on screen at last (src/main.ts, once its models are in):
-  // what the seat report's load time reads (server/seat_report.ts). Never
-  // a match command.
-  | { t: 'loaded' }
+  // The match's first picture is on screen (src/main.ts): what the seat
+  // report's load time reads (server/seat_report.ts). ms: how long the
+  // player waited for it in view, by the page's clock, from the moment
+  // they were sent to wait (game/door_clock.ts). Never a match command.
+  | { t: 'loaded'; ms?: number }
   // The echo of the server's round-trip probe, sent back at once, with the
-  // frames a second the page drew since the last one (null while hidden)
-  // and how finely it draws them (null outside a match).
-  | { t: 'probe'; n: number; fps?: number | null; q?: DrawnQualityWire | null }
+  // frames a second the page drew since the last one (null while hidden),
+  // how finely it draws them (null outside a match), and the longest it
+  // stood still between two paints since the last one, in ms (null while
+  // hidden).
+  | {
+      t: 'probe';
+      n: number;
+      fps?: number | null;
+      q?: DrawnQualityWire | null;
+      gap?: number | null;
+    }
   // A first step done in this match, or 'off' when the player hid the
   // guide (src/ui/first_steps.ts): what the seat report says of how far
   // a newcomer was led (server/seat_report.ts). Never a match command.

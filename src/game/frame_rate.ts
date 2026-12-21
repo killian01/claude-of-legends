@@ -62,6 +62,12 @@ export function refreshHz(intervals: readonly number[]): number | null {
 
 let frames = 0;
 let spent = 0;
+// The longest wait between two paints since it was last read, and whether
+// the tab went to the background or came back since the last paint: that
+// wait is the browser's doing, not a page that stood still.
+let gap = 0;
+let awayed = false;
+let awayWatched = false;
 let lastPaint: number | null = null;
 let since: number | null = null;
 let running = false;
@@ -73,6 +79,8 @@ let leftAt = 0;
 function paint(at: number): void {
   if (lastPaint !== null) {
     const dt = at - lastPaint;
+    if (!awayed && dt > gap) gap = dt;
+    awayed = false;
     // A frame that read the time of the one before, which a clock read in
     // steps gives one frame in nine (Firefox's resistFingerprinting hands
     // it over in sixtieths of a second): painted, so counted, in no time
@@ -97,6 +105,16 @@ function paint(at: number): void {
 export function watchFrames(): void {
   if (running) return;
   running = true;
+  if (
+    !awayWatched &&
+    typeof document !== 'undefined' &&
+    typeof document.addEventListener === 'function'
+  ) {
+    awayWatched = true;
+    document.addEventListener('visibilitychange', () => {
+      awayed = true;
+    });
+  }
   requestAnimationFrame(paint);
 }
 
@@ -104,6 +122,22 @@ export function watchFrames(): void {
 // first read.
 export function screenRefresh(): number | null {
   return refresh;
+}
+
+// The longest the page stood still since the last call, in ms: the longest
+// wait between two paints, the one still running at `now` included (a
+// probe answered at the end of a freeze is read before the paint that
+// ends it). Null while the tab is hidden or was, and before the first
+// paint. Beside the round trip in the probe's echo it tells a page that
+// froze from a line that stalled (server/seat_report.ts).
+export function longestGap(now = performance.now()): number | null {
+  watchFrames();
+  const hidden = typeof document !== 'undefined' && document.hidden;
+  const running = lastPaint === null || awayed ? 0 : now - lastPaint;
+  const longest = Math.max(gap, running);
+  const known = lastPaint !== null && !hidden && !awayed;
+  gap = 0;
+  return known ? Math.round(longest) : null;
 }
 
 // The rate since the last call, in frames a second, rounded to a tenth;

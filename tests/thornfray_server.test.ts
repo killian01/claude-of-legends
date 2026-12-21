@@ -36,6 +36,7 @@ const connection = (id: number, accountId: number, name: string): RoyaleClient =
   browser: 'other',
   system: 'other',
   pings: [],
+  gaps: [],
   fps: [],
   quality: null,
 });

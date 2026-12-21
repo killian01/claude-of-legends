@@ -27,6 +27,7 @@ import type { RoyaleSimFactory } from './royale_sim';
 import { type ChangedSeat, type SeatChange, seatChangeSends } from './seat_change';
 import {
   buildSeatReport,
+  doorOnWire,
   type SeatBrowser,
   type SeatEnd,
   type SeatReport,
@@ -68,6 +69,7 @@ export interface RoyaleClient {
   readonly browser: SeatBrowser;
   readonly system: SeatSystem;
   readonly pings: readonly number[];
+  readonly gaps: readonly number[];
   readonly fps: readonly number[];
   readonly quality: SeenQuality | null;
 }
@@ -204,7 +206,7 @@ export class RoyaleService {
         this.walkOut(client, entry, 'menu');
         return true;
       case 'loaded':
-        entry.match.markLoaded(client.id);
+        entry.match.markLoaded(client.id, doorOnWire(msg.ms));
         return true;
       case 'step': {
         const step = stepOnWire(msg.id);
@@ -445,6 +447,7 @@ export class RoyaleService {
             ? { level: u.level, kills: u.kills, deaths: u.deaths, assists: u.assists, cs: u.cs }
             : null,
           pings: client.pings,
+          gaps: client.gaps,
           fps: client.fps,
           quality: client.quality,
         }),

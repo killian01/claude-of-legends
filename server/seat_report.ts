@@ -91,6 +91,17 @@ export interface SeatReport {
   // median and worst, in ms.
   pingMs: number | null;
   pingMaxMs: number | null;
+  // What the worst round trip was made of (version 5 lines on): the
+  // longest the page said it stood still between two paints, and the worst
+  // round trip among the echoes the page answered without standing still
+  // (under STILL_MS), which is the line's own. Null when the page never
+  // said, or never answered one that way.
+  hitchMs: number | null;
+  lineMaxMs: number | null;
+  // Seconds the player waited for the match's first picture, by their
+  // page's clock, from the moment they were sent to wait for it, the
+  // downloads before the seat included; null when the page never said.
+  doorS: number | null;
   // The seat's first moments, in seconds from its start (server/match.ts
   // noteMoments): a blow given to a champion, one taken from a champion, a
   // takedown, the champion's first fall, the first cache it opened; null
@@ -188,6 +199,8 @@ export interface SeatReportInput {
   tickCount: number;
   unit: { level: number; kills: number; deaths: number; assists: number; cs: number } | null;
   pings: readonly number[];
+  // One for each of `pings`, GAP_UNKNOWN where the page did not say.
+  gaps: readonly number[];
   fps: readonly number[];
   quality: SeenQuality | null;
 }
@@ -199,6 +212,12 @@ export function buildSeatReport(i: SeatReportInput): SeatReport {
   const since = (tick: number | null): number | null =>
     tick === null ? null : seconds(tick - s.startTick);
   const q = i.quality?.last ?? null;
+  const hitches = i.gaps.filter((g) => g >= 0);
+  // The round trips the page answered while it was drawing along.
+  const line = i.pings.filter((_, k) => {
+    const g = i.gaps[k] ?? GAP_UNKNOWN;
+    return g >= 0 && g < STILL_MS;
+  });
   return {
     v: SEAT_REPORT_VERSION,
     at: i.at,
@@ -229,6 +248,9 @@ export function buildSeatReport(i: SeatReportInput): SeatReport {
     cs: i.unit?.cs ?? 0,
     pingMs: ping === null ? null : Math.round(ping),
     pingMaxMs: i.pings.length === 0 ? null : Math.round(Math.max(...i.pings)),
+    hitchMs: hitches.length === 0 ? null : Math.round(Math.max(...hitches)),
+    lineMaxMs: line.length === 0 ? null : Math.round(Math.max(...line)),
+    doorS: s.doorMs === null ? null : Math.round(s.doorMs / 100) / 10,
     firstHitS: since(s.firstHitTick),
     firstHurtS: since(s.firstHurtTick),
     firstTakedownS: since(s.firstTakedownTick),
@@ -247,6 +269,28 @@ export function buildSeatReport(i: SeatReportInput): SeatReport {
 
 // A frame rate off the probe's echo: a number of frames a second a page
 // can draw, or nothing.
+// The page said nothing of how long it stood still before an echo.
+export const GAP_UNKNOWN = -1;
+// A page that went this long between two paints stood still: a round
+// trip answered across it may be the page's wait, not the line's.
+export const STILL_MS = 250;
+
+// The longest wait between two paints as an echo carries it, in ms: a
+// whole number up to two minutes, or null.
+export function gapOnWire(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 120_000
+    ? Math.round(v)
+    : null;
+}
+
+// The wait for the first picture as the 'loaded' message carries it, in
+// ms: up to ten minutes, or null.
+export function doorOnWire(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 600_000
+    ? Math.round(v)
+    : null;
+}
+
 export function fpsOnWire(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1000 ? v : null;
 }

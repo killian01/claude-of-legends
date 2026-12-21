@@ -33,7 +33,7 @@ import {
 } from './royale_service';
 import type { RoyaleSimFactory } from './royale_sim';
 import { type ChangedSeat, type SeatChange, seatChangeSends } from './seat_change';
-import { buildSeatReport, type SeatEnd, type SeatReport } from './seat_report';
+import { buildSeatReport, doorOnWire, type SeatEnd, type SeatReport } from './seat_report';
 import { pacedEvents, type SnapPace } from './snap_pace';
 import {
   type Gathering,
@@ -252,7 +252,7 @@ export class ThornfrayService {
         this.leaveSeat(client, entry, 'menu');
         return true;
       case 'loaded':
-        m.markLoaded(client.id);
+        m.markLoaded(client.id, doorOnWire(msg.ms));
         return true;
       case 'step': {
         const step = stepOnWire(msg.id);
@@ -719,6 +719,7 @@ export class ThornfrayService {
           tickCount: this.matchTick(entry),
           unit: h.tally.unit,
           pings: client.pings,
+          gaps: client.gaps,
           fps: client.fps,
           quality: client.quality,
         }),
