@@ -368,6 +368,25 @@ outlines keep their gate. A robe follows the hips through its own chains, with i
 
 - Export from the script. Clips take the names the manifest plays. Sizes stay inside the
   budget.
+- Packing is the last step of every build (`scripts/pack_body.py`,
+  `docs/body-packing.md`), never a pass run by hand afterwards. A channel at rest
+  carries no keys; a pose held away from rest keeps its first and last key; a moving
+  channel keeps every sample; removing a channel never shortens a clip. The file
+  carries only the pictures the game draws, each stored once: an opaque painted
+  surface is a JPEG, a mask keeps its alpha, and a picture is as large as the largest
+  view the game gives the body needs, measured in pixels, never guessed.
+  `tests/body_packing.test.ts` holds every shipped body, prop and creature to it.
+- A packed file is compared with the unpacked export before it ships: every joint's
+  world matrix at 60 samples a second and on each clip's last frame, and across the
+  fades the game plays (standing to moving, moving to the attack, the attack back to
+  standing), within 0.00001 at the largest scale the body is drawn at. A picture that
+  changed its encoding or its size is compared at eight facings at the match camera
+  and from the closest view the game gives: mean difference per channel under 1 of
+  255, under 2 from close, no seam, banding or shift of colour.
+- The weight is written down at every export, before and after packing: raw bytes,
+  gzipped bytes (what a far player waits for), tracks, the JSON chunk, each picture's
+  size. A body is downloaded by every visitor before their first match, and each of
+  its tracks is evaluated on every frame for every copy on screen.
 - A body of one skinned mesh gets a light rung (`scripts/build_body_rungs.py`). It is
   another mesh: its sections are measured again, and what touches the floor in the fall
   is kept through the reduction.

@@ -15,6 +15,8 @@ git: builds read their raw input from there and never call a generator themselve
 | A painted roster body | under 8,000 triangles, 100 KB to 1 MB |
 | Bones per vertex | 4 |
 | Clip rate | 24 frames a second, whole frames |
+| Tracks | none at rest, none for a bone no clip moves (`tests/body_packing.test.ts`) |
+| Pictures in the file | only what the game draws, each once; sized to the largest view |
 
 In Blender a body faces -Y, which is +Z in the game, and stands with its feet at 0.
 

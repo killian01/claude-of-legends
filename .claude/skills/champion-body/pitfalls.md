@@ -176,3 +176,17 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 
 - A node renamed by a re-export fails silently in the game: the contract test reads the
   shipped file, run it after every export.
+- An exporter keys every bone on every frame of every clip. Bodies shipped at four
+  megabytes, most of it bones standing still, and nothing in the look or the tests
+  said so: only weighing the file's parts did. Packing runs inside the build, and the
+  weight is read at every export.
+- Files shipped pictures the game never samples, and one picture twice. What the
+  renderer draws of a material is read in the loader (`toLambert` in
+  `src/render/champions/assets.ts`) before a slot is filled.
+- A picture four times the size of the largest view of its body costs sixteen times
+  the memory for nothing seen. Measure the body's span in pixels at the closest view
+  the game gives, then size the picture.
+- A checker that assigns a sparse action directly in Blender leaves a bone in the pose
+  of the action before it. The reader restores missing channels to rest before a pose
+  is judged. A tiny local error is multiplied by the body's scene scale: a tolerance
+  is set at the largest scale the body is drawn at.
