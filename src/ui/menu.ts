@@ -282,8 +282,10 @@ const CSS = `
 .menu-board-row b {
   flex: none; width: 72px; color: #7e93b2; font-weight: 700; white-space: nowrap;
 }
-.menu-board-row.own { color: #e6eefc; }
-.menu-board-row.own b { color: #9dbcf5; }
+/* Not .own: the profile panel's .own (own_panel_view.ts) is global and
+   stacked the row's lane and name with a gap under them. */
+.menu-board-row.mine { color: #e6eefc; }
+.menu-board-row.mine b { color: #9dbcf5; }
 .menu-board-note { color: #7e93b2; font-size: 11px; line-height: 1.35; margin-top: 2px; }
 @media (orientation: landscape) and (max-height: 500px) {
   /* A phone held sideways (844x390): stacked, the rail sat about 1400px
@@ -328,6 +330,15 @@ const CSS = `
     flex-basis: 100%; order: 1; margin-top: 2px; font-size: 11px; min-height: 0;
   }
   .menu .menu-select-actions { background: rgb(6, 10, 20); }
+}
+@media (max-width: 1100px), (orientation: landscape) and (max-height: 500px) {
+  /* The rail scrolls under a pinned Lock in on a small screen: the choices
+     come first (lane, sigils, skin) and the team boards after them, which
+     had pushed the sigils below the first screen. */
+  .menu-select-side { display: flex; flex-direction: column; }
+  .menu-select-side .menu-lane-block { order: -1; }
+  .menu-select-side .menu-teams { order: 1; }
+  .menu-select-side .menu-select-actions { order: 2; }
 }
 /* The private lobby (ADR 0036): one line a member, its tags after the
    name, the host's Remove and a Guest's Change as small links. */
@@ -913,7 +924,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     if (board && roster) {
       board.textContent = '';
       for (const row of laneBoard(claims, roster, self, shown)) {
-        const line = el('div', `menu-board-row${row.own ? ' own' : ''}`);
+        const line = el('div', `menu-board-row${row.own ? ' mine' : ''}`);
         line.append(el('b', '', row.label), el('span', '', row.who.join(', ') || '-'));
         board.appendChild(line);
       }
@@ -1319,12 +1330,14 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
   if (practiceBots !== null) {
     laneBlock.append(el('div', 'menu-label', PRACTICE_BOTS_LABEL), botsChoiceRow);
   }
+  // The sigils before the skin: they change the match, the skin does not,
+  // and on a phone held sideways only the first rows of the rail show.
   const looks = el('div', 'menu-select-looks');
   looks.append(
+    el('div', 'menu-label', 'Pick two sigils (first on D, second on F)'),
+    sigilRow,
     el('div', 'menu-label', 'Skin (cosmetic only)'),
     skinRow,
-    el('div', 'menu-label', 'Pick two sigils (first goes on D, second on F)'),
-    sigilRow,
   );
   const actions = el('div', 'menu-select-actions');
   actions.append(lock, status);
