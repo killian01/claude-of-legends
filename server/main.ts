@@ -91,6 +91,7 @@ import { ConnectionLimiter } from './conn_limit';
 import { clearCookie, crossSiteRequest, parseCookies, serializeCookie } from './cookies';
 import { authorizeUrl, CALLBACK_PATH, DiscordOauth, discordConfigFromEnv } from './discord_oauth';
 import { DiscordFlows } from './discord_state';
+import { logDiskUse } from './disk_use';
 import { displayOf, forgedMatchAssets, modelPointers, setForgedDisplay } from './display';
 import { chooseDropIn, type DropInCandidate, presenceOf } from './drop_in';
 import { clientAddress, edgeConfig, originAllowed } from './edge';
@@ -744,6 +745,9 @@ for (const dir of [DATA_DIR, REPLAYS_DIR]) {
   const swept = sweepTornJson(dir);
   if (swept.length > 0) console.log(`store: swept ${swept.length} torn tmp file(s) in ${dir}`);
 }
+// What the data directory holds by part and what its volume has left
+// (server/disk_use.ts): at boot, and daily below.
+logDiskUse(DATA_DIR);
 // Match ids restart above everything already on disk: a replay file, a
 // replay a Record entry still holds, a match log line. Ids name replay
 // files, so an id handed out twice would overwrite a replay an older
@@ -3986,6 +3990,10 @@ setInterval(() => {
     );
   }
 }, 60 * 60_000).unref();
+
+// The disk line again once a day, so a filling volume is seen between
+// deploys and the part of the data that grows is named.
+setInterval(() => logDiskUse(DATA_DIR), DAY_MS).unref();
 
 // The Arena's rounds: checked every minute, run when due, one round at a
 // time; the round stamps itself first so a crash never replays it.
