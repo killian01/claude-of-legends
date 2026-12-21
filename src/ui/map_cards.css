@@ -128,6 +128,43 @@
   gap: 2cqi;
   margin: auto 5% 5%;
 }
+.map-meetup:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 5% 4%;
+  padding-top: 12px;
+  border-top: 1px solid #c8ae7640;
+  text-align: left;
+  line-height: 1.4;
+  color: #ffe2a5;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.map-meetup > div {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+:is(.landing-preview, .pg.home) .map-meetup small {
+  display: block;
+  color: #bdcfe4;
+  font-size: 13px;
+}
+.map-meetup button {
+  min-height: 44px;
+  padding: 6px 15px;
+  border: 1px solid #b5986196;
+  border-radius: 6px;
+  color: #ffe2a5;
+  background: #172436;
+  font: 600 14px system-ui;
+  cursor: pointer;
+}
+.map-meetup button:is(:hover, :focus-visible) {
+  background: #273f54;
+  border-color: #ffe2a5;
+}
 :is(.landing-preview, .pg.home) .map-variants .map-action {
   min-height: 139px;
   padding: 12px 4px;

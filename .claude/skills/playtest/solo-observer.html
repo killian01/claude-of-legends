@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Solo Respawn | Observer sheet</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(16px,4vw,48px);max-width:980px;background:#0a1823;color:#f6f1e4;font:16px/1.45 system-ui,sans-serif}
+header{border-top:3px solid #e4ba65;padding-top:20px}
+small{font-size:.77rem;letter-spacing:.13em;text-transform:uppercase;color:#f4cf80}
+h1,h2{font-family:Georgia,serif;margin:.28em 0;line-height:1.13}
+h1{font-size:clamp(29px,5vw,45px)}h2{font-size:23px}
+p{color:#c3d6e0;max-width:74ch;margin:.7em 0}
+main{display:grid;grid-template-columns:1.15fr 1fr;gap:26px;margin-top:24px}
+form,section{align-self:start;padding:20px;background:#102633;border:1px solid #30505b;border-radius:12px}
+label{display:block;font-weight:600;margin:12px 0}label[hidden]{display:none}
+details{padding:0 10px;background:#0b1c2b;border-radius:6px;border:1px solid #30505b}
+summary{cursor:pointer;padding:11px 0;color:#97ead9;font-weight:600}
+select,button{font:inherit;min-height:44px;border:1px solid #63808e;border-radius:6px;padding:8px 11px;background:#0b1c2b;color:inherit}
+select{display:block;width:100%;margin-top:5px}
+button{cursor:pointer;font-weight:650}button[type=submit]{background:#e8c073;color:#102637;border-color:#e8c073;width:100%;margin-top:6px}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid #61d9c6;outline-offset:3px}
+ul{list-style:none;padding:0}
+li{display:flex;justify-content:space-between;gap:20px;border-bottom:1px solid #395565;padding:9px 0}
+strong{font-variant-numeric:tabular-nums;white-space:nowrap;color:#97ead9}
+nav{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+@media print{body,main,section,small,p,strong{color:black;background:white}main{display:block}form,nav{display:none}section{border:0}}
+@media print{#pair-test{display:none}}
+</style>
+<header>
+  <small>Claude of Legends / Solo Respawn</small>
+  <h1>Did they choose another match?</h1>
+  <p>Keep this sheet out of the player's sight. Watch one attempt per person with the same build and setup. Let them act without hints. Wait for their next choice before asking what happened and what they would try next.</p>
+</header>
+<details id="pair-test">
+  <summary>Optional test for a pair starting from home</summary>
+  <p>One entry per pair. Start with two separate sessions. Ask them to play together without suggesting a route. Record only the first unassisted attempt if you saw how it ended. Do not enter names or a link.</p>
+  <label>Last step in champion selection or the waiting screen
+    <select id="pair-step" autocomplete="off">
+      <option value="">Choose a known outcome</option>
+      <option value="other">Did not choose Invite a friend</option>
+      <option value="picked">Chose Invite a friend, no link available</option>
+      <option value="link">Link available, guest never ready</option>
+      <option value="expired">Link expired before guest was ready</option>
+      <option value="ready">Guest ready, no start</option>
+      <option value="late">Start window expired after Guest ready</option>
+      <option value="started">Pressed Start together, did not both reach play</option>
+      <option value="played">Both could play in the same match</option>
+    </select>
+  </label>
+  <nav><button type="button" id="pair-add">Record pair</button><button type="button" id="pair-undo" disabled>Undo last pair</button></nav>
+  <p id="pair-status" role="status">No pair attempts yet.</p>
+  <p>Keep this count separate from player observations below. Record the guest's duel only after they enter the match.</p>
+</details>
+<main>
+<form id="attempt" autocomplete="off">
+  <small>One observation</small>
+  <label>Controls
+    <select name="input" required>
+      <option value="">Choose controls</option>
+      <option value="mouse">Mouse and keyboard</option>
+      <option value="touch">Touch</option>
+    </select>
+  </label>
+  <label>Cache cue before the first foe order
+    <select name="quiet">
+      <option value="">Not seen, coached or unclear</option>
+      <option value="skip">Saw the cue, did not head to the cache</option>
+      <option value="walk">Headed there, no opening or combo within 30 s</option>
+      <option value="cache">Headed there, opened a cache within 30 s</option>
+      <option value="combo">Headed there, landed the combo within 30 s</option>
+      <option value="both">Headed there, achieved both within 30 s</option>
+    </select>
+  </label>
+  <label>First intentional two-way fight
+    <select name="fight">
+      <option value="">Unknown</option>
+      <option value="early">Within 30 seconds of gaining control</option>
+      <option value="late">Later</option>
+      <option value="none">No fight</option>
+    </select>
+  </label>
+  <details>
+    <summary>Dain after a nonlethal opening combo</summary>
+    <p>Only when the same opponent stayed visible and targeted. Leave an incomplete observation blank.</p>
+    <label>Deliberate response to a visible follow-up
+      <select name="follow">
+        <option value="">No opportunity, coached or unclear</option>
+        <option value="hold">Continued attacking without E or Q</option>
+        <option value="exit">Moved away or switched targets</option>
+        <option value="e">Tried E only</option>
+        <option value="q">Tried Q again only</option>
+        <option value="both">Tried E, then Q again</option>
+      </select>
+    </label>
+    <p>Look for a new countdown starting from ready after each attempt. A flash alone is inconclusive. A kill can reset Q immediately. Leave resets and uncertain cases blank.</p>
+    <label>E after the attempt
+      <select name="eCd" disabled>
+        <option value="">Could not verify</option>
+        <option value="yes">New countdown visible</option>
+        <option value="no">Stayed ready throughout observation</option>
+      </select>
+    </label>
+    <label>Q after the repeat attempt
+      <select name="qCd" disabled>
+        <option value="">Could not verify or immediate reset</option>
+        <option value="yes">New countdown visible</option>
+        <option value="no">Stayed ready throughout observation</option>
+      </select>
+    </label>
+    <label>First outcome within five seconds of the combo
+      <select name="finish" disabled>
+        <option value="">Incomplete or uncertain</option>
+        <option value="kill">Dain credited with that target</option>
+        <option value="lost">Someone else took that target</option>
+        <option value="fell">Dain fell first</option>
+        <option value="alive">Both still alive after five seconds</option>
+      </select>
+    </label>
+  </details>
+  <label>First Graft offer without help
+    <select name="graft">
+      <option value="">Unclear, no offer or prompted</option>
+      <option value="folded">Button stayed closed</option>
+      <option value="opened">Opened the cards, no confirmed pick</option>
+      <option value="auto">Cards opened automatically, no confirmed pick</option>
+      <option value="manualPick">Opened the cards and confirmed a pick</option>
+      <option value="autoPick">Cards opened automatically and player confirmed a pick</option>
+    </select>
+  </label>
+  <label>Could they explain the Graft choice?
+    <select name="build">
+      <option value="">Unknown or no choice</option>
+      <option value="yes">Yes, named a use for it</option>
+      <option value="no">No</option>
+    </select>
+  </label>
+  <label>After the first death
+    <select name="death">
+      <option value="">No death or unknown</option>
+      <option value="mark">Chose to pursue the marked rival</option>
+      <option value="back">Returned another way</option>
+      <option value="left">Intentionally left</option>
+      <option value="lost">Connection lost</option>
+    </select>
+  </label>
+  <label>Walk button on the first return
+    <select name="returnWalk">
+      <option value="">Unknown or prompted</option>
+      <option value="absent">No Walk button appeared</option>
+      <option value="skip">Appeared, player did not use it</option>
+      <option value="walk">Used it, no hit or cache by 5 s</option>
+      <option value="useful">Used it, hit a champion or opened a cache by 5 s</option>
+      <option value="unclear">Used it, outcome unclear</option>
+    </select>
+  </label>
+  <label>Fell again within 10 seconds of returning
+    <select name="fellAgain">
+      <option value="">Follow-up incomplete or unclear</option>
+      <option value="yes">Yes</option>
+      <option value="no">Stayed alive for 10 seconds</option>
+    </select>
+  </label>
+  <label>First duel via invite, guest only
+    <select name="invitation">
+      <option value="">No link or incomplete observation</option>
+      <option value="absent">Joined, no invite duel visible</option>
+      <option value="declined">Visible, no agreement</option>
+      <option value="wrong">Agreed, wrong opponent</option>
+      <option value="missed">Agreed with host, no mutual damage</option>
+      <option value="met">Agreed with host, both dealt damage</option>
+    </select>
+  </label>
+  <label>After a death before invite contact
+    <select name="inviteRetry">
+      <option value="">Not observed or ineligible</option>
+      <option value="absent">No fresh offer visible</option>
+      <option value="skip">Visible, no fresh agreement</option>
+      <option value="failed">Tried again, no mutual damage</option>
+      <option value="fell">Tried again, another death on the way</option>
+      <option value="met">Tried again, both dealt damage</option>
+    </select>
+  </label>
+  <label>With a second person present
+    <select name="duel">
+      <option value="">No peer or unknown</option>
+      <option value="none">No invitation accepted</option>
+      <option value="failed">Agreed, no mutual damage</option>
+      <option value="met">Agreed, both dealt damage</option>
+    </select>
+  </label>
+  <label>Visible result
+    <select name="result" required>
+      <option value="">Choose outcome</option>
+      <option value="won">Win</option>
+      <option value="lost">Loss</option>
+      <option value="absent">No result seen</option>
+    </select>
+  </label>
+  <label>Optional shared replay, guest of a pair that started together only
+    <select name="rematch" disabled>
+      <option value="">Not a pair, prompted or incomplete</option>
+      <option value="absent">Both reached results, no shared replay offered</option>
+      <option value="skip">Offered, neither asked</option>
+      <option value="one">Only one asked or the request was cancelled</option>
+      <option value="failed">Both agreed, did not both reach the next match</option>
+      <option value="played">Both agreed and played the next match together</option>
+    </select>
+  </label>
+  <p>Count a shared replay below only once both players agree and leave their results. A single unanswered request is not a replay.</p>
+  <label>Voluntary replay from that result
+    <select name="again" disabled>
+      <option value="">Unknown or prompted</option>
+      <option value="no">Declined</option>
+      <option value="click">Clicked, no game visible within 120 s</option>
+      <option value="shown">Clicked, game visible within 120 s</option>
+    </select>
+  </label>
+  <label>Next choice without a result
+    <select name="withoutCard" disabled>
+      <option value="">Unknown or prompted</option>
+      <option value="stop">Stopped playing</option>
+      <option value="resume">Resumed the same match</option>
+      <option value="pick">Returned to selection only</option>
+      <option value="start">Started a different Solo match</option>
+    </select>
+  </label>
+  <label>First or second new crest, from the on-screen notice
+    <select name="crest">
+      <option value="">No opportunity, interrupted or unknown</option>
+      <option value="left">Chose to leave within 10 s</option>
+      <option value="stayed">Still playing after 10 s</option>
+    </select>
+  </label>
+  <label>After a crest, new Solo started before a result
+    <select name="crestPick" disabled>
+      <option value="">Unknown or assigned champion</option>
+      <option value="same">Same champion at spawn</option>
+      <option value="other">Another champion already bearing a crest</option>
+      <option value="fresh">Chose and spawned with a champion missing a crest</option>
+      <option value="sub">Champion substituted by the server</option>
+    </select>
+  </label>
+  <label>On returning to selection with a saved score
+    <select name="target">
+      <option value="">No opportunity or unknown</option>
+      <option value="yes">Named the next score without prompting</option>
+      <option value="no">Did not mention the target</option>
+      <option value="mixed">Confused it with a record or mastery</option>
+    </select>
+  </label>
+  <label hidden>Ask the guest “What did you expect the first invite duel button to do?”
+    <select name="invitePositions" disabled>
+      <option value="">Not asked, coached or unclear</option>
+      <option value="fixed">Use both positions once to set a fixed spot</option>
+      <option value="tracking">Keep tracking players as they move</option>
+      <option value="unused">Use neither player's position</option>
+    </select>
+  </label>
+  <button type="submit">Record observation</button>
+</form>
+<section>
+  <div id="pair-summary" hidden>
+    <small>First attempt per pair</small>
+    <ul id="pair-rows"></ul>
+  </div>
+  <small>Session totals</small>
+  <h2 id="count" aria-live="polite">0 observations</h2>
+  <ul id="rows"></ul>
+  <p>Each row shows a count over known opportunities. A dash means no eligible observation. These are playtest observations, independent of the audience counter.</p>
+  <nav><button type="button" id="undo" disabled>Undo last</button><button type="button" onclick="window.print()">Print totals</button></nav>
+  <p>Offline. No names or network requests. Observations stay in memory until this page is closed or refreshed. Print before leaving.</p>
+</section>
+</main>
+<script>
+const form = document.getElementById('attempt')
+const fields = form.elements
+const undo = document.getElementById('undo')
+const rows = document.getElementById('rows')
+const observations = []
+
+const pairSteps = ['other','picked','link','expired','ready','late','started','played']
+const pairs = []
+const step = document.getElementById('pair-step')
+const pairUndo = document.getElementById('pair-undo')
+function pairTotals() {
+  const atLeast = key => pairs.filter(x => pairSteps.indexOf(x) >= pairSteps.indexOf(key)).length
+  const count = key => pairs.filter(x => x === key).length
+  return [
+    ['Chose Invite a friend', atLeast('picked'), pairs.length],
+    ['Link available after choosing', atLeast('link'), atLeast('picked')],
+    ['Guest ready with a link', atLeast('ready'), atLeast('link')],
+    ['Link expired before ready', count('expired'), atLeast('link')],
+    ['Pressed Start together after ready', atLeast('started'), atLeast('ready')],
+    ['Start window expired', count('late'), atLeast('ready')],
+    ['Both could play after Start', count('played'), atLeast('started')],
+    ['Both could play via picker invite', count('played'), pairs.length],
+  ]
+}
+function showPairs() {
+  document.getElementById('pair-summary').hidden = !pairs.length
+  document.getElementById('pair-status').textContent = 'Recorded ' + pairs.length + (pairs.length === 1 ? ' pair attempt.' : ' pair attempts.')
+  pairUndo.disabled = !pairs.length
+  renderRows(document.getElementById('pair-rows'), pairTotals())
+}
+document.getElementById('pair-add').addEventListener('click', () => {
+  if (!pairSteps.includes(step.value)) return
+  pairs.push(step.value)
+  step.value = ''
+  showPairs()
+})
+pairUndo.addEventListener('click', () => {
+  if (!pairs.length) return
+  step.value = pairs.pop()
+  showPairs()
+})
+
+function canAskGuest(invitation, again, withoutCard) {
+  return ['declined','wrong','missed','met'].includes(invitation) && !!(again || withoutCard)
+}
+
+function totals(all) {
+  const values = []
+  function add(label, eligible, success) {
+    const base = all.filter(eligible)
+    values.push([label, base.filter(success).length, base.length])
+  }
+  const clicked = x => x.again === 'click' || x.again === 'shown'
+  const walked = x => ['walk', 'cache', 'combo', 'both'].includes(x.quiet)
+  add('Followed the cache cue', x => x.quiet, walked)
+  add('Opened a cache after walking by 30 s', walked, x => ['cache','both'].includes(x.quiet))
+  add('Combo after walking by 30 s', walked, x => ['combo','both'].includes(x.quiet))
+  add('Cache or combo after walking by 30 s', walked, x => x.quiet !== 'walk')
+  add('Fight within 30 s', x => x.fight, x => x.fight === 'early')
+  add('Tried E or Q again after a cue', x => x.follow, x => ['e','q','both'].includes(x.follow))
+  add('E started cooling down after attempt', x => ['e','both'].includes(x.follow) && x.eCd, x => x.eCd === 'yes')
+  add('Q started cooling down again after attempt', x => ['q','both'].includes(x.follow) && x.qCd, x => x.qCd === 'yes')
+  add('Disengaged or switched after a cue', x => x.follow, x => x.follow === 'exit')
+  const resolved = x => x.follow && x.finish
+  add('Dain credited with the target within 5 s', resolved, x => x.finish === 'kill')
+  add('Dain fell first within 5 s', resolved, x => x.finish === 'fell')
+  const manual = x => ['folded', 'opened', 'manualPick'].includes(x.graft)
+  const picked = x => ['manualPick', 'autoPick'].includes(x.graft)
+  add('Touch, opened folded cards', x => x.input === 'touch' && manual(x), x => x.graft !== 'folded')
+  add('Picked after opening cards', x => manual(x) && x.graft !== 'folded', picked)
+  add('Picked after automatic opening', x => ['auto', 'autoPick'].includes(x.graft), picked)
+  add('Understood build', x => x.build && picked(x), x => x.build === 'yes')
+  add('Chose marked rival', x => x.death, x => x.death === 'mark')
+  add('Connection lost after death', x => x.death, x => x.death === 'lost')
+  const usedWalk = x => ['walk','useful','unclear'].includes(x.returnWalk)
+  for (const [route, name] of [['mark','Marked rival'],['back','Other return']]) {
+    const shown = x => x.death === route && (x.returnWalk === 'skip' || usedWalk(x))
+    add(name + ', used Walk when shown', shown, usedWalk)
+    add(name + ', hit or cache by 5 s after choosing Walk',
+      x => x.death === route && ['walk','useful'].includes(x.returnWalk), x => x.returnWalk === 'useful')
+    add(name + ', fell again by 10 s after choosing Walk',
+      x => x.death === route && usedWalk(x) && x.fellAgain, x => x.fellAgain === 'yes')
+  }
+  add('Agreed to meet', x => x.duel, x => x.duel !== 'none')
+  add('Both hit after agreeing', x => ['failed','met'].includes(x.duel), x => x.duel === 'met')
+  const withHost = x => ['missed','met'].includes(x.invitation)
+  add('Guest saw an invite duel', x => x.invitation, x => x.invitation !== 'absent')
+  add('Agreed with host after visible offer', x => x.invitation && x.invitation !== 'absent', withHost)
+  add('Wrong opponent after invite agreement', x => withHost(x) || x.invitation === 'wrong', x => x.invitation === 'wrong')
+  add('Guest and host both hit after agreeing', withHost, x => x.invitation === 'met')
+  const guest = x => canAskGuest(x.invitation, x.again, x.withoutCard)
+  if (all.some(guest)) {
+    const known = x => guest(x) && ['fixed','tracking','unused'].includes(x.invitePositions)
+    add('Guest expected one fixed spot from both positions', known, x => x.invitePositions === 'fixed')
+    add('Guest expected continuous tracking', known, x => x.invitePositions === 'tracking')
+    add('Guest thought neither position was used', known, x => x.invitePositions === 'unused')
+  }
+  const retried = x => ['failed','fell','met'].includes(x.inviteRetry)
+  add('New agreement after a visible retry', x => x.inviteRetry && x.inviteRetry !== 'absent', retried)
+  add('Both hit on a retry', retried, x => x.inviteRetry === 'met')
+  add('Another death on the way', retried, x => x.inviteRetry === 'fell')
+  add('Reached result', () => true, x => x.result !== 'absent')
+  if (all.some(x => x.rematch)) {
+    const offered = x => x.rematch && x.rematch !== 'absent'
+    const agreed = x => ['failed','played'].includes(x.rematch)
+    add('Guest saw a shared replay option', x => x.rematch, offered)
+    add('Both accepted a shared replay', offered, agreed)
+    add('Both played again after accepting', agreed, x => x.rematch === 'played')
+  }
+  const noCard = x => x.result === 'absent' && x.withoutCard
+  add('New Solo match without result', noCard, x => x.withoutCard === 'start')
+  add('Resumed same match without result', noCard, x => x.withoutCard === 'resume')
+  const afterCrest = x => x.crest && noCard(x)
+  add('Chose to leave within 10 s of a crest', x => x.crest, x => x.crest === 'left')
+  add('New Solo after a crest without result', afterCrest, x => x.withoutCard === 'start')
+  add('New champion missing a crest on that start', x => afterCrest(x) && x.withoutCard === 'start' && x.crestPick && x.crestPick !== 'sub', x => x.crestPick === 'fresh')
+  add('Named saved target', x => x.target, x => x.target === 'yes')
+  add('Confused target with record or mastery', x => x.target, x => x.target === 'mixed')
+  add('Replay click after win', x => x.result === 'won' && x.again, clicked)
+  add('Replay click after loss', x => x.result === 'lost' && x.again, clicked)
+  add('Game visible after click', clicked, x => x.again === 'shown')
+  add('Mouse, second game visible', x => x.input === 'mouse' && x.again, x => x.again === 'shown')
+  add('Touch, second game visible', x => x.input === 'touch' && x.again, x => x.again === 'shown')
+  return values
+}
+
+function syncReplay() {
+  for (const [key,field] of [['e', fields.eCd],['q', fields.qCd]]) {
+    field.disabled = ![key,'both'].includes(fields.follow.value)
+    if (field.disabled) field.value = ''
+  }
+  fields.finish.disabled = !fields.follow.value
+  if (fields.finish.disabled) fields.finish.value = ''
+  fields.inviteRetry.disabled = fields.invitation.value !== 'missed'
+  if (fields.inviteRetry.disabled) fields.inviteRetry.value = ''
+  for (const field of [fields.returnWalk, fields.fellAgain]) {
+    field.disabled = !['mark','back'].includes(fields.death.value)
+    if (field.disabled) field.value = ''
+  }
+  fields.again.disabled = !['won','lost'].includes(fields.result.value)
+  fields.rematch.disabled = fields.again.disabled
+  if (fields.rematch.disabled) fields.rematch.value = ''
+  if (fields.again.disabled) fields.again.value = ''
+  fields.withoutCard.disabled = fields.result.value !== 'absent'
+  if (fields.withoutCard.disabled) fields.withoutCard.value = ''
+  fields.crestPick.disabled = !fields.crest.value || fields.withoutCard.value !== 'start'
+  if (fields.crestPick.disabled) fields.crestPick.value = ''
+  const positions = fields.invitePositions
+  positions.disabled = !canAskGuest(fields.invitation.value, fields.again.value, fields.withoutCard.value)
+  positions.parentElement.hidden = positions.disabled
+  if (positions.disabled) positions.value = ''
+}
+
+function render() {
+  const n = observations.length
+  document.getElementById('count').textContent = n + (n === 1 ? ' observation' : ' observations')
+  undo.disabled = !n
+  renderRows(rows, totals(observations))
+}
+function renderRows(list, values) {
+  list.replaceChildren()
+  for (const [label, count, base] of values) {
+    const row = document.createElement('li')
+    const value = document.createElement('strong')
+    value.textContent = base ? count + ' / ' + base : '-'
+    row.append(label, value)
+    list.append(row)
+  }
+}
+
+fields.result.addEventListener('change', syncReplay)
+fields.again.addEventListener('change', syncReplay)
+fields.follow.addEventListener('change', syncReplay)
+fields.crest.addEventListener('change', syncReplay)
+fields.withoutCard.addEventListener('change', syncReplay)
+fields.death.addEventListener('change', syncReplay)
+fields.invitation.addEventListener('change', syncReplay)
+form.addEventListener('submit', event => {
+  event.preventDefault()
+  syncReplay()
+  observations.push(Object.fromEntries(new FormData(form)))
+  form.reset()
+  syncReplay()
+  render()
+  fields.input.focus()
+})
+undo.addEventListener('click', () => {
+  const last = observations.pop()
+  if (!last) return
+  form.reset()
+  for (const [key,value] of Object.entries(last)) fields[key].value = value
+  syncReplay()
+  render()
+})
+syncReplay()
+render()
+</script>
+</html>

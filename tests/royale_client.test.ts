@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  hostSoloMsg,
   isRoyaleResult,
   royaleEnterMsg,
   royaleKill,
@@ -13,6 +14,13 @@ import {
 import type { RoyaleClientMsg } from '../src/net/royale_wire';
 
 describe('entering a battle royale', () => {
+  it('keeps waiting separate from Play and out of the replay pick', () => {
+    const pick = { championId: 'dain', sigils: ['riftstep', 'mend'] as [string, string], skin: 1 };
+    const wait = hostSoloMsg(pick);
+    expect(wait).toEqual({ t: 'solo_host', ...pick });
+    expect(wait.sigils).not.toBe(pick.sigils);
+    expect(royaleEnterMsg('respawn', pick)).toEqual({ t: 'royale', v: 'respawn', ...pick });
+  });
   it('sends the rule set and the pick in one message', () => {
     const sent: RoyaleClientMsg[] = [];
     startRoyale((m) => sent.push(m), 'respawn', {

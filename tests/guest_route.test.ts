@@ -82,7 +82,7 @@ describe("a Guest's way in", () => {
     expect(body).toContain("onStart: () => send({ t: 'start_lobby' })");
     expect(body).toContain("onQueueParty: () => send({ t: 'queue_party' })");
     expect(body).toContain("onRemove: (member) => send({ t: 'lobby_remove', member })");
-    expect(body).toContain("onRejoin: () => send({ t: 'hello' })");
+    expect(body).toContain("onRejoin: () => send({ t: 'hello', screen: 'classic' })");
     expect(main).toContain(
       "const lobbySession = choice.mode === 'create' || choice.mode === 'join';",
     );

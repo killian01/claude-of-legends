@@ -13,6 +13,7 @@ import type { CombatCtx } from '../sim_context';
 import { isInvulnerable } from '../structure_rules';
 import type { DamageType } from '../types';
 import type { Unit } from '../unit';
+import { type Contact, contact, duelTarget } from './contact';
 import { absorbWithShields, armorBonus, cancelRecall, isUntargetable, mrBonus } from './status';
 
 // Buff-granted armor/mr counts; expired statuses are pruned at tick start so
@@ -45,6 +46,8 @@ export function dealDamage(
   // Straight to health, every shield passed by: the Dusk's burn in a
   // Thornfray's bout (royale/mode.ts stepDusk), nothing else.
   pastShields = false,
+  fromQ = false,
+  onDamage?: Contact,
 ): void {
   if (ctx.dead.has(target.id) || target.dead) return;
   // Untargetable units (Fenn's Shadow Flurry) take nothing from anyone.
@@ -85,8 +88,15 @@ export function dealDamage(
   const mitigated = amount * mitigationMultiplier(target, dtype, penFlat, penPct);
   // Shield-absorbed hits still count as taking damage (Shieldskin timing).
   if (mitigated > 0) target.lastDamagedAt = ctx.time;
-  const after = pastShields ? mitigated : absorbWithShields(target, mitigated, ctx.time);
-  if (after <= 0) return;
+  const after = pastShields
+    ? mitigated
+    : absorbWithShields(target, mitigated, ctx.time, ctx.events);
+  if (after <= 0) {
+    if (mitigated > 0 && via !== 'other' && source?.kind === 'champion' && duelTarget(target)) {
+      contact(ctx, sourceId, target.id, 'block');
+    }
+    return;
+  }
   cancelRecall(target);
   // Aggro memory for the laning rules: towers and minions turn on a
   // champion that damages a nearby allied champion.
@@ -103,8 +113,20 @@ export function dealDamage(
     }
   }
   target.hp -= after;
+  if (onDamage && duelTarget(target)) contact(ctx, sourceId, target.id, onDamage);
   if (source) source.lastDealtDamageAt = ctx.time;
-  ctx.events.push({ type: 'damage', sourceId, targetId: target.id, amount: after, dtype });
+  ctx.events.push({
+    type: 'damage',
+    sourceId,
+    targetId: target.id,
+    amount: after,
+    dtype,
+    ...(fromQ && via === 'ability' && target.kind === 'champion' ? { q: 1 as const } : {}),
+    ...(via === 'attack' && source?.kind === 'champion' && duelTarget(target)
+      ? { strike: 1 as const }
+      : {}),
+    ...(target.hp < 0 && target.kind === 'champion' ? { overkill: -target.hp } : {}),
+  });
   // The Wrath (content/rings.ts): a champion of a team that holds it burns
   // the enemy champion it hits (one burn per victim, refreshed by an
   // attack or an ability, never by its own ticks) and finishes one it

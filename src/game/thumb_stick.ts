@@ -94,6 +94,10 @@ export class ThumbStick {
     return true;
   }
 
+  cancel(): void {
+    this.id = null;
+  }
+
   // The direction the thumb points, or null while it rests in the dead
   // zone (or nothing holds the stick).
   vector(): StickVector | null {

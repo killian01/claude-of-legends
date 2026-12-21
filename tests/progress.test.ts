@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GuestStore, guestClaim } from '../server/guests';
 import { complete, type Finish, history } from '../server/progress';
 import { masteryProgress } from '../src/net/mastery';
-import { DAY, dayOf, missionsAt } from '../src/net/missions';
+import { DAY, daybreakGoal, dayOf, missionsAt } from '../src/net/missions';
 import { medal, type Progress } from '../src/net/progress';
 import type { ScoreRow } from '../src/sim/types';
 
@@ -45,7 +45,7 @@ describe('public match progress', () => {
     expect(progress.missions?.stars).toBe(3);
     expect(progress.last?.stars).toBe(0);
     complete(progress, { ...win, mode: 'thornfray', won: false }, monday + 2 * DAY);
-    expect(progress.missions?.frames).toEqual(['bronze', 'aurora']);
+    expect(progress.missions?.frames).toEqual(['bronze', 'aurora', 'daybreak']);
     expect(missionsAt(progress.missions, monday + 7 * DAY)).toMatchObject({
       weekStars: 0,
       day: dayOf(monday) + 7,
@@ -53,6 +53,23 @@ describe('public match progress', () => {
       stars: 5,
     });
     expect(progress.missions?.games).toBe(1);
+  });
+  it('unlocks Daybreak once on a later UTC day, without requiring a streak or a win', () => {
+    const p: Progress = { champions: {} };
+    const loss: Finish = { ...win, mode: 'respawn', won: false, takedowns: 0 };
+    expect(daybreakGoal(p, monday)).toContain('two UTC days');
+    complete(p, loss, monday);
+    complete(p, loss, monday + DAY - 1);
+    expect(p.missions?.frames).toEqual(['bronze']);
+    expect(daybreakGoal(p, monday + DAY - 1)).toContain('later');
+    expect(daybreakGoal(p, monday + DAY)).toContain('today');
+    complete(p, loss, monday + DAY * 21);
+    expect(p.last?.earned).toContain('Daybreak frame unlocked');
+    expect(p.missions?.equipped).toBe('bronze');
+    expect(daybreakGoal(p, monday + DAY * 22)).toBeNull();
+    complete(p, loss, monday + DAY * 22);
+    expect(p.missions?.frames).toEqual(['bronze', 'daybreak']);
+    expect(p.last?.earned).not.toContain('Daybreak frame unlocked');
   });
   it('rolls earned frames and records into the signup claim without exposing credentials', () => {
     const store = new GuestStore();

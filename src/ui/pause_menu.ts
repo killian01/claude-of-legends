@@ -1,6 +1,6 @@
 // The pause menu (the Escape menu): the title, then its boxes laid over the
 // screen (ui/pause_layout.ts has the grid): the actions (Resume, Toggle
-// fullscreen, Leave match), the settings panel, and the ladder box over the
+// fullscreen, Copy invite in public Solo, Leave match), the settings panel, and the ladder box over the
 // feedback box. While a Respawn champion is down, the title's row says when
 // it comes back (pauseWaitLine; in a 5v5, ui/five_wait.ts fiveBackLine), so the menu opened over a fall does not
 // read as the match's end. The HUD makes the overlay, the ladder box, the feedback box
@@ -9,6 +9,8 @@
 // hidden in a match that does not score, and the feedback box takes the
 // stack's height then.
 
+import { soloInviteUrl, validSoloKey } from '../game/solo_invite';
+import type { RoyaleView } from '../net/royale_wire';
 import { pauseLayoutCss } from './pause_layout';
 import { backLine } from './royale_text';
 
@@ -17,6 +19,7 @@ export const PAUSE_RESUME = 'Resume (Esc)';
 export const PAUSE_FULLSCREEN = 'Toggle fullscreen';
 export const PAUSE_LEAVE = 'Leave match';
 export const PAUSE_SETTINGS = 'Settings';
+export const INVITE_GAP_PX = 6;
 
 // The title row's line over a fall: in Respawn, while the own champion is
 // down and the match goes on, when it comes back and that it keeps its
@@ -122,6 +125,21 @@ ${M} .hud-pause-btn.resume {
   background: linear-gradient(115deg,#ffedb9,#e0ad5b);
 }
 ${M} .hud-pause-btn.resume:hover { filter:brightness(1.09); }
+/* Share the fullscreen row. Its button keeps its normal height and bottom
+   margin even when a manual copy field takes the invite's place. */
+${M} .hud-pause-tools { display: flex; flex: none; align-items: flex-start; gap: ${INVITE_GAP_PX}px; }
+${M} .hud-pause-tools [hidden] { display: none; }
+${M} .hud-pause-tools.sharing > :is(.hud-pause-btn, .hud-pause-manual) {
+  width: auto; min-width: 0; flex: 1 1 0; padding: 0 2px; white-space: normal; line-height: 1.15;
+}
+${M} .hud-pause-manual {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px;
+  text-align: center; font: 600 11px/14px system-ui; color: #ffe4ac;
+}
+${M} .hud-pause-manual input {
+  width: 100%; min-width: 0; height: 26px; border: 1px solid #a68b57; border-radius: 4px;
+  font-size: 16px; background: #071222; color: #e4eeff; user-select: text; -webkit-user-select: text;
+}
 ${M} .hud-pause-btn.leave {
   margin-top: auto; border-color: #ad6456; color: #ffb6a8; background: #291721;
 }
@@ -189,6 +207,8 @@ function ensureCss(): void {
 
 export interface PauseMenuParts {
   online: boolean;
+  inviteView?: () => RoyaleView | null | undefined;
+  duelOffers?: () => { offersHidden: boolean; restoreOffers(): void } | undefined;
   portrait?: HTMLImageElement;
   settings: HTMLElement;
   ladder: HTMLElement;
@@ -215,6 +235,83 @@ function button(cls: string, text: string, onClick: () => void): HTMLButtonEleme
   return b;
 }
 
+// An invite is for this public Solo only. Check again at the actual click,
+// since the match keeps running while the menu is up.
+function inviteKey(r: RoyaleView | null | undefined): string | undefined {
+  if (r?.v !== 'respawn' || r.cw || r.tf || r.st === 'over') return;
+  if (validSoloKey(r.inviteKey)) return r.inviteKey;
+}
+
+function inviteRow(
+  fullscreen: HTMLButtonElement,
+  read: NonNullable<PauseMenuParts['inviteView']>,
+  offers: PauseMenuParts['duelOffers'],
+) {
+  const row = div('hud-pause-tools');
+  fullscreen.title = PAUSE_FULLSCREEN;
+  const copy = button('invite', 'Copy invite', () => void copyLink());
+  copy.type = 'button';
+  copy.setAttribute('aria-live', 'polite');
+  const manual = document.createElement('label');
+  manual.className = 'hud-pause-manual';
+  manual.textContent = 'Copy URL';
+  const field = document.createElement('input');
+  field.readOnly = true;
+  field.setAttribute('aria-label', 'Copy the Solo Respawn invite link manually');
+  field.setAttribute('aria-description', 'Automatic copy failed. The link is selected.');
+  field.addEventListener('click', () => field.select());
+  manual.appendChild(field);
+  row.append(fullscreen, copy, manual);
+  copy.hidden = manual.hidden = true;
+
+  let key: string | undefined;
+  let shared: string | undefined;
+  let restore = false;
+  let revision = 0;
+  function update(open: boolean): void {
+    const next = open ? inviteKey(read()) : undefined;
+    if (next === key) return;
+    key = next;
+    revision++;
+    row.classList.toggle('sharing', !!key);
+    fullscreen.textContent = key ? 'Full screen' : PAUSE_FULLSCREEN;
+    restore = !!key && !!offers?.()?.offersHidden;
+    const changed = !!key && !!shared && shared !== key;
+    copy.textContent = restore ? 'Copy + show duels' : changed ? 'Copy new invite' : 'Copy invite';
+    copy.title =
+      (changed ? 'The previous invite expired on reconnect. ' : '') +
+      'Copy invite link to this public Solo Respawn match' +
+      (restore ? ' and show duel offers again' : '');
+    copy.setAttribute('aria-description', copy.title);
+    copy.hidden = !key;
+    manual.hidden = true;
+    field.value = '';
+  }
+
+  async function copyLink(): Promise<void> {
+    if (copy.hidden) return;
+    update(true);
+    if (!key) return;
+    if (restore) offers?.()?.restoreOffers();
+    shared = key;
+    const request = ++revision;
+    const url = soloInviteUrl(key);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      if (request !== revision || key !== inviteKey(read())) return;
+      copy.hidden = true;
+      field.value = url;
+      manual.hidden = false;
+      field.focus({ preventScroll: true });
+      field.select();
+      return;
+    }
+    if (request === revision && key === inviteKey(read())) copy.textContent = 'Link copied!';
+  }
+  return { row, update };
+}
+
 // Where the keyboard stands as the menu opens or closes (the HUD calls it
 // on every toggle): on Resume when it opens, so Enter resumes and Tab
 // walks the boxes from the top; out of the menu when it closes, so no key
@@ -228,8 +325,8 @@ export function settlePauseFocus(overlay: HTMLElement, open: boolean): void {
   if (active instanceof HTMLElement && overlay.contains(active)) active.blur();
 }
 
-// Fills the HUD's pause overlay with the menu's sheet.
-export function fillPauseMenu(overlay: HTMLElement, parts: PauseMenuParts): void {
+// The HUD refreshes the invitation on toggle and as snapshots arrive.
+export function fillPauseMenu(overlay: HTMLElement, parts: PauseMenuParts) {
   ensureCss();
   overlay.classList.add('hud-pause');
   const sheet = div('hud-pause-sheet');
@@ -249,9 +346,14 @@ export function fillPauseMenu(overlay: HTMLElement, parts: PauseMenuParts): void
     parts.portrait.alt = '';
     actions.append(parts.portrait);
   }
+  const fullscreen = button('fullscreen', PAUSE_FULLSCREEN, parts.onFullscreen);
+  const invite =
+    parts.online && parts.inviteView
+      ? inviteRow(fullscreen, parts.inviteView, parts.duelOffers)
+      : null;
   actions.append(
     button('resume', PAUSE_RESUME, parts.onResume),
-    button('fullscreen', PAUSE_FULLSCREEN, parts.onFullscreen),
+    invite?.row ?? fullscreen,
     button('leave', PAUSE_LEAVE, parts.onLeave),
   );
 
@@ -265,4 +367,5 @@ export function fillPauseMenu(overlay: HTMLElement, parts: PauseMenuParts): void
 
   sheet.append(head, actions, settings, stack);
   overlay.appendChild(sheet);
+  return invite?.update;
 }

@@ -9,6 +9,7 @@ export function buildPlayTiles(
   onPick: (tile: PlayTile) => void,
   onRoyale: (way: RoyaleWay) => void,
   join: HTMLElement,
+  meetup?: HTMLElement,
 ) {
   const tile = (id: TileId, label?: string) => {
     const entry = PLAY_TILES.find((t) => t.id === id)!;
@@ -28,7 +29,7 @@ export function buildPlayTiles(
   const other = el('div', 'map-extra');
   other.append(tile('bots', 'Bot Academy'), tile('forge'));
   classic.append(actions, other);
-  grid.append(classic, buildRoyaleTiles(onRoyale));
+  grid.append(classic, buildRoyaleTiles(onRoyale, undefined, meetup));
   join.prepend(tile('lobby', 'Create lobby'));
   return grid;
 }

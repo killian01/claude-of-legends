@@ -13,6 +13,7 @@ import { type CoachOrder, stepCoachOrder } from './coach';
 import { stepAutoAttacks } from './combat/auto_attack';
 import { castAbility, executeCast, specForRank, stepWindups } from './combat/casting';
 import { stepCharges } from './combat/charges';
+import type { ContactEvent } from './combat/contact';
 import { flightRefused } from './combat/dash_line';
 import { stepDots } from './combat/dots';
 import { stepShieldBursts } from './combat/shield_burst';
@@ -113,7 +114,17 @@ import type { Zone } from './zones';
 import { stepZones } from './zones';
 
 export type SimEvent =
-  | { type: 'damage'; sourceId: number; targetId: number; amount: number; dtype: DamageType }
+  | ContactEvent
+  | {
+      type: 'damage';
+      sourceId: number;
+      targetId: number;
+      amount: number;
+      dtype: DamageType;
+      overkill?: number;
+      strike?: 1;
+      q?: 1;
+    }
   | { type: 'attack'; unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }
   | {
       type: 'crescent';
@@ -303,6 +314,7 @@ export class Sim {
       }
     }
     this.royaleMode = options.royale ? new RoyaleMode(this.rng, this.ground, options.royale) : null;
+    this.champions.soloRoyale = this.royaleMode?.crew === 1;
     if (this.royaleMode) {
       // The big creatures rise on the mode's clock, counted from landing
       // (royale/risings.ts keeps it from there): the planet's times, or a

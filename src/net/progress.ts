@@ -9,7 +9,26 @@ export interface ChampionProgress {
   best: Partial<Record<Mode, number>>;
 }
 
+// A transient hint for this owner's disconnected Solo seat. It never
+// becomes part of saved progression or of a match invitation.
+export interface SoloResume {
+  ticket: string;
+  championId: string;
+  remainingMs: number;
+}
+
+// Declare intent before a new socket can take over another tab. The ticket
+// travels in hello, never in the handshake URL or protocol name.
+export const SOLO_RESUME_PROTOCOL = 'col-solo-resume';
+export const SOLO_RESUME_GONE = 4410;
+export const SOLO_INVITE_PROTOCOL = 'col-solo-invite';
+export const SOLO_HOST_PROTOCOL = 'col-solo-host';
+export const SOLO_INVITE_BUSY = 4411;
+
 export interface Progress {
+  soloResume?: SoloResume;
+  // One cosmetic per released champion with a personal Solo Respawn kill.
+  soloCrests?: string[];
   missions?: MissionState;
   milestones?: string[];
   champions: Record<string, ChampionProgress>;

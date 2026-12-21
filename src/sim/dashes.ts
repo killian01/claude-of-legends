@@ -6,6 +6,7 @@
 // fact. Dashes declared without a speed keep the legacy instant blink. On
 // the planet the flight keeps to its great circle (geo.ts, ADR 0029).
 
+import { contact, lastControl, spellContact } from './combat/contact';
 import { applyEffects, type EffectSpec, type Power } from './combat/effects';
 import { assign, copy, dist, offset, onSphere, segmentDist } from './geo';
 import type { CombatCtx } from './sim_context';
@@ -44,21 +45,28 @@ function flightPoint(dash: DashState, here: Vec2, s: number): Vec2 {
 
 function land(ctx: CombatCtx, u: Unit, dash: DashState): void {
   u.activeDash = null;
+  if (dash.vfx === 'dain_Q' && dash.hitIds.size === 0) contact(ctx, u.id, u.id, 'missQ');
   u.path = [];
   const fx = {
+    fromQ: dash.vfx?.endsWith('_Q') === true,
     center: copy(u.pos),
     distance: dash.traveled,
     lineFrom: dash.from,
     lineDir: dash.dir,
   };
   if (dash.onLand.length > 0 && dash.landRadius > 0) {
+    let connected = false;
     for (const other of ctx.units.values()) {
       if (!hostile(u, other) || other.dead || ctx.dead.has(other.id)) continue;
       if (!isSpellTarget(other)) continue;
       const d = dist(other.pos, u.pos);
       if (d > dash.landRadius + other.radius) continue;
+      connected = true;
+      const before = dash.vfx === 'korrath_R' ? lastControl(other) : undefined;
       applyEffects(ctx, u.id, dash.power, other, dash.onLand, 'ability', fx);
+      if (dash.vfx === 'korrath_R') spellContact(ctx, dash.vfx, u.id, other, before);
     }
+    if (!connected && dash.vfx === 'korrath_R') contact(ctx, u.id, u.id, 'missR');
   }
   if (dash.selfEffects.length > 0) {
     applyEffects(ctx, u.id, dash.power, u, dash.selfEffects, 'ability', fx);
@@ -102,11 +110,18 @@ export function stepDashes(ctx: CombatCtx, dt: number): void {
         const d = segmentDist(other.pos, from, u.pos).d;
         if (d > 0.9 + other.radius) continue;
         dash.hitIds.add(other.id);
+        const ready = u.cooldowns.Q ?? 0;
+        const heat = u.passiveStacks;
         applyEffects(ctx, u.id, dash.power, other, dash.passThrough, 'ability', {
+          fromQ: dash.vfx?.endsWith('_Q') === true,
           distance: dash.traveled,
           lineFrom: dash.from,
           lineDir: dash.dir,
         });
+        if (dash.vfx === 'dain_Q' && other.kind === 'champion' && (u.cooldowns.Q ?? 0) < ready) {
+          const jab = u.passiveStacks < heat ? 'hotJab' : 'jab';
+          contact(ctx, u.id, other.id, (u.cooldowns.Q ?? 0) <= ctx.time ? 'reset' : jab);
+        }
       }
     }
 

@@ -12,7 +12,8 @@
 
 import { ROYALE_STEP_IDS, type RoyaleStepId } from '../net/protocol';
 import type { SnapDusk, WirePoint } from '../net/royale_wire';
-import { OUT_OF_COMBAT_S, type RoyaleStage } from '../sim/royale/types';
+import { SECOND_BREATH_AFTER_S } from '../sim/content/grafts';
+import { CACHE_OPEN_S, OUT_OF_COMBAT_S, type RoyaleStage } from '../sim/royale/types';
 import {
   advanceGuide,
   type GuideState,
@@ -36,6 +37,11 @@ export { ROYALE_STEP_IDS, type RoyaleStepId };
 export type RoyaleStepsState = GuideState<RoyaleStepId>;
 
 export interface RoyaleStepsView extends GuideView {
+  secondBreath?: boolean;
+  // The HUD times Solo Respawn's first 30 s from arrival, independently
+  // of the steps' clock, which starts when the landing card leaves.
+  soloOpening?: boolean;
+  openingCache?: boolean;
   // Seconds since this champion landed, its own landing (a drop-in lands
   // minutes into the match); null during the drop.
   sinceLanding: number | null;
@@ -44,6 +50,8 @@ export interface RoyaleStepsView extends GuideView {
   fought: boolean;
   // A cache opened by the champion this match.
   openedCache: boolean;
+  // A normal or golden cache in the light, on screen or off it.
+  cacheAvailable?: boolean;
   // A launch pad thrown the champion this match.
   padUsed: boolean;
   // The champion stands outside the light; null when the HUD cannot tell.
@@ -134,6 +142,19 @@ export function foughtBetween(prev: FightTally, next: FightTally): boolean {
   return next.cooldowns.some((end, i) => end > (prev.cooldowns[i] ?? 0));
 }
 
+// A late arrival can already have R. Reserve the quiet landing for the
+// first cache even during the short delay before that instruction appears.
+function quietCache(v: RoyaleStepsView, done: readonly RoyaleStepId[]): boolean {
+  return (
+    !!v.soloOpening &&
+    !v.fought &&
+    (!v.enemySeen || !!v.openingCache) &&
+    !v.openedCache &&
+    v.cacheAvailable !== false &&
+    !done.includes('br_cache')
+  );
+}
+
 const RULES: Readonly<Record<RoyaleStepId, StepRule<RoyaleStepId, RoyaleStepsView>>> = {
   // The first card on landing with a foe in sight: how to attack and cast.
   // Nothing else in the guide said it, and a battle royale is played from
@@ -143,13 +164,19 @@ const RULES: Readonly<Record<RoyaleStepId, StepRule<RoyaleStepId, RoyaleStepsVie
     when: (v) =>
       v.sinceLanding !== null &&
       !v.fought &&
-      (v.enemyNear || (v.enemySeen && v.sinceLanding < FIGHT_EARLY_S)),
+      (v.soloOpening
+        ? v.enemySeen && !v.openingCache
+        : v.enemyNear || (v.enemySeen && v.sinceLanding < FIGHT_EARLY_S)),
     over: (v, up) => v.fought || up >= READ_S + SAY_S,
     did: (v) => v.fought,
   },
   br_cache: {
-    when: (v) => v.sinceLanding !== null && v.sinceLanding >= CACHE_AFTER_S && !v.openedCache,
-    over: (v, up) => v.openedCache || up >= READ_S + SAY_S,
+    when: (v) =>
+      v.sinceLanding !== null &&
+      (v.sinceLanding >= CACHE_AFTER_S || !!(v.soloOpening && v.openingCache)) &&
+      !v.openedCache &&
+      v.cacheAvailable !== false,
+    over: (v, up) => v.openedCache || (v.cacheAvailable !== false && up >= READ_S + SAY_S),
     did: (v) => v.openedCache,
   },
   // The urgent one: standing in the Dusk, or about to be overtaken by it,
@@ -169,7 +196,7 @@ const RULES: Readonly<Record<RoyaleStepId, StepRule<RoyaleStepId, RoyaleStepsVie
     did: (v) => v.padUsed,
   },
   br_ult: {
-    when: (v) => v.level >= ULT_LEVEL && v.ultReady,
+    when: (v, done) => v.level >= ULT_LEVEL && v.ultReady && !quietCache(v, done),
     over: (v, up) => v.ultCast || up >= READ_S,
     did: (v) => v.level >= ULT_LEVEL && v.ultCast,
   },
@@ -208,10 +235,31 @@ export function royaleStepsStart(off: boolean, done: readonly string[]): RoyaleS
 }
 
 export function stepRoyaleSteps(s: RoyaleStepsState, v: RoyaleStepsView): RoyaleStepsState {
+  // Reconsider only an ordinary, unfinished instruction. The shared
+  // guide still handles danger, folding, covers and actual achievements.
+  if (v.soloOpening && !s.off && !v.fought && s.current && !TABLE.urgent.includes(s.current)) {
+    const fight = !s.done.includes('br_fight') && RULES.br_fight.when(v, s.done);
+    const lost = s.current === 'br_fight' && !fight;
+    if (
+      lost ||
+      (fight && s.current !== 'br_fight') ||
+      (s.current !== 'br_cache' && quietCache(v, s.done))
+    ) {
+      // Fog drops the attack instruction immediately. Use the usual gap
+      // before another one so a foe at the sight edge cannot flip the text.
+      s = {
+        ...s,
+        current: null,
+        lapsedAt: null,
+        lastEnd: lost && !v.openingCache ? v.time : s.lastEnd,
+      };
+    }
+  }
   return advanceGuide(TABLE, s, v);
 }
 
 export function royaleStepShows(s: RoyaleStepsState, v: RoyaleStepsView): boolean {
+  if (s.current === 'br_cache' && v.cacheAvailable === false) return false;
   return guideShows(TABLE, s, v);
 }
 
@@ -223,30 +271,27 @@ export function hideRoyaleSteps(s: RoyaleStepsState): RoyaleStepsState {
   return hideGuide(s);
 }
 
+const OPEN_CACHE = `Stand still beside it for ${CACHE_OPEN_S} s to get gear and mana.`;
 const MOUSE: Readonly<Record<RoyaleStepId, string>> = {
-  br_fight: 'Click an enemy champion to attack it, and press Q, W or E to cast at your cursor.',
-  br_cache:
-    'Click a glowing cache or its blue arrow to walk there, and stand by it to open it: it holds your next piece.',
+  br_fight: 'Click a foe to attack. Hold Q to aim at them and release to cast.',
+  br_cache: `Click a glowing cache or its blue arrow. ${OPEN_CACHE}`,
   br_pad: 'Step on a launch pad to fly 50 m.',
   br_dusk: 'Stay in the light: the Dusk burns.',
   br_takedown: 'Takedowns heal you and give you the next piece.',
   br_ult: 'Level 6: your ultimate is ready on R.',
-  br_low: `Low health: walk away from the fight. Out of it for ${OUT_OF_COMBAT_S} s, you run faster and heal.`,
+  br_low: `Back off into the light. After ${OUT_OF_COMBAT_S} s out of combat you heal and run faster.`,
 };
 
 const TAP: Readonly<Partial<Record<RoyaleStepId, string>>> = {
-  br_fight: 'Tap an enemy champion to attack it, then tap a spell and where to cast it.',
-  br_cache:
-    'Tap a glowing cache or its blue arrow to walk there, and stand by it to open it: it holds your next piece.',
+  br_fight: 'Tap a foe to attack. Tap Q, then tap where to cast it.',
+  br_cache: `Tap a glowing cache or its blue arrow. ${OPEN_CACHE}`,
   br_pad: 'Tap a launch pad to step on it and fly 50 m.',
   br_ult: 'Level 6: your ultimate is ready: tap R, then where to cast it.',
 };
 
 const THUMBS: Readonly<Partial<Record<RoyaleStepId, string>>> = {
-  br_fight:
-    'Hold the stick toward an enemy and tap the attack button; tap a spell to cast it at them.',
-  br_cache:
-    'Tap the blue arrow or steer to a glowing cache, and stand by it to open it: it holds your next piece.',
+  br_fight: 'Tap Attack near a foe. Slide Q toward them and lift to fire.',
+  br_cache: `Tap the blue arrow or steer to a glowing cache. ${OPEN_CACHE}`,
   br_pad: 'Steer onto a launch pad to fly 50 m.',
   br_ult: 'Level 6: your ultimate is ready: tap R to cast it, or slide it to aim.',
 };
@@ -254,10 +299,16 @@ const THUMBS: Readonly<Partial<Record<RoyaleStepId, string>>> = {
 // With a mouse, the fight's line says the button that attacks: the left
 // one, or the right one when the leftClickMoves setting is off (the bar's
 // hints say the same, ui/royale_text.ts royaleHints).
-const RIGHT_CLICK_FIGHT =
-  'Right-click an enemy champion to attack it, and press Q, W or E to cast at your cursor.';
+const RIGHT_CLICK_FIGHT = 'Right-click a foe to attack. Hold Q to aim at them and release to cast.';
 
-export function royaleStepLine(id: RoyaleStepId, input: StepsInput, leftClickMoves = true): string {
+export function royaleStepLine(
+  id: RoyaleStepId,
+  input: StepsInput,
+  leftClickMoves = true,
+  secondBreath = false,
+): string {
+  if (id === 'br_low' && secondBreath)
+    return `Back off into the light. Second Breath heals after ${SECOND_BREATH_AFTER_S} s out of combat. Speed returns after ${OUT_OF_COMBAT_S} s.`;
   if (input === 'tap') return TAP[id] ?? MOUSE[id];
   if (input === 'thumbs') return THUMBS[id] ?? MOUSE[id];
   if (id === 'br_fight' && !leftClickMoves) return RIGHT_CLICK_FIGHT;

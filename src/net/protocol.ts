@@ -16,6 +16,7 @@ import type { ForgedChampionDef } from '../sim/forge/forged_def';
 import type { LanePreference } from '../sim/playbook/types';
 import type { AbilityKey, ScoreRow, TeamId, Vec2 } from '../sim/types';
 import type { StructureMeta, UnitKind } from '../sim/unit';
+import type { CombatNote, HitNote } from './combat_notes';
 import type {
   BoutStart,
   FevertideStep,
@@ -26,11 +27,13 @@ import type {
   RoyaleResult,
   RoyaleVariant,
   SnapRoyale,
+  SoloRoom,
   ThornfrayClientMsg,
   ThornfrayGather,
   ThornfrayResult,
   WirePoint,
 } from './royale_wire';
+import type { SoloCrestAward } from './solo_crests';
 import type { VisibleTrail } from './visible_dash';
 
 // The sealed asset pointers a match carries per forged champion, so every
@@ -82,7 +85,8 @@ export type ClientMsg =
   // Carries no identity: the session cookie settled that on the upgrade
   // (ADR 0006). It only asks whether a live match is still holding this
   // account's seat, so a dropped connection can claim it back.
-  | { t: 'hello' }
+  // The screen says which map the client has loaded. Older clients omit it.
+  | { t: 'hello'; screen?: 'classic' | 'royale' | 'spectate'; resumeSolo?: string }
   // forge: enter the Forge queue instead (plan-forge phase 6), where
   // select also offers the account's finalized forged champions.
   | { t: 'queue'; forge?: boolean }
@@ -294,6 +298,8 @@ export interface SnapWall {
 }
 
 export interface SelfSnap {
+  // Private charge meter on Heat and Twinshot.
+  stacks?: number;
   recast?: { key: AbilityKey; until: number; origin: Vec2 };
   mana: number;
   maxMana: number;
@@ -350,11 +356,14 @@ export interface SelfSnap {
   path?: number[];
   tgt?: number;
   dash?: 1;
+  // Remaining flight time in milliseconds, private to the moving seat.
+  dashMs?: number;
   ack: number;
   ackAt: number;
 }
 
 export type SnapEvent =
+  | CombatNote
   // In a battle royale a champion's death carries the names the kill feed
   // shows, the victim's and the killer's when a champion landed it, and
   // which of them a bot holds: the feed names champions the recipient has
@@ -374,7 +383,7 @@ export type SnapEvent =
   | { e: 'cast'; unitId: number; k?: AbilityKey; recast?: true }
   // Personal: damage THIS client dealt to another unit, for its own
   // floating combat numbers only.
-  | { e: 'dmg'; targetId: number; amount: number }
+  | ({ e: 'dmg' } & HitNote)
   | { e: 'crescent'; team: TeamId; targetId: number; x: number; z: number }
   // A visible unit fired an auto-attack; drives swing animations.
   | { e: 'atk'; unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }
@@ -475,6 +484,13 @@ export interface LobbyPlayer {
   playing?: true;
 }
 
+// The recipient's already banked points in this Solo Respawn seat and
+// the ladder total from its latest award. A rejoin never awards them again.
+export interface ResumedPoints {
+  earned: number;
+  total: number;
+}
+
 // Why a seat earned points (server/points.ts, ADR 0027): a minion or camp
 // last hit, a champion kill or an assist, a tower the team took, a ring
 // creature or the Warden, an Ascendant, the win, or a loss played through.
@@ -500,6 +516,8 @@ export type PointsReason =
   | 'thornfray_top_three';
 
 export type ServerMsg =
+  | SoloRoom
+  | { t: 'solo_again'; ticket: number; state: 'waiting' | 'asked' | 'launch' | 'closed' }
   // The account this socket belongs to, so the client can show who it is
   // logged in as without a second round trip.
   | { t: 'welcome'; clientId: number; name: string }
@@ -560,6 +578,9 @@ export type ServerMsg =
       coach?: true;
       // A bot's seat taken in a match already under way (ADR 0025).
       dropIn?: true;
+      // The recipient's own Solo Respawn link, valid only while seated.
+      soloKey?: string;
+      joinedByLink?: true;
       // The match's team count (ADR 0030); absent for the 5v5's two.
       teams?: number;
       // A battle royale on the Wanderseed (ADR 0031): its variant and how
@@ -568,7 +589,15 @@ export type ServerMsg =
       // starts the mirror over. In a Thornfray (ADR 0035) every bout starts
       // with one, its variant the bout's, and `tf` says which bout and the
       // table, sent again on a rejoin.
-      royale?: { v: RoyaleVariant; seats: number; c?: 3 | 5; tf?: BoutStart };
+      royale?: {
+        v: RoyaleVariant;
+        seats: number;
+        c?: 3 | 5;
+        tf?: BoutStart;
+        // A held battle royale seat reclaimed by its owner, even without points.
+        resumed?: true;
+        resumedPoints?: ResumedPoints;
+      };
       forged?: ForgedChampionDef[];
       forgedAssets?: Record<string, ForgedMatchAssets>;
       // The private lobby this seat came from, which lives on after the
@@ -638,7 +667,7 @@ export type ServerMsg =
     }
   // Points this player's seat just banked on the ladder (ADR 0027), sent
   // to that player alone: what landed, the ladder total it makes, and why.
-  | { t: 'points'; delta: number; total: number; reason: PointsReason }
+  | { t: 'points'; delta: number; total: number; reason: PointsReason; soloCrest?: SoloCrestAward }
   // A battle royale's end for this person, or their elimination (One life).
   | RoyaleResult
   // A Thornfray's gathering, to the people in it, and its end, to each

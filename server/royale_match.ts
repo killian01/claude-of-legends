@@ -28,15 +28,18 @@ import { crewSeats } from '../src/sim/royale/crews';
 import { takesReturnPick } from '../src/sim/royale/return_pick';
 import { seatStrength } from '../src/sim/royale/strength';
 import type { RoyaleCrew } from '../src/sim/royale/types';
+import { hostile } from '../src/sim/unit';
 import {
   freshStats,
   noteMoments,
   orderNumber,
+  overlapsCast,
   type SeatStats,
   WALK_STEP_MAX,
   withoutOrderNumber,
 } from './match';
-import { applyRoyaleCommand, ROYALE_VERBS } from './royale_commands';
+import { applyRoyaleCommand, ROYALE_VERBS, resolveGraft } from './royale_commands';
+import { RoyaleEncounters } from './royale_encounters';
 import { chooseBotSeat } from './royale_join';
 import { RoyalePoints } from './royale_points';
 import {
@@ -46,6 +49,7 @@ import {
   royaleRanking,
   royaleResult,
 } from './royale_ranking';
+import { FirstReturn } from './royale_recovery';
 import { type RoyalePerson, type RoyaleSeat, royaleSeats } from './royale_seats';
 import type {
   BoutHost,
@@ -56,6 +60,22 @@ import type {
   RoyaleSimFactory,
 } from './royale_sim';
 import { buildRoyaleSnapshot, CACHES_EVERY_TICKS } from './royale_snapshot';
+
+// The scoreboard follows the champion even while a bot is playing it.
+// For Solo Respawn progression, count only the changes while connected.
+interface CombatTotals {
+  kills: number;
+  assists: number;
+  takedowns: number;
+}
+
+interface SoloCredit extends CombatTotals {
+  eligible: boolean;
+  lastCommandAt: number;
+  points: number;
+  // The ladder total sent with the latest successful award for this seat.
+  pointsTotal?: number;
+}
 
 export interface RoyalePlayer {
   clientId: number;
@@ -70,6 +90,14 @@ export interface RoyalePlayer {
   // sim.tickCount of the last command, for the end's "still playing".
   lastCommandAt: number;
   stats: SeatStats;
+  // The anonymous seat report still starts afresh on every connection.
+  credit?: {
+    start: CombatTotals;
+    previous?: SoloCredit;
+    pointsTotal?: number;
+    liveOrder?: true;
+    crestChecked?: true;
+  };
   // The client's own order numbers (ClientMsg n), told back as in the 5v5.
   ack: number;
   ackAt: number;
@@ -101,6 +129,7 @@ interface SeatState {
   // A drop-in's window while the seat waits for them: their rejoin keeps
   // counting since they landed, not since the drop.
   heldWindow?: RoyalePlayer['window'];
+  heldCredit?: SoloCredit;
 }
 
 // A battle royale's replay (src/net/replay.ts ReplayRecord with the mode's
@@ -138,6 +167,7 @@ export class RoyaleMatch {
   // royale.
   readonly bout: BoutHost | null;
   private readonly seats = new Map<number, SeatState>();
+  private encounters?: RoyaleEncounters;
   private readonly standIn: RoyaleBuild['standIn'];
   private readonly replay: RoyaleBuild['replay'];
   // Every event that steered the sim, as the 5v5 records them
@@ -169,6 +199,12 @@ export class RoyaleMatch {
     this.replay = build.replay;
     this.unitIds = [...build.unitIds];
     this.bout = build.bout ?? null;
+    this.points = new RoyalePoints(
+      this.sim,
+      variant,
+      crew > 1 ? this.sim.teamCount : null,
+      this.bout === null,
+    );
     seats.forEach((s, i) => {
       const unitId = build.unitIds[i];
       if (unitId === undefined) return;
@@ -188,12 +224,6 @@ export class RoyaleMatch {
       const person = people.find((p) => p.clientId === s.clientId);
       if (person) this.seat(person, unitId, false);
     });
-    this.points = new RoyalePoints(
-      this.sim,
-      variant,
-      crew > 1 ? this.sim.teamCount : null,
-      this.bout === null,
-    );
   }
 
   get seatCount(): number {
@@ -259,7 +289,45 @@ export class RoyaleMatch {
     return n;
   }
 
-  private seat(person: RoyalePerson, unitId: number, dropIn: boolean): RoyalePlayer {
+  private combatTotals(unitId: number): CombatTotals {
+    const u = this.sim.units.get(unitId);
+    return {
+      kills: u?.kills ?? 0,
+      assists: u?.assists ?? 0,
+      // The score can award more than one takedown for a single kill.
+      takedowns: this.sim.royale.scores.get(unitId) ?? 0,
+    };
+  }
+
+  // The personal challenge uses the same score as the result, even if a
+  // bot scored before a drop-in or during the player's disconnection.
+  private personalScore(credit: NonNullable<RoyalePlayer['credit']>, seat: number): number {
+    return (credit.previous?.takedowns ?? 0) + Math.max(0, seat - credit.start.takedowns);
+  }
+
+  // Read only at disconnect and finish. Keep one running sum across any
+  // number of reconnects. Points were already banked as they were earned.
+  soloCredit(p: RoyalePlayer): SoloCredit | undefined {
+    if (!p.credit) return undefined;
+    const { start, previous } = p.credit;
+    const end = this.combatTotals(p.unitId);
+    return {
+      eligible: p.stats.orders > 0 || previous?.eligible === true,
+      lastCommandAt: p.lastCommandAt,
+      points: (previous?.points ?? 0) + p.stats.points,
+      pointsTotal: p.credit.pointsTotal ?? previous?.pointsTotal,
+      kills: (previous?.kills ?? 0) + Math.max(0, end.kills - start.kills),
+      assists: (previous?.assists ?? 0) + Math.max(0, end.assists - start.assists),
+      takedowns: this.personalScore(p.credit, end.takedowns),
+    };
+  }
+
+  private seat(
+    person: RoyalePerson,
+    unitId: number,
+    dropIn: boolean,
+    previous?: SoloCredit,
+  ): RoyalePlayer {
     const s = this.seats.get(unitId);
     const u = this.sim.units.get(unitId);
     const stats = freshStats(this.sim.tickCount, u?.pos.x ?? 0, u?.pos.z ?? 0);
@@ -281,7 +349,7 @@ export class RoyaleMatch {
       unitId,
       team: s?.team ?? 0,
       known: new Set(),
-      lastCommandAt: this.sim.tickCount,
+      lastCommandAt: previous?.lastCommandAt ?? this.sim.tickCount,
       stats,
       ack: 0,
       ackAt: 0,
@@ -296,6 +364,12 @@ export class RoyaleMatch {
       scoreSent: false,
       resultSent: false,
     };
+    if (this.variant === 'respawn' && this.crew === 1 && !this.bout) {
+      player.credit = { start: this.combatTotals(unitId), previous };
+      this.points.noteCounters(player, player.credit.start);
+      this.encounters ??= new RoyaleEncounters();
+      stats.human = this.encounters.join(unitId, this.sim.tickCount);
+    }
     this.players.set(person.clientId, player);
     return player;
   }
@@ -358,16 +432,25 @@ export class RoyaleMatch {
     const p = this.players.get(clientId);
     if (!p) return null;
     this.players.delete(clientId);
+    this.encounters?.leave(p.unitId);
     const s = this.seats.get(p.unitId);
     if (s) {
       s.bot = true;
       s.heldFor = hold ? p.owner : null;
       s.heldWindow = hold ? p.window : null;
+      s.heldCredit = hold ? this.soloCredit(p) : undefined;
       this.standIn(p.unitId);
       this.record({ k: this.sim.tickCount, u: p.unitId, e: 'bot_on' });
       this.reidentify(p.unitId);
     }
     return p;
+  }
+
+  heldSoloChampion(owner: number, unitId: number): string | undefined {
+    if (this.over || this.variant !== 'respawn' || this.crew !== 1 || this.bout) return;
+    const seat = this.seats.get(unitId);
+    if (seat?.heldFor !== owner || !seat.bot) return;
+    return this.sim.units.get(unitId)?.championId ?? undefined;
   }
 
   // The seat held for `person` (a dropped connection) is theirs again; a
@@ -384,7 +467,8 @@ export class RoyaleMatch {
     this.reidentify(unitId);
     const window = s.heldWindow ?? null;
     s.heldWindow = null;
-    const p = this.seat(person, unitId, false);
+    const p = this.seat(person, unitId, false, s.heldCredit);
+    s.heldCredit = undefined;
     p.window = window;
     return p;
   }
@@ -437,6 +521,7 @@ export class RoyaleMatch {
     if (s) {
       s.heldFor = null;
       s.heldWindow = null;
+      s.heldCredit = undefined;
     }
   }
 
@@ -455,6 +540,7 @@ export class RoyaleMatch {
     const pick = { x: at.x, y: at.y, z: at.z };
     this.record({ k: this.sim.tickCount, u: p.unitId, e: 'cmd', c: { t: 'drop', ...pick } });
     this.sim.pickDrop(p.unitId, pick);
+    if (dead && r.respawnPicks.has(p.unitId)) p.stats.recovery?.pick();
   }
 
   handleCommand(clientId: number, msg: ClientMsg): void {
@@ -469,9 +555,22 @@ export class RoyaleMatch {
       p.ack = n;
       p.ackAt = this.sim.time;
     }
-    const cmd = withoutOrderNumber(msg);
+    const cmd = msg.t === 'graft' ? resolveGraft(this.sim, p.unitId, msg) : withoutOrderNumber(msg);
+    if (!cmd) return;
+    if (overlapsCast(this.sim.units.get(p.unitId), cmd, this.sim.time)) return;
     this.record({ k: this.sim.tickCount, u: p.unitId, e: 'cmd', c: cmd });
-    applyRoyaleCommand(this.sim, p.team, p.unitId, cmd);
+    const taken = applyRoyaleCommand(this.sim, p.team, p.unitId, cmd);
+    if (taken === 'graft' && p.stats.human) p.stats.firstGraftTick ??= this.sim.tickCount;
+    if (taken !== 'order' || !p.credit || this.stage !== 'play') return;
+    const self = this.sim.units.get(p.unitId);
+    if (!self || self.dead) return;
+    // Visibility alone includes yourself, teammates and dead teammates.
+    if (cmd.t === 'attack') {
+      const target = this.sim.units.get(cmd.targetId);
+      if (!target || target.dead || !hostile(self, target)) return;
+    }
+    p.credit.liveOrder = true;
+    p.stats.recovery?.order();
   }
 
   markLoaded(clientId: number, doorMs: number | null = null): void {
@@ -486,13 +585,16 @@ export class RoyaleMatch {
     if (p && !p.stats.steps.includes(id)) p.stats.steps.push(id);
   }
 
-  notePoints(clientId: number, delta: number): void {
+  notePoints(clientId: number, delta: number, total?: number): void {
     const p = this.players.get(clientId);
-    if (p) p.stats.points += delta;
+    if (!p) return;
+    p.stats.points += delta;
+    if (p.credit && total !== undefined) p.credit.pointsTotal = total;
   }
 
   tick(): readonly RoyaleSimEvent[] {
     this.events = this.sim.tick();
+    this.encounters?.note(this.events, this.sim.tickCount);
     for (const p of this.players.values()) {
       const u = this.sim.units.get(p.unitId);
       if (!u) continue;
@@ -503,6 +605,9 @@ export class RoyaleMatch {
       p.stats.lastZ = u.pos.z;
       if (u.pos.y !== undefined) p.stats.lastY = u.pos.y;
       noteMoments(p.stats, p.unitId, this.events, this.sim.tickCount, this.isChampion);
+      if (p.stats.human && p.stats.firstDeathTick === this.sim.tickCount)
+        p.stats.recovery = new FirstReturn(this.sim, p.unitId);
+      else p.stats.recovery?.step(this.sim, p.unitId, u.dead, this.events);
     }
     return this.events;
   }
@@ -536,7 +641,7 @@ export class RoyaleMatch {
     p.cachesSent = true;
     if (this.over && !this.places) this.places = this.finalPlaces();
     const finalPlace = this.places?.get(p.unitId);
-    return buildRoyaleSnapshot(
+    const snapshot = buildRoyaleSnapshot(
       this.sim,
       { unitId: p.unitId, team: p.team, known: p.known, seat: p },
       events,
@@ -550,6 +655,11 @@ export class RoyaleMatch {
         ...(this.bout ? { bout: this.bout } : {}),
       },
     );
+    if (p.credit && snapshot.t === 'snap' && snapshot.royale?.score !== undefined) {
+      const own = this.personalScore(p.credit, snapshot.royale.score);
+      if (own !== snapshot.royale.score) snapshot.royale.creditedScore = own;
+    }
+    return snapshot;
   }
 
   // This tick's snapshot does not go to the connection (server/

@@ -3,6 +3,7 @@
 // zone owner's enemies; allyOnTick targets its allies. A zone is a disc of
 // the ground it stands on, the plane's or the planet's (geo.ts).
 
+import { contact, dodged, lastControl, spellContact } from './combat/contact';
 import { applyEffects, type EffectSpec, type Power } from './combat/effects';
 import { copy, dist } from './geo';
 import type { CombatCtx } from './sim_context';
@@ -73,6 +74,11 @@ export function stepZones(ctx: CombatCtx): void {
       continue;
     }
     const inside = unitsInside(ctx, z, true);
+    // Emberfall has no entry effects. Remember champions in its danger
+    // circle during the telegraph, before it resolves.
+    if (z.vfx === 'dain_R' && z.detonateAt !== null && ctx.time < z.detonateAt) {
+      for (const u of inside) if (u.kind === 'champion') z.entered.add(u.id);
+    }
 
     if (z.onEnter.length > 0) {
       for (const u of inside) {
@@ -117,8 +123,14 @@ export function stepZones(ctx: CombatCtx): void {
     }
 
     if (z.detonateAt !== null && ctx.time >= z.detonateAt) {
+      if (z.vfx === 'dain_R') {
+        if (!inside.length) contact(ctx, z.sourceId, z.sourceId, 'missR');
+        dodged(ctx, z.entered, z.sourceId, z.pos, z.pos, z.radius);
+      }
       for (const u of inside) {
+        const before = z.vfx === 'dain_R' ? lastControl(u) : undefined;
         applyEffects(ctx, z.sourceId, z.power, u, z.onDetonate, 'ability', { center: z.pos });
+        if (z.vfx === 'dain_R') spellContact(ctx, z.vfx, z.sourceId, u, before);
       }
       // The detonation can leave a lingering field behind (rank upgrades).
       if (z.leaveZone) {

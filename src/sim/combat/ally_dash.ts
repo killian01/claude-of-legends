@@ -6,26 +6,28 @@
 // On the sphere the stop lies on the great circle toward the ally.
 
 import { copy, dirTo, dist, offset } from '../geo';
-import type { CombatCtx } from '../sim_context';
 import type { Vec2 } from '../types';
 import type { Unit } from '../unit';
 
 // Landing gap beyond the two radii, so the pair does not resolve overlapped.
 const CLEARANCE = 0.15;
 
-// The destination beside `ally`, or null when no ally qualifies.
-export function allyDashAim(
-  ctx: CombatCtx,
-  caster: Unit,
+type Roster = { units: ReadonlyMap<number, Readonly<Unit>>; dead?: ReadonlySet<number> };
+
+// A quick tap aims at the nearest reachable teammate. Aimed casts
+// narrow the same selection to the area under the pointer.
+export function allyDashTarget(
+  ctx: Roster,
+  caster: Readonly<Unit>,
   aim: Vec2,
   range: number,
   searchRadius: number,
-): Vec2 | null {
-  let best: Unit | null = null;
+): Readonly<Unit> | null {
+  let best: Readonly<Unit> | null = null;
   let bestD = Number.POSITIVE_INFINITY;
   for (const u of ctx.units.values()) {
     if (u.id === caster.id || u.kind !== 'champion') continue;
-    if (u.neutral || u.team !== caster.team || u.dead || ctx.dead.has(u.id)) continue;
+    if (u.neutral || u.team !== caster.team || u.dead || ctx.dead?.has(u.id)) continue;
     if (dist(u.pos, caster.pos) - u.radius > range) continue;
     const d = dist(u.pos, aim) - u.radius;
     if (d > searchRadius) continue;
@@ -35,6 +37,18 @@ export function allyDashAim(
       best = u;
     }
   }
+  return best;
+}
+
+// The destination beside the ally, or null when no ally qualifies.
+export function allyDashAim(
+  ctx: Roster,
+  caster: Readonly<Unit>,
+  aim: Vec2,
+  range: number,
+  searchRadius: number,
+): Vec2 | null {
+  const best = allyDashTarget(ctx, caster, aim, range, searchRadius);
   if (!best) return null;
   const gap = dist(caster.pos, best.pos);
   const dir = gap === 0 ? null : dirTo(caster.pos, best.pos);

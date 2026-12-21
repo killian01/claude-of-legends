@@ -3,20 +3,56 @@
 // the champion, and the sigils toggle the way champion select's do.
 
 import { describe, expect, it } from 'vitest';
+import type { Progress } from '../src/net/progress';
+import { pickAim } from '../src/render/pick_spell';
 import { CHAMPION_LIST, CHAMPIONS, DEFAULT_CHAMPION_ID } from '../src/sim/content/champions';
 import { planetTuning } from '../src/sim/content/royale_tuning';
 import { SIGIL_LIST } from '../src/sim/content/sigils';
 import { SKINS } from '../src/sim/content/skins';
+import { championGoal, nextPlay, seatNotice } from '../src/ui/champion_goal';
+import { describeCast } from '../src/ui/describe';
 import {
   DEFAULT_SIGILS,
   FIRST_ROYALE_CHAMPION,
+  guardHint,
   initialPick,
+  pickChampion,
   pickColumns,
   pickReady,
   randomChampion,
   toggleSigil,
   withChampion,
+  withCrew,
 } from '../src/ui/royale_pick_rules';
+
+describe('the champion behind the next game', () => {
+  it('switches record with the champion and mode, keeps a zero and caps mastery', () => {
+    const p: Progress = {
+      champions: {
+        dain: { games: 2, wins: 0, best: { respawn: 0, one_life: 3 } },
+        vesk: { games: 32, wins: 9, best: { respawn: 14 } },
+      },
+    };
+    expect(championGoal(null, 'dain', 'respawn')).toBe('');
+    expect(championGoal(p, 'sylra', 'respawn')).toBe('');
+    expect(championGoal(p, 'dain', 'respawn')).toBe('1 game to Adept · Best 0');
+    expect(championGoal(p, 'vesk', 'respawn')).toBe('Legend · 32 games · Best 14');
+    expect(championGoal(p, 'dain', 'one_life')).toBe('1 game to Adept · Best 3');
+    expect(championGoal(p, 'dain', 'thornfray')).toBe('1 game to Adept');
+    expect(seatNotice('dain', 'vesk', 'Vesk, the Longshot')).toContain('playing Vesk');
+    expect(seatNotice('dain', 'dain', 'Dain, Emberfist')).not.toContain('taken');
+  });
+  it('gives each released champion a different move for the opening kit', () => {
+    const plays = CHAMPION_LIST.map((c) => nextPlay(c.id));
+    expect(new Set(plays).size).toBe(CHAMPION_LIST.length);
+    for (const play of plays) {
+      expect(play).toBeTruthy();
+      expect(play!.length).toBeLessThan(75);
+      expect(play).not.toMatch(/\bR\b/);
+    }
+    expect(nextPlay('unknown')).toBeUndefined();
+  });
+});
 
 const ROSTER = CHAMPION_LIST.map((c) => c.id);
 const SIGIL_IDS = SIGIL_LIST.map((s) => s.id);
@@ -32,6 +68,30 @@ describe('the quick pick', () => {
   it('opens on the pick last played', () => {
     const last = { championId: 'torv', skin: 2, sigils: ['zephyr', 'sear'] as [string, string] };
     expect(open(last)).toEqual(last);
+  });
+
+  it('switches the W hint, spell description and preview together as Dain changes crew', () => {
+    const first = initialPick(null, ROSTER, skinsOf, SIGIL_IDS, FIRST_ROYALE_CHAMPION);
+    const solo = pickChampion(first)!;
+    expect(guardHint(solo)).toBe('W · Brief shield in place');
+    const guard = solo.abilities.W;
+    expect(describeCast(guard.spec, guard.castRange).join(' ')).toMatch(/On yourself.*shield/i);
+    expect(pickAim(solo, 'W').reach).toBe(0);
+
+    for (const crew of [3, 5] as const) {
+      const team = withCrew(first, crew);
+      const dain = pickChampion(team)!;
+      expect(dain).toBe(CHAMPIONS.dain);
+      expect(guardHint(dain)).toBe('W · Jump to an ally');
+      const jump = dain.abilities.W;
+      expect(describeCast(jump.spec, jump.castRange).join(' ')).toContain('Jumps to an ally');
+      expect(pickAim(dain, 'W').reach).toBeGreaterThan(0);
+      // Solo and Thornfray both clear the remembered crew before showing the pick.
+      expect(pickChampion(withCrew(team, 1))).toBe(solo);
+    }
+    const archer = pickChampion(withChampion(first, 'ashvyn'));
+    expect(archer).toBe(CHAMPIONS.ashvyn);
+    expect(guardHint(archer)).toBe('');
   });
 
   it('opens on the house default the first time', () => {

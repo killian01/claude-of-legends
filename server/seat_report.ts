@@ -14,6 +14,8 @@ import type { DrawnQualityWire } from '../src/net/protocol';
 import type { RoyaleVariant } from '../src/net/royale_wire';
 import { DT } from '../src/sim/types';
 import type { SeatStats } from './match';
+import type { HumanMoments } from './royale_encounters';
+import type { ReturnReport } from './royale_recovery';
 
 // 2: the seat's first moments and the page's frame rate (2026-10-03).
 // 3: how finely the page drew, its quality step and pixels (2026-10-06).
@@ -118,6 +120,22 @@ export interface SeatReport {
   firstTakedownS: number | null;
   diedS: number | null;
   firstCacheS: number | null;
+  // Elapsed time to the first successful human pick. Missing in older
+  // reports, null for a measured connection without a successful pick.
+  firstGraftS?: number | null;
+  // The actual return after this connection's first fall in Solo Respawn.
+  // Null without a fall. Missing in older reports and in other modes.
+  firstReturn?: ReturnReport | null;
+  // Solo Respawn only, seconds from the seat's start. Another person in
+  // the match, positive damage in either direction at impact, then damage
+  // returned by the same pair on a later tick within five seconds of a hit.
+  // Null for a moment that never came, absent on older reports.
+  firstPeerS?: number | null;
+  joinedByLink?: true;
+  linkOrigin?: HumanMoments['linkOrigin'];
+  linkDuel?: HumanMoments['linkDuel'];
+  firstHumanContactS?: number | null;
+  firstHumanExchangeS?: number | null;
   // The frames a second the page drew, as the probe's echo said, median
   // and lowest; null when it never said.
   fps: number | null;
@@ -269,6 +287,22 @@ export function buildSeatReport(i: SeatReportInput): SeatReport {
     firstTakedownS: since(s.firstTakedownTick),
     diedS: since(s.firstDeathTick),
     firstCacheS: since(s.firstCacheTick),
+    ...(i.queue === 'royale' && i.variant === 'respawn' && i.crew === undefined && s.human
+      ? {
+          firstGraftS: since(s.firstGraftTick ?? null),
+          firstReturn: s.recovery?.report() ?? null,
+          firstPeerS: since(s.human.peerTick),
+          ...(s.human.joinedByLink
+            ? {
+                joinedByLink: true as const,
+                ...(s.human.linkOrigin ? { linkOrigin: s.human.linkOrigin } : {}),
+                ...(s.human.linkDuel ? { linkDuel: s.human.linkDuel } : {}),
+              }
+            : {}),
+          firstHumanContactS: since(s.human.contactTick),
+          firstHumanExchangeS: since(s.human.exchangeTick),
+        }
+      : {}),
     fps: fps === null ? null : Math.round(fps),
     fpsLow: i.fps.length === 0 ? null : Math.round(Math.min(...i.fps)),
     step: q?.step ?? null,

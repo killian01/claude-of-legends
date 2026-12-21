@@ -10,7 +10,7 @@ import type { AbilityKey } from '../../types';
 import type { LaneId } from '../map';
 import type { AttackSoundId } from '../sounds';
 import { ASHVYN } from './ashvyn';
-import { DAIN } from './dain';
+import { DAIN, SOLO_DAIN } from './dain';
 import { ELOWEN } from './elowen';
 import { FENN } from './fenn';
 import { KORRATH } from './korrath';
@@ -141,7 +141,8 @@ export const UNRELEASED_CHAMPIONS: Readonly<Record<string, ChampionDef>> = Objec
 // The kit of a champion already in a match, released or not: what a bot
 // seated on it plays by. Nothing deals an unreleased champion, so live
 // matches only ever reach the first table.
-export function championDef(id: string): ChampionDef | undefined {
+export function championDef(id: string, soloRoyale = false): ChampionDef | undefined {
+  if (soloRoyale && id === DAIN.id) return SOLO_DAIN;
   return CHAMPIONS[id] ?? UNRELEASED_CHAMPIONS[id];
 }
 

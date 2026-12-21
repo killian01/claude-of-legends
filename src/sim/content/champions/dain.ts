@@ -2,6 +2,7 @@
 // banks Heat and spends it in beats. Q is a pass-through punch whose refund
 // loop rewards clean hits; W punishes shield-popping; E ignites his fists.
 
+import { contact, duelTarget } from '../../combat/contact';
 import type { ChampionDef } from './index';
 
 const HEAT_MAX = 4;
@@ -26,14 +27,18 @@ export const DAIN: ChampionDef = {
     onCast(_ctx, self, key) {
       if (key === 'E') self.passiveStacks = Math.min(HEAT_MAX, self.passiveStacks + 1);
     },
-    modifyDamage(_ctx, self, _target, amount, _dtype, via) {
+    modifyDamage(ctx, self, target, amount, _dtype, via) {
       if (via !== 'ability' || self.passiveStacks < HEAT_MAX) return amount;
       self.passiveStacks = 0;
+      if (duelTarget(target)) contact(ctx, self.id, target.id, 'heat');
       return amount * HEAT_BONUS;
     },
     onTakedown(ctx, self, victim) {
       const hit = victim.recentDamagers.find((r) => r.id === self.id);
-      if (hit && ctx.time - hit.at <= JAB_KILL_WINDOW_S) self.cooldowns.Q = ctx.time;
+      if (hit && ctx.time - hit.at <= JAB_KILL_WINDOW_S) {
+        if ((self.cooldowns.Q ?? 0) > ctx.time) contact(ctx, self.id, victim.id, 'reset');
+        self.cooldowns.Q = ctx.time;
+      }
     },
   },
   base: {
@@ -174,6 +179,24 @@ export const DAIN: ChampionDef = {
             ],
           },
         ],
+      },
+    },
+  },
+};
+
+// Solo never has a rescue target. Keep the same cost and cooldown, but
+// give Dain a short, timed block with no leap, burn or retaliation.
+export const SOLO_DAIN: ChampionDef = {
+  ...DAIN,
+  abilities: {
+    ...DAIN.abilities,
+    W: {
+      ...DAIN.abilities.W,
+      castRange: 0,
+      spec: {
+        kind: 'self_or_ally',
+        searchRadius: 0,
+        effects: [{ kind: 'shield', base: 50, duration: 1, cinder: true }],
       },
     },
   },

@@ -9,7 +9,8 @@
 
 import { SEEDFALL_EVERY_S } from '../sim/content/royale_events';
 
-// What an arrow points at, in priority order: a Seedfall before the own
+// The visible rival the player chose to pursue gets the first slot.
+// Otherwise, in priority order: a Seedfall before the own
 // Burr's carrier (the viewer's alone, and counting down) before a bout's
 // carried goal (ui/bout_goal_arrow.ts) before the way to a first fight
 // (ui/royale_foe_arrow.ts, a foe a few steps off, ahead of the far loud
@@ -17,6 +18,7 @@ import { SEEDFALL_EVERY_S } from '../sim/content/royale_events';
 // before the Lodestar before an Ablaze run, and the way to a first cache
 // (ui/royale_cache_arrow.ts) after them all.
 export type EdgeKind =
+  | 'rival'
   | 'seedfall'
   | 'burr'
   | 'goal'
@@ -27,6 +29,7 @@ export type EdgeKind =
   | 'ablaze'
   | 'cache';
 export const EDGE_PRIORITY: readonly EdgeKind[] = [
+  'rival',
   'seedfall',
   'burr',
   'goal',
@@ -105,7 +108,7 @@ export function distanceLabel(m: number): string {
 // The arrow's line: the distance, and the seconds left while it counts; a
 // cache's and a foe's say what they point at, since nothing else on the
 // screen does.
-const NAMED: Partial<Record<EdgeKind, string>> = { cache: 'Cache', foe: 'Foe' };
+const NAMED: Partial<Record<EdgeKind, string>> = { cache: 'Cache', foe: 'Foe', rival: 'Attack' };
 
 function arrowLabel(t: Pick<EdgeTarget, 'kind' | 'distance' | 'secondsLeft'>): string {
   const name = NAMED[t.kind];

@@ -188,9 +188,10 @@ describe('the count', () => {
   // takedown since then: before it, the takedowns alone.
   it('says the rank since landing for a drop-in, on a desktop and a phone', () => {
     const late = snap({ score: 3, rk: 4, gap: 1, rs: 1 });
-    expect(countLine(late)).toBe('#4 since you landed · 3 takedowns · 1 behind #3');
+    expect(countLine(late)).toBe('#4 since you landed · Score 3 · 1 to climb');
+    expect(countLine({ ...late, gap: undefined })).toBe('#4 since you landed · Score 3');
     expect(countLine(snap({ score: 5, rk: 1, gap: 2, rs: 1 }))).toBe(
-      '#1 since you landed · 5 takedowns · Leading by 2',
+      '#1 since you landed · Score 5 · Leading by 2',
     );
     expect(countLine(snap({ score: 0 }))).toBe('0 takedowns');
   });

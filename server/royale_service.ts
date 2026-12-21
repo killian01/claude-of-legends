@@ -13,14 +13,19 @@
 // bot, held for its owner for a minute. Transport-agnostic: main.ts hands
 // it the socket's messages through one case and its deps.
 
+import { randomBytes } from 'node:crypto';
+import { validSoloKey } from '../src/game/solo_invite';
+import type { SoloResume } from '../src/net/progress';
 import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol';
 import type { RoyaleResult, RoyaleVariant } from '../src/net/royale_wire';
+import type { SoloCrestAward } from '../src/net/solo_crests';
 import type { RoyaleCrew } from '../src/sim/royale/types';
 import { bankAwards } from './points';
 import type { Finish } from './progress';
 import { ROYALE_VERBS } from './royale_commands';
 import { chooseRoyaleMatch, type RoyaleCandidate, takesPeople } from './royale_join';
 import { RoyaleMatch, type RoyalePlayer, type RoyaleReplay } from './royale_match';
+import { RoyaleRally } from './royale_rally';
 import { respawnSeatTally } from './royale_ranking';
 import { type RoyalePerson, type RoyalePick, royalePick } from './royale_seats';
 import type { RoyaleSimFactory } from './royale_sim';
@@ -35,6 +40,8 @@ import {
   type SeenQuality,
 } from './seat_report';
 import { pacedEvents, type SnapPace } from './snap_pace';
+import { SoloRematches } from './solo_again';
+import { type SoloChoice, SoloRooms } from './solo_room';
 
 // What a match of fifty champions costs the server, counted in 5v5
 // matches against MAX_MATCHES (server/main.ts): its champions are five
@@ -92,9 +99,12 @@ export interface RoyaleDeps {
   // Whether a line holds a seat in another mode (a Thornfray), which keeps
   // it out of the battle royale until it leaves there. Unset, none does.
   seatedElsewhere?(owner: number): boolean;
+  // A social block in either direction prevents a meeting.
+  blocked?(a: number, b: number): boolean;
   // Banks points on a line (ADR 0027), answering the new total or null.
   bank(owner: number, delta: number): number | null;
   finishProgress?(owner: number, result: Finish): void;
+  earnSoloCrest?(owner: number, championId: string): SoloCrestAward | undefined;
   // A Respawn end's tally for a line's seat (ADR 0033): raises the line's
   // best when the tally beats it, answering the best held before, or null
   // when the line is gone. Unset, no best is kept.
@@ -120,6 +130,7 @@ export interface RoyaleDeps {
 
 interface RoyaleEntry {
   match: RoyaleMatch;
+  rally: RoyaleRally;
   // Wall clock of the end, and of the last person leaving.
   endedAt: number | null;
   abandonedAt: number | null;
@@ -138,6 +149,7 @@ interface Reservation {
   matchId: number;
   unitId: number;
   until: number;
+  ticket?: string;
 }
 
 export class RoyaleService {
@@ -151,8 +163,34 @@ export class RoyaleService {
   // seats it.
   private readonly picks = new Map<number, RoyalePick>();
   private readonly seated = new Map<number, number>();
+  // Only live players are looked up. A rejoin creates a fresh link.
+  private readonly links = new WeakMap<RoyalePlayer, string>();
 
-  constructor(private readonly deps: RoyaleDeps) {}
+  private readonly rooms: SoloRooms;
+  private readonly rematches: SoloRematches;
+
+  constructor(private readonly deps: RoyaleDeps) {
+    const free = (c: RoyaleClient) =>
+      !this.playing(c.accountId) &&
+      !this.reserved(c.accountId) &&
+      !this.deps.seatedElsewhere?.(c.accountId);
+    this.rooms = new SoloRooms(deps, free);
+    this.rematches = new SoloRematches(deps, free);
+  }
+
+  waiting(clientId: number): boolean {
+    return this.rooms.waiting(clientId) || this.rematches.waiting(clientId);
+  }
+
+  // A later unblock must not restore a previous invitation or vote.
+  revokeBlocked(): void {
+    this.rooms.revokeBlocked();
+    this.rematches.revokeBlocked();
+    for (const { match } of this.matches.values()) {
+      if (match.variant === 'respawn' && match.crew === 1)
+        this.rematches.forgetBlocked(match.players.values());
+    }
+  }
 
   // Whether this client sits in a battle royale.
   owns(clientId: number): boolean {
@@ -168,24 +206,53 @@ export class RoyaleService {
   // running match, and the seconds left in the match it would drop into,
   // for the landing's line (ADR 0025). People only: the house bots are
   // never counted.
-  presence(): { playing: number; joinable: boolean; endsInS: number | null } {
+  presence(): { playing: number; soloPlaying: number; joinable: boolean; endsInS: number | null } {
     let playing = 0;
-    let joinable = false;
     const candidates = this.candidates();
     for (const c of candidates) {
       if (c.closing) continue;
       playing += c.people;
-      if (c.variant === 'respawn' && (c.crew ?? 1) === 1 && takesPeople(c)) joinable = true;
     }
+    // The landing's count and clock belong to the same Solo as enter().
     const id = chooseRoyaleMatch(candidates, 'respawn');
     const into = candidates.find((c) => c.matchId === id);
     const endsInS = into ? Math.max(0, Math.round(into.endsAt - into.time)) : null;
-    return { playing, joinable, endsInS };
+    return { playing, soloPlaying: into?.people ?? 0, joinable: !!into, endsInS };
   }
 
   // The socket's message, when it is the battle royale's to answer: true
   // when it was.
   handle(client: RoyaleClient, msg: ClientMsg): boolean {
+    if (msg.t === 'solo_start') {
+      const pair = this.rooms.take(client, msg.ticket);
+      if (pair) this.launchPair(pair, 'pair');
+      return true;
+    }
+    if (msg.t === 'solo_again') {
+      this.rematches.answer(client, msg.ticket, msg.accept);
+      return true;
+    }
+    if (msg.t === 'solo_continue') {
+      const pair = this.rematches.ready(client, msg.ticket, royalePick(msg, ROYALE_ROSTER));
+      if (pair) this.launchPair(pair, 'rematch');
+      return true;
+    }
+    if (this.waiting(client.id)) {
+      if (msg.t === 'leave') {
+        this.rooms.leave(client.id);
+        this.rematches.leave(client.id);
+      }
+      return msg.t !== 'probe';
+    }
+    if (msg.t === 'solo_host') {
+      if (!this.deps.factory) {
+        this.deps.send(client.id, { t: 'error', message: 'The battle royale is not open yet.' });
+      } else if (client.matchId === null) {
+        this.deps.leaveQueues(client.id);
+        this.rooms.host(client, royalePick(msg, ROYALE_ROSTER));
+      }
+      return true;
+    }
     if (msg.t === 'royale') {
       this.enter(client, msg);
       return true;
@@ -201,6 +268,11 @@ export class RoyaleService {
     }
     if (msg.t === 'drop') {
       entry?.match.pickDrop(client.id, msg.x, msg.y, msg.z);
+      return true;
+    }
+    // A request is private UI state, outside the order and activity paths.
+    if (msg.t === 'rally') {
+      if (typeof msg.seek === 'boolean') entry?.rally.seek(client.id, msg.seek, msg.link, msg);
       return true;
     }
     if (!entry) return false;
@@ -282,10 +354,30 @@ export class RoyaleService {
     return out;
   }
 
+  private invitedMatch(
+    candidates: RoyaleCandidate[],
+    key: string,
+    owner: number,
+  ): { matchId: number; host: RoyalePlayer } | null {
+    if (!validSoloKey(key)) return null;
+    for (const c of candidates) {
+      if (c.variant !== 'respawn' || c.crew !== 1 || !takesPeople(c)) continue;
+      const entry = this.matches.get(c.matchId);
+      if (!entry) continue;
+      for (const host of entry.match.players.values()) {
+        if (this.links.get(host) !== key || host.owner === owner) continue;
+        if (this.deps.blocked?.(host.owner, owner)) return null;
+        return { matchId: c.matchId, host };
+      }
+    }
+    return null;
+  }
+
   // Entering (the 'royale' message): back into a held seat, else a bot's
   // seat in a running match, else a new match.
   enter(client: RoyaleClient, msg: Extract<ClientMsg, { t: 'royale' }>): void {
     const { send } = this.deps;
+    if (this.waiting(client.id)) return;
     if (!this.deps.factory) {
       send(client.id, { t: 'error', message: 'The battle royale is not open yet.' });
       return;
@@ -311,8 +403,16 @@ export class RoyaleService {
       send(client.id, { t: 'error', message: 'You are already in another match.' });
       return;
     }
-    this.picks.set(client.id, royalePick(msg, ROYALE_ROSTER));
+    const pick = royalePick(msg, ROYALE_ROSTER);
     this.deps.leaveQueues(client.id);
+    if (
+      variant === 'respawn' &&
+      msg.c === undefined &&
+      validSoloKey(msg.inviteKey) &&
+      this.rooms.join(msg.inviteKey, client, pick)
+    )
+      return;
+    this.picks.set(client.id, pick);
     if (this.rejoin(client)) return;
     // One seat per line: a seat this account still plays from another tab
     // keeps it out of every other one until that tab leaves.
@@ -322,16 +422,34 @@ export class RoyaleService {
       return;
     }
     const person = this.person(client, this.pickOf(client));
-    const matchId = chooseRoyaleMatch(this.candidates(), variant, crew);
+    const candidates = this.candidates();
+    const linked = msg.inviteKey !== undefined;
+    const invitation =
+      msg.inviteKey !== undefined && variant === 'respawn' && msg.c === undefined
+        ? this.invitedMatch(candidates, msg.inviteKey, client.accountId)
+        : null;
+    const matchId = linked
+      ? (invitation?.matchId ?? null)
+      : chooseRoyaleMatch(candidates, variant, crew);
     const entry = matchId === null ? undefined : this.matches.get(matchId);
     if (entry) {
       const p = entry.match.takeBotSeat(person);
       if (p) {
-        this.seat(client, entry, p, true);
+        if (invitation) entry.rally.invite(invitation.host, p);
+        this.seat(client, entry, p, linked ? 'link' : 'play');
         this.tellSeat(entry, 'joined', p, client.id);
         this.deps.log(`royale ${entry.match.id}: ${client.name} dropped in`);
         return;
       }
+    }
+    if (linked) {
+      this.picks.delete(client.id);
+      send(client.id, {
+        t: 'error',
+        message:
+          'That Solo match is unavailable. Ask your friend for a fresh link or start a public game from home.',
+      });
+      return;
     }
     if (this.deps.capacityLeft() < ROYALE_MATCH_WEIGHT) {
       send(client.id, { t: 'error', message: 'The server is at capacity, try again in a bit.' });
@@ -340,17 +458,63 @@ export class RoyaleService {
     this.start(variant, [client], crew);
   }
 
+  // Resolve both seats on the same turn, after the host clicks Start.
+  // Never reserve a bot, launch early, or split friends across matches.
+  private launchPair(pair: [SoloChoice, SoloChoice], via: 'pair' | 'rematch'): void {
+    const [host, guest] = pair;
+    const id = chooseRoyaleMatch(
+      this.candidates().filter((c) => c.openSeats >= 2),
+      'respawn',
+    );
+    const entry = id === null ? undefined : this.matches.get(id);
+    if (!entry && this.deps.capacityLeft() >= ROYALE_MATCH_WEIGHT) {
+      const fresh = this.start('respawn', [host.client, guest.client], 1, {
+        picks: [host.pick, guest.pick],
+        via,
+      });
+      const a = fresh?.match.players.get(host.client.id);
+      const b = fresh?.match.players.get(guest.client.id);
+      if (fresh && a && b) {
+        this.rematches.remember(a, b);
+        fresh.rally.invite(a, b);
+      }
+      return;
+    }
+    if (entry) {
+      const m = entry.match;
+      const a = m.takeBotSeat(this.person(host.client, host.pick));
+      const b = a && m.takeBotSeat(this.person(guest.client, guest.pick));
+      if (a && b) {
+        this.rematches.remember(a, b);
+        entry.rally.invite(a, b);
+        this.seat(host.client, entry, a, 'play');
+        this.seat(guest.client, entry, b, via);
+        this.tellSeat(entry, 'joined', a, host.client.id);
+        this.tellSeat(entry, 'joined', b, guest.client.id);
+        return;
+      }
+      if (a) m.leave(host.client.id, false);
+    }
+    for (const { client } of pair) {
+      this.deps.send(client.id, {
+        t: 'error',
+        message: 'No room for two in Solo. Try again in a bit.',
+      });
+    }
+  }
+
   // A new match with these people and bots on every other seat.
   private start(
     variant: RoyaleVariant,
     clients: readonly RoyaleClient[],
     crew: RoyaleCrew = 1,
+    pair?: { picks: [RoyalePick, RoyalePick]; via: 'pair' | 'rematch' },
   ): RoyaleEntry | null {
     const factory = this.deps.factory;
     if (!factory) return null;
     const id = this.deps.newMatchId();
     const seed = this.deps.newSeed(id);
-    const people = clients.map((c) => this.person(c, this.pickOf(c)));
+    const people = clients.map((c, i) => this.person(c, pair?.picks[i] ?? this.pickOf(c)));
     let match: RoyaleMatch;
     try {
       match = new RoyaleMatch(id, seed, variant, people, factory, undefined, crew);
@@ -363,6 +527,7 @@ export class RoyaleService {
     }
     const entry: RoyaleEntry = {
       match,
+      rally: new RoyaleRally(match, this.deps.blocked),
       endedAt: null,
       abandonedAt: null,
       failures: 0,
@@ -373,29 +538,53 @@ export class RoyaleService {
     this.matches.set(id, entry);
     for (const c of clients) {
       const p = match.players.get(c.id);
-      if (p) this.seat(c, entry, p, false);
+      if (p) this.seat(c, entry, p, pair && c === clients[1] ? pair.via : 'play');
     }
     const size = crew === 1 ? '' : `, crews of ${crew}`;
     this.deps.log(`royale ${id} (${variant}${size}) started with ${clients.length} person(s)`);
     return entry;
   }
 
-  private seat(client: RoyaleClient, entry: RoyaleEntry, p: RoyalePlayer, dropIn: boolean): void {
+  private seat(
+    client: RoyaleClient,
+    entry: RoyaleEntry,
+    p: RoyalePlayer,
+    via: 'play' | 'link' | 'pair' | 'rematch' | 'rejoin',
+  ): void {
+    const linked = via === 'link' || via === 'pair' || via === 'rematch';
+    const soloKey =
+      entry.match.variant === 'respawn' && entry.match.crew === 1
+        ? randomBytes(12).toString('base64url')
+        : undefined;
+    if (soloKey) this.links.set(p, soloKey);
+    if (linked && p.stats.human) {
+      p.stats.human.joinedByLink = true;
+      p.stats.human.linkOrigin = via === 'pair' ? 'before' : via === 'rematch' ? 'rematch' : 'live';
+      p.stats.human.linkDuel = 'admitted';
+    }
     client.matchId = entry.match.id;
     this.seated.set(client.id, entry.match.id);
     entry.abandonedAt = null;
     entry.hadPeople = true;
+    // Only the owner reclaiming a held Solo Respawn seat has prior credit.
+    const previous = p.credit?.previous;
     this.deps.send(client.id, {
       t: 'match_start',
+      ...(soloKey ? { soloKey } : {}),
+      ...(linked ? { joinedByLink: true as const } : {}),
       selfUnitId: p.unitId,
       team: p.team,
-      ...(dropIn ? { dropIn: true as const } : {}),
+      ...(p.dropIn ? { dropIn: true as const } : {}),
       // One team per crew (ADR 0030, ADR 0034): every champion's own in Solo.
       teams: entry.match.sim.teamCount,
       royale: {
         v: entry.match.variant,
         seats: entry.match.seatCount,
         ...(entry.match.crew !== 1 ? { c: entry.match.crew } : {}),
+        ...(via === 'rejoin' ? { resumed: true as const } : {}),
+        ...(previous?.pointsTotal !== undefined && previous.points > 0
+          ? { resumedPoints: { earned: previous.points, total: previous.pointsTotal } }
+          : {}),
       },
     });
   }
@@ -497,6 +686,7 @@ export class RoyaleService {
   private walkOut(client: RoyaleClient, entry: RoyaleEntry, how: SeatEnd): void {
     this.report(client, entry, how);
     const left = entry.match.leave(client.id, false);
+    entry.rally.step();
     this.unseat(client.id);
     this.forget(client.accountId);
     if (left) this.tellSeat(entry, 'left', left, client.id);
@@ -505,6 +695,8 @@ export class RoyaleService {
 
   // The socket closed with no word: the seat waits for its owner.
   disconnect(client: RoyaleClient): void {
+    this.rooms.leave(client.id);
+    this.rematches.leave(client.id);
     const entry = this.entryOf(client.id);
     if (!entry) return;
     this.report(client, entry, 'closed');
@@ -516,6 +708,7 @@ export class RoyaleService {
     const hold = !entry.match.over && !told && !away;
     if (away) this.deps.log(`royale ${entry.match.id}: ${client.name} left while away`);
     const left = entry.match.leave(client.id, hold);
+    entry.rally.step();
     this.unseat(client.id);
     if (left && hold) {
       this.forget(client.accountId);
@@ -523,6 +716,9 @@ export class RoyaleService {
         matchId: entry.match.id,
         unitId: left.unitId,
         until: this.deps.now() + ROYALE_REJOIN_GRACE_MS,
+        ...(entry.match.heldSoloChampion(client.accountId, left.unitId)
+          ? { ticket: randomBytes(12).toString('base64url') }
+          : {}),
       });
       this.tellSeat(entry, 'left', left, client.id);
     }
@@ -553,18 +749,53 @@ export class RoyaleService {
     }
   }
 
+  // Test without claiming a seat or advancing the grace period. A hello
+  // can arrive between expiry and the next tick that sweeps reservations.
+  reserved(owner: number): boolean {
+    const r = this.reservations.get(owner);
+    if (!r) return false;
+    const entry = this.matches.get(r.matchId);
+    return !!entry && !entry.match.over && this.deps.now() <= r.until;
+  }
+
+  // Only for the owner's private menu. Reading this never renews the hold.
+  // A ticket distinguishes even two consecutive drops of the same unit.
+  soloResume(owner: number): SoloResume | undefined {
+    const r = this.reservations.get(owner);
+    if (!r?.ticket) return;
+    const graceMs = r.until - this.deps.now();
+    if (graceMs <= 0 || graceMs > ROYALE_REJOIN_GRACE_MS) return;
+    const match = this.matches.get(r.matchId)?.match;
+    if (!match) return;
+    const championId = match.heldSoloChampion(owner, r.unitId);
+    if (!championId) return;
+    // Limit the menu timer only. The clock can reach the last light one
+    // tick before the match ends, while the ticket is still valid.
+    const playMs = Math.max(1, Math.floor((match.sim.royale.endsAt - match.sim.time) * 1000));
+    return { ticket: r.ticket, championId, remainingMs: Math.min(graceMs, playMs) };
+  }
+
+  resumeSolo(client: RoyaleClient, ticket: string): boolean {
+    if (!ticket || this.soloResume(client.accountId)?.ticket !== ticket) return false;
+    return this.rejoin(client);
+  }
+
   // A reconnected socket claims the seat held for its owner (the 'hello'
   // message, or entering again): true when it did.
   rejoin(client: RoyaleClient): boolean {
     if (this.owns(client.id) || client.matchId !== null) return false;
     const r = this.reservations.get(client.accountId);
     if (!r) return false;
+    if (!this.reserved(client.accountId)) {
+      this.forget(client.accountId);
+      return false;
+    }
     this.reservations.delete(client.accountId);
     const entry = this.matches.get(r.matchId);
     if (!entry || entry.match.over) return false;
     const p = entry.match.rejoin(this.person(client, this.pickOf(client)), r.unitId);
     if (!p) return false;
-    this.seat(client, entry, p, false);
+    this.seat(client, entry, p, 'rejoin');
     this.tellSeat(entry, 'back', p, client.id);
     // Out for good while away (One life): the next tick tells the result.
     const fell = entry.match.finishedFor(p) ? ' after their fall' : '';
@@ -575,6 +806,8 @@ export class RoyaleService {
   // One step of every match, at the server's 20 Hz.
   tick(): void {
     const now = this.deps.now();
+    this.rooms.tick(now);
+    this.rematches.tick(now);
     for (const entry of [...this.matches.values()]) {
       try {
         this.tickOne(entry, now);
@@ -602,11 +835,29 @@ export class RoyaleService {
     if (this.deps.standing) this.keepOneOpen();
   }
 
+  private checkCrest(match: RoyaleMatch, clientId: number): SoloCrestAward | undefined {
+    const player = match.players.get(clientId);
+    if (!this.deps.earnSoloCrest || !player?.credit?.liveOrder || player.credit.crestChecked)
+      return;
+    const champion = match.sim.units.get(player.unitId)?.championId;
+    if (!champion) return;
+    try {
+      const award = this.deps.earnSoloCrest(player.owner, champion);
+      player.credit.crestChecked = true;
+      return award;
+    } catch (error) {
+      // The points already landed. Keep their message and retry on the next kill.
+      this.deps.log(`royale ${match.id} crest failed: ${String(error)}`);
+      return;
+    }
+  }
+
   // One match's tick.
   private tickOne(entry: RoyaleEntry, now: number): void {
     const { send } = this.deps;
     const m = entry.match;
     m.tick();
+    entry.rally.step(m.lastEvents);
     // In Crews the seat's crew, so a crewmate is no opponent (ADR 0034).
     const seats = [...m.players.values()].map((p) => ({
       clientId: p.clientId,
@@ -616,7 +867,11 @@ export class RoyaleService {
       ...(m.crew > 1 ? { team: p.team } : {}),
     }));
     bankAwards(m.points.observe(m.sim, m.lastEvents, seats), this.deps.bank, (cid, msg) => {
-      m.notePoints(cid, msg.delta);
+      m.notePoints(cid, msg.delta, msg.total);
+      if (msg.reason === 'kill') {
+        const crest = this.checkCrest(m, cid);
+        if (crest) msg.soloCrest = crest;
+      }
       send(cid, msg);
     });
     // The scoreboard every few seconds, to a person just seated, and to
@@ -636,6 +891,9 @@ export class RoyaleService {
         this.deps.log(`royale ${m.id} result flushed past the pace for a champion out`);
       if (events) {
         const snap = m.snapshotFor(p.clientId, events);
+        if (snap?.t === 'snap' && snap.royale) {
+          entry.rally.writeView(p, snap.royale);
+        }
         if (snap) send(p.clientId, snap);
       } else m.skipSnapshotFor(p.clientId);
       if (!score && !p.scoreSent) score = m.buildScore();
@@ -670,6 +928,7 @@ export class RoyaleService {
   // tab left open plays no match for nobody.
   private end(entry: RoyaleEntry): void {
     const m = entry.match;
+    if (m.variant === 'respawn' && m.crew === 1) this.rematches.offer(m.players);
     let people = 0;
     // The end runs once (endedAt is set before it), so each person's part
     // is kept on its own: one that throws costs nobody else their card,
@@ -680,7 +939,8 @@ export class RoyaleService {
         try {
           const result = m.resultFor(p.clientId);
           if (result) {
-            if (m.variant === 'respawn') this.noteBest(m.id, p.owner, result);
+            const rematch = this.rematches.onCard(p.clientId);
+            if (rematch) result.rematch = rematch;
             this.finishSeat(m, p, result);
           }
         } catch (err) {
@@ -702,26 +962,32 @@ export class RoyaleService {
     if (m.variant === 'respawn') this.close(entry, true);
   }
 
-  // Raises a Respawn line's best; a store that fails still lets the card
-  // go, without the best before.
   private finishSeat(m: RoyaleMatch, p: RoyalePlayer, result: RoyaleResult): void {
+    const credit = m.soloCredit(p);
+    // Keep the seat's score and place on the ranking. The record and
+    // missions use only the person's own score if a stand-in scored.
+    if (credit && credit.takedowns < (result.window?.score ?? result.score))
+      result.creditedScore = credit.takedowns;
+    const takedowns = respawnSeatTally(result);
+    if (result.v === 'respawn') this.noteBest(m.id, p.owner, result, takedowns);
     this.deps.send(p.clientId, result);
     const u = m.sim.units.get(p.unitId);
-    if (p.stats.orders && u?.championId)
+    if ((credit?.eligible ?? p.stats.orders > 0) && u?.championId)
       this.deps.finishProgress?.(p.owner, {
         mode: result.v,
         champion: u.championId,
         won: result.place === 1,
-        kills: u.kills,
-        assists: u.assists,
-        takedowns: result.window?.score ?? result.score,
-        points: p.stats.points,
+        kills: credit?.kills ?? u.kills,
+        assists: credit?.assists ?? u.assists,
+        takedowns,
+        points: credit?.points ?? p.stats.points,
       });
   }
 
-  private noteBest(matchId: number, owner: number, result: RoyaleResult): void {
+  // A store that fails still lets the card go, without the best before.
+  private noteBest(matchId: number, owner: number, result: RoyaleResult, tally: number): void {
     try {
-      const before = this.deps.raiseBest?.(owner, respawnSeatTally(result)) ?? null;
+      const before = this.deps.raiseBest?.(owner, tally) ?? null;
       if (before !== null) result.bestBefore = before;
     } catch (err) {
       this.deps.log(`royale ${matchId} best raise failed: ${String(err)}`);

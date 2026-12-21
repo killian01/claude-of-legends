@@ -7,7 +7,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guestLoop } from '../src/game/guest_route';
+import * as settings from '../src/game/settings';
+import {
+  acceptedSoloRetry,
+  clearSoloReturn,
+  rememberSoloReturn,
+  retryForPick,
+  soloReturnPick,
+} from '../src/game/solo_return';
 import type { LandingOwn } from '../src/net/landing';
+import type { RoyaleEntry } from '../src/net/royale_client';
 import {
   THORNFRAY_CALL,
   THORNFRAY_LABEL,
@@ -32,6 +41,7 @@ import { heroButtons, mapChoices } from '../src/ui/landing_preview/modes';
 import { emblems } from '../src/ui/planet_emblem';
 import { buildPlayTiles } from '../src/ui/play_tiles';
 import { CLASSIC_LINE, CLASSIC_TITLE, ONE_LIFE_LINE, RESPAWN_LINE } from '../src/ui/royale_modes';
+import { soloMeetupView } from '../src/ui/solo_meetup_view';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -272,16 +282,212 @@ describe('the game mode buttons', () => {
     });
   });
   afterEach(() => {
+    clearSoloReturn();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  function visitor() {
+  function visitor(meetup?: HTMLElement) {
     const play = vi.fn((door: LandingDoor) => guestLoop(door.play));
     const live = document.createElement('span');
     const code = document.createElement('form');
-    const grid = mapChoices(play, document.createElement('span'), live, code);
+    const grid = mapChoices(play, document.createElement('span'), live, code, meetup);
     return { play, live, code, grid };
   }
+
+  const dain: RoyaleEntry = { championId: 'dain', skin: 1, sigils: ['mend', 'riftstep'] };
+  function respawn(grid: HTMLElement) {
+    return Array.from(grid.getElementsByTagName('button')).find(
+      (b) => b.dataset.royale === 'respawn',
+    )!;
+  }
+
+  it('retries a substitute only on Solo, preserving the saved choice until edited', () => {
+    rememberSoloReturn(dain);
+    const saved = { ...dain, championId: 'vesk', skin: 0 };
+    const team = { ...saved, crew: 3 as const };
+    expect(retryForPick('one_life', true, false, false, saved)).toBeNull();
+    expect(retryForPick('respawn', true, true, false, saved)).toBeNull();
+    expect(retryForPick('respawn', true, false, true, saved)).toBeNull();
+    expect(retryForPick('respawn', false, false, false, team)).toBeNull();
+    expect(retryForPick('respawn', true, false, false, team)).toEqual(dain);
+    const retry = retryForPick('respawn', false, false, false, saved);
+    expect(retry).toEqual(dain);
+    expect(acceptedSoloRetry(retry, dain)).toBe(true);
+    expect(acceptedSoloRetry(null, dain)).toBe(false);
+    expect(acceptedSoloRetry(retry, { ...dain, crew: 5 })).toBe(false);
+    expect(acceptedSoloRetry(retry, { ...dain, skin: 0 })).toBe(false);
+    expect(acceptedSoloRetry(retry, { ...dain, sigils: ['riftstep', 'mend'] })).toBe(false);
+    expect(acceptedSoloRetry(retry, saved)).toBe(false);
+  });
+
+  it('keeps only a copy of the actual Solo loadout and discards invalid replacements', () => {
+    const seat = { ...structuredClone(dain), inviteKey: 'ignored' };
+    rememberSoloReturn(seat);
+    seat.sigils[0] = 'sear';
+    const opened = soloReturnPick()!;
+    expect(opened).toEqual(dain);
+    opened.skin = 2;
+    opened.sigils[1] = 'zephyr';
+    expect(soloReturnPick()).toEqual(dain);
+    const invalid: Partial<RoyaleEntry>[] = [
+      { crew: 3 },
+      { championId: 'constructor' },
+      { skin: -1 },
+      { skin: 0.1 },
+      { skin: 99 },
+      { sigils: ['mend', 'mend'] },
+      { sigils: ['mend', 'toString'] },
+    ];
+    for (const change of invalid) {
+      rememberSoloReturn(dain);
+      rememberSoloReturn({ ...dain, ...change });
+      expect(soloReturnPick()).toBeNull();
+    }
+  });
+
+  it('offers the seated champion’s next point on both menus without changing any door', () => {
+    vi.spyOn(settings, 'getSettings').mockReturnValue({
+      ...settings.DEFAULT_SETTINGS,
+      royalePick: { ...dain, championId: 'ashvyn' },
+    });
+    const setItem = vi.fn();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'col.solo.dain' ? '1' : null),
+      setItem,
+    });
+    rememberSoloReturn(dain);
+    const { grid, play } = visitor();
+    const { royale, playBtn } = heroButtons(play);
+    const pick = vi.fn();
+    const home = buildPlayTiles(vi.fn(), pick, document.createElement('div'));
+    expect(royale.textContent).toBe('Battle Royale Dain · Aim for 2');
+    expect(royale.getAttribute('aria-description')).toMatch(/Respawn.*Solo/);
+    expect(playBtn.textContent).toBe('Play 5v5');
+    for (const button of [royale, respawn(grid), respawn(home)]) {
+      expect(button.getElementsByTagName('small')[0]?.textContent).toBe('Dain · Aim for 2');
+      button.click();
+    }
+    playBtn.click();
+    expect(play.mock.results.map((r) => r.value)).toEqual([
+      { loop: 'royale', variant: 'respawn', solo: true },
+      { loop: 'royale', variant: 'respawn', solo: true },
+      { loop: 'queue' },
+    ]);
+    expect(pick.mock.calls).toEqual([['respawn']]);
+    expect(soloReturnPick()).toEqual(dain);
+    clearSoloReturn();
+    expect(respawn(visitor().grid).textContent).toBe('RespawnBack in 5 seconds');
+    expect(heroButtons(play).royale.textContent).toBe('Battle Royale');
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('surfaces an existing practice target on a fresh page without claiming a held seat', () => {
+    const saved = vi.spyOn(settings, 'getSettings').mockReturnValue({
+      ...settings.DEFAULT_SETTINGS,
+      royalePick: dain,
+    });
+    const setItem = vi.fn();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (key === 'col.solo.dain' ? '3' : null),
+      setItem,
+    });
+    clearSoloReturn();
+    const { grid, play } = visitor();
+    const home = () => buildPlayTiles(vi.fn(), vi.fn(), document.createElement('div'));
+    for (const button of [heroButtons(play).royale, respawn(grid), respawn(home())]) {
+      expect(button.textContent).toContain('Dain · Aim for 4');
+      expect(button.textContent).not.toContain('Resume');
+    }
+    saved.mockReturnValue({ ...settings.DEFAULT_SETTINGS, royalePick: { ...dain, crew: 3 } });
+    expect(respawn(home()).textContent).toBe('RespawnBack in 5 seconds');
+    expect(heroButtons(play).royale.textContent).toContain('Dain · Aim for 4');
+    saved.mockReturnValue({
+      ...settings.DEFAULT_SETTINGS,
+      royalePick: { ...dain, championId: 'ashvyn' },
+    });
+    expect(heroButtons(play).royale.textContent).toBe('Battle Royale');
+    expect(soloReturnPick()).toBeNull();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it.each([3, 5] as const)(
+    'leaves a remembered crew of %i alone when storage is denied',
+    (crew) => {
+      vi.spyOn(settings, 'getSettings').mockReturnValue({
+        ...settings.DEFAULT_SETTINGS,
+        royalePick: { ...dain, crew },
+      });
+      vi.stubGlobal('localStorage', {
+        getItem: () => {
+          throw new Error('Storage unavailable');
+        },
+      });
+      rememberSoloReturn(dain);
+      const pick = vi.fn();
+      const home = buildPlayTiles(vi.fn(), pick, document.createElement('div'));
+      expect(respawn(home).textContent).toBe('RespawnBack in 5 seconds');
+      respawn(home).click();
+      expect(pick.mock.calls).toEqual([['respawn']]);
+      const { grid, play } = visitor();
+      expect(respawn(grid).textContent).toContain('Dain · Try again');
+      expect(heroButtons(play).royale.textContent).toContain('Dain · Try again');
+    },
+  );
+
+  it.each(['landing', 'home'])('offers the same optional Rush under the %s modes', (page) => {
+    const at = Date.UTC(2026, 11, 21, 17);
+    const rush = {
+      mode: 'respawn',
+      title: 'Battle Royale Rush',
+      at,
+      earned: false,
+      badge: 'Skyrider',
+    } as const;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(at - 1);
+    const save = vi.fn();
+    const enter = vi.fn();
+    const meetup = soloMeetupView(save, enter);
+    const grid =
+      page === 'landing'
+        ? visitor(meetup.root).grid
+        : buildPlayTiles(vi.fn(), vi.fn(), document.createElement('div'), meetup.root);
+    const buttons = Array.from(grid.getElementsByTagName('button'));
+    const calendar = buttons.find((b) => b.textContent === 'Calendar')!;
+    const solo = buttons.find((b) => b.textContent === 'Play Solo')!;
+    expect(buttons.indexOf(calendar)).toBeGreaterThan(
+      buttons.findIndex((b) => b.dataset.royale === 'thornfray'),
+    );
+    expect(meetup.root.hidden).toBe(true);
+    meetup.tick([rush]);
+    expect(meetup.root.hidden).toBe(false);
+    expect(solo.hidden).toBe(true);
+    expect(meetup.root.textContent).toContain('Bots fill open spots');
+    calendar.click();
+    expect(save).toHaveBeenCalledWith(rush);
+    expect(enter).not.toHaveBeenCalled();
+    // The slot changes between paint and pointer release.
+    now.mockReturnValue(at);
+    calendar.click();
+    expect(enter).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(calendar.hidden).toBe(true);
+    expect(solo.hidden).toBe(false);
+    solo.click();
+    expect(enter).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(at + 600000);
+    meetup.tick();
+    expect(meetup.root.textContent).toContain('50 min left');
+    now.mockReturnValue(at + 3600000);
+    solo.click();
+    expect(enter).toHaveBeenCalledTimes(1);
+    expect(meetup.root.hidden).toBe(true);
+    meetup.tick([{ ...rush, at: at + 86400000 }]);
+    expect(meetup.root.hidden).toBe(false);
+    expect(calendar.hidden).toBe(false);
+    meetup.tick([]);
+    expect(meetup.root.hidden).toBe(true);
+  });
 
   it('takes the Battle Royale shortcut and the Respawn tile to the same Solo pick', () => {
     const { grid, play } = visitor();

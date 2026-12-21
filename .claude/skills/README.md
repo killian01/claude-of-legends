@@ -10,6 +10,10 @@ its `LICENSE`:
 | `verify` | The three CI gates on the right Node, and reading a red run |
 | `browser-e2e` | The puppeteer click-throughs and PR screenshots |
 | `champion-body` | A champion's 3D body end to end: generation, rig, clips, what it holds, cloth, spells, pictures |
+| [combat-feel](combat-feel/SKILL.md) | Trace a press, server decision, actual impact and visible feedback |
+| [game-design](game-design/SKILL.md) | Check what a new player can learn and try again with the available kit |
+| [retention-analysis](retention-analysis/SKILL.md) | Measure first exchanges and voluntary returns with aggregate evidence |
+| [playtest](playtest/SKILL.md) | Reproduce gameplay failures under Node and prepare uncoached PC sessions |
 
 They follow the house rules (`CLAUDE.md`): no em or en dashes, no emojis. The stop
 hook does not scan this directory, so keep them clean by hand.
@@ -37,4 +41,4 @@ refresh.
 
 Upstream is MIT licensed. Its notice is `LICENSE` in this directory and it
 governs the seven vendored skills; the repository's own `LICENSE` covers the rest
-of the project, the five project skills included.
+of the project, including all project skills.

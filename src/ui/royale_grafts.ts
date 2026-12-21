@@ -8,7 +8,19 @@
 // runs out. Pure; ui/royale_hud_grafts.ts draws it.
 
 import type { SnapGraftOffer } from '../net/royale_wire';
-import { GRAFTS, graftStacks } from '../sim/content/grafts';
+import {
+  BLOODSAP_HEAL,
+  GRAFTS,
+  graftStacks,
+  HUNTERS_EYE_ABOVE,
+  HUNTERS_EYE_BONUS,
+  LAST_RUSH_EVERY_S,
+  LAST_RUSH_LASTS_S,
+  LAST_RUSH_SPEED,
+  LAST_RUSH_UNDER,
+  SECOND_BREATH_AFTER_S,
+  SECOND_BREATH_HEAL,
+} from '../sim/content/grafts';
 import type { GraftGrade } from '../sim/royale/types';
 import { championBox, type ScreenBox } from './royale_layout';
 import { foldForFight } from './royale_steps';
@@ -31,6 +43,7 @@ export interface GraftCardView {
   key: string;
   name: string;
   grade: GraftGrade;
+  hint: string;
   text: string;
   // What a Sprout adds to the own champion now ("+18 attack damage"),
   // null for anything else or when unknown.
@@ -64,15 +77,45 @@ function sproutDelta(id: string, me: GraftReader | null): string | null {
   return null;
 }
 
+// A Bough's grade line has room for a move to try. Keep the effect on the
+// line below it, so the three choices still fit across a phone.
+const BOUGH_MOVES: Readonly<Record<string, string>> = {
+  hunters_eye: 'Strike first',
+  bloodsap: 'Finish a foe',
+  second_breath: 'Back off',
+  last_rush: 'Chase or flee',
+  stoneblood: 'Stay in combat',
+  thornhide: 'Trade hits',
+  quakestep: 'Jump from pads',
+  dusksap: 'Skirt the Dusk',
+  giantfell: 'Hunt giants',
+};
+
+const pct = (share: number): string => `${Math.round(share * 100)}%`;
+const BOUGH_EFFECTS: Readonly<Record<string, string>> = {
+  // The heal falls off on a streak (royale/mode.ts onDeath).
+  bloodsap: `A kill heals up to ${pct(BLOODSAP_HEAL)} of max health.`,
+  second_breath: `In light, heal ${pct(SECOND_BREATH_HEAL)}/s after ${SECOND_BREATH_AFTER_S}s out of combat.`,
+  last_rush: `Drop below ${pct(LAST_RUSH_UNDER)} HP. +${pct(LAST_RUSH_SPEED)} speed for ${LAST_RUSH_LASTS_S}s, once per ${LAST_RUSH_EVERY_S}s.`,
+};
+
+export function graftNotice(id: string): string {
+  const name = GRAFTS[id]?.name ?? id;
+  const move = BOUGH_MOVES[id];
+  return move ? `${name} · ${move}` : `Graft: ${name}`;
+}
+
 export function graftCards(offer: SnapGraftOffer, me: GraftReader | null): GraftCardView[] {
   return offer.c.map((id, i) => {
     const def = GRAFTS[id];
+    const grade = def?.grade ?? offer.g;
     return {
       id,
       key: String(i + 1),
       name: def?.name ?? id,
-      grade: def?.grade ?? offer.g,
-      text: def?.text ?? '',
+      grade,
+      hint: BOUGH_MOVES[id] ?? GRADE_HINTS[grade],
+      text: BOUGH_EFFECTS[id] ?? def?.text ?? '',
       delta: sproutDelta(id, me),
     };
   });
@@ -82,6 +125,13 @@ export function graftCards(offer: SnapGraftOffer, me: GraftReader | null): Graft
 // (the maintainer, 2026-10-04: "on comprend pas").
 export const GRAFT_TITLE = 'Choose a Graft';
 export const GRAFT_SUBTITLE = 'A power for the rest of this match. Take your time.';
+
+export function graftSwap(offer: SnapGraftOffer): string | null {
+  const id = offer.prev === undefined ? undefined : offer.c[offer.prev];
+  const name = id && GRAFTS[id]?.name;
+  return name ? `Take ${name} again or switch.` : null;
+}
+
 // A Thornfray's prize (ADR 0035, PRIZE_LASTS): a power for the bout it
 // leads into, or for the rest of the match.
 export function prizeSubtitle(lasts: 'next' | 'all'): string {
@@ -100,12 +150,34 @@ export function graftChip(): string {
   return GRAFT_TITLE;
 }
 
+// Two real options in the current hand. A late arrival can inherit a
+// different offer, or run out of eligible Boughs.
+export function graftPreview(cards: readonly string[]): string | null {
+  if (cards.includes('hunters_eye')) {
+    if (cards.includes('second_breath')) return 'Damage or healing';
+    if (cards.includes('last_rush')) return 'Damage or speed';
+  }
+  if (cards.includes('bloodsap')) {
+    if (cards.includes('second_breath')) return 'Heal on kill or rest';
+    if (cards.includes('last_rush')) return 'Healing or speed';
+  }
+  return null;
+}
+
+// Show the condition to try, without claiming it has fired.
+export const GRAFT_REMINDERS: Readonly<Record<string, string>> = {
+  hunters_eye: `+${pct(HUNTERS_EYE_BONUS)} vs foes over ${pct(HUNTERS_EYE_ABOVE)}`,
+  bloodsap: `Kill to heal up to ${pct(BLOODSAP_HEAL)}`,
+  second_breath: `Rest ${SECOND_BREATH_AFTER_S}s in light to heal`,
+  last_rush: `Speed below ${pct(LAST_RUSH_UNDER)} HP`,
+};
+
 // The cards wait this long after the champion lands, folded into the chip:
 // the first seconds are for the fight and the caches. Open, they covered
 // the top third of a desktop and half a phone, over the first fight.
 export const GRAFT_SETTLE_S = 12;
 
-// Whether the cards fold into the chip: never over the globe in the drop;
+// Whether the cards fold into the chip: only on Later during the drop;
 // otherwise when the person put them off (Later), is in a fight (a hit in
 // the last FIGHT_FOLD_S), landed less than GRAFT_SETTLE_S ago, or waits
 // to come back in Respawn (`waiting`: the death wash's lines and the globe
@@ -130,7 +202,8 @@ export function graftFolded(
   waiting = false,
   compact = false,
 ): boolean {
-  if (dropping || reopened) return false;
+  if (reopened) return false;
+  if (dropping) return putOff;
   const settling = sinceLanding !== null && sinceLanding < GRAFT_SETTLE_S;
   return compact || putOff || waiting || foldForFight(sinceHit, true) || settling;
 }

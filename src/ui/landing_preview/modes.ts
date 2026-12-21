@@ -7,7 +7,7 @@ import {
 } from '../landing_modes';
 import { orchardCard } from '../map_cards';
 import { el } from '../menu';
-import { buildRoyaleTiles } from '../royale_tiles';
+import { buildRoyaleTiles, soloReturnLabel } from '../royale_tiles';
 import './modes.css';
 
 function wayFor(id: LandingWay['id']): LandingWay {
@@ -21,7 +21,13 @@ export function door(id: LandingWay['id']): LandingDoor {
 export function heroButtons(play: (door: LandingDoor) => void) {
   const shortcut = (id: 'classic' | 'respawn', cls: string, description: string) => {
     const target = door(id);
-    const button = el('button', cls, target.call);
+    const button = el('button', cls);
+    const hint = id === 'respawn' && soloReturnLabel('solo');
+    if (hint) {
+      const label = el('span', 'preview-retry', target.call);
+      label.append(' ', el('small', '', hint));
+      button.append(label);
+    } else button.textContent = target.call;
     button.type = 'button';
     button.setAttribute('aria-description', description);
     button.addEventListener('click', () => play(target));
@@ -38,6 +44,7 @@ export function mapChoices(
   weekly: HTMLElement,
   thornfrayLive: HTMLElement,
   code: HTMLFormElement,
+  meetup?: HTMLElement,
 ): HTMLElement {
   const grid = el('div', 'map-choices');
   const action = (id: 'classic' | 'lobby', text?: string): HTMLButtonElement => {
@@ -57,7 +64,7 @@ export function mapChoices(
 
   grid.append(
     classic,
-    buildRoyaleTiles((id) => play(door(id)), thornfrayLive),
+    buildRoyaleTiles((id) => play(door(id)), thornfrayLive, meetup, 'solo'),
   );
   return grid;
 }

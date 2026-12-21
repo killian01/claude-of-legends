@@ -12,7 +12,7 @@ import type { VfxSystem } from '../src/render/vfx/system';
 import { TimedEffects } from '../src/render/vfx/timed';
 import { buildHungLantern, buildSpark, buildWick } from '../src/render/vfx/ysmer_fx';
 import { CAMP_KINDS, CAMPS } from '../src/sim/content/camps';
-import { DAIN } from '../src/sim/content/champions/dain';
+import { DAIN, SOLO_DAIN } from '../src/sim/content/champions/dain';
 import type { RingClock } from '../src/sim/rings';
 import { Sim } from '../src/sim/sim';
 import { createCamp, createChampion, createMinion } from '../src/sim/unit';
@@ -166,6 +166,20 @@ describe('visible spells', () => {
     d.statuses = [{ kind: 'shield', remaining: 50, until: 20 }];
     frame();
     expect(view.units.get(d.id)?.fire).toBeUndefined();
+  });
+
+  it('shows the Solo block without a rescue shockwave or an explosion', () => {
+    const v = fx();
+    const unit = createChampion(6, 0, at, SOLO_DAIN);
+    const holder = new THREE.Group();
+    const aura = new Embers(holder);
+    aura.sync(unit, 1, v);
+    aura.sync({ ...unit, fire: [2.1, 0] }, 1.1, v);
+    expect(holder.getObjectByName('guard')).toBeDefined();
+    aura.sync(unit, 1.2, v);
+    expect(holder.getObjectByName('guard')).toBeUndefined();
+    expect(v.rings.spawn).not.toHaveBeenCalled();
+    expect(v.onSound).not.toHaveBeenCalled();
   });
 
   it('distinguishes rupture from natural expiry, drops the charge and goes quiet in fog', () => {

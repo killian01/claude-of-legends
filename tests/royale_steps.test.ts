@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { clampSettings } from '../src/game/settings';
 import { STEP_IDS, stepOnWire } from '../src/net/protocol';
 import { OUT_OF_COMBAT_S } from '../src/sim/royale/types';
+import { TICK_RATE } from '../src/sim/types';
 import { GAP_S, LAPSE_S, LOW_HEALTH, READ_S, SAY_S } from '../src/ui/first_steps';
 import {
   CACHE_AFTER_S,
@@ -34,6 +35,13 @@ import {
   sinceLanding,
   stepRoyaleSteps,
 } from '../src/ui/royale_steps';
+import {
+  holdsSteps,
+  stepsLanding,
+  stepWinCard,
+  WIN_CARD_S,
+  winCardStart,
+} from '../src/ui/royale_win_card';
 
 // Just landed, in the calm, nothing done, a foe in sight.
 const LANDED: RoyaleStepsView = {
@@ -84,6 +92,20 @@ describe('the battle royale first steps', () => {
     s = stepRoyaleSteps(s, at(CACHE_AFTER_S + 3, { openedCache: true }));
     expect(s.current).toBeNull();
     expect(s.done).toContain('br_cache');
+  });
+
+  it('waits for a cache in the light and hides the instruction if the last one goes', () => {
+    const empty = { cacheAvailable: false };
+    let s = run(fought(), [at(CACHE_AFTER_S, empty)]);
+    expect(s.current).not.toBe('br_cache');
+    s = stepRoyaleSteps(s, at(3, { cacheAvailable: true }));
+    expect(s.current).toBe('br_cache');
+    expect(royaleStepShows(s, at(4, empty))).toBe(false);
+    s = run(s, [at(4, empty), at(4 + LAPSE_S, empty)]);
+    expect(s.done).not.toContain('br_cache');
+    expect(stepRoyaleSteps(s, at(4 + LAPSE_S + GAP_S, { cacheAvailable: true })).current).toBe(
+      'br_cache',
+    );
   });
 
   it('count a cache opened unaided as done, shown or not', () => {
@@ -187,7 +209,7 @@ describe('the battle royale first steps', () => {
 
   it('say each step in the words of the hands on the screen', () => {
     expect(royaleStepLine('br_cache', 'mouse')).toBe(
-      'Click a glowing cache or its blue arrow to walk there, and stand by it to open it: it holds your next piece.',
+      'Click a glowing cache or its blue arrow. Stand still beside it for 1.5 s to get gear and mana.',
     );
     // The cache's arrow walks there (ui/royale_cache_arrow.ts cacheArrowWalk),
     // and every hand is told so.
@@ -204,21 +226,21 @@ describe('the battle royale first steps', () => {
     expect(royaleStepLine('br_pad', 'thumbs')).toMatch(/Steer/);
     expect(royaleStepLine('br_dusk', 'tap')).toBe(royaleStepLine('br_dusk', 'mouse'));
     expect(royaleStepLine('br_fight', 'mouse')).toBe(
-      'Click an enemy champion to attack it, and press Q, W or E to cast at your cursor.',
+      'Click a foe to attack. Hold Q to aim at them and release to cast.',
     );
     // The leftClickMoves setting off: the right button attacks, and the
     // card says so (it said "Click" whatever the setting).
     expect(royaleStepLine('br_fight', 'mouse', false)).toBe(
-      'Right-click an enemy champion to attack it, and press Q, W or E to cast at your cursor.',
+      'Right-click a foe to attack. Hold Q to aim at them and release to cast.',
     );
     expect(royaleStepLine('br_fight', 'mouse', true)).toBe(royaleStepLine('br_fight', 'mouse'));
     expect(royaleStepLine('br_cache', 'mouse', false)).toBe(royaleStepLine('br_cache', 'mouse'));
     expect(royaleStepLine('br_fight', 'tap', false)).toBe(royaleStepLine('br_fight', 'tap'));
     expect(royaleStepLine('br_fight', 'tap')).toBe(
-      'Tap an enemy champion to attack it, then tap a spell and where to cast it.',
+      'Tap a foe to attack. Tap Q, then tap where to cast it.',
     );
     expect(royaleStepLine('br_fight', 'thumbs')).toBe(
-      'Hold the stick toward an enemy and tap the attack button; tap a spell to cast it at them.',
+      'Tap Attack near a foe. Slide Q toward them and lift to fire.',
     );
     for (const id of ROYALE_STEP_IDS) {
       for (const input of ['mouse', 'tap', 'thumbs'] as const) {
@@ -229,13 +251,21 @@ describe('the battle royale first steps', () => {
 });
 
 describe('the low-health step', () => {
+  it.each(['mouse', 'thumbs', 'tap'] as const)(
+    'keeps the light and two recovery clocks clear on %s',
+    (input) => {
+      expect(royaleStepLine('br_low', input, false, true)).toBe(
+        'Back off into the light. Second Breath heals after 3 s out of combat. Speed returns after 5 s.',
+      );
+    },
+  );
   it('takes the card from the fight when health runs low, and leaves when it is back', () => {
     let s = run(royaleStepsStart(false, []), [at(0, { enemyNear: true })]);
     expect(s.current).toBe('br_fight');
     s = stepRoyaleSteps(s, at(1, { enemyNear: true, hpFrac: LOW_HEALTH - 0.05 }));
     expect(s.current).toBe('br_low');
     expect(royaleStepLine('br_low', 'mouse')).toBe(
-      `Low health: walk away from the fight. Out of it for ${OUT_OF_COMBAT_S} s, you run faster and heal.`,
+      `Back off into the light. After ${OUT_OF_COMBAT_S} s out of combat you heal and run faster.`,
     );
     s = stepRoyaleSteps(s, at(3, { hpFrac: RECOVERED + 0.05 }));
     expect(s.current).toBeNull();
@@ -367,6 +397,114 @@ describe('the fight step', () => {
 
   it('is heard off the wire, for the seat report', () => {
     expect(stepOnWire('br_fight')).toBe('br_fight');
+  });
+});
+
+describe('the Solo Respawn guide on a late arrival', () => {
+  const quiet = {
+    soloOpening: true,
+    level: 7,
+    ultReady: true,
+    enemySeen: false,
+    cacheAvailable: true,
+  };
+  const foe = { ...quiet, enemySeen: true };
+
+  it.each([
+    { lost: WIN_CARD_S - 0.2, cache: WIN_CARD_S + CACHE_AFTER_S },
+    { lost: WIN_CARD_S + 0.25, cache: WIN_CARD_S + 0.25 + GAP_S },
+  ])(
+    'guides a level 7 player to a cache at +$cache s after losing sight at +$lost s',
+    ({ lost, cache }) => {
+      // At 7:53, run the two clocks in HUD order. The first update with
+      // the win card gone is one tick after the card ends.
+      let card = winCardStart(true);
+      let s = royaleStepsStart(false, []);
+      for (let tick = 0; tick <= (cache + 1) * TICK_RATE; tick++) {
+        const age = tick / TICK_RATE;
+        const time = 473 + age;
+        const v = at(age, {
+          ...quiet,
+          time,
+          covered: holdsSteps(card),
+          sinceLanding: stepsLanding(card, age, time),
+          enemySeen: age < lost,
+        });
+        s = stepRoyaleSteps(s, v);
+        card = stepWinCard(card, { time, landed: true, covered: false });
+        const expected =
+          age <= WIN_CARD_S ? null : age < lost ? 'br_fight' : age < cache ? null : 'br_cache';
+        expect(royaleStepShows(s, v) ? s.current : null, `at +${age} s`).toBe(expected);
+      }
+      expect(s.done).toEqual([]);
+    },
+  );
+
+  it('lets a returning foe take an unread cache step and waits out visibility flicker', () => {
+    const cache = stepRoyaleSteps(royaleStepsStart(false, []), at(CACHE_AFTER_S, quiet));
+    const fight = stepRoyaleSteps(cache, at(6, foe));
+    expect(fight.current).toBe('br_fight');
+    let s = fight;
+    for (let i = 0; i < GAP_S * TICK_RATE; i++) {
+      s = stepRoyaleSteps(s, at(7 + i / TICK_RATE, i % 2 ? foe : quiet));
+      expect(s.current).toBeNull();
+    }
+    expect(s.done).toEqual([]);
+    expect(stepRoyaleSteps(s, at(7 + GAP_S, quiet)).current).toBe('br_cache');
+    expect(stepRoyaleSteps(s, at(7 + GAP_S, foe)).current).toBe('br_fight');
+  });
+
+  it('leaves a cache being opened alone and resumes the fight when it opens or is abandoned', () => {
+    const opening = { ...foe, openingCache: true };
+    const s = run(royaleStepsStart(false, []), [at(0, foe), at(0.5, opening), at(1, opening)]);
+    expect(s.current).toBe('br_cache');
+    const opened = stepRoyaleSteps(s, at(2, { ...foe, openedCache: true }));
+    expect(opened.current).toBe('br_fight');
+    expect(opened.done).toEqual(['br_cache']);
+    const abandoned = stepRoyaleSteps(s, at(1.5, foe));
+    expect(abandoned.current).toBe('br_fight');
+    expect(abandoned.done).toEqual([]);
+  });
+
+  it('leaves R available without a useful first cache and yields once there is one', () => {
+    const s = stepRoyaleSteps(
+      royaleStepsStart(false, []),
+      at(0, { ...quiet, cacheAvailable: false }),
+    );
+    expect(s.current).toBe('br_ult');
+    expect(stepRoyaleSteps(s, at(3, quiet)).current).toBe('br_cache');
+    expect(stepRoyaleSteps(s, at(3, foe)).current).toBe('br_fight');
+    expect(stepRoyaleSteps(royaleStepsStart(false, ['br_cache']), at(0, quiet)).current).toBe(
+      'br_ult',
+    );
+    for (const over of [{ openedCache: true }, { fought: true }, { soloOpening: false }]) {
+      expect(
+        stepRoyaleSteps(royaleStepsStart(false, []), at(0, { ...quiet, ...over })).current,
+      ).toBe('br_ult');
+    }
+  });
+
+  it('respects learned combat, folded and covered cards, hiding and the end of the opening', () => {
+    const cache = stepRoyaleSteps(royaleStepsStart(false, []), at(2, quiet));
+    expect(stepRoyaleSteps(cache, at(6, { ...foe, soloOpening: false })).current).toBe('br_cache');
+    expect(run(fought(), [at(2, quiet), at(6, foe)]).current).toBe('br_cache');
+    expect(stepRoyaleSteps(hideRoyaleSteps(cache), at(6, foe)).current).toBeNull();
+    for (const over of [{ fold: true }, { covered: true }, { dead: true }]) {
+      expect(stepRoyaleSteps(cache, at(6, { ...foe, ...over })).current).toBeNull();
+    }
+  });
+
+  it('keeps low health and Dusk ahead of an arriving or departing foe even on a folded phone', () => {
+    const cache = stepRoyaleSteps(royaleStepsStart(false, []), at(2, quiet));
+    const low = at(6, { ...foe, hpFrac: 0.2, fold: true });
+    const hurt = stepRoyaleSteps(cache, low);
+    expect(hurt.current).toBe('br_low');
+    expect(royaleStepShows(hurt, low)).toBe(true);
+    const dusk = at(7, { ...quiet, outside: true, fold: true });
+    const burning = stepRoyaleSteps(hurt, dusk);
+    expect(burning.current).toBe('br_dusk');
+    expect(royaleStepShows(burning, dusk)).toBe(true);
+    expect(stepRoyaleSteps(burning, at(8, { ...foe, outside: true })).current).toBe('br_dusk');
   });
 });
 

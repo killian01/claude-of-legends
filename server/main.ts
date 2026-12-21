@@ -16,6 +16,13 @@ import { pipeline } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { missionsAt } from '../src/net/missions';
 import {
+  SOLO_HOST_PROTOCOL,
+  SOLO_INVITE_BUSY,
+  SOLO_INVITE_PROTOCOL,
+  SOLO_RESUME_GONE,
+  SOLO_RESUME_PROTOCOL,
+} from '../src/net/progress';
+import {
   type ForgedMatchAssets,
   isFiniteVec,
   parseClientMsg,
@@ -79,7 +86,7 @@ import {
 import { buildId, buildInfo, deployStamp, readBuildId } from './build_info';
 import { withBuildTag } from './build_tag';
 import { dropFromClassic } from './classic_drop';
-import { rejoinClassic } from './classic_rejoin';
+import { rejoinClassic, rejoinNotice } from './classic_rejoin';
 import {
   classicDoorRefused,
   classicPlaying,
@@ -180,7 +187,7 @@ import {
 } from './points_ladder';
 import { PracticeReportStore, parsePracticeReport } from './practice_reports';
 import { buildProfile } from './profile';
-import { complete, type Finish, history, unlock } from './progress';
+import { complete, earnSoloCrest, type Finish, history, unlock } from './progress';
 import { CEILING_DEFAULTS, checkQuota, DAY_MS, spendQuota } from './quotas';
 import { rankedPool } from './ranked_pool';
 import { BASE_RATING, LEAVER_LOCKOUT_MS } from './rating';
@@ -427,6 +434,10 @@ function playsClassic(owner: number): boolean {
 // (server/rejoin.ts): the seat comes back on whatever device its owner
 // logs in from, and the lockout follows the person who earned it.
 const rejoins = new RejoinRegistry();
+
+function holdsClassic(owner: number): boolean {
+  return classicSeatHeld(rejoins.held(owner), (matchId) => matches.get(matchId)?.endedAt === null);
+}
 let nextClientId = 1;
 let nextMatchId = 1;
 
@@ -1215,6 +1226,7 @@ const royale = new RoyaleService({
   capacityLeft: () => MAX_MATCHES - matches.size - royale.load() - thornfray.load(),
   leaveQueues: leaveClassicQueues,
   seatedElsewhere: (owner) => thornfray.holds(owner) || playsClassic(owner),
+  blocked: (a, b): boolean => community.blocked(a, b),
   bank: (owner, delta) => {
     royaleVeterans.noteBanked(owner);
     return bankPoints(owner, delta);
@@ -1225,6 +1237,15 @@ const royale = new RoyaleService({
       ? guests.raiseBest(owner, tally, Date.now())
       : registry.raiseBest(owner, tally),
   newcomer: (owner) => isRoyaleNewcomer(royaleVeterans, owner),
+  earnSoloCrest: (owner, championId) => {
+    const store = isGuestId(owner) ? guests : registry;
+    const player = store.findById(owner);
+    if (!player) return;
+    const progress = player.progress ?? history(matchLog, owner);
+    const award = earnSoloCrest(progress, championId, Date.now());
+    if (award) store.setProgress(owner, progress);
+    return award;
+  },
   finishProgress,
   appendSeat: (rec) => appendJsonl(SEATS_FILE, rec),
   seatOver: (clientId) => {
@@ -1570,6 +1591,7 @@ const friends = new FriendService(
 );
 
 const community = new CommunityService(path.join(DATA_DIR, 'community.sqlite3'), {
+  onBlock: () => royale.revokeBlocked(),
   find: (id) => (id < 0 ? guests.findById(id) : registry.findById(id)),
   ladder: () => placedLines(pointsEntries()),
   accountByName: (name) => registry.byCurrentName(foldName(name))?.id,
@@ -1801,7 +1823,10 @@ const server = http.createServer(async (req, res) => {
     if (url === '/api/progress' && req.method === 'GET') {
       const now = Date.now();
       const player = accountForRequest(req, now) ?? guestForRequest(req, now);
-      sendJson(res, 200, player?.progress ?? history(matchLog, player?.id ?? -1));
+      const progress = player?.progress ?? history(matchLog, player?.id ?? -1);
+      const soloResume =
+        player && !holdsClassic(player.id) ? royale.soloResume(player.id) : undefined;
+      sendJson(res, 200, soloResume ? { ...progress, soloResume } : progress);
       return;
     }
     if (url === '/api/guest') {
@@ -3308,6 +3333,33 @@ wss.on('connection', (ws, req) => {
     registry.touch(account.id, now);
   }
 
+  // Opening your own link cannot displace the host. A guest with a held
+  // seat retains the normal rejoin path. Hosting never starts a match.
+  const hosting = ws.protocol === SOLO_HOST_PROTOCOL;
+  if (
+    (hosting || ws.protocol === SOLO_INVITE_PROTOCOL) &&
+    (holdsClassic(who.accountId) ||
+      (hosting && royale.reserved(who.accountId)) ||
+      Array.from(clients.values()).some((c) => c.accountId === who.accountId))
+  ) {
+    connections.release(ip);
+    ws.close(SOLO_INVITE_BUSY);
+    return;
+  }
+  // An old home screen may point to a seat already reclaimed elsewhere.
+  // Reject that click before the usual one-socket takeover can evict it.
+  let resumeOnly = ws.protocol === SOLO_RESUME_PROTOCOL;
+  if (
+    resumeOnly &&
+    (holdsClassic(who.accountId) ||
+      !royale.soloResume(who.accountId) ||
+      Array.from(clients.values()).some((c) => c.accountId === who.accountId))
+  ) {
+    connections.release(ip);
+    ws.close(SOLO_RESUME_GONE);
+    return;
+  }
+
   // One game socket per account: a second connection takes the seat and
   // the first is closed. Two sockets on one account could otherwise queue
   // into both sides of the same match, which would make its Elo
@@ -3377,6 +3429,9 @@ wss.on('connection', (ws, req) => {
     const rtt = probes.answered(n, performance.now());
     if (rtt === null) return;
     client.pace.echoed(rtt);
+    // Keep pacing live, but do not attribute an invite or a result card's
+    // samples to the next seat that reuses this connection.
+    if (royale.waiting(id)) return;
     // The seat's figures are the regular probes': see ProbeClock.send.
     if (probes.lastWasExtra) return;
     client.pings.push(rtt);
@@ -3399,10 +3454,15 @@ wss.on('connection', (ws, req) => {
   // connection delivers at once reaches the match whole, its newest
   // orders too. What it refused is told once, when the socket closes.
   const budget = new MessageBudget();
+  // Entry follows hello immediately. A notice sends this socket back to
+  // the menu, so its queued pick must not claim a second seat.
+  let wrongScreen = false;
+  const heldClassic = (): boolean => holdsClassic(client.accountId);
   ws.on('message', (data) => {
     // A socket being closed (taken over by another tab) has already left
     // its queues and its match: a late message must not put it back.
     if (ws.readyState !== ws.OPEN) return;
+    if (wrongScreen) return;
     const raw = data.toString();
     if (raw.length > MAX_MSG_BYTES) return;
     if (!budget.take(performance.now())) return;
@@ -3410,9 +3470,46 @@ wss.on('connection', (ws, req) => {
 
     const msg = parseClientMsg(raw);
     if (!msg) return;
+    if (resumeOnly && msg.t !== 'hello') return;
+    if (
+      royale.waiting(id) &&
+      msg.t !== 'solo_start' &&
+      msg.t !== 'solo_again' &&
+      msg.t !== 'solo_continue' &&
+      msg.t !== 'leave' &&
+      msg.t !== 'probe'
+    )
+      return;
+    if (msg.t === 'solo_host' && heldClassic()) {
+      send(id, { t: 'error', message: 'Return to your current match first.' });
+      return;
+    }
 
     if (msg.t === 'hello') {
       community.leaveMenu(client.accountId);
+      if (resumeOnly || msg.resumeSolo !== undefined) {
+        if (
+          !resumeOnly ||
+          msg.screen !== 'royale' ||
+          !msg.resumeSolo ||
+          heldClassic() ||
+          !royale.resumeSolo(client, msg.resumeSolo)
+        ) {
+          wrongScreen = true;
+          ws.close(SOLO_RESUME_GONE);
+          return;
+        }
+        resumeOnly = false;
+        return;
+      }
+      if (client.matchId === null) {
+        const message = rejoinNotice(msg.screen, heldClassic(), royale.reserved(client.accountId));
+        if (message) {
+          wrongScreen = true;
+          send(id, { t: 'error', message });
+          return;
+        }
+      }
       // Identity was settled on the upgrade, so hello carries none: it
       // only asks whether a live match is still holding this account's
       // seat. If it is, hand it back (the bot stand-in steps aside); the
@@ -3467,15 +3564,7 @@ wss.on('connection', (ws, req) => {
     if (royale.handle(client, msg)) return;
     // A seat this account's dropped tab left in a running 5v5 is its way
     // back: a reload hands it back, so no other tab takes a second seat.
-    if (
-      !inMatch &&
-      classicDoorRefused(msg.t, () =>
-        classicSeatHeld(rejoins.held(client.accountId), (matchId) => {
-          const entry = matches.get(matchId);
-          return entry !== undefined && entry.endedAt === null;
-        }),
-      )
-    ) {
+    if (!inMatch && classicDoorRefused(msg.t, heldClassic)) {
       send(id, {
         t: 'error',
         message: 'Your seat in a match is waiting for you. Reload to return to it.',

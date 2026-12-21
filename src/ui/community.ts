@@ -26,13 +26,14 @@ import {
 
 import { el } from './menu';
 import { goalStep } from './royale_goal';
+import { soloMeetupView } from './solo_meetup_view';
 import './community.css';
 
 type Tab = 'Players' | 'Clan' | 'Events';
 interface Options {
   guest: boolean;
   join: (code: string) => void;
-  play?: (mode: Gathering['mode']) => void;
+  play?: (mode: Gathering['mode'], solo?: true) => void;
   create?: () => void;
   strip?: HTMLElement;
   landed?: Promise<unknown>;
@@ -47,22 +48,33 @@ function button(label: string, run: () => void, cls = '') {
   b.onclick = run;
   return b;
 }
-function remind(e: Gathering) {
+// Both Rush shortcuts open Solo even when the account last played in a crew.
+export function playGathering(mode: Gathering['mode'], play: Options['play']): void {
+  if (mode === 'respawn') play?.(mode, true);
+  else play?.(mode);
+}
+export function gatheringCalendar(e: Gathering, now = Date.now()): string {
   const stamp = (n: number) =>
     new Date(n)
       .toISOString()
       .replace(/[-:]/g, '')
       .replace(/\.\d+Z/, 'Z');
-  const data = [
+  return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Claude of Legends//Events//EN',
     'BEGIN:VEVENT',
     `UID:${e.at}@claudeoflegends.com`,
-    `DTSTAMP:${stamp(Date.now())}`,
+    `DTSTAMP:${stamp(now)}`,
     `DTSTART:${stamp(e.at)}`,
     `DTEND:${stamp(e.at + 3600000)}`,
     `SUMMARY:${e.title}`,
+    ...(e.mode === 'respawn'
+      ? [
+          'DESCRIPTION:Choose Battle Royale and join Solo Respawn at the start.',
+          '  Bots fill open spots. Ask another player to duel.',
+        ]
+      : []),
     'URL:https://claudeoflegends.com/',
     'BEGIN:VALARM',
     'TRIGGER:-PT10M',
@@ -73,6 +85,9 @@ function remind(e: Gathering) {
     'END:VCALENDAR',
     '',
   ].join('\r\n');
+}
+function remind(e: Gathering) {
+  const data = gatheringCalendar(e);
   const a = el('a', '');
   a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar' }));
   a.download = `${e.mode}.ics`;
@@ -155,6 +170,10 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
     showRef(p.ref);
   }
   const strip = opts.strip ? activityStrip(opts.strip, showRef, () => open('Events')) : undefined;
+  const meetup =
+    opts.strip && opts.play
+      ? soloMeetupView(remind, () => playGathering('respawn', opts.play))
+      : undefined;
 
   function act(action: string, p: Person, value?: string) {
     void request({ action, ref: p.ref, value });
@@ -387,7 +406,7 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
           button(
             'Play now',
             () => {
-              if (Date.now() < e.at + 3600000) opts.play?.(e.mode);
+              if (Date.now() < e.at + 3600000) playGathering(e.mode, opts.play);
               else open('Events');
             },
             'co-gold',
@@ -605,6 +624,7 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
     if (inv?.code && autoJoin) void join(inv.code, inv.person);
     if (!inv) autoJoin = false;
     strip?.update(v);
+    meetup?.tick(v.events);
   }
   async function request(req: SocialRequest, background = false) {
     if (disposed || busy || (background && polling)) return;
@@ -690,6 +710,7 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
   }
   function pulse() {
     if (document.hidden || disposed) return;
+    meetup?.tick();
     if (!dock.open) strip?.tick();
     if (dock.open && section === 'Events' && !card) {
       for (const clock of body.querySelectorAll<HTMLElement>('.co-event time')) {
@@ -746,6 +767,7 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
     timer = window.setInterval(pulse, 1000);
   });
   return {
+    meetup: meetup?.root,
     open: () => open('Players'),
     active: () => dock.open,
     welcome: (name: string) => {

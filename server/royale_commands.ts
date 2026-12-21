@@ -5,6 +5,7 @@
 // themselves), so those verbs are nobody's here; nor is a coach's order. A
 // card of the open Graft offer is theirs, free like the landing pick.
 
+import { graftOfferKey } from '../src/net/graft_choice';
 import { type ClientMsg, wirePoint } from '../src/net/protocol';
 import type { AbilityKey } from '../src/sim/types';
 import type { RoyaleSim } from './royale_sim';
@@ -22,26 +23,46 @@ export const ROYALE_VERBS: ReadonlySet<string> = new Set([
   'graft',
 ]);
 
+// Resolve a live choice before recording it. Replay keeps only the
+// accepted index, so a delayed click cannot consume the next offer in
+// either the live match or the replay. A legacy client sends no key.
+export function resolveGraft(
+  sim: RoyaleSim,
+  unitId: number,
+  msg: Extract<ClientMsg, { t: 'graft' }>,
+): ClientMsg | null {
+  if (msg.offer === undefined) return { t: 'graft', pick: msg.pick };
+  const head = sim.royale.offers.get(unitId)?.[0];
+  if (!head || sim.royale.stage === 'over') return null;
+  if (msg.pick !== 0 && msg.pick !== 1 && msg.pick !== 2) return null;
+  const held = sim.royale.grafts.get(unitId)?.length ?? 0;
+  if (msg.offer !== graftOfferKey(head.cards, head.offeredAt, held)) return null;
+  return { t: 'graft', pick: msg.pick };
+}
+
 export function applyRoyaleCommand(
   sim: RoyaleSim,
   team: number,
   unitId: number,
   msg: ClientMsg,
-): void {
+): 'graft' | 'order' | undefined {
   switch (msg.t) {
     case 'move': {
       const p = wirePoint(msg.x, msg.z, msg.y);
-      if (p) sim.orderMove(unitId, p.x, p.z, p.y);
-      break;
+      if (!p) break;
+      sim.orderMove(unitId, p.x, p.z, p.y);
+      return 'order';
     }
     case 'attack_move': {
       const p = wirePoint(msg.x, msg.z, msg.y);
-      if (p) sim.orderAttackMove(unitId, p.x, p.z, p.y);
-      break;
+      if (!p) break;
+      sim.orderAttackMove(unitId, p.x, p.z, p.y);
+      return 'order';
     }
     case 'attack':
       if (typeof msg.targetId === 'number' && sim.isVisible(team, msg.targetId)) {
         sim.orderAttack(unitId, msg.targetId);
+        return 'order';
       }
       break;
     case 'stop':
@@ -50,19 +71,21 @@ export function applyRoyaleCommand(
     case 'cast': {
       const p = wirePoint(msg.x, msg.z, msg.y);
       if (typeof msg.key === 'string' && ABILITY_KEYS.has(msg.key) && p) {
-        sim.castAbility(unitId, msg.key as AbilityKey, p);
+        return sim.castAbility(unitId, msg.key as AbilityKey, p) ? 'order' : undefined;
       }
       break;
     }
     case 'sigil': {
       const p = wirePoint(msg.x, msg.z, msg.y);
-      if ((msg.slot === 0 || msg.slot === 1) && p) sim.castSigil(unitId, msg.slot, p);
-      break;
+      if ((msg.slot !== 0 && msg.slot !== 1) || !p) break;
+      return sim.castSigil(unitId, msg.slot, p) ? 'order' : undefined;
     }
     case 'graft':
-      if (msg.pick === 0 || msg.pick === 1 || msg.pick === 2) sim.pickGraft(unitId, msg.pick);
+      if ((msg.pick === 0 || msg.pick === 1 || msg.pick === 2) && sim.pickGraft(unitId, msg.pick))
+        return 'graft';
       break;
     default:
       break;
   }
+  return undefined;
 }

@@ -2,8 +2,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { ACTIVE_END_TICKS } from '../server/points';
+import { RoyaleMatch } from '../server/royale_match';
 import { placeReason, RoyalePoints, royaleWeight } from '../server/royale_points';
-import { FakeRoyaleSim, spot } from './royale_fake';
+import type { RoyalePerson } from '../server/royale_seats';
+import { TICK_RATE } from '../src/sim/types';
+import { FakeRoyaleSim, fakeFactory, spot } from './royale_fake';
 
 function world(variant: 'respawn' | 'one_life' = 'respawn') {
   const sim = new FakeRoyaleSim(variant);
@@ -40,6 +43,67 @@ describe('the weight', () => {
 });
 
 describe('the actions', () => {
+  it.each(['rejoin', 'takeover'] as const)(
+    'pays from the first connected Solo tick after a %s, excluding bot counters',
+    (route) => {
+      const person: RoyalePerson = {
+        clientId: 1,
+        owner: 10,
+        guest: false,
+        name: 'player',
+        pick: { championId: 'dain', sigils: ['zephyr', 'sear'], skin: 0 },
+      };
+      const fake = fakeFactory();
+      const match = new RoyaleMatch(1, 13, 'respawn', [person], fake.factory, 4);
+      const sim = fake.sims[0]!;
+      const tick = () => {
+        const events = match.tick();
+        const awards = match.points.observe(sim, events, [...match.players.values()]);
+        for (const a of awards) match.notePoints(a.clientId, a.delta);
+        return awards;
+      };
+      sim.tickCount = Math.round(sim.royale.dropEndsAt * TICK_RATE);
+      tick();
+      const first = match.players.get(1)!;
+      match.handleCommand(1, { t: 'stop' });
+      const lastOrder = first.lastCommandAt;
+      sim.units.get(first.unitId)!.kills++;
+      expect(tick()).toMatchObject([{ reason: 'kill', delta: 10 }]);
+      const held = route === 'rejoin';
+      match.leave(1, held);
+      // The fixture keeps the counters on takeover. Any seat a newcomer
+      // gets has bot work already in it, including an assist.
+      for (const u of sim.units.values()) {
+        u.kills += 3;
+        u.assists += 2;
+      }
+      expect(tick()).toEqual([]);
+      const next = { ...person, clientId: 2, owner: held ? person.owner : 20 };
+      const p = (held ? match.rejoin(next, first.unitId) : match.takeBotSeat(next))!;
+      const activeAt = held ? lastOrder : sim.tickCount;
+      const u = sim.units.get(p.unitId)!;
+      expect(match.soloCredit(p)).toMatchObject({ points: held ? 10 : 0, eligible: held });
+      for (let i = 1; i <= 2; i++) {
+        u.kills++;
+        u.assists++;
+        expect(tick()).toEqual([
+          { clientId: 2, owner: next.owner, reason: 'kill', delta: 10 },
+          { clientId: 2, owner: next.owner, reason: 'assist', delta: 5 },
+        ]);
+        expect(match.soloCredit(p)).toMatchObject({
+          kills: (held ? 1 : 0) + i,
+          assists: i,
+          points: (held ? 10 : 0) + i * 15,
+          eligible: held,
+          lastCommandAt: activeAt,
+        });
+      }
+      expect(tick()).toEqual([]);
+      expect(p.stats.orders).toBe(0);
+      expect(p.stats.points).toBe(30);
+    },
+  );
+
   it('pays takedowns and assists off the counters, from the second look on', () => {
     const { sim, a } = world();
     const points = new RoyalePoints(sim, 'respawn');

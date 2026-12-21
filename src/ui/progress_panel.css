@@ -1,6 +1,13 @@
 [data-frame="bronze"] {
   --frame: #f4ba73;
 }
+[data-frame="daybreak"] {
+  --frame: #fff1b0;
+}
+[data-frame="prism"] {
+  --frame: #93f4e3;
+  --prism: linear-gradient(135deg, #85ffe1 12%, #c39bff 49%, #ffdc80 85%);
+}
 [data-frame="tide"] {
   --frame: #6adeff;
 }
@@ -94,6 +101,12 @@
   cursor: pointer;
   padding: 10px;
 }
+.quest-frames button[data-frame="prism"] {
+  border-color: transparent;
+  background:
+    linear-gradient(#0b1425, #0b1425) padding-box,
+    var(--prism) border-box;
+}
 /* The equipped frame's tick, drawn with two borders. */
 .quest-frames button[aria-pressed="true"]::before {
   content: "";
@@ -122,6 +135,24 @@
   outline: 2px solid var(--frame);
   outline-offset: -3px;
   box-shadow: 0 0 8px color-mix(in srgb, var(--frame) 45%, transparent);
+}
+.quest-panel[data-frame="daybreak"] .quest-champ img,
+.menu-champ[data-frame="daybreak"] .menu-champ-portrait,
+.hud .match-honors[data-frame="daybreak"] img {
+  box-shadow:
+    0 -2px 0 1px #ff946f,
+    0 2px 0 1px #ae99ff,
+    0 -4px 10px #ffb65966;
+}
+.quest-panel[data-frame="prism"] .quest-champ img,
+.menu-champ[data-frame="prism"] .menu-champ-portrait,
+.hud .match-honors[data-frame="prism"] img {
+  outline: none;
+  border: 2px solid transparent;
+  background: var(--prism) border-box;
+  box-shadow:
+    -2px -1px 9px #85ffe145,
+    2px 1px 9px #c39bff59;
 }
 .season-board {
   max-width: 680px;
@@ -178,4 +209,9 @@
     gap: 7px;
     font-size: 14px;
   }
+}
+
+/* Keep a live reservation ahead of a practice goal from an earlier game. */
+.pg:has(.solo-resume:not([hidden])) :is(.preview-retry, [data-royale="respawn"]) small {
+  display: none;
 }

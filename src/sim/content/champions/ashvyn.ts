@@ -2,6 +2,7 @@
 // archer on a rhythm of thirds. E finally honors the roster promise (root
 // at long range, slow up close); R's eclipse reveals everything under it.
 
+import { contact, duelTarget } from '../../combat/contact';
 import { dealDamage } from '../../combat/damage';
 import type { ChampionDef } from './index';
 
@@ -22,7 +23,9 @@ export const ASHVYN: ChampionDef = {
       self.passiveStacks += 1;
       if (self.passiveStacks < TWINSHOT_EVERY) return;
       self.passiveStacks = 0;
+      const hp = target.hp;
       dealDamage(ctx, self.id, target, self.stats.ad * TWINSHOT_RATIO, 'physical', 'other');
+      if (target.hp < hp && duelTarget(target)) contact(ctx, self.id, target.id, 'twin');
     },
     // The roster's promised W synergy: the dash primes the next echo.
     onCast(_ctx, self, key) {

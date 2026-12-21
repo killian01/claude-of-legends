@@ -52,6 +52,14 @@ export class KeyWalk {
     this.held.clear();
   }
 
+  // A deliberate destination replaces the old arrow order. The old
+  // keyup must not issue a stop on the following animation frame.
+  supersede(): void {
+    this.held.clear();
+    this.lastDir = null;
+    this.walking = false;
+  }
+
   // Where the held arrows point together, one unit long; null when none
   // are held or they cancel out.
   dir(): ScreenDir | null {

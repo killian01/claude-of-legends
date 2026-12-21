@@ -37,6 +37,11 @@ export class TouchGestures {
 
   // While armed, a drag aims instead of panning and its release casts.
   setArmed(armed: boolean): void {
+    // Disarming mid-gesture must not turn its release into a walk order.
+    if (this.armed && !armed) {
+      this.tap = null;
+      this.dragging = false;
+    }
     this.armed = armed;
   }
 
@@ -124,8 +129,10 @@ export interface CastTouch {
 }
 
 export interface TouchControls {
+  cancelWalk(): void;
   armAbility(key: AbilityKey): void;
   armSigil(slot: number): void;
+  cancelCasts(): void;
   castTouch: CastTouch;
   dispose(): void;
 }
@@ -199,24 +206,34 @@ export function setupTouchControls(
     stickFrame = requestAnimationFrame(readStick);
   };
 
-  // The right thumb's slots (thumb_cast.ts): one aim per slot in flight,
-  // the sigils carrying their last slide since they cast on release.
-  const aims = new Map<string, ThumbAim>();
-  const sigilSlides = new Map<number, { dir: Vec2 | null; k: number }>();
-  const aimOf = (id: string): ThumbAim => {
-    let a = aims.get(id);
-    if (!a) {
-      a = new ThumbAim();
-      aims.set(id, a);
-    }
-    return a;
+  // Only a down starts a gesture. A captured finger can still lift after
+  // a menu, a lost window or a new life has canceled its press.
+  type Slot = AbilityKey | number;
+  const aims = new Map<Slot, ThumbAim>();
+  const beginSlot = (slot: Slot, x: number, y: number): void => {
+    const aim = new ThumbAim();
+    aim.start(x, y);
+    aims.set(slot, aim);
+  };
+  const releaseSlot = (slot: Slot, x: number, y: number): void => {
+    const aim = aims.get(slot);
+    if (!aim) return;
+    aims.delete(slot);
+    // The lift can be the first event outside the slot. Resolve its own
+    // direction even if a preview was drawn at a different point.
+    const slide = aim.move(x, y);
+    const covered = handlers.isTyping() || handlers.isMenuOpen();
+    const dir = slide && !covered ? worldDir(slide.x, slide.y) : null;
+    const press = covered || (slide && !dir) ? 'cancel' : aim.release();
+    const k = slide?.k ?? 0;
+    if (typeof slot === 'number') handlers.onThumbSigil(slot, press, dir, k);
+    else handlers.onThumbCast(slot, press, dir ? { dir, k } : undefined);
   };
   const castTouch: CastTouch = {
-    abilityDown: (key, x, y) => {
-      aimOf(key).start(x, y);
-    },
+    abilityDown: beginSlot,
     abilityMove: (key, x, y) => {
-      const a = aimOf(key);
+      const a = aims.get(key);
+      if (!a) return;
       const s = a.move(x, y);
       if (s) {
         const dir = worldDir(s.x, s.y);
@@ -225,30 +242,18 @@ export function setupTouchControls(
         handlers.onThumbAim(key, null, 0);
       }
     },
-    abilityUp: (key, x, y) => {
-      const a = aimOf(key);
-      a.move(x, y);
-      handlers.onThumbCast(key, a.release());
-    },
+    abilityUp: releaseSlot,
     abilityCancel: (key) => {
-      handlers.onThumbCast(key, 'cancel');
+      if (aims.delete(key)) handlers.onThumbCast(key, 'cancel');
     },
-    sigilDown: (slot, x, y) => {
-      aimOf(`sigil${slot}`).start(x, y);
-      sigilSlides.set(slot, { dir: null, k: 0 });
-    },
+    sigilDown: beginSlot,
     sigilMove: (slot, x, y) => {
-      const s = aimOf(`sigil${slot}`).move(x, y);
-      sigilSlides.set(slot, s ? { dir: worldDir(s.x, s.y), k: s.k } : { dir: null, k: 0 });
+      // Remember excursions outside the slot so sliding back cancels.
+      aims.get(slot)?.move(x, y);
     },
-    sigilUp: (slot, x, y) => {
-      const a = aimOf(`sigil${slot}`);
-      a.move(x, y);
-      const slide = sigilSlides.get(slot) ?? { dir: null, k: 0 };
-      handlers.onThumbSigil(slot, a.release(), slide.dir, slide.k);
-    },
+    sigilUp: releaseSlot,
     sigilCancel: (slot) => {
-      handlers.onThumbSigil(slot, 'cancel', null, 0);
+      if (aims.delete(slot)) handlers.onThumbSigil(slot, 'cancel', null, 0);
     },
     attack: () => {
       handlers.onThumbAttack();
@@ -352,6 +357,17 @@ export function setupTouchControls(
 
   return {
     castTouch,
+    cancelWalk: () => {
+      if (!stick.active) return;
+      stick.cancel();
+      if (stickFrame) cancelAnimationFrame(stickFrame);
+      stickFrame = 0;
+      opts.stick?.hide();
+    },
+    cancelCasts: () => {
+      aims.clear();
+      if (armedAbility !== null || armedSigil !== null) cancelAim();
+    },
     armAbility: (key: AbilityKey): void => {
       if (armedAbility === key) {
         cancelAim();

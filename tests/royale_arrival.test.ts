@@ -104,6 +104,35 @@ function wearDown(sim: Sim, exceptId: number): void {
 }
 
 describe('an Arrival in play', () => {
+  it('keeps the bot build without its Graft cooldowns or half-finished attack chain', () => {
+    const { match, sim } = started();
+    tickTo(match, DROP_S + 15);
+    const held = new Map<number, string[]>();
+    for (const u of champions(sim)) {
+      held.set(u.id, [...u.grafts]);
+      u.graftRushAt = u.graftThornAt = u.graftShieldAt = sim.time + 10;
+      u.graftRootAt = [[123, sim.time + 8]];
+      u.graftHits = 2;
+    }
+    const p = match.takeBotSeat(person(2))!;
+    const own = sim.units.get(p.unitId)!;
+    expect(own.grafts).toEqual(held.get(p.unitId));
+    expect(own).toMatchObject({
+      graftRushAt: 0,
+      graftThornAt: 0,
+      graftShieldAt: 0,
+      graftRootAt: [],
+      graftHits: 0,
+    });
+    const other = sim.units.get(match.players.get(1)!.unitId)!;
+    expect(other.graftRushAt).toBeGreaterThan(sim.time);
+    own.graftRushAt = sim.time + 12;
+    match.leave(p.clientId, true);
+    const back = match.rejoin({ ...person(2), clientId: 7 }, p.unitId)!;
+    expect(back.unitId).toBe(p.unitId);
+    expect(own.graftRushAt).toBe(sim.time + 12);
+  });
+
   it('brings the seat down fresh, at a quiet spot, graced, its tally from zero', () => {
     const { match, sim } = started();
     tickTo(match, DROP_S + 30);

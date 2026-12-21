@@ -54,8 +54,16 @@ import type { ReplayMark } from './game/replay_marks';
 import { followedSeat } from './game/replay_seat';
 import type { ReplayWorkerIn, ReplayWorkerOut } from './game/replay_worker';
 import { ReplayWorld } from './game/replay_world';
-import { royaleNext } from './game/royale_flow';
+import { RoyaleRun, royaleNext } from './game/royale_flow';
 import { getSettings, updateSettings } from './game/settings';
+import { parseSoloInvite } from './game/solo_invite';
+import {
+  acceptedSoloRetry,
+  clearSoloReturn,
+  rememberSoloReturn,
+  retryForPick,
+} from './game/solo_return';
+import { SoloScore } from './game/solo_score';
 import { type SpectatorView, startSpectator } from './game/spectate';
 import {
   type LoadedOrchard,
@@ -69,9 +77,18 @@ import { boutArrival, thornfrayNext } from './game/thornfray_flow';
 import { voidmaulSlamsFrom } from './game/voidmaul_slam_notes';
 import { buildIdFromMeta, startBuildWatch } from './net/build_watch';
 import { ClientWorld, type PlanetWalk } from './net/client_world';
+import { type HitNote, personalCombat } from './net/combat_notes';
 import { openGuest } from './net/guest';
 import { pacedSnaps, pageClock } from './net/paced_snaps';
 import { buildPracticeReport, sendPracticeReport } from './net/practice_report';
+import {
+  SOLO_HOST_PROTOCOL,
+  SOLO_INVITE_BUSY,
+  SOLO_INVITE_PROTOCOL,
+  SOLO_RESUME_GONE,
+  SOLO_RESUME_PROTOCOL,
+  type SoloResume,
+} from './net/progress';
 import type { ClientMsg, ForgedMatchAssets, ServerMsg } from './net/protocol';
 import {
   applyReplayEvent,
@@ -83,9 +100,17 @@ import {
   replayPlayable,
   restorePolicies,
 } from './net/replay';
-import { isRoyaleResult, royaleKill, royaleNotes, startRoyale } from './net/royale_client';
+import {
+  hostSoloMsg,
+  isRoyaleResult,
+  royaleKill,
+  royaleNotes,
+  startRoyale,
+} from './net/royale_client';
 import { REDIAL_ANSWER_MS, REDIAL_DELAYS_MS, redialDelay, sayLeave } from './net/royale_redial';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from './net/royale_wire';
+import { type SeatRules, type SoloSession, soloSession } from './net/solo_session';
+import { SoloTransfer } from './net/solo_transfer';
 import {
   installStats,
   type MatchEndReporter,
@@ -131,6 +156,7 @@ import { TerrainNavGrid } from './sim/terrain_nav';
 import { DT, type TeamId } from './sim/types';
 import { type AuthedAccount, currentAccount } from './ui/auth';
 import { warmChampionArt } from './ui/champion_art';
+import { seatNotice } from './ui/champion_goal';
 import { buildCoachBar, type CoachBar } from './ui/coach_bar';
 import { type CollectionState, loadCollection } from './ui/collection';
 import { takeDiscordResult } from './ui/discord_entry';
@@ -168,12 +194,15 @@ import { buildReplayBar, type ReplayBar } from './ui/replay_bar';
 import { replayRefusal } from './ui/replay_notice';
 import { showRoyaleJoining, showRoyalePick } from './ui/royale_pick';
 import {
+  DEFAULT_SIGILS,
   FIRST_ROYALE_CHAMPION,
   initialPick,
   type RoyalePick,
   withCrew,
 } from './ui/royale_pick_rules';
+import { respawnTally, scoreToBeat } from './ui/royale_result';
 import { seatLine } from './ui/seat_lines';
+import { type SoloAgainControl, soloAgain } from './ui/solo_again';
 import { showThornfrayGathering } from './ui/thornfray_gather';
 import { attachTurnAsk } from './ui/turn_ask';
 import type { IWorld } from './world_api';
@@ -545,7 +574,7 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
         const kills: { unitId: number; killerId: number }[] = [];
         const golds: number[] = [];
         const casts: CastNote[] = [];
-        const hits: { targetId: number; amount: number }[] = [];
+        const hits: HitNote[] = [];
         const misses: { unitId: number; targetId: number }[] = [];
         const events = sim.tick();
         for (const ev of events) {
@@ -556,13 +585,14 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
           else if (ev.type === 'sigil') casts.push({ unitId: ev.unitId });
           else if (ev.type === 'miss') misses.push({ unitId: ev.unitId, targetId: ev.targetId });
           else if (ev.type === 'damage' && ev.sourceId === self.id && ev.targetId !== self.id)
-            hits.push({ targetId: ev.targetId, amount: ev.amount });
+            hits.push(ev);
         }
         pres.onWorldTick({
           kills,
           golds,
           casts,
           hits,
+          combat: personalCombat(events, self.id, (id) => sim.isVisible(self.team, id)),
           attacks: attacksFrom(events),
           crescentShots: crescentShotsFrom(events, self.team),
           voidmaulSlams: voidmaulSlamsFrom(events),
@@ -924,9 +954,7 @@ async function runSpectate(matchId: number, team: TeamId): Promise<PostMatchActi
     // Watching a live match is a layer, unguarded: Back leaves it.
     const layer = appNav().push('spectate', () => finish('menu'));
     ws.addEventListener('open', () => {
-      // No token on purpose: watching needs no identity, and presenting
-      // one could pull a reserved seat back instead of spectating.
-      ws.send(JSON.stringify({ t: 'hello', name: 'spectator' }));
+      ws.send(JSON.stringify({ t: 'hello', screen: 'spectate' }));
       ws.send(JSON.stringify({ t: 'spectate', matchId, team }));
     });
     ws.addEventListener('message', (event) => {
@@ -1235,7 +1263,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
       // No identity to send: the session cookie rode the upgrade, and the
       // server refused it outright if there was none (ADR 0006). hello only
       // asks whether a live match is still holding our seat.
-      ws.send(JSON.stringify({ t: 'hello' }));
+      ws.send(JSON.stringify({ t: 'hello', screen: 'classic' }));
       if (choice.mode === 'queue' || choice.mode === 'forge-queue') {
         ws.send(
           JSON.stringify({ t: 'queue', ...(choice.mode === 'forge-queue' ? { forge: true } : {}) }),
@@ -1270,7 +1298,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
         onPickTeam: (team) => send({ t: 'lobby_team', team }),
         onQueueParty: () => send({ t: 'queue_party' }),
         onRemove: (member) => send({ t: 'lobby_remove', member }),
-        onRejoin: () => send({ t: 'hello' }),
+        onRejoin: () => send({ t: 'hello', screen: 'classic' }),
         guest,
       });
     const send = (msg: ClientMsg): void => {
@@ -1300,20 +1328,21 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
         const kills: { unitId: number; killerId: number }[] = [];
         const golds: number[] = [];
         const casts: CastNote[] = [];
-        const hits: { targetId: number; amount: number }[] = [];
+        const hits: HitNote[] = [];
         const misses: { unitId: number; targetId: number }[] = [];
         for (const e of msg.events) {
           if (e.e === 'death') kills.push({ unitId: e.unitId, killerId: e.killerId });
           else if (e.e === 'gold') golds.push(e.amount);
           else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k, recast: e.recast });
           else if (e.e === 'miss') misses.push({ unitId: e.unitId, targetId: e.targetId });
-          else if (e.e === 'dmg') hits.push({ targetId: e.targetId, amount: e.amount });
+          else if (e.e === 'dmg') hits.push(e);
         }
         pres?.onWorldTick({
           kills,
           golds,
           casts,
           hits,
+          combat: msg.events.filter((e) => e.e === 'contact' || e.e === 'hurt'),
           attacks: attacksFrom(msg.events),
           crescentShots: crescentShotsFrom(msg.events),
           voidmaulSlams: voidmaulSlamsFrom(msg.events),
@@ -1375,7 +1404,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
           // by itself; the screen's Rejoin the match asks again.
           if (msg.seat && msg.phase === 'match' && !seatAsked) {
             seatAsked = true;
-            send({ t: 'hello' });
+            send({ t: 'hello', screen: 'classic' });
           }
           break;
         }
@@ -1598,19 +1627,20 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
 function planetNotes(events: Extract<ServerMsg, { t: 'snap' }>['events']): WorldNotes {
   const kills: KillNote[] = [];
   const casts: CastNote[] = [];
-  const hits: { targetId: number; amount: number }[] = [];
+  const hits: HitNote[] = [];
   const misses: { unitId: number; targetId: number }[] = [];
   for (const e of events) {
     if (e.e === 'death') kills.push(royaleKill(e));
     else if (e.e === 'cast') casts.push({ unitId: e.unitId, key: e.k, recast: e.recast });
     else if (e.e === 'miss') misses.push({ unitId: e.unitId, targetId: e.targetId });
-    else if (e.e === 'dmg') hits.push({ targetId: e.targetId, amount: e.amount });
+    else if (e.e === 'dmg') hits.push(e);
   }
   return {
     kills,
     golds: [],
     casts,
     hits,
+    combat: events.filter((e) => e.e === 'contact' || e.e === 'hurt'),
     attacks: attacksFrom(events),
     voidmaulSlams: voidmaulSlamsFrom(events),
     swaps: swapsFrom(events),
@@ -1627,7 +1657,8 @@ async function pickForRoyale(
   variant: RoyaleVariant,
   solo = false,
   thornfray = false,
-): Promise<RoyalePick | null> {
+  invited = false,
+): Promise<{ pick: RoyalePick; host: boolean } | null> {
   // The planet downloads while the person picks: the ground this match is
   // drawn on, never the Star Orchard's, which it does not show.
   void prefetchPlanet();
@@ -1644,21 +1675,26 @@ async function pickForRoyale(
       SIGIL_LIST.map((s) => s.id),
       FIRST_ROYALE_CHAMPION,
     );
-    const initial = solo || thornfray ? withCrew(remembered, 1) : remembered;
+    const retry = retryForPick(variant, solo, thornfray, invited, remembered);
+    const initial = retry ?? (solo || thornfray ? withCrew(remembered, 1) : remembered);
     const picker = showRoyalePick(container, {
       variant,
       initial,
       thornfray,
-      onPlay: (pick) => {
-        // Inside the Play click gesture, so the browser grants it.
-        requestGameFullscreen();
+      invited,
+      onPlay: (pick, host = false) => {
+        // Keep the host free to share the link until the Start click.
+        if (!host) requestGameFullscreen();
         picker.remove();
         frame.closed();
-        // A Thornfray's pick keeps the crew the battle royale's had.
-        updateSettings({
-          royalePick: thornfray ? withCrew(pick, remembered.crew ?? 1) : pick,
-        });
-        resolve(pick);
+        clearSoloReturn();
+        if (!acceptedSoloRetry(retry, pick)) {
+          // A Thornfray's pick keeps the crew the battle royale's had.
+          updateSettings({
+            royalePick: thornfray || invited ? withCrew(pick, remembered.crew ?? 1) : pick,
+          });
+        }
+        resolve({ pick, host });
       },
       onBack: leave,
     });
@@ -1736,14 +1772,42 @@ async function runRoyale(
   variant: RoyaleVariant,
   pick: RoyalePick,
   guest: boolean,
-): Promise<PostMatchAction> {
+  run: RoyaleRun,
+  inviteKey?: string,
+  resume?: SoloResume,
+  host = false,
+  transfer?: SoloTransfer,
+): Promise<{ action: PostMatchAction; transfer?: SoloTransfer }> {
   matchDoor.open(performance.now(), document.hidden);
   const loaded = await loadRoyaleGround(pick.championId);
-  if (!loaded) return 'menu';
+  if (!loaded) {
+    transfer?.discard();
+    return { action: 'menu' };
+  }
+  const carried = transfer?.take();
+  if (transfer && !carried) {
+    loaded.terrain.dispose();
+    await showNotice(
+      container,
+      'Rematch unavailable',
+      'Both players need to stay connected and ready. Neither entered the next match.',
+      'Back',
+    );
+    return { action: 'menu' };
+  }
   return new Promise((resolve) => {
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
     const url = `${proto}://${window.location.host}/ws`;
-    let ws = new WebSocket(url);
+    const protocol = resume
+      ? SOLO_RESUME_PROTOCOL
+      : host
+        ? SOLO_HOST_PROTOCOL
+        : inviteKey
+          ? SOLO_INVITE_PROTOCOL
+          : undefined;
+    let ws = carried ?? new WebSocket(url, protocol);
+    const handlers = new AbortController();
+    let together: SoloAgainControl | undefined;
     const send = (msg: unknown): void => {
       if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
     };
@@ -1757,7 +1821,8 @@ async function runRoyale(
     let openedAt = 0;
     // The card between Play and the first snapshot, Cancel its way out.
     const joining = showRoyaleJoining(container, variant, () => finish('menu'), pick.crew ?? 1);
-    let opened = false;
+    let waiting = false;
+    let opened = !!carried;
     let matchEnded = false;
     let finished = false;
     let droppedIn = false;
@@ -1769,38 +1834,54 @@ async function runRoyale(
     // The dials gave up and said so: the hold runs out on its own.
     let gaveUp = false;
     // What arrived before the presentation opened: the points, the result.
-    let pendingPoints: Extract<ServerMsg, { t: 'points' }> | null = null;
+    const pendingPoints: Extract<ServerMsg, { t: 'points' }>[] = [];
     let pendingResult: RoyaleResult | null = null;
-    // The result shown: the end screen stays until one of its buttons, and
-    // Play again (Respawn's Play the next match) enters anew on a new socket
-    // (server/royale_service.ts moves nobody).
+    // Play again opens a new connection. Only a mutual replay decision
+    // carries the current socket to a fresh world and presentation.
     let shownResult: RoyaleResult | null = null;
+    // A held seat can be in a different mode from the current pick.
+    let rules: SeatRules;
+    let solo: SoloSession | null = null;
+    let score: SoloScore | null = null;
+    let joinedByLink = false;
     // The snapshots, played out at the server's tick rather than as the
     // connection delivers them (net/paced_snaps.ts).
     const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>(
       (msg) => {
+        if (lostAt !== null) return;
         const changed = world.applyServer(msg);
         if (!pres && world.selfUnitId !== 0 && world.units.has(world.selfUnitId)) open();
+        if (changed) score?.observe(msg.royale);
         if (changed && pres) pres.onWorldTick(planetNotes(msg.events));
       },
       pageClock,
       pageYield,
     );
-    const finish = (action: PostMatchAction): void => {
+    const finish = (action: PostMatchAction, next?: SoloTransfer): void => {
       if (finished) return;
       finished = true;
       paced.stop();
+      handlers.abort();
+      together?.dispose();
       if (redialTimer !== null) window.clearTimeout(redialTimer);
       redialTimer = null;
       ends?.report();
       ends?.dispose();
       ends = null;
-      // Play again from the end card: the counter's one sign of a second
-      // match.
-      if (action === 'again' && shownResult !== null) trackAgain({ mode: 'royale', variant });
+      // The result button takes precedence over a local practice target.
+      run.previousScore = scoreToBeat(action, shownResult);
+      run.replayAt = solo?.finish(action === 'again' && shownResult !== null) ?? null;
+      if (action === 'again' && shownResult !== null)
+        trackAgain({ mode: 'royale', variant: shownResult.v });
       joining.remove();
-      pres?.dispose();
+      if (pres) pres.dispose();
+      else loaded.terrain.dispose();
       pres = null;
+      if (next) {
+        layer.closed();
+        resolve({ action, transfer: next });
+        return;
+      }
       if (ws.readyState === ws.OPEN) {
         ws.send(JSON.stringify({ t: 'leave' }));
         ws.close();
@@ -1815,7 +1896,7 @@ async function runRoyale(
           );
       }
       layer.closed();
-      resolve(action);
+      resolve({ action });
     };
     // One layer, guarded once the match is on screen: Back opens the pause
     // menu, closing the tab asks first. The result lifts the guard: the
@@ -1828,30 +1909,54 @@ async function runRoyale(
       // that never draws never leaves the card up.
       joining.overMatch();
       trackStep('played');
-      trackStart({ mode: 'royale', variant });
+      run.takeSeat(rules, world.units.get(world.selfUnitId));
+      const actualVariant = rules?.v ?? variant;
+      solo = soloSession(rules, run.replayAt, run.entry);
+      const actual = world.units.get(world.selfUnitId)?.championId;
+      if (solo && actual) score = new SoloScore(actual, run.previousScore, world.royaleView());
+      trackStart({ mode: 'royale', variant: actualVariant });
       const opening = startPresentation(
         container,
         world,
         world.selfUnitId,
         world.selfTeam,
-        finish,
+        (action) => {
+          if (
+            !finished &&
+            action === 'menu' &&
+            solo &&
+            !pendingResult &&
+            !shownResult &&
+            !matchEnded &&
+            lostAt === null &&
+            world.royaleView()?.st === 'play'
+          ) {
+            rememberSoloReturn(run.pick);
+          }
+          finish(action);
+        },
         {
           terrain: loaded.terrain,
           mode: 'online',
           guest,
           guide: 'play',
-          royale: variant,
+          royale: actualVariant,
+          previousScore: score?.previous ?? null,
         },
       );
       pres = opening;
       // The first picture (server/seat_report.ts reads it).
       tellLoaded(opening.drawn, send);
+      solo?.watch(opening.drawn);
       void untilDrawn(opening.drawn, FIRST_FRAME_WAIT_MS, (run, ms) => {
         const id = window.setTimeout(run, ms);
         return () => window.clearTimeout(id);
-      }).then(() => joining.remove());
+      }).then(() => {
+        joining.remove();
+        solo?.reveal();
+      });
       openedAt = performance.now();
-      ends = matchEndReporter({ mode: 'royale', variant }, () => ({
+      ends = matchEndReporter({ mode: 'royale', variant: actualVariant }, () => ({
         winner: world.winner,
         seconds: world.time,
         held: (performance.now() - openedAt) / 1000,
@@ -1866,27 +1971,52 @@ async function runRoyale(
         sendPing: (x, z) => send({ t: 'ping', x, z }),
         sendStep: (id) => send({ t: 'step', id }),
       });
-      if (pendingPoints) {
-        opening.showPoints(pendingPoints.delta, pendingPoints.total, pendingPoints.reason);
-        pendingPoints = null;
-      }
+      if (solo && rules?.resumedPoints) opening.restorePoints(rules.resumedPoints);
+      for (const msg of pendingPoints)
+        opening.showPoints(msg.delta, msg.total, msg.reason, msg.soloCrest);
+      pendingPoints.length = 0;
       if (pendingResult) {
-        opening.showRoyaleResult(pendingResult);
+        score?.save(respawnTally(pendingResult));
+        opening.showRoyaleResult(pendingResult, together?.button);
         shownResult = pendingResult;
+        solo?.card();
         pendingResult = null;
       }
-      if (droppedIn) {
+      if (rules?.resumed || droppedIn || (actual && actual !== pick.championId)) {
+        const seated = actual ?? pick.championId;
         opening.pushChat(
           'System',
           world.selfTeam,
-          'You joined a match in progress, in place of a bot. Good luck.',
+          seatNotice(
+            pick.championId,
+            seated,
+            world.championDef(seated)?.name ?? seated,
+            rules?.resumed || !droppedIn ? actualVariant : undefined,
+          ),
+        );
+      }
+      if (inviteKey) {
+        opening.pushChat(
+          'System',
+          world.selfTeam,
+          joinedByLink
+            ? 'You joined your friend’s public match. Choose Duel via invite when available.'
+            : rules?.resumed
+              ? 'You returned to your reserved seat. Leave via the menu before opening the invite again.'
+              : 'The invitation was not used.',
         );
       }
     };
     const onOpen = (sock: WebSocket): void => {
       if (finished) return;
       opened = true;
-      ws.send(JSON.stringify({ t: 'hello' }));
+      // The menu asked for this particular seat only. A timeout or refusal
+      // must never start a fresh game. Later redials have their own hold.
+      if (resume && lostAt === null) {
+        send({ t: 'hello', screen: 'royale', resumeSolo: resume.ticket });
+        return;
+      }
+      ws.send(JSON.stringify({ t: 'hello', screen: 'royale' }));
       // Dialed back in: hello alone claims the held place, never a new
       // one in another match under this screen. Nothing back in time, and
       // the link is told lost.
@@ -1895,7 +2025,8 @@ async function runRoyale(
         redialTimer = window.setTimeout(() => sock.close(4000), REDIAL_ANSWER_MS);
         return;
       }
-      startRoyale((msg) => send(msg), variant, pick);
+      if (host) send(hostSoloMsg(pick));
+      else startRoyale((msg) => send(msg), variant, pick, inviteKey);
     };
     const onMessage = (event: MessageEvent): void => {
       if (finished) return;
@@ -1910,16 +2041,53 @@ async function runRoyale(
       // The result is the mode's own message (net/royale_wire.ts).
       if (isRoyaleResult(raw)) {
         layer.unguard();
+        const offer = raw.rematch;
+        if (offer && raw.v === 'respawn' && !raw.crew && !together) {
+          together = soloAgain(offer, (accept) =>
+            send({ t: 'solo_again', ticket: offer.ticket, accept }),
+          );
+        }
         if (pres) {
-          pres.showRoyaleResult(raw);
+          score?.save(respawnTally(raw));
+          pres.showRoyaleResult(raw, together?.button);
           shownResult = raw;
+          solo?.card();
         } else pendingResult = raw;
         ends?.report();
         return;
       }
       const msg = raw as ServerMsg;
       switch (msg.t) {
+        case 'solo_again':
+          if (!together || msg.ticket !== (shownResult ?? pendingResult)?.rematch?.ticket) return;
+          if (msg.state !== 'launch') {
+            together.update(msg.state);
+          } else if (
+            shownResult &&
+            matchEnded &&
+            together.accepted() &&
+            ws.readyState === ws.OPEN
+          ) {
+            finish('again', new SoloTransfer(ws, msg.ticket));
+          } else {
+            together.update('closed');
+            send({ t: 'solo_again', ticket: msg.ticket, accept: false });
+          }
+          break;
+        case 'solo_room':
+          if (rules || pres || (msg.state === 'guest' ? !inviteKey : !host)) return;
+          waiting = true;
+          joining.room(msg, (ticket) => {
+            if (!host || !waiting || finished || document.hidden) return;
+            requestGameFullscreen();
+            send({ t: 'solo_start', ticket });
+          });
+          break;
         case 'match_start':
+          if (waiting) {
+            waiting = false;
+            joining.starting();
+          }
           // Back in after a lost link: the same match, told afresh.
           if (lostAt !== null) {
             if (redialTimer !== null) window.clearTimeout(redialTimer);
@@ -1928,11 +2096,18 @@ async function runRoyale(
             dials = 0;
             pres?.pushChat('System', world.selfTeam, 'Reconnected.');
           }
-          // A result not shown yet belongs to the match before this one
-          // (a held champion claimed, then left for a new match): not this one's.
+          // A held champion can be claimed, then left for a new match
+          // before the first frame. Keep each pending award with its seat.
           pendingResult = null;
+          pendingPoints.length = 0;
           registerForgedFromMatch(msg.forgedAssets);
-          droppedIn = msg.dropIn === true;
+          if (!pres) {
+            rules = msg.royale;
+            joinedByLink = msg.joinedByLink === true;
+            droppedIn = msg.dropIn === true;
+          } else if (solo && msg.royale?.resumedPoints) {
+            pres.restorePoints(msg.royale.resumedPoints);
+          }
           world.applyServer(msg);
           break;
         case 'snap':
@@ -1960,8 +2135,8 @@ async function runRoyale(
           break;
         }
         case 'points':
-          if (pres) pres.showPoints(msg.delta, msg.total, msg.reason);
-          else pendingPoints = msg;
+          if (pres) pres.showPoints(msg.delta, msg.total, msg.reason, msg.soloCrest);
+          else pendingPoints.push(msg);
           break;
         case 'match_end':
           matchEnded = true;
@@ -1986,7 +2161,9 @@ async function runRoyale(
     };
     const onClose = (event: CloseEvent): void => {
       buildWatch.poke();
+      together?.update('closed');
       if (finished || matchEnded || shownResult !== null || pendingResult !== null) return;
+      world.clearSoloActions();
       // Lost while playing: dial again, the server holding the champion a while.
       const now = performance.now();
       lostAt ??= now;
@@ -2001,6 +2178,24 @@ async function runRoyale(
       }
       gaveUp = true;
       joining.remove();
+      if ((host || inviteKey) && event.code === SOLO_INVITE_BUSY) {
+        void showNotice(
+          container,
+          'Already connected',
+          'Close the other game tab or finish your current match before joining a friend.',
+          'Back',
+        ).then(() => finish('menu'));
+        return;
+      }
+      if (resume && event.code === SOLO_RESUME_GONE) {
+        void showNotice(
+          container,
+          'Seat unavailable',
+          'This Solo seat is no longer waiting. Choose Play to start again.',
+          'Back',
+        ).then(() => finish('menu'));
+        return;
+      }
       void showNotice(
         container,
         opened ? 'Disconnected' : 'Server unreachable',
@@ -2012,15 +2207,27 @@ async function runRoyale(
     // Each socket's handlers, the first and every one dialed after a lost
     // link: an event of a socket already replaced is ignored.
     const wire = (sock: WebSocket): void => {
-      sock.addEventListener('open', () => {
-        if (sock === ws) onOpen(sock);
-      });
-      sock.addEventListener('message', (event) => {
-        if (sock === ws) onMessage(event);
-      });
-      sock.addEventListener('close', (event) => {
-        if (sock === ws) onClose(event);
-      });
+      sock.addEventListener(
+        'open',
+        () => {
+          if (sock === ws) onOpen(sock);
+        },
+        { signal: handlers.signal },
+      );
+      sock.addEventListener(
+        'message',
+        (event) => {
+          if (sock === ws) onMessage(event);
+        },
+        { signal: handlers.signal },
+      );
+      sock.addEventListener(
+        'close',
+        (event) => {
+          if (sock === ws) onClose(event);
+        },
+        { signal: handlers.signal },
+      );
     };
     const dial = (): void => {
       redialTimer = null;
@@ -2029,6 +2236,16 @@ async function runRoyale(
       wire(ws);
     };
     wire(ws);
+    if (transfer) {
+      document.addEventListener(
+        'visibilitychange',
+        () => {
+          if (document.hidden && !rules && !finished) finish('menu');
+        },
+        { signal: handlers.signal },
+      );
+      send(transfer.ready(pick));
+    }
   });
 }
 
@@ -2269,10 +2486,10 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
 // pick; Battle royale opens the Respawn quick pick. Resolves with the exit
 // that left the loop.
 async function thornfrayLoop(guest: boolean): Promise<PostMatchAction> {
-  const pick = await pickForRoyale('respawn', true, true);
-  if (!pick) return 'menu';
+  const choice = await pickForRoyale('respawn', true, true);
+  if (!choice) return 'menu';
   for (;;) {
-    const next = thornfrayNext(await runThornfray(pick, guest));
+    const next = thornfrayNext(await runThornfray(choice.pick, guest));
     if (next.to === 'royale') return royaleLoop(next.variant, guest);
     if (next.to === 'home') return 'menu';
   }
@@ -2293,6 +2510,7 @@ async function playAsGuest(
   const route = guestLoop(play);
   if (route.loop === 'royale') return royaleLoop(route.variant, true, route.solo);
   if (route.loop === 'thornfray') return thornfrayLoop(true);
+  clearSoloReturn();
   let choice: HomeChoice =
     route.loop === 'queue'
       ? { name: guestName, mode: 'queue' }
@@ -2323,15 +2541,36 @@ async function royaleLoop(
   variant: RoyaleVariant,
   guest: boolean,
   solo = false,
+  inviteKey?: string,
+  resume?: SoloResume,
 ): Promise<PostMatchAction> {
-  const pick = await pickForRoyale(variant, solo);
-  if (!pick) return 'menu';
-  let rules = variant;
+  // Only a real pick or the first server snapshot determines a loadout.
+  // The joining screen needs a Solo shape while the seat comes back.
+  if (resume) requestGameFullscreen();
+  const choice: { pick: RoyalePick; host: boolean } | null = resume
+    ? { pick: { championId: resume.championId, sigils: [...DEFAULT_SIGILS], skin: 0 }, host: false }
+    : await pickForRoyale(variant, solo, false, !!inviteKey);
+  if (!choice) return 'menu';
+  if (inviteKey && guest && (await openGuest()) === null) {
+    await showNotice(container, 'Server unreachable', GUEST_NO_ANSWER, 'Back');
+    return 'menu';
+  }
+  let link = inviteKey;
+  let seat = resume;
+  let host = choice.host;
+  let transfer: SoloTransfer | undefined;
+  const run = new RoyaleRun(variant, choice.pick);
   for (;;) {
-    const action = await runRoyale(rules, pick, guest);
-    const next = royaleNext(action, rules);
-    if (next.to === 'match') rules = next.variant;
-    else return 'menu';
+    const result = await runRoyale(run.variant, run.pick, guest, run, link, seat, host, transfer);
+    const { action } = result;
+    transfer = result.transfer;
+    host = false;
+    link = undefined;
+    seat = undefined;
+    const next = royaleNext(action, run.variant);
+    if (next.to === 'home') return 'menu';
+    run.variant = next.variant;
+    run.entry = action === 'again' ? 'again' : 'other';
   }
 }
 
@@ -2400,6 +2639,9 @@ async function boot(): Promise<void> {
   // The section the address names (#ladder), read before the navigation
   // takes the address over: a reload in a section lands back in it.
   let startSection = sectionFromHash(window.location.hash, HOME_SECTION_KEYS);
+  const soloLink = parseSoloInvite(window.location.hash);
+  if (soloLink)
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   // An invite link (?join=CODE) deep-links into the friend's lobby: an
   // account goes straight in; a visitor without one gets the invitation on
   // the first landing of this page load. Taken off the address, so a
@@ -2457,6 +2699,11 @@ async function boot(): Promise<void> {
   // whole rather than filling in one by one.
   warmChampionArt();
 
+  // The link opens a pick. Only Join friend asks for a Guest or a seat.
+  // Private rooms and account recovery keep their existing priority.
+  if (soloLink && !joinCode && !rememberedLobby && !resetToken && !discordResult && !confirmed)
+    await royaleLoop('respawn', account === null, true, soloLink);
+
   for (;;) {
     // The way in (ADR 0006): what needs an account stands behind the
     // landing. An invite code is the first landing's invitation (ADR
@@ -2478,6 +2725,16 @@ async function boot(): Promise<void> {
       joinCode = null;
       warmMap(readLineHints(navigator));
       const entry = await showLanding(container, discordResult, invite);
+      if (entry.kind === 'resumeSolo') {
+        discordResult = null;
+        await royaleLoop('respawn', true, true, undefined, entry.seat);
+        continue;
+      }
+      if (entry.kind === 'soloInvite') {
+        discordResult = null;
+        await royaleLoop('respawn', true, true, entry.key);
+        continue;
+      }
       if (entry.kind === 'account') {
         // Signing in starts the page over rather than swapping the home
         // screen in over the landing (game/reentry.ts): the session
@@ -2548,6 +2805,7 @@ async function boot(): Promise<void> {
     if (!(await pictureOrNotice())) continue;
     let action: PostMatchAction;
     let lobby: string | null = null;
+    if (choice.mode !== 'royale' && choice.mode !== 'thornfray') clearSoloReturn();
     if (choice.mode === 'practice') {
       // A Forge test drive arrives with its draft; a plain practice run
       // goes through champion select as always.
@@ -2576,7 +2834,13 @@ async function boot(): Promise<void> {
     } else if (choice.mode === 'spectate' && choice.matchId !== undefined) {
       action = await runSpectate(choice.matchId, choice.team === 1 ? 1 : 0);
     } else if (choice.mode === 'royale') {
-      action = await royaleLoop(choice.royale ?? 'respawn', false);
+      action = await royaleLoop(
+        choice.royale ?? 'respawn',
+        false,
+        choice.solo,
+        choice.soloInvite,
+        choice.resumeSolo,
+      );
     } else if (choice.mode === 'thornfray') {
       action = await thornfrayLoop(false);
     } else {

@@ -168,6 +168,7 @@ export function scrubUrl(url: string): string {
     if (KEPT_PARAM.test(key)) kept.append(key, value);
   }
   parsed.search = kept.toString();
+  if (parsed.hash.startsWith('#solo=')) parsed.hash = '';
   return relative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.toString();
 }
 

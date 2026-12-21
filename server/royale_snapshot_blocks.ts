@@ -106,6 +106,7 @@ export const offerBlock: Builder<SnapGraftOffer> = (sim, viewer) => {
     g: head.grade,
     c: [head.cards[0]!, head.cards[1]!, head.cards[2]!],
     u: round2(head.offeredAt),
+    ...(head.previous !== undefined ? { prev: head.previous } : {}),
   };
 };
 // The Grafts the recipient holds, in the order taken: sent the tick they

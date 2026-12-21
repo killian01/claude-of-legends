@@ -10,7 +10,7 @@ export const GUARD_RADIUS = 2.5;
 type Flame = ReturnType<typeof ornament>;
 
 // One per visible Dain. The two spells can overlap. Guard begins at
-// landing and only a break before expiry produces the second shockwave.
+// landing in crews. Solo has only a brief flame, with no area damage.
 export class Embers {
   // The shared glow stands in until the authored ward's file is in.
   private guard?: Flame;
@@ -31,6 +31,7 @@ export class Embers {
     }
     const active = u.fire ?? emberTimes(u, time);
     const guard = active?.[0] ?? 0;
+    const rescue = u.champion?.abilities.W.spec.kind === 'dash';
     const fists = active?.[1] ?? 0;
     const { x, z } = u.pos;
     if (guard > time && !this.guarding) {
@@ -39,14 +40,14 @@ export class Embers {
         this.guard = ornament('guard');
         this.holder.add(this.guard);
       }
-      if (this.visible) {
+      if (this.visible && rescue) {
         fx.rings.spawn(x, z, GUARD_RADIUS, 0xff973e, 370, { width: 0.17, alpha: 0.8 });
         fx.sparkBurst(x, 0.6, z, 0xffbe55, 10, 5, { life: 0.38, up: 5 });
         fx.onSound('cinder_land', x, z);
         guardLanding(fx, x, z, GUARD_RADIUS);
       }
     } else if (guard <= time && this.guarding) {
-      const broken = this.guardEnd > time + 0.005;
+      const broken = rescue && this.guardEnd > time + 0.005;
       if (broken) {
         fx.rings.spawn(x, z, GUARD_RADIUS, 0xff4a22, 300, { width: 0.26, alpha: 0.95 });
         fx.sparkBurst(x, 1, z, 0xffac20, 16, 7, { life: 0.38, size: 0.39 });

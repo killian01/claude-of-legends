@@ -20,6 +20,8 @@
 // Respawn's again under 29, the house bot playing Quakestep and Dusksap;
 // all three again under 30, Ostrand's planet damage share; Respawn's again
 // under 32, the Fevertide.
+// Both Solo games again under 33, Cinder Guard on a visible threat.
+// Solo Respawn under 34, two opening plans and bot picks on landing.
 //
 // A red run means a seam moved the battle royale: a changed order of random
 // draws in the Dusk, the Seedfalls, the caches, the Grafts, the drop or the
@@ -48,8 +50,8 @@ interface Golden {
 }
 
 const GOLDEN = {
-  respawnSolo7: { landed60: 1484677698, end: 1150256869 },
-  oneLifeSolo7: { landed60: 2863256014, end: 1118200801 },
+  respawnSolo7: { landed60: 3941590327, end: 560100227 },
+  oneLifeSolo7: { landed60: 47694720, end: 2812483043 },
   oneLifeTrios5: { landed60: 1970350917, end: 124218922 },
 } satisfies Record<string, Golden>;
 

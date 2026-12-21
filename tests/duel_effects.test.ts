@@ -50,7 +50,7 @@ describe('Ashvyn', () => {
     return { body, model, head, ring, hidden, motion, u };
   }
 
-  it('sends and clears a ready Twinshot for the shooter and a visible opponent', () => {
+  it('shows the shooter every stack and the opponent only a ready Twinshot', () => {
     const match = new Match(7, [
       { clientId: 1, name: 'alice', team: 0, championId: 'ashvyn', sigils: ['riftstep', 'mend'] },
       { clientId: 2, name: 'bob', team: 1, championId: 'fenn', sigils: ['zephyr', 'sear'] },
@@ -70,7 +70,8 @@ describe('Ashvyn', () => {
       match.tick();
       clients.forEach((client, i) => {
         client.applyServer(match.buildSnapshotFor(i + 1)!);
-        expect(client.units.get(a.id)!.passiveStacks).toBe(stacks === 2 ? 2 : 0);
+        const shown = i === 0 || stacks === 2 ? stacks : 0;
+        expect(client.units.get(a.id)!.passiveStacks).toBe(shown);
       });
     }
   });

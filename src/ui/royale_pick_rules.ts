@@ -6,6 +6,8 @@
 // settings remember it (game/settings.ts royalePick).
 
 import type { RoyalePickMemory } from '../game/settings';
+import { CHAMPIONS, type ChampionDef } from '../sim/content/champions';
+import { SOLO_DAIN } from '../sim/content/champions/dain';
 
 export interface RoyalePick {
   championId: string;
@@ -22,6 +24,20 @@ export const DEFAULT_SIGILS: [string, string] = ['riftstep', 'mend'];
 export function withCrew(pick: RoyalePick, crew: 1 | 3 | 5): RoyalePick {
   const { crew: _was, ...rest } = pick;
   return crew === 1 ? rest : { ...rest, crew };
+}
+
+// The spell preview and the short hint beside Dain's name must agree.
+// Thornfray opens with a Solo pick even when the last crew was a team.
+export function pickChampion(pick: RoyalePick): ChampionDef | undefined {
+  if (pick.championId === 'dain' && !pick.crew) return SOLO_DAIN;
+  return CHAMPIONS[pick.championId];
+}
+
+export function guardHint(champion: ChampionDef | undefined): string {
+  if (champion?.id !== 'dain') return '';
+  return champion.abilities.W.spec.kind === 'dash'
+    ? 'W · Jump to an ally'
+    : 'W · Brief shield in place';
 }
 
 // The champion a browser's first battle royale opens the quick pick on,

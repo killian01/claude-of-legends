@@ -8,6 +8,18 @@ import {
 } from '../src/game/key_walk';
 
 describe('walking with the arrow keys', () => {
+  it('lets an explicit destination take over until the next fresh press', () => {
+    const keys = new KeyWalk();
+    keys.press('ArrowUp');
+    expect(keys.step(0)?.kind).toBe('walk');
+    keys.supersede();
+    expect(keys.step(1)).toBeNull();
+    keys.release('ArrowUp');
+    expect(keys.step(2)).toBeNull();
+    keys.press('ArrowUp');
+    expect(keys.step(2)?.kind).toBe('walk');
+  });
+
   it('only the arrows walk; W A S D keep their own verbs', () => {
     expect(isWalkKey('ArrowUp')).toBe(true);
     expect(isWalkKey('ArrowLeft')).toBe(true);

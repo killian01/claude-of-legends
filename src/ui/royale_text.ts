@@ -62,7 +62,7 @@ export function peopleText(n: number): string {
 // takedowns. Respawn: the own rank of everyone in the match, the own
 // takedowns, and how far behind the seat above (the lead, when first),
 // "#14 of 50 · 3 takedowns · 2 behind #13"; for a drop-in (rs) the rank
-// since they landed, "#4 since you landed · 3 takedowns · 1 behind #3",
+// since they landed, "#4 since you landed · Score 3 · 1 to climb",
 // which the server sends from their first takedown since then. Before
 // anyone lands, how many are in the match. On a phone (`compact`) the top
 // is one row beside the Dusk line and the minimap: the rank line leaves
@@ -82,7 +82,15 @@ export function countLine(
   const gap = gapText(r.rk, r.gap ?? 0);
   if (r.rs === 1) {
     const rank = `#${r.rk} since you landed`;
-    return compact ? rank : `${rank} · ${takedowns} · ${gap}`;
+    if (compact) return rank;
+    // Equal scores share a place. A player ranked fourth may be one
+    // score away from three joint leaders. There is no third place yet.
+    const parts = [rank, `Score ${r.score ?? 0}`];
+    if (r.gap !== undefined) {
+      if (r.rk === 1) parts.push(gap);
+      else if (r.gap > 0) parts.push(`${r.gap} to climb`);
+    }
+    return parts.join(' · ');
   }
   const rank = `#${r.rk} of ${r.alive}`;
   return compact ? `${rank} · ${gap}` : `${rank} · ${takedowns} · ${gap}`;

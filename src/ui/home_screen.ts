@@ -9,6 +9,8 @@
 // the promise with a HomeChoice and takes the page down.
 
 import { updateSettings } from '../game/settings';
+import { watchSoloInvite } from '../game/solo_invite';
+import type { SoloResume } from '../net/progress';
 import type { ForgedChampionDef } from '../sim/forge/forged_def';
 import type { RoyaleVariant } from '../sim/royale/types';
 import type { TeamId } from '../sim/types';
@@ -40,6 +42,7 @@ import type { RoyaleWay } from './royale_tiles';
 import { seasonPanel } from './season';
 import { createSectionHost } from './section_host';
 import type { Drawer } from './side_drawer';
+import { soloResumeButton } from './solo_resume';
 
 // Only what this page adds to the shared chrome: one column under the
 // bar, the tiles' width and centered on anything wider, so a wide window
@@ -51,6 +54,8 @@ const CSS = `
 .home-col { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 1180px;
   margin: 0 auto; }
 .pg.home .home-main { display: flex; flex-direction: column; padding: 18px 0 0; }
+.pg.home .home-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pg.home .home-banner .solo-resume .menu-btn { min-height: 44px; }
 .home-foot { display: flex; align-items: baseline; gap: 26px; flex-wrap: wrap;
   margin-top: auto; padding-top: 26px; }
 .home-foot .pg-stats { margin: 0; }
@@ -98,6 +103,9 @@ export interface HomeChoice {
     | 'thornfray';
   code?: string;
   royale?: RoyaleVariant;
+  solo?: true;
+  soloInvite?: string;
+  resumeSolo?: SoloResume;
   // For mode 'replay': the saved replay to watch, and the tick to open it
   // at when a Match sheet asked for one (a death, a few seconds before).
   replayId?: number;
@@ -157,6 +165,8 @@ export function showHome(
 
     // --- teardown, shared by every way off this page ---
     const leave = (): void => {
+      stopInvites();
+      resume.stop();
       social.stop();
       window.removeEventListener('loc:replay', onWatchReplay);
       window.removeEventListener('loc:spectate', onSpectate);
@@ -166,6 +176,14 @@ export function showHome(
       stopBackdrop();
       root.remove();
     };
+    const stopInvites = watchSoloInvite((soloInvite) => {
+      leave();
+      resolve({ name: accountName, mode: 'royale', royale: 'respawn', solo: true, soloInvite });
+    });
+    const resume = soloResumeButton((resumeSolo) => {
+      leave();
+      resolve({ name: accountName, mode: 'royale', royale: 'respawn', solo: true, resumeSolo });
+    }, !!prefillCode);
     const done = (mode: HomeChoice['mode'], code?: string): void => {
       leave();
       resolve({ name: accountName, mode, code });
@@ -333,12 +351,12 @@ export function showHome(
       if (tile.goes.to === 'mode') done(tile.goes.mode);
       else if (tile.goes.key === 'academy') showAcademy();
     };
-    const onRoyale = (way: RoyaleWay): void => {
+    const onRoyale = (way: RoyaleWay, solo?: true): void => {
       leave();
       resolve(
         way === 'thornfray'
           ? { name: accountName, mode: 'thornfray' }
-          : { name: accountName, mode: 'royale', royale: way },
+          : { name: accountName, mode: 'royale', royale: way, solo },
       );
     };
     const main = el('section', 'home-main');
@@ -353,17 +371,19 @@ export function showHome(
     const roster = el('button', 'menu-btn', 'Explore champions');
     roster.type = 'button';
     roster.onclick = () => sections.open('champions', spending(openRosterBrowser));
-    banner.append(art, el('h1', '', 'Choose your battlefield'), roster);
-    main.append(banner, buildPlayTiles(onTile, onRoyale, join), join);
+    const actions = el('div', 'home-banner-actions');
+    actions.append(roster, resume.root);
+    banner.append(art, el('h1', '', 'Choose your battlefield'), actions);
     const activity = el('div', 'co-strip');
     const social = mountCommunity(root, {
       guest: false,
       strip: activity,
       join: (code) => done('join', code),
       create: () => done('create'),
-      play: (mode) => (mode === 'classic' ? done('queue') : onRoyale(mode)),
+      play: (mode, solo) => (mode === 'classic' ? done('queue') : onRoyale(mode, solo)),
     });
-    col.append(main, progressPanel(), activity, seasonPanel());
+    main.append(banner, buildPlayTiles(onTile, onRoyale, join, social.meetup), join);
+    col.append(main, progressPanel(undefined, resume.update), activity, seasonPanel());
 
     // --- the panels: the reader, the ladder, the bots, the Forge ---
     const panels = buildHomePanels({

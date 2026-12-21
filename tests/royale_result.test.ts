@@ -9,8 +9,10 @@ import {
   cardBest,
   ONE_LIFE_TOP,
   RESPAWN_TOP,
+  respawnTally,
   royaleEnd,
   royaleSting,
+  scoreToBeat,
 } from '../src/ui/royale_result';
 
 const top = (n: number) =>
@@ -30,6 +32,31 @@ const result = (over: Partial<RoyaleResult> = {}): RoyaleResult => ({
   winner: 'Kestrel',
   top: top(12),
   ...over,
+});
+
+it('distinguishes immediate solo play from a shared replay and keeps the same target', () => {
+  const r = result({ v: 'respawn', rematch: { ticket: 9, remainingMs: 45000 } });
+  expect(royaleEnd(r).again).toBe('Play solo · Score 4');
+  expect(royaleEnd({ ...r, score: 0 }).again).toBe('Play solo · Get a takedown');
+  expect(royaleEnd({ ...r, rematch: undefined }).again).toBe('Play again · Score 4');
+  expect(scoreToBeat('again', r)).toBe(3);
+});
+
+it('keeps the standing but uses personal credit for the best and replay after a disconnect', () => {
+  const r = result({
+    v: 'respawn',
+    score: 14,
+    window: { score: 8, rank: 2, of: 10 },
+    creditedScore: 3,
+  });
+  const end = royaleEnd(r, { assists: 1, best: 4 });
+  expect(end.title).toContain('2nd');
+  expect(end.lines[0]).toContain('Your score · 3 of 8');
+  expect(end.lines.join(' ')).toContain('Your best: 4');
+  expect(scoreToBeat('again', r)).toBe(3);
+  expect(respawnTally({ ...r, creditedScore: 0 })).toBe(0);
+  for (const creditedScore of [9, -1, 0.1, NaN, Infinity, undefined])
+    expect(respawnTally({ ...r, creditedScore })).toBe(8);
 });
 
 describe('the One life end screen', () => {
@@ -94,7 +121,7 @@ describe('the Respawn end screen', () => {
   it('offers the next match first: the match kept running, entered anew', () => {
     const end = royaleEnd(result({ v: 'respawn' }));
     expect([end.again, end.other, end.home]).toEqual([
-      'Play the next match',
+      'Play again · Score 4',
       'Try One life',
       'Back home',
     ]);
@@ -102,6 +129,22 @@ describe('the Respawn end screen', () => {
 
   it('holds a short ranking as it is', () => {
     expect(royaleEnd(result({ v: 'respawn', top: top(3) })).rows).toHaveLength(3);
+  });
+
+  it('only carries a score across a voluntary replay in Solo Respawn', () => {
+    const solo = result({ v: 'respawn', score: 40, window: { rank: 8, of: 50, score: 0 } });
+    expect(royaleEnd(solo).again).toBe('Play again · Get a takedown');
+    expect(scoreToBeat('again', solo)).toBe(0);
+    expect(scoreToBeat('other', solo)).toBeNull();
+    expect(scoreToBeat('menu', solo)).toBeNull();
+    expect(scoreToBeat('again', null)).toBeNull();
+    expect(scoreToBeat('again', result())).toBeNull();
+    expect(
+      scoreToBeat('again', {
+        ...solo,
+        crew: { size: 3, score: 40, mates: [], winners: [], winnerScore: 44 },
+      }),
+    ).toBeNull();
   });
 });
 
@@ -130,19 +173,19 @@ describe('the Respawn end screen of a drop-in', () => {
     expect(end.won).toBe(false);
     expect(end.lines).toEqual([
       '3 takedowns and 12 assists in 6:12',
-      'One takedown short of 3rd',
+      'Next higher score was 4',
       'Gloamwick won with 72 takedowns',
       'Whole match: 38th of 50',
     ]);
-    // The rows and the buttons are the whole match's, as before.
+    // The table is for the whole match. The replay target is personal.
     expect(end.rows.map((r) => r.place)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(end.rows.some((r) => r.self)).toBe(false);
-    expect(end.again).toBe('Play the next match');
+    expect(end.again).toBe('Play again · Score 4');
   });
 
   it('says a near miss of two, and none past it or without one', () => {
     const two = royaleEnd(dropIn({ gap: { name: 'Seat 9', by: 2 } }), { assists: 0, best: 0 });
-    expect(two.lines[1]).toBe('2 takedowns short of 3rd');
+    expect(two.lines[1]).toBe('Next higher score was 5');
     const none = royaleEnd(dropIn({ gap: undefined }), { assists: 0, best: 0 });
     expect(none.lines).toEqual([
       '3 takedowns in 6:12',
@@ -245,10 +288,10 @@ describe('the goal across matches on the end card', () => {
     expect(royaleEnd(result(), { assists: 0, best: 0, goal }).goal).toBeNull();
   });
 
-  it('puts the points the next level still wants under Play the next match', () => {
+  it('keeps ladder points below the new target for the next match', () => {
     // 30 + 34 is 64: Level 2, whose span runs to 125.
     const end = royaleEnd(result({ v: 'respawn' }), { assists: 0, best: 0, goal });
-    expect(end.again).toBe('Play the next match');
+    expect(end.again).toBe('Play again · Score 4');
     expect(end.againNote).toBe('61 points to Level 3');
     const one = royaleEnd(result({ v: 'respawn' }), {
       assists: 0,

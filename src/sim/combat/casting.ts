@@ -6,7 +6,7 @@
 
 import type { CastSoundId } from '../content/sounds';
 import { cos } from '../exact';
-import { away, basis, copy, delta, dirTo, dist, dot, norm } from '../geo';
+import { away, basis, copy, delta, dirTo, dist, dot, norm, offset } from '../geo';
 import { landingOn } from '../ground';
 import { raiseOathfield } from '../oathfield';
 import { passiveOf, runGraftCast } from '../passives';
@@ -23,6 +23,7 @@ import { aimOnGround, clampToRange } from './aim';
 import { allyDashAim } from './ally_dash';
 import { championNearAim } from './champion_target';
 import { type ChargeSpec, chargesOf, openStore, spendCharge } from './charges';
+import { contact, inLine, spellContact } from './contact';
 import { flightLineOpen } from './dash_line';
 import { applyEffects, type EffectSpec, type Power } from './effects';
 import {
@@ -274,6 +275,17 @@ export function executeCast(
         speed: spec.speed,
         radius: spec.radius,
         maxRange: spec.range,
+        ...(vfx === 'ashvyn_E' || vfx === 'korrath_E'
+          ? {
+              threatened: inLine(
+                ctx,
+                caster,
+                caster.pos,
+                offset(caster.pos, dir, spec.range),
+                spec.radius,
+              ),
+            }
+          : {}),
         traveled: 0,
         homingTargetId: null,
         pierce: spec.pierce ?? false,
@@ -369,11 +381,19 @@ export function executeCast(
       if (toAim.x === 0 && toAim.z === 0 && (toAim.y ?? 0) === 0) toAim = basis(caster.pos).east;
       const aimLen = norm(toAim);
       const cosHalf = cos(spec.halfAngle);
+      let connected = false;
       for (const u of enemiesWithin(ctx, caster, caster.pos, spec.range)) {
         const toUnit = delta(caster.pos, u.pos);
         if (dot(toAim, toUnit) >= cosHalf * aimLen * norm(toUnit)) {
-          applyEffects(ctx, caster.id, power, u, spec.onHit);
+          connected = true;
+          applyEffects(ctx, caster.id, power, u, spec.onHit, 'ability', {
+            fromQ: vfx?.endsWith('_Q') === true,
+          });
+          spellContact(ctx, vfx, caster.id, u);
         }
+      }
+      if (!connected && (vfx === 'ashvyn_Q' || vfx === 'korrath_Q')) {
+        contact(ctx, caster.id, caster.id, 'missQ');
       }
       return true;
     }

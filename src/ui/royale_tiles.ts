@@ -1,4 +1,8 @@
+import { getSettings } from '../game/settings';
+import { soloReturnPick } from '../game/solo_return';
+import { lastSoloScore } from '../game/solo_score';
 import { BOUT_SEATS, BOUTS } from '../sim/content/bouts/match';
+import { CHAMPIONS } from '../sim/content/champions';
 import type { RoyaleVariant } from '../sim/royale/types';
 import { THORNFRAY_TITLE } from './bout_text';
 import { wanderseedCard } from './map_cards';
@@ -9,7 +13,29 @@ export type RoyaleWay = RoyaleVariant | 'thornfray';
 
 import { modeIcon } from './planet_emblem';
 
-export function buildRoyaleTiles(onPick: (way: RoyaleWay) => void, live?: HTMLElement) {
+// Guest shortcuts always open Solo. The signed-in tile can reopen a crew.
+type RespawnPick = 'solo' | 'remembered';
+export function soloReturnLabel(opens: RespawnPick): string | null {
+  const saved = getSettings().royalePick;
+  if (opens === 'remembered' && saved?.crew) return null;
+  const actual = soloReturnPick();
+  const pick = actual ?? saved;
+  if (!pick) return null;
+  const last = lastSoloScore(pick.championId);
+  // A fresh tab only knows the saved pick. Without a local score, there
+  // is no evidence this champion was played in Solo on this browser.
+  if (!actual && last === null) return null;
+  const name = CHAMPIONS[pick.championId]?.name.split(',')[0];
+  if (!name) return null;
+  return `${name} · ${last === null ? 'Try again' : `Aim for ${last + 1}`}`;
+}
+
+export function buildRoyaleTiles(
+  onPick: (way: RoyaleWay) => void,
+  live?: HTMLElement,
+  meetup?: HTMLElement,
+  opens: RespawnPick = 'remembered',
+) {
   const card = wanderseedCard();
   const variants = el('div', 'map-variants');
   const variant = (id: RoyaleWay, rule: string) => {
@@ -24,10 +50,11 @@ export function buildRoyaleTiles(onPick: (way: RoyaleWay) => void, live?: HTMLEl
   const thorn = variant('thornfray', `${BOUT_SEATS} players · ${BOUTS} rounds`);
   if (live) thorn.append(live);
   variants.append(
-    variant('respawn', 'Back in 5 seconds'),
+    variant('respawn', soloReturnLabel(opens) ?? 'Back in 5 seconds'),
     variant('one_life', 'Last alive wins'),
     thorn,
   );
   card.append(variants);
+  if (meetup) card.append(meetup);
   return card;
 }

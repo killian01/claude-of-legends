@@ -42,9 +42,20 @@ describe("the lobby's wiring in server/main.ts", () => {
   });
 
   it('plays a held seat on the socket whose hello took it back', () => {
-    const hello = between("if (msg.t === 'hello') {", 'send(id, {');
+    const hello = between("if (msg.t === 'hello') {", '...start,');
     expect(hello).toContain('rejoinClassic(');
     expect(hello).toContain('matchmaker.enteredMatch(id, client.accountId, seat.matchId, now);');
+  });
+
+  it('refuses an incompatible map before claiming either seat or processing the queued pick', () => {
+    const before = between("ws.on('message', (data) => {", "if (msg.t === 'hello') {");
+    expect(before).toContain('if (wrongScreen) return;');
+    const gate = between("if (msg.t === 'hello') {", 'const back = rejoinClassic(');
+    expect(gate).toContain(
+      'rejoinNotice(msg.screen, heldClassic(), royale.reserved(client.accountId))',
+    );
+    expect(gate).toMatch(/wrongScreen = true;\s*send\(id, \{ t: 'error', message \}\);\s*return;/);
+    expect(gate).not.toContain('royale.rejoin(');
   });
 
   it('gives the seat up on a walk-out, by the walking socket', () => {

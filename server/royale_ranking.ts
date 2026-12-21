@@ -220,11 +220,14 @@ export function wholeBest(v: unknown): number {
   return Math.max(0, Math.min(RESPAWN_BEST_MAX, Math.floor(v)));
 }
 
-// The tally a Respawn seat's best is judged on (ADR 0033): its takedowns
-// since landing for a drop-in, the whole match's otherwise. The rule the
-// end card counts by (src/ui/royale_result.ts respawnTally).
+// The tally a Respawn seat's best is judged on (ADR 0033). A drop-in
+// counts from landing. In Solo, a reconnect excludes stand-in takedowns.
+// The end card uses the same rule (src/ui/royale_result.ts respawnTally).
 export function respawnSeatTally(result: RoyaleResult): number {
-  return result.window?.score ?? result.score;
+  const score = result.window?.score ?? result.score;
+  const credit = result.creditedScore;
+  if (result.v !== 'respawn' || result.crew || credit === undefined) return score;
+  return Number.isSafeInteger(credit) && credit >= 0 && credit <= score ? credit : score;
 }
 
 // How close the near miss of the end card is: the seat just above, when

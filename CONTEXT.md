@@ -138,6 +138,15 @@ landing for a drop-in, kept on their line of the ladder (ADR 0033).
 What Play now launches.
 _Avoid_: loop mode, deathmatch
 
+**Opening combo**:
+In Solo Respawn, a damaging basic attack and a direct Q hit on the same enemy
+champion within six seconds, in either order. The guide looks for the pair
+during the first thirty seconds after landing. A combo can leave the foe alive.
+
+**Battle Royale Rush**:
+The daily community event starting at 18:00 in Paris. People can meet at the
+start in public Solo Respawn. It uses the regular matches and needs no booking.
+
 **One life**:
 The battle royale variant where a death is the end of the match for that champion: the last one
 standing wins, or in Crews the last crew with a champion standing; a champion fallen while its
@@ -444,6 +453,19 @@ _Avoid_: swap in game text, teleport, switch
 **Mastery**:
 A purely cosmetic per-champion rank derived from a player's recorded online matches on that champion (server/mastery.ts thresholds). Shown on the career profile with a title per rank; never affects gameplay, matchmaking, or rating.
 _Avoid_: champion points, grind level
+
+**Solo crest**:
+The gold shield on a champion's portrait. A guest or account earns it once per
+champion on a credited Solo Respawn kill after a live order. The shield stays
+even when the player leaves before the result. It grants no power or rank.
+
+**Prism**:
+The portrait frame for earning Solo crests with three different champions.
+It goes on automatically only if the player has no frame equipped.
+
+**Daybreak**:
+The portrait frame for finishing public matches on two different UTC days.
+The days can be weeks apart.
 
 **Multikill**:
 A run of kills by one champion, each landing inside the leash the one before it opened:

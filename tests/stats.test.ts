@@ -124,6 +124,10 @@ describe('what an address is reduced to', () => {
   it('treats a path like an address and leaves nonsense alone', () => {
     expect(scrubUrl('/?join=ABCD#news')).toBe('/#news');
     expect(scrubUrl('/#news')).toBe('/#news');
+    expect(scrubUrl('/#solo=abcdEFGHijklmnop')).toBe('/');
+    expect(scrubUrl('https://game.example/?utm_source=ref#solo=abcdEFGHijklmnop')).toBe(
+      'https://game.example/?utm_source=ref',
+    );
     expect(scrubUrl('')).toBe('');
     expect(scrubUrl('not an address')).toBe('not an address');
   });

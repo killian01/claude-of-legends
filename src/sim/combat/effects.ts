@@ -26,6 +26,7 @@ import type { CombatCtx } from '../sim_context';
 import { isSwornBy, swear } from '../sworn';
 import type { AbilityKey, DamageType, Vec2 } from '../types';
 import type { Unit } from '../unit';
+import type { Contact } from './contact';
 import { dealDamage } from './damage';
 import { addMarkStack, addStatus, clearMarks, healFactor, isRooted, slowPct } from './status';
 import { tradePlaces } from './swap';
@@ -60,6 +61,9 @@ export interface Power {
 // lineDir may be the heading at lineFrom or further along the same great
 // circle: the knock-aside reads it back at lineFrom.
 export interface EffectCtx {
+  // The direct hit of a Q, including a conditional branch of that hit.
+  // A later burn or a passive proc has its own delivery.
+  fromQ?: boolean;
   // Distance the delivery traveled before resolving (projectile, dash).
   distance?: number;
   // Center of the resolved shape (zone, dash landing) for withinCenter and
@@ -156,6 +160,8 @@ export type EffectSpec =
       apRatio?: number;
       maxHpPct?: number;
       dtype: DamageType;
+      // Private confirmation only if this branch actually took health.
+      onDamage?: Contact;
     }
   // maxHpPct heals a fraction of the TARGET's max health, so a flat heal
   // (Mend) can keep mattering at level 18 without a rank to scale on.
@@ -179,6 +185,8 @@ export type EffectSpec =
   // combat/shield_burst.ts.
   | {
       kind: 'shield';
+      // Solo Cinder Guard has a visible flame but no burst on break.
+      cinder?: true;
       base: number;
       apRatio?: number;
       duration: number;
@@ -311,7 +319,7 @@ export function applyEffects(
           (spec.adRatio ?? 0) * power.ad +
           (spec.apRatio ?? 0) * power.ap +
           (spec.maxHpPct ?? 0) * target.maxHp;
-        dealDamage(ctx, sourceId, target, amount, spec.dtype, via);
+        dealDamage(ctx, sourceId, target, amount, spec.dtype, via, false, fx.fromQ, spec.onDamage);
         break;
       }
       case 'heal': {
@@ -405,6 +413,9 @@ export function applyEffects(
           kind: 'shield',
           until: ctx.time + spec.duration,
           remaining: value,
+          ...(spec.cinder && target.championId === 'dain' && sourceId === target.id
+            ? { cinder: 'ready' as const }
+            : {}),
           burst: spec.burst
             ? {
                 radius: spec.burst.radius,

@@ -23,6 +23,7 @@ import type { SwapNote } from '../game/swap_notes';
 import { SETTINGS_EVENT } from '../game/ui_scale';
 import type { VoidmaulSlamNote } from '../game/voidmaul_slam_notes';
 import { wheelPixels } from '../game/wheel_step';
+import type { CombatNote, HitNote } from '../net/combat_notes';
 import {
   attackWindupSeconds,
   RANGED_THRESHOLD,
@@ -41,6 +42,7 @@ import { otherTeam } from '../sim/teams';
 import { type AbilityKey, DT, type TeamId, type Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import { aimColor, aimGuideOpacity } from '../ui/aim_blocked';
+import { type AimFocus, FOCUS_COLOR } from '../ui/aim_focus';
 import { buildPictureNotice } from '../ui/picture_notice';
 import { MARK_COLORS, markAuras } from '../ui/royale_hunted';
 import { duskDepth, duskTickOnly, frostLevel } from '../ui/royale_moments';
@@ -303,11 +305,14 @@ interface AnimParts {
 }
 
 export interface CombatNotes {
+  // Only a playing seat gets its own confirmed hits. A replay or a
+  // spectator still follows the attack animation for contact timing.
+  combat?: readonly CombatNote[];
   golds: readonly number[];
   // The key is present for ability casts and absent for sigils.
   casts: readonly { unitId: number; key?: AbilityKey; recast?: true }[];
   // Damage the viewer dealt to others; the only cross-unit numbers shown.
-  hits: readonly { targetId: number; amount: number }[];
+  hits: readonly HitNote[];
   // Auto-attacks fired by visible units, for swing animations.
   attacks: readonly { unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }[];
   crescentShots?: readonly CrescentShot[];
@@ -324,6 +329,7 @@ export interface CombatNotes {
 export interface AimPreview {
   castRange: number;
   kind: string;
+  focus?: AimFocus;
   radius?: number;
   range?: number;
   halfAngle?: number;
@@ -561,6 +567,7 @@ export class Renderer {
   private aimMeshes: THREE.Mesh[] = [];
   private aimGuide: THREE.Mesh | null = null;
   private aimSpot: THREE.Mesh | null = null;
+  private aimFocus: THREE.Mesh | null = null;
   // Where the camera looks this frame, for distance-attenuated combat audio.
   private camFocus: Vec2 = { x: 0, z: 0 };
   private readonly lens = new FollowCamera();
@@ -1264,6 +1271,12 @@ export class Renderer {
       const geo = new THREE.PlaneGeometry(width, len, 1, this.lineSegments(len));
       geo.translate(0, len / 2, 0);
       this.aimGuide = add(new THREE.Mesh(geo, mat(aimGuideOpacity(false))));
+      if (p.focus?.kind === 'line') {
+        const from = p.focus.from;
+        const band = new THREE.PlaneGeometry(width, len - from, 1, this.lineSegments(len - from));
+        band.translate(0, (len + from) / 2, 0);
+        this.aimFocus = add(new THREE.Mesh(band, mat(0.55)));
+      }
     } else if (p.kind === 'cone') {
       const half = p.halfAngle ?? Math.PI / 4;
       this.aimGuide = add(
@@ -1284,6 +1297,15 @@ export class Renderer {
     } else if (p.kind === 'burst') {
       add(new THREE.Mesh(new THREE.CircleGeometry(p.radius ?? 1, 32), mat(0.18)));
     }
+    if (p.focus?.kind === 'center') {
+      const { inner, outer } = p.focus;
+      this.aimSpot ??= add(new THREE.Mesh(new THREE.CircleGeometry(outer, 32), mat(0.2)));
+      this.aimFocus = add(
+        new THREE.Mesh(new THREE.RingGeometry(Math.max(0, inner - 0.13), inner, 40), mat(0.92)),
+      );
+    }
+    if (this.aimFocus)
+      (this.aimFocus.material as THREE.MeshBasicMaterial).color.setHex(FOCUS_COLOR);
   }
 
   // One-shot cast flash for INSTANT abilities (cone, burst, dash, targeted):
@@ -1403,6 +1425,7 @@ export class Renderer {
     this.aimMeshes = [];
     this.aimGuide = null;
     this.aimSpot = null;
+    this.aimFocus = null;
     this.aimPreview = null;
   }
 
@@ -1433,7 +1456,8 @@ export class Renderer {
     if (blocked !== this.aimBlocked) {
       this.aimBlocked = blocked;
       for (const m of this.aimMeshes) {
-        (m.material as THREE.MeshBasicMaterial).color.setHex(aimColor(blocked));
+        const color = !blocked && m === this.aimFocus ? FOCUS_COLOR : aimColor(blocked);
+        (m.material as THREE.MeshBasicMaterial).color.setHex(color);
       }
       // The path itself reads stronger while it is refused.
       if (this.aimGuide) {
@@ -1445,6 +1469,7 @@ export class Renderer {
     if (this.aimGuide && Math.hypot(dx, dz) > 0.05) {
       // PlaneGeometry extends +y pre-rotation, which maps to -z flat; flip.
       this.aimGuide.rotation.z = Math.atan2(dx, dz) + Math.PI;
+      if (this.aimFocus && !this.aimSpot) this.aimFocus.rotation.z = this.aimGuide.rotation.z;
     }
     if (this.aimSpot) {
       const d = Math.hypot(dx, dz);
@@ -1455,6 +1480,10 @@ export class Renderer {
         this.aimSpot.position.x,
         this.aimSpot.position.z,
       );
+      if (this.aimFocus) this.aimFocus.position.copy(this.aimSpot.position);
+      if (this.aimGuide && this.aimPreview.kind === 'dash') {
+        this.aimGuide.scale.y = max > 0 ? Math.min(1, d / max) : 0;
+      }
       // The wall bar stays perpendicular to the cast direction, exactly the
       // orientation the sim will give the rampart.
       if (this.aimPreview.kind === 'wall' && d > 0.05) {
@@ -1739,6 +1768,15 @@ export class Renderer {
             return !!actor && !actor.dead && !isStunned(actor, this.world.time);
           });
         }
+        // Our swing can still be interrupted or dodged. Wait for its
+        // actual damage below before showing contact with a champion.
+        if (
+          notes.combat !== undefined &&
+          atk.unitId === this.followId &&
+          attacker.kind === 'champion' &&
+          (target.kind === 'champion' || target.kind === 'post')
+        )
+          continue;
         const targetId = atk.targetId;
         const sparkColor =
           attacker.kind === 'warden'
@@ -1872,6 +1910,33 @@ export class Renderer {
       const t = this.tracked.get(hit.targetId);
       const victim = this.world.units.get(hit.targetId);
       if (!t || !victim || !t.mesh.visible) continue;
+      if (hit.strike && self && self.stats.attackRange <= RANGED_THRESHOLD) {
+        const actor = this.tracked.get(self.id);
+        if (actor?.mesh.visible) {
+          const { x, z } = t.mesh.position;
+          const from = actor.mesh.position;
+          const color =
+            self.championId === 'dain'
+              ? 0xffae59
+              : self.championId === 'korrath'
+                ? 0x9fe5ff
+                : (TEAM_LIGHT[this.look(self.team)] ?? 0xffffff);
+          const strike = strikePoint(
+            self.championId,
+            actor.mesh,
+            this.championVisuals.get(self.id),
+          );
+          this.vfx.contact(
+            strike?.x ?? x,
+            strike?.z ?? z,
+            x - from.x,
+            z - from.z,
+            color,
+            1.15,
+            strike ? strike.y - from.y : undefined,
+          );
+        }
+      }
       if (hit.amount > strongest) {
         strongest = hit.amount;
         impactPan = this.sfxPan(victim.pos.x, victim.pos.z);
@@ -2094,6 +2159,45 @@ export class Renderer {
     t.mesh.remove(fx.holder);
     disposeEffect(fx.holder);
     if (burst) fx.vis.shieldEnd?.(this.vfx, t.mesh.position.x, t.mesh.position.z);
+  }
+
+  // A single, confirmed personal impact on the drawn ground. Use the
+  // tracked body even on the planet, whose chart moves with the camera.
+  confirmContact(
+    style: 'miss' | 'hit' | 'skill' | 'combo' | 'escape' | 'kill',
+    targetId: number,
+    champion: string | null,
+  ): void {
+    if (style === 'miss' || style === 'hit') return;
+    const dodged = style === 'escape';
+    const kill = style === 'kill';
+    const id = dodged || kill ? this.followId : targetId;
+    const body = id === null ? null : this.tracked.get(id);
+    if (!body?.mesh.visible) return;
+    const { x, z } = body.curr;
+    const accent = kill
+      ? 0xffce65
+      : dodged
+        ? 0x7dffe3
+        : champion === 'dain'
+          ? 0xff924c
+          : champion === 'ashvyn'
+            ? 0xc49bff
+            : 0x89dcff;
+    if (dodged) playSfx('whoosh', 0.4, { pitch: 1.24 });
+    if (style === 'combo') playSfx('clash', 0.42, { pitch: 1.12, pan: this.sfxPan(x, z) });
+    if (this.vfx.reducedEffects) return;
+    this.vfx.rings.spawn(x, z, kill ? 1.65 : 1.18, accent, kill ? 330 : 210, {
+      alpha: 0.74,
+      width: 0.1,
+    });
+    if (dodged) return;
+    const strong = kill || style === 'combo';
+    this.vfx.sparkBurst(x, 0.84, z, accent, strong ? 10 : 5, strong ? 5 : 3.2, {
+      life: 0.21,
+      size: 0.18,
+    });
+    if (style === 'combo' || (kill && !this.planet)) this.addShake(0.17);
   }
 
   // Adds trauma to the camera shake. Applied squared, decayed per frame.

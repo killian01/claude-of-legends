@@ -4,6 +4,7 @@
 // unit between two ticks. On the planet a skillshot flies its great circle:
 // its heading is advanced with it every step (geo.ts, ADR 0029).
 
+import { contact, dodged, lastControl, spellContact } from './combat/contact';
 import { applyEffects, type EffectSpec, type Power } from './combat/effects';
 import { isStealthed, isUntargetable } from './combat/status';
 import { advance, along, carry, copy, dist, offset, segmentDist, stepToward } from './geo';
@@ -29,6 +30,8 @@ export interface Projectile {
   pierce: boolean;
   // Units already affected by this projectile (piercing hits once per unit).
   hitIds: Set<number>;
+  // Only for the two non-piercing lines that call a clean dodge.
+  threatened?: number[];
   power: Power;
   onHit: readonly EffectSpec[];
   allyEffects: readonly EffectSpec[];
@@ -123,11 +126,14 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
     let despawned = false;
     for (const { u } of crossed) {
       p.hitIds.add(u.id);
+      const before = p.threatened ? lastControl(u) : undefined;
       applyEffects(ctx, p.sourceId, p.power, u, p.onHit, p.via ?? 'ability', {
+        fromQ: p.vfx?.endsWith('_Q') === true,
         distance: dist(u.pos, origin),
         lineFrom: origin,
         lineDir: originDir,
       });
+      if (p.threatened) spellContact(ctx, p.vfx, p.sourceId, u, before);
       if (!p.pierce) {
         // A chain bolt jumps once instead of dying: it homes to the nearest
         // other valid enemy near the victim, carrying its chain payload.
@@ -176,6 +182,10 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
     }
 
     if (p.traveled >= p.maxRange - 1e-9) {
+      if (p.threatened && p.hitIds.size === 0) {
+        contact(ctx, p.sourceId, p.sourceId, 'missE');
+        dodged(ctx, p.threatened, p.sourceId, origin, p.pos, p.radius);
+      }
       // A fissure bolt dies into terrain: the traveled line becomes an
       // impassable wall for a few seconds.
       if (p.leaveWall) {

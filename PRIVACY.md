@@ -86,6 +86,20 @@ its time, mode, champion, record flag, milestones and points and stars
 earned. Guests keep this on their guest record and accounts on their
 account record. You can see this progress on the home and result screens.
 
+In Solo Respawn, the server also keeps a private list of champions with
+which you have earned a crest. A credited kill after a live action can
+add a champion even if you leave before the result. Three different
+champions unlock the Prism portrait frame. This list stays on your guest
+or account record and is visible to you on the champion picker.
+
+When a Solo Respawn connection drops, the server can hold your place for
+up to 60 seconds while that match is running. Your private progress reply
+then includes the champion, remaining time and a temporary ticket for
+that seat. The home screen keeps the ticket in memory. Choosing Resume
+Solo sends it over the game connection. It only works with your existing
+guest or account session and stays out of URLs, saved progress, seat
+reports and replays. Leaving through the menu releases your place.
+
 ## What an account holds
 
 Your name, a scrypt hash of your password, your rating and match counts,
@@ -209,6 +223,15 @@ it, and everything it takes away before a record leaves your browser.
   it already running. Each match start also sends `match_start` with its mode
   and rule set, and pressing Play again on the end card sends `again`
   with the same fields. This includes Thornfray and 5v5.
+  Solo Respawn also counts the result card on a visible page (`solo_card`),
+  its replay click (`solo_again`) and a drawn match on a visible page
+  (`solo_shown`). The latter records how you entered, through champion
+  selection, Play again, switching modes or returning to a held seat.
+  It includes a yes or no flag for a direct replay shown within two
+  minutes of that click. The click time stays in page memory. These
+  events use the same counter and opt-out.
+  For a shared replay, the replay count and timer start when both
+  players agree and the result closes. Asking alone adds no replay.
   Nothing about who won or what you played.
 - What every counter of this kind reads off the request: the browser and
   operating system, the kind of device, the screen size, the language, and
@@ -251,6 +274,59 @@ first.
 
 ## What an online match notes about your seat
 
+You can invite one person from the Solo Respawn champion picker. Anyone
+with the link can accept it first within two minutes. Share it privately.
+The host then has 30 seconds to start a public match together. You join
+as opponents. While you wait, the server holds your choices and a random
+code in memory. Accepting uses up the code. Leaving or losing the
+connection ends the wait for both people.
+
+The Solo Respawn menu during play lets you copy a link to this public match. It has a
+random code in the URL fragment. Anyone with the link can ask to play in
+that match while you are connected and it accepts players. Opening a link
+shows champion selection. Choosing Join friend sends the code to the game
+server over the play connection. The seat report marks a successful
+join by link without identifying the inviter. For the guest it notes
+whether admission followed a picker invitation, a live match invitation
+or a shared replay, and
+the furthest step reached with that inviter. It distinguishes joining,
+a duel becoming available, both players accepting it, damage between them
+during that duel and a reply within five seconds. The code stays out of the audience
+counter, seat reports and replays. A disconnect retires the link.
+
+If you started together from champion selection, the server remembers the
+two seats in memory until the match ends. If both connections are still
+present, each player can request another public Solo match for 45 seconds
+on the result screen. The other player can see that request. Both must
+agree and load the joining screen within ten seconds of agreement.
+Cancellation, blocking or disconnection ends the offer. Its temporary
+ticket stays out of links, saved progress, audience events and replays.
+Each new duel requires a separate choice.
+
+If you both choose the invite duel marked “Use both positions once”, the
+server uses your two champions' positions at the second acceptance to
+choose a fixed public meeting point. Each player may infer the other's
+general area from the choice. The marker stays put as you move. The public
+duel option uses the center of the lit area and ignores player positions.
+Joining a friend alone gives no permission to use this shortcut.
+
+Solo Respawn notes the first time another person was connected, the
+first damage between two seats occupied by people and the first time one
+returned damage to the other within five seconds. These are elapsed times.
+The report contains no opponent identity, meeting point or link between seats.
+It also notes how long it took the server to accept your first Graft
+choice during this connection. The seat report leaves out the card name
+and ignores choices made by a bot covering your absence.
+
+For Solo Respawn, the seat report also notes whether the game accepted a
+return point during your first wait after a death. It distinguishes leaving
+before you returned, a shorter observation, falling again and staying alive
+for five seconds after returning. In those first five seconds or until the
+next fall or end of the connection, it records yes or no for a movement,
+attack or spell order passed to the game, dealing damage to a champion,
+damaging your marked rival and opening a cache. It saves no target or
+position for this. A reconnect starts a new report.
+
 When you leave a match played on the server, or it ends, the server writes
 one line about the seat you held (`src/net/protocol.ts`, `server/seat_report.ts`):
 how long you held it, how long the match took to show in your browser (to
@@ -285,6 +361,20 @@ time it was written, read by the maintainer with `scripts/seat_report.mjs`,
 and it exists to tell a slow connection, a slow load or a browser the
 game draws badly in from a match that gave a newcomer nothing to do. The country is the coarsest place there is,
 and it is only ever read beside the round trip it explains.
+
+If you leave a live Solo Respawn match through the menu, this page remembers
+the champion, skin and sigils you played for the next pick. Reloading clears
+that suggestion. Accepting it unchanged leaves your saved preference alone.
+
+In Solo Respawn your browser keeps the latest positive personal score for
+each champion you played, even if you left before the result. It uses this
+number to suggest a target on the home screen and in champion selection. Each
+`col.solo.<champion>` entry in local storage holds just that number. This
+copy stays on the device. People sharing a browser share the targets,
+including across accounts. Clearing site data clears them. The game's
+guide remembers which champions have landed an opening combo on this
+browser. These reminders stay with the other completed steps in
+`loc-settings`. You can reset those steps in Settings.
 
 Your browser also keeps, in its own storage and for itself alone, for each
 kind of match whether the next one lets spells light the ground and smooths

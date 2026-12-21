@@ -11,7 +11,7 @@
 // pick outside it is brought in toward its center (landingIn), and a seat
 // with no pick lands somewhere quiet inside it (quietSpotIn).
 
-import { delta, dist2, norm, settle, unit, type Vec3 } from '../geo';
+import { delta, dist2, norm, rotate, settle, unit, type Vec3 } from '../geo';
 import type { Rng } from '../rng';
 import { depthInside, insideCap } from './dusk';
 import {
@@ -217,6 +217,9 @@ export const FOE_MAX = 6;
 export interface FoeCandidate {
   id: number;
   pos: Vec3;
+  // Solo only. A walking bot can leave the 12 m sight circle before
+  // the new player has time to read the first instruction.
+  heading?: Vec3 | null;
   // The skill it plays now (content/bots/royale_skills.ts
   // ROYALE_SKILL_RANK): 0 gentle, 1 normal, 2 strong.
   soft: number;
@@ -248,7 +251,13 @@ export function fairFoeSpot(
     if (crowded(foe.pos, foe.id)) continue;
     weighed++;
     for (let i = 0; i < FOE_TRIES; i++) {
-      const dir = randomHeading(rng, foe.pos);
+      // Start on the side the bot is walking towards, with room on
+      // either flank. Keep the remaining draws open to every direction
+      // when the light, a wall or another player rules that side out.
+      const dir =
+        foe.heading && i < FOE_TRIES / 2
+          ? (rotate(foe.heading, (rng.next() - 0.5) * 0.75, foe.pos) as Vec3)
+          : randomHeading(rng, foe.pos);
       const reach = FOE_MIN_M + (FOE_MAX_M - FOE_MIN_M) * rng.next();
       const p = snapLanding(along(foe.pos, dir, reach, R), layout, ground);
       if (!p || !deepInLight(cap, p, R)) continue;

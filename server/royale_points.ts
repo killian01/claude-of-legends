@@ -96,6 +96,15 @@ export class RoyalePoints {
     this.note(world);
   }
 
+  // Solo Respawn also takes this reading at handover, before the next
+  // sim tick can add a kill or assist to the stand-in's totals.
+  noteCounters(
+    seat: Pick<RoyalePointsSeat, 'unitId' | 'owner'>,
+    unit: Pick<RoyalePointsUnit, 'kills' | 'assists'>,
+  ): void {
+    this.seen.set(seat.unitId, { owner: seat.owner, kills: unit.kills, assists: unit.assists });
+  }
+
   observe(
     world: RoyalePointsWorld,
     events: readonly RoyaleSimEvent[],
@@ -131,7 +140,7 @@ export class RoyalePoints {
         give(seat, 'kill', u.kills - before.kills);
         give(seat, 'assist', u.assists - before.assists);
       }
-      this.seen.set(seat.unitId, { owner: seat.owner, kills: u.kills, assists: u.assists });
+      this.noteCounters(seat, u);
     }
     for (const unitId of [...this.seen.keys()]) if (!bySeat.has(unitId)) this.seen.delete(unitId);
 

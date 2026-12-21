@@ -18,16 +18,19 @@ import { getSettings, updateSettings } from '../game/settings';
 import { playSfx } from '../game/sfx';
 import type { CastTouch } from '../game/touch';
 import { followThumbScale, followUiScale, SETTINGS_EVENT } from '../game/ui_scale';
-import type { PointsReason } from '../net/protocol';
+import type { HitNote } from '../net/combat_notes';
+import type { PointsReason, ResumedPoints } from '../net/protocol';
 import { ownGraceFloor, type RoyaleNote } from '../net/royale_client';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
 import { QUICK_CHAT } from '../net/social';
+import type { SoloCrestAward } from '../net/solo_crests';
 import { trackAgain } from '../net/stats';
 import { aspectColor, WRATH_COLOR } from '../render/aspect_colors';
 import { championPortraitUrl } from '../render/portraits';
 import type { Status } from '../sim/combat/status';
 import type { BoutKind } from '../sim/content/bouts/types';
 import { CAMPS } from '../sim/content/camps';
+import { CHAMPIONS } from '../sim/content/champions';
 import {
   CONSUMABLE_LIST,
   DRAUGHT_CARRY,
@@ -77,6 +80,8 @@ import { mountCommunity, playerLink } from './community';
 import { COMPACT_ROW_GAP, COMPACT_SCALE, compactTapsCss } from './compact_taps';
 import { abilityDuration, paintCooldown } from './cooldown_dial';
 import { setText } from './dom_write';
+import { type DuelCall, meter } from './duel_feedback';
+import { type CastPulse, DUEL_CSS, DuelView, lightSlot } from './duel_view';
 import { fillEndScreen } from './end_screen';
 import {
   buildFeedbackBox,
@@ -127,6 +132,7 @@ import {
   stepLaneCard,
 } from './lane_guide';
 import { matchHonors } from './match_honors';
+import { championComboStep, OPENING_LEARNED } from './opening_duel';
 import {
   barOverShop,
   closesAfterBuy,
@@ -359,7 +365,8 @@ const CSS = `
   animation: hud-call-pulse 0.6s ease-in-out infinite alternate;
 }
 @keyframes hud-call-pulse { from { filter: brightness(0.95); } to { filter: brightness(1.35); } }
-/* A two-step touch cast is armed on this slot: tap the ground to fire. */
+@media (prefers-reduced-motion: reduce) { .hud-slot.call { animation: none; } }
+/* A spell is being aimed from this slot. */
 .hud-slot.unlearned::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: rgba(12, 16, 10, 0.5); backdrop-filter: grayscale(1);
@@ -918,6 +925,16 @@ const CSS = `
    (ui/royale_burr.ts): a thorn's red, the next life's target. */
 .hud-overlay-burr { font-size: 15px; font-weight: 700; margin-top: 8px; color: ${BURR_COLOR};
   text-shadow: 0 1px 4px #000; }
+.hud-overlay .return-duel { pointer-events: auto; cursor: pointer; touch-action: manipulation;
+  min-height: 48px; max-width: min(90%, 340px); padding: 6px 16px; border-radius: 9px;
+  border: 1px solid ${BURR_COLOR}; background: linear-gradient(115deg,#54192c,#261422);
+  color: #fff3e1; font-family: inherit; box-shadow: 0 3px 14px #0009; }
+.return-duel b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.return-duel small { display: block; margin-top: 2px; color: #ffbccc; font-size: 0.88em; }
+.return-duel:enabled:is(:hover,:focus-visible) { outline: 2px solid #ffdc92; }
+.return-duel:disabled { cursor: default; }
+.return-duel.chosen { background: #102c29; border-color: #8de5ce; }
+.return-duel.chosen small { color: #9af9d9; }
 /* The Respawn wait's globe (ui/royale_return.ts): it stands in the middle
    (render/planet_drop.ts RETURN_GLOBE_RIGHT), the wash's lines move into
    the column left of it, the shade thins toward it, and its line says what
@@ -1335,6 +1352,8 @@ export interface NetHooks {
 }
 
 export class Hud {
+  private readonly duel = new DuelView();
+  private foeAttack?: (id: number) => void;
   private readonly world: IWorld;
   private readonly selfId: number;
   private readonly selfTeam: TeamId;
@@ -1495,6 +1514,7 @@ export class Hud {
   private readonly pauseFeedback: FeedbackBox;
   // The pause menu's line over a Respawn fall (ui/pause_menu.ts).
   private readonly pauseWait: HTMLElement;
+  private readonly updateInvite?: (open: boolean) => void;
   private feedbackSent = false;
   // The line at the start of a match that points at the box.
   private readonly nudgeEl: HTMLElement;
@@ -1566,6 +1586,10 @@ export class Hud {
   private readonly deathGoal: GoalLineView | null;
   // Who carries the Burr of a Respawn death (ui/royale_burr.ts).
   private readonly deathBurr: HTMLElement;
+  private readonly returnButton: HTMLButtonElement;
+  private readonly returnName: HTMLElement;
+  private readonly returnReward: HTMLElement;
+  private returnTarget: number | null = null;
   // The Respawn wait's globe line (ui/royale_return.ts returnHint).
   private readonly deathHint: HTMLElement;
   // The best Respawn tally the line kept before this match's card, read
@@ -1599,6 +1623,7 @@ export class Hud {
     again: 'play' | 'lobby' = 'play',
     // The match banks points on the ladder (match_start.scores, ADR 0027).
     scores = false,
+    previousScore: number | null = null,
   ) {
     this.range = range;
     this.matchScores = scores;
@@ -1617,7 +1642,7 @@ export class Hud {
       : null;
 
     const style = document.createElement('style');
-    style.textContent = CSS + COMBAT_HUD_CSS;
+    style.textContent = CSS + COMBAT_HUD_CSS + DUEL_CSS;
     document.head.appendChild(style);
     this.styleEl = style;
 
@@ -1693,6 +1718,7 @@ export class Hud {
     };
 
     const bottom = el('div', 'hud-bottom');
+    bottom.append(this.duel.label);
     this.bottomEl = bottom;
     // On a short desktop window it is drawn smaller (ui/short_window.ts).
     if (!coarsePointer) {
@@ -1790,6 +1816,7 @@ export class Hud {
       passive.style.backgroundImage = `url(${passiveIconUrl(def.id)})`;
       passive.style.backgroundSize = 'cover';
       passive.appendChild(el('span', 'hud-slot-key', 'P'));
+      passive.appendChild(this.duel.meter);
       // Authored text (a forged passive's name and flavor) rides these
       // lines as HTML: escaped like every other authored string.
       attachTooltip(passive, () => [
@@ -2309,11 +2336,23 @@ export class Hud {
     this.deathHint.hidden = true;
     this.deathBurr = el('div', 'hud-overlay-burr');
     this.deathBurr.hidden = true;
+    this.returnButton = el('button', 'hud-overlay-burr return-duel');
+    this.returnButton.type = 'button';
+    this.returnButton.hidden = true;
+    this.returnName = el('b', '');
+    this.returnReward = el('small', '');
+    this.returnButton.append(this.returnName, this.returnReward);
+    this.returnButton.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.returnButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.returnTarget === null || this.nudgeBlocked() || this.isChatOpen()) return;
+      this.royale?.chooseReturn(this.royaleLife.firstFall(), this.returnTarget);
+    });
     // In reading order: who, this life, the goal, the Burr, then the
     // globe's line.
-    this.deathOverlay.append(this.deathTitle, this.deathSub, this.deathLife);
+    this.deathOverlay.append(this.deathTitle, this.deathSub, this.duel.recap, this.deathLife);
     if (this.deathGoal) this.deathOverlay.append(this.deathGoal.root);
-    this.deathOverlay.append(this.deathBurr, this.deathHint);
+    this.deathOverlay.append(this.deathBurr, this.returnButton, this.deathHint);
 
     this.endOverlay = el('div', 'hud-overlay modal');
     this.endTitle = el('div', 'end-title');
@@ -2387,8 +2426,10 @@ export class Hud {
     // Its boxes laid over the screen (ui/pause_menu.ts).
     const pauseArt = def ? el('img', '') : undefined;
     if (def && pauseArt) setPortrait(pauseArt, def.id, TEAM_PORTRAIT_COLORS[selfTeam] ?? 0x4a7dd6);
-    fillPauseMenu(this.escapeOverlay, {
+    this.updateInvite = fillPauseMenu(this.escapeOverlay, {
       online: mode === 'online',
+      inviteView: guide === 'play' && royale === 'respawn' ? () => world.royaleView?.() : undefined,
+      duelOffers: () => this.royale?.duelOffers,
       portrait: pauseArt,
       settings: buildSettingsPanel(),
       ladder: this.pauseLadder.root,
@@ -2442,6 +2483,14 @@ export class Hud {
           variant: royale,
           touch: coarsePointer,
           playing: guide === 'play',
+          attackFoe: (id) => this.foeAttack?.(id),
+          walkTo: (at) => this.laneWalk?.(at),
+          openInvite: () => {
+            if (!this.escapeOverlay.classList.contains('open')) this.toggleEscapeMenu();
+            this.escapeOverlay.querySelector<HTMLButtonElement>('.hud-pause-btn.invite')?.focus();
+          },
+          learnedCombo: settingsNow.royaleStepsDone.includes(OPENING_LEARNED),
+          previousScore,
           onExit,
         }
       : null;
@@ -2500,13 +2549,23 @@ export class Hud {
     this.endRating.style.color = delta >= 0 ? '#8fd06a' : '#d06a6a';
   }
 
-  // Points banked on this player's line of the ladder (ADR 0027): the
-  // total beside the K/D/A and a pop with the reason. A Guest's first
-  // points say plainly, once per browser, that the match is on a ladder.
+  // Only the part the HUD missed. A reload starts at zero while a socket
+  // redial keeps its HUD. Neither should announce an old award.
+  restorePoints({ earned, total }: ResumedPoints): void {
+    if (
+      !Number.isSafeInteger(earned) ||
+      earned <= this.pointsEarned ||
+      !Number.isSafeInteger(total) ||
+      total < earned
+    )
+      return;
+    this.countPoints(earned - this.pointsEarned, total);
+  }
+
   // The total is the line's, both modes: the goal's level anchors to it,
   // and a 5v5 keeps it for the landing and the next battle royale's card
   // (game/settings.ts royaleGoal).
-  showPoints(delta: number, total: number, reason: PointsReason): void {
+  private countPoints(delta: number, total: number): void {
     this.pointsSeen = true;
     this.pointsEarned += delta;
     if (this.royaleGoal) this.royaleGoal.earn(delta, total);
@@ -2516,6 +2575,14 @@ export class Hud {
     this.pointsBox.classList.add('on');
     this.pointsTotal.textContent = total.toLocaleString('en-US');
     this.pointsLabel.textContent = pointsWord(total);
+  }
+
+  // Points banked on this player's line of the ladder (ADR 0027): the
+  // total beside the K/D/A and a pop with the reason. A Guest's first
+  // points say plainly, once per browser, that the match is on a ladder.
+  showPoints(delta: number, total: number, reason: PointsReason, soloCrest?: SoloCrestAward): void {
+    this.countPoints(delta, total);
+    if (soloCrest && reason === 'kill') this.royale?.earnCrest(soloCrest);
     this.pointsPop.textContent = popText(delta, reason);
     // In a battle royale, under it, where the points leave the goal's bar:
     // the count's total, the line's once a message has carried it, as the
@@ -2545,7 +2612,7 @@ export class Hud {
   // out for good or the match is over (RoyaleResult). The ladder box and
   // the feedback box move under it from the 5v5's end
   // screen, which a battle royale never opens.
-  showRoyaleResult(result: RoyaleResult): void {
+  showRoyaleResult(result: RoyaleResult, together?: HTMLButtonElement): void {
     if (!this.royale) return;
     if (this.escapeOverlay.classList.contains('open')) this.toggleEscapeMenu();
     const extras: HTMLElement[] = [];
@@ -2567,11 +2634,16 @@ export class Hud {
       this.royaleBestBefore = cardBest(result, getSettings().royaleBest);
     }
     const best = this.royaleBestBefore;
-    this.royale.showResult(result, extras, {
-      assists: own?.assists ?? 0,
-      best: respawn ? best : 0,
-      goal: this.scores() ? (this.royaleGoal?.model() ?? null) : null,
-    });
+    this.royale.showResult(
+      result,
+      extras,
+      {
+        assists: own?.assists ?? 0,
+        best: respawn ? best : 0,
+        goal: this.scores() ? (this.royaleGoal?.model() ?? null) : null,
+      },
+      together,
+    );
     if (respawn) {
       const kept = Math.max(best, respawnTally(result));
       if (kept !== getSettings().royaleBest) updateSettings({ royaleBest: kept });
@@ -2620,6 +2692,8 @@ export class Hud {
   // Same-page teardown: the HUD tree and its stylesheet go; a floating
   // tooltip attached to a removed element must not be left hanging.
   dispose(): void {
+    this.updateInvite?.(false);
+    this.duel.clear();
     hideTooltip();
     this.royale?.dispose();
     this.stopScale();
@@ -2986,7 +3060,12 @@ export class Hud {
     const id = next.current;
     const visible = royaleStepShows(next, view);
     if (id !== null && visible) {
-      const line = royaleStepLine(id, this.stepsInput, getSettings().leftClickMoves);
+      const line = royaleStepLine(
+        id,
+        this.stepsInput,
+        getSettings().leftClickMoves,
+        view.secondBreath,
+      );
       if (this.stepsLineEl.textContent !== line) this.stepsLineEl.textContent = line;
       this.stepsEl.classList.toggle('below', this.nudgeEl.classList.contains('on'));
     }
@@ -3084,6 +3163,7 @@ export class Hud {
   toggleEscapeMenu(): void {
     const open = this.escapeOverlay.classList.toggle('open');
     this.syncOverlay();
+    this.updateInvite?.(open);
     settlePauseFocus(this.escapeOverlay, open);
     // Opened: the place and the level as they stand now, in any match the
     // server can answer for (the box stays hidden when it cannot).
@@ -3121,8 +3201,49 @@ export class Hud {
     this.slotClick = click;
   }
 
+  castPulse(key: AbilityKey, kind: CastPulse): void {
+    const slot = this.slots.get(key);
+    if (slot) lightSlot(slot.root, kind);
+  }
+
+  setFoeAttack(attack: (id: number) => void): void {
+    this.foeAttack = attack;
+  }
+
+  stepOpening(hits: readonly HitNote[], falls: readonly RoyaleKill[]): number | null {
+    const settings = getSettings();
+    const input =
+      this.stepsInput === 'mouse' && !settings.leftClickMoves ? 'right' : this.stepsInput;
+    const target = this.royale?.stepOpening(hits, falls, settings.stepsOff, input) ?? null;
+    if (target !== null) {
+      // The seat can differ from the pick. Keep these local, even when
+      // the shared tutorial was already completed on another champion.
+      const id = this.world.units.get(this.selfId)?.championId;
+      const done = new Set(settings.royaleStepsDone);
+      done.add(OPENING_LEARNED);
+      if (id && Object.hasOwn(CHAMPIONS, id)) done.add(championComboStep(id));
+      if (done.size !== settings.royaleStepsDone.length)
+        updateSettings({ royaleStepsDone: [...done] });
+    }
+    return target;
+  }
+
+  get openingFrame() {
+    return this.royale?.openingFrame ?? null;
+  }
+
+  combatFeedback(call: DuelCall | null, recap: string): void {
+    setText(this.duel.recap, recap);
+    if (call) this.duel.show(call, getSettings().reducedEffects);
+  }
+
+  clearCombat(): void {
+    this.duel.clear();
+  }
+
   // Highlights the slot whose cast is armed; null clears every highlight.
   setArmedSlot(label: AbilityKey | 'D' | 'F' | null): void {
+    this.rootEl.classList.toggle('aiming-spell', label !== null);
     for (const [key, s] of this.slots) s.root.classList.toggle('armed', key === label);
     for (const [i, s] of this.sigilSlots.entries()) {
       s.root.classList.toggle('armed', (i === 0 ? 'D' : 'F') === label);
@@ -3727,6 +3848,7 @@ export class Hud {
   }
 
   update(): void {
+    if (this.updateInvite && this.escapeOverlay.classList.contains('open')) this.updateInvite(true);
     const u = this.world.units.get(this.selfId);
     if (!u) return;
 
@@ -3867,6 +3989,22 @@ export class Hud {
       wanted.push({ key, face, look });
     };
     const enemyLook = { border: '#e86a7a', color: '#ffc8ce', background: '#3d1a20' };
+    const resource =
+      !u.dead && this.guideMode === 'play' ? meter(u.championId, u.passiveStacks) : null;
+    // Keep progress on the passive emblem. Thumbs and battle royale have
+    // no emblem, so they use the existing status row instead.
+    if (this.duel.meter.parentElement) {
+      setText(this.duel.meter, resource?.sub ?? '');
+      this.duel.meter.classList.toggle('ready', resource?.sub === 'Ready');
+    } else if (resource) {
+      chip(
+        'passive',
+        resource,
+        resource.sub === 'Ready'
+          ? { border: '#ffca58', color: '#ffe29a', background: '#47270d' }
+          : { border: '#6586a1', color: '#d9efff', background: '#11233a' },
+      );
+    }
     // The Warden's Boon is a team buff, not a Status: its chips are built
     // here, and they SAY what the buff does. The enemy's shows too: a team
     // hitting 8 or 16 percent harder is a fact a player must see to respect.
@@ -4005,9 +4143,13 @@ export class Hud {
       this.spellCall.step(key, remaining > 0);
       const ready = this.royale !== null && !u.dead && rank > 0 && remaining <= 0 && u.mana >= cost;
       const sinceHit = this.royale?.sinceHit(this.world.time) ?? null;
+      const opening = this.openingFrame;
       slot.root.classList.toggle(
         'call',
-        seatCasts(this.guideMode) && this.spellCall.calls(sinceHit, ready),
+        seatCasts(this.guideMode) &&
+          (opening === null
+            ? this.spellCall.calls(sinceHit, ready)
+            : ready && (key === 'Q' ? opening.qReady : key === 'E' && opening.follow === 'E')),
       );
     }
 
@@ -4182,9 +4324,34 @@ export class Hud {
       }
       const view = this.world.royaleView?.() ?? null;
       // And who carries the Burr of it: the next life's target.
-      const burr = dead
-        ? burrWashLine(view, time, (id) => this.world.seat?.(id)?.name ?? null)
-        : null;
+      const offer = dead ? this.royale.returnOffer(this.royaleLife.firstFall()) : null;
+      this.returnTarget = offer?.id ?? null;
+      if (this.returnButton.hidden !== !offer) this.returnButton.hidden = !offer;
+      if (offer) {
+        const chosen = offer.phase === 'sent' || offer.phase === 'set';
+        const disabled = offer.phase !== 'ready';
+        if (this.returnButton.disabled !== disabled) this.returnButton.disabled = disabled;
+        this.returnButton.classList.toggle('chosen', chosen);
+        const name = this.world.seat?.(offer.id)?.name ?? 'your rival';
+        setText(
+          this.returnName,
+          chosen
+            ? offer.phase === 'set'
+              ? 'Return point set'
+              : 'Return point sent'
+            : `Return toward ${name}`,
+        );
+        setText(
+          this.returnReward,
+          offer.down
+            ? `Rival down · 2× bonus lasts ${offer.seconds}s`
+            : `Take them down for 2× score · ${offer.seconds}s`,
+        );
+      }
+      const burr =
+        dead && !offer
+          ? burrWashLine(view, time, (id) => this.world.seat?.(id)?.name ?? null)
+          : null;
       if (burr !== null) setText(this.deathBurr, burr);
       if (this.deathBurr.hidden !== (burr === null)) this.deathBurr.hidden = burr === null;
       // The wait's globe: the lines up top, and what a tap on it does.

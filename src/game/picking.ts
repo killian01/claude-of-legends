@@ -10,9 +10,12 @@
 // is a last-hit order, not a nearby champion's), and champions beat minions
 // on overlap.
 
+import { allyDashTarget } from '../sim/combat/ally_dash';
+import type { AbilityDef } from '../sim/combat/casting';
+import { isStealthed, isUntargetable } from '../sim/combat/status';
 import { basis, dist, offset, onSphere } from '../sim/geo';
 import { isInvulnerable } from '../sim/structure_rules';
-import type { TeamId, Vec2 } from '../sim/types';
+import type { AbilityKey, TeamId, Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { IWorld } from '../world_api';
 
@@ -139,6 +142,12 @@ export function pickEnemyOnScreen(
   return best;
 }
 
+// A reveal zone can show a stealthed champion. Attacks still fail against
+// them, just as they do against a champion in Grace (combat/auto_attack.ts).
+export function targetable(u: Readonly<Unit>, time: number): boolean {
+  return !isUntargetable(u, time) && !isStealthed(u, time);
+}
+
 // The enemy a thumb means without pointing at one (thumb_cast.ts): the
 // nearest pickable body within reach of the caster, champions before
 // everything else, measured to the body's edge like a click.
@@ -151,7 +160,7 @@ export function nearestEnemy(
   let best: Readonly<Unit> | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   for (const u of world.units.values()) {
-    if (!pickable(world, u, selfTeam)) continue;
+    if (!pickable(world, u, selfTeam) || !targetable(u, world.time)) continue;
     const d = groundDist(u.pos, from) - u.radius;
     if (d > reach) continue;
     const score = kindPriority(u) * 1000 + d;
@@ -161,6 +170,28 @@ export function nearestEnemy(
     }
   }
   return best;
+}
+
+// An un-aimed spell tap. Maera's spring only heals allies, so in Solo
+// Respawn put it at her feet even while moving or facing an enemy.
+export function thumbAbilityTarget(
+  world: IWorld,
+  caster: Readonly<Unit>,
+  at: Vec2,
+  key: AbilityKey,
+  ability: AbilityDef,
+  marked: Readonly<Unit> | null,
+): Vec2 | null {
+  if (caster.championId === 'maera' && key === 'W') {
+    const r = world.royaleView?.();
+    if (r?.v === 'respawn' && !r.cw && !r.tf) return at;
+  }
+  const { spec, castRange } = ability;
+  const target =
+    spec.kind === 'dash' && spec.toAlly
+      ? allyDashTarget(world, caster, caster.pos, spec.range, spec.range)
+      : (marked ?? nearestEnemy(world, caster.team, at, castRange));
+  return target?.pos ?? null;
 }
 
 export function pickEnemyAt(world: IWorld, p: Vec2, selfTeam: TeamId): Readonly<Unit> | null {

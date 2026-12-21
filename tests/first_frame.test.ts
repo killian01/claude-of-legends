@@ -106,8 +106,9 @@ describe("the battle royale's joining card", () => {
     expect(body.indexOf('joining.overMatch()')).toBeLessThan(body.indexOf('startPresentation('));
     expect(body.slice(0, body.indexOf('startPresentation('))).not.toContain('joining.remove()');
     // ... and taken down once the frame is drawn, or the bound passed.
+    // Only then may a visible result or drawn match be counted.
     expect(body).toMatch(
-      /untilDrawn\(opening\.drawn, FIRST_FRAME_WAIT_MS,[\s\S]*\.then\(\(\) => joining\.remove\(\)\)/,
+      /untilDrawn\(opening\.drawn, FIRST_FRAME_WAIT_MS,[\s\S]*\.then\(\(\) => \{\s*joining\.remove\(\);\s*solo\?\.reveal\(\);/,
     );
     // The next match (Play the next match, the other rule set) runs the
     // same runRoyale anew, its own joining card included.

@@ -56,10 +56,12 @@ import type {
   ObsUnit,
 } from '../src/sim/policy';
 import { Rng } from '../src/sim/rng';
+import { faceArrival } from '../src/sim/royale/bot/arrival';
 import {
   CAMP_CLEAR_M,
   CLOSE_M,
   decide,
+  dodge,
   effectiveSkill,
   HELD_REACH_SLACK_M,
   inOwnFight,
@@ -193,6 +195,75 @@ function point(a: Action): Vec3 {
 const here = sph(1, 0.2, 0.1);
 const north = dirTo(here, sph(0, 1, 0)) as Vec3;
 const east = dirTo(here, sph(0, 0, 1)) as Vec3;
+
+describe('a visible arrival in Solo Respawn', () => {
+  const at = along(here, north, 11.8, R);
+  const foe = enemy(9, at);
+  const watch = (left = 15, patch: Partial<ObsRoyale> = {}, units = [foe], self = {}) => {
+    const o = obs(
+      here,
+      {
+        units,
+        royale: { variant: 'respawn', graced: [{ id: foe.id, until: 20 + left }], ...patch },
+      },
+      self,
+    );
+    return buildSense(o, o.royale!, layout, gentle);
+  };
+
+  it('approaches at range and takes short side steps without attacking a protected champion', () => {
+    const s = watch();
+    const reasons: string[] = [];
+    const action = decide(s.obs, new Rng(1), layout, gentle, (why) => reasons.push(why));
+    expect(reasons).toEqual(['watch-arrival']);
+    expect(action.kind).toBe('move');
+    const aim = point(action);
+    expect(dist(aim, at)).toBeCloseTo(9.5, 1);
+    expect(point(faceArrival(watch(14.25))!)).toEqual(aim);
+    const side = point(faceArrival(watch(12.25))!);
+    expect(dist(side, at)).toBeCloseTo(9.5, 1);
+    expect(dist(side, aim)).toBeCloseTo(2.93, 1);
+    expect(faceArrival(watch(15, {}, [foe], { dest: aim }))).toEqual({ kind: 'noop' });
+    const near = along(here, north, 5, R);
+    const back = point(faceArrival(watch(15, {}, [enemy(9, near)]))!);
+    expect(dist(back, near)).toBeGreaterThan(gentle.chase);
+  });
+
+  it('ends with the visible Grace, at eight seconds, or when another threat appears', () => {
+    expect(faceArrival(watch(7.05))).not.toBeNull();
+    for (const s of [
+      watch(7),
+      watch(3),
+      watch(0),
+      watch(15, { graced: [] }),
+      watch(15, {}, []),
+      watch(15, {}, [enemy(7, at)]),
+      watch(15, {}, [foe, enemy(8, here)]),
+      watch(15, {}, [enemy(9, along(here, east, 13, R))]),
+      watch(15, {}, [foe], { struckAt: 19 }),
+      watch(15, {}, [foe], { hpFrac: 0.59 }),
+      watch(15, {}, [foe], { attackSwingUntil: 20.1 }),
+      watch(15, { arriving: true }),
+      watch(15, { opening: { cacheId: 1, since: 19 } }),
+      watch(15, { variant: 'one_life' }),
+      watch(15, { anchor: null }),
+      watch(15, { bout: {} as NonNullable<ObsRoyale['bout']> }),
+    ])
+      expect(faceArrival(s)).toBeNull();
+  });
+
+  it('stays clear of the current edge and a closing light', () => {
+    const dusk = wholeDusk(here);
+    expect(
+      faceArrival(watch(15, { dusk: { ...dusk, now: { center: here, radius: 4 } } })),
+    ).toBeNull();
+    expect(
+      faceArrival(
+        watch(15, { dusk: { ...dusk, shrinking: true, next: { center: here, radius: 2 } } }),
+      ),
+    ).toBeNull();
+  });
+});
 
 describe('the skill mix', () => {
   it('seats about half gentle, a third normal, the rest strong, shuffled by the seed', () => {
@@ -1510,6 +1581,31 @@ describe('pods and the fumble on the planet', () => {
       { struckAt: 19.8, abilityReady: spent, sigilReady: [false, false] },
     );
     expect(decide(plain, new Rng(1), layout, strong).kind).toBe('attack');
+  });
+});
+
+describe('a Dain bot on the planet', () => {
+  it('holds Solo W for a visible hit it cannot sidestep and keeps mana to punch out', () => {
+    const target = enemy(9, here, { windup: { ...here, key: 'Q', resolveAt: 20.25 } });
+    const react = (mana = 75, seconds = 0.25, crew = false) => {
+      target.windup!.resolveAt = 20 + seconds;
+      const o = obs(
+        here,
+        { units: [target], royale: crew ? { anchor: null } : {} },
+        {
+          championId: 'dain',
+          abilityReady: { Q: false, W: true, E: false, R: false },
+          mana,
+        },
+      );
+      const sense = buildSense(o, o.royale!, layout, { ...normal, dodge: 1 });
+      expect(pickCast(sense, target, new Rng(1))).toBeNull();
+      return dodge(sense, new Rng(1));
+    };
+    expect(react()).toMatchObject({ kind: 'cast', key: 'W' });
+    expect(react(74)?.kind).toBe('move');
+    expect(react(75, 0.99)?.kind).toBe('move');
+    expect(react(75, 0.25, true)?.kind).toBe('move');
   });
 });
 

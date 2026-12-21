@@ -10,20 +10,30 @@
 // pick. The champion select's own pieces (ui/menu.ts) dress it, so the two
 // read as one game.
 
+import { getSettings } from '../game/settings';
+import { lastSoloScore } from '../game/solo_score';
+import { SETTINGS_EVENT } from '../game/ui_scale';
+import type { Progress } from '../net/progress';
+import type { SoloRoom } from '../net/royale_wire';
+import { PRISM_GOAL, soloCrests } from '../net/solo_crests';
 import { preloadChampionAssets } from '../render/champions';
-import { CHAMPION_LIST, CHAMPIONS } from '../sim/content/champions';
+import { CHAMPION_LIST } from '../sim/content/champions';
 import { SIGIL_LIST } from '../sim/content/sigils';
 import { SKINS } from '../sim/content/skins';
 import type { RoyaleVariant } from '../sim/royale/types';
 import { THORNFRAY_LABEL, THORNFRAY_LINE, THORNFRAY_TITLE } from './bout_text';
 import { ROLE_COLORS, setPortrait } from './champion_art';
+import { nextPlay, pickGoal } from './champion_goal';
 import { describeSigil } from './describe';
 import { showPickRanks } from './match_honors';
 import { el, screen } from './menu';
+import { championComboStep } from './opening_duel';
 import { pickPreview } from './pick_preview';
 import { planetEmblem } from './planet_emblem';
 import { CREW_CHOICES, crewChoice, ROYALE_LABEL, royaleMode } from './royale_modes';
 import {
+  guardHint,
+  pickChampion,
   pickColumns,
   pickReady,
   type RoyalePick,
@@ -32,6 +42,7 @@ import {
   withChampion,
   withCrew,
 } from './royale_pick_rules';
+import { soloRoom } from './solo_room';
 import { attachTooltip, hideTooltip } from './tooltips';
 
 const CSS = `
@@ -72,17 +83,26 @@ const CSS = `
   .br-pick-body .pick-preview { flex: 1 1 0; }
   .br-pick-body .pick-stage { max-height: none; }
 }
-.br-pick-side { width: 290px; flex: none; display: flex; flex-direction: column; min-height: 0; }
+.br-pick-side { position: relative; width: 290px; flex: none; display: flex; flex-direction: column; min-height: 0; }
+/* Beside Dain's name, or beside Skin when the portrait preview hides the name. */
+.br-pick-guard { position: absolute; top: 3px; right: 0; font-size: 12px; font-weight: 600; color: #ffe7a7; }
 .br-pick-name { font-family: Cinzel, Georgia, serif; font-size: 22px; font-weight: 700;
   letter-spacing: 1.6px; color: #f0dca0; text-transform: uppercase; line-height: 1.1; }
 .br-pick-role { font-size: 11px; font-weight: 800; letter-spacing: 1px; margin-top: 2px; }
+.br-pick-role .personal { color: #ffe7a7; letter-spacing: 0; font-weight: 600; }
 .br-pick-blurb { font-size: 12px; line-height: 1.45; color: #a9b9cf; margin: 6px 0 2px; }
 .br-pick-side .menu-sigils { flex-wrap: wrap; }
 .br-pick-head { flex-wrap: wrap; }
 .br-pick-words { flex: 1 1 200px; min-width: 0; }
 .br-pick-crew { margin-left: auto; width: 290px; flex: none; }
 .br-pick-crews { display: flex; gap: 6px; margin: 3px 0 0; }
-.br-pick-crews .menu-sigil { flex: 1 1 0; margin: 0; }
+.br-pick-crews .menu-sigil { flex: 1 1 0; min-width: 44px; margin: 0; }
+/* Keep the play rail intact, including on a phone held sideways. */
+.br-pick-invite { flex: 0 1 108px; min-height: 36px; border: 1px solid #477d87;
+  border-radius: 6px; background: #10232c; color: #b6f3eb; padding: 3px;
+  font-size: 12px; font-weight: 600; cursor: pointer; }
+.br-pick-invite:hover:enabled { border-color: #b6f3eb; }
+.br-pick-invite:disabled { opacity: .5; cursor: default; }
 .br-pick-crew-line { font-size: 11.5px; line-height: 1.4; color: #a9b9cf; margin: 3px 0 0; }
 .br-pick-side .menu-sigil { flex: 1 1 40%; }
 .br-pick-actions { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 0; }
@@ -119,6 +139,7 @@ const CSS = `
   .br-pick-actions .menu-btn { padding:8px; margin:0; font-size:13px; }
   .br-pick-actions .br-pick-play { flex: 1; }
   .br-pick-row { flex: 1.65; }
+  .br-pick-invite { min-height: 44px; }
 }
 /* A phone held sideways (844x390): the head is one line, the cards sit
    in two rows on the left, the rail beside them with Play pinned
@@ -147,6 +168,7 @@ const CSS = `
   .br-pick-crew small, .br-pick-crew-line { display: none; }
   .br-pick-crews { margin: 0; gap: 4px; }
   .br-pick-crews .menu-sigil { padding: 3px 2px; font-size: 10px; min-height: 24px; }
+  .br-pick-invite { flex-basis: 92px; min-height: 32px; font-size: 11px; }
   .br-pick-actions { padding-top: 4px; }
   .br-pick-actions .menu-btn { margin-top: 4px; padding: 6px; font-size: 12px; }
   .br-pick-play.menu-btn.primary { padding: 8px 6px; font-size: 14px; }
@@ -165,11 +187,12 @@ function ensureCss(): void {
 export interface RoyalePickOptions {
   variant: RoyaleVariant;
   initial: RoyalePick;
-  onPlay: (pick: RoyalePick) => void;
+  onPlay: (pick: RoyalePick, inviteFriend?: boolean) => void;
   onBack: () => void;
   // A Thornfray's quick pick (ADR 0035): its own words and no Crew row, a
   // Thornfray being played Solo.
   thornfray?: boolean;
+  invited?: boolean;
 }
 
 export interface RoyalePickController {
@@ -194,10 +217,24 @@ export function showRoyalePick(
   const mode = royaleMode(opts.variant);
   const head = el('div', 'br-pick-head');
   const words = el('div', 'br-pick-words');
+  const heading = opts.invited
+    ? 'Friend invite · Public Solo'
+    : opts.thornfray
+      ? THORNFRAY_LABEL
+      : ROYALE_LABEL;
+  const label = el('small', 'br-pick-label', heading);
   words.append(
-    el('small', '', opts.thornfray ? THORNFRAY_LABEL : ROYALE_LABEL),
+    label,
     el('h1', 'menu-title', opts.thornfray ? THORNFRAY_TITLE : mode.title),
-    el('p', '', opts.thornfray ? THORNFRAY_LINE : mode.line),
+    el(
+      'p',
+      '',
+      opts.invited
+        ? 'Join as opponents. Choose Duel via invite when available. Both must agree.'
+        : opts.thornfray
+          ? THORNFRAY_LINE
+          : mode.line,
+    ),
   );
   head.append(planetEmblem(opts.thornfray ? 'thornfray' : opts.variant), words);
 
@@ -223,11 +260,12 @@ export function showRoyalePick(
     grid.appendChild(btn);
   }
 
-  void showPickRanks(cards);
+  let progress: Progress | null = null;
   const preview = pickPreview(0xb8963f);
   function showModel() {
-    const c = CHAMPIONS[pick.championId];
+    const c = pickChampion(pick);
     if (c) preview.show(c, pick.skin, cards.get(c.id)?.querySelector('img')?.src);
+    showGoal();
   }
   function selectChampion(id: string) {
     pick = withChampion(pick, id);
@@ -236,7 +274,10 @@ export function showRoyalePick(
   }
   const side = el('div', 'br-pick-side');
   const name = el('div', 'br-pick-name');
+  const guard = el('div', 'br-pick-guard');
+  guard.setAttribute('aria-live', 'polite');
   const roleLine = el('div', 'br-pick-role');
+  const personal = el('span', 'personal');
   const blurb = el('div', 'br-pick-blurb');
   const crewRow = el('div', 'br-pick-crews');
   const crewLine = el('div', 'br-pick-crew-line');
@@ -246,15 +287,26 @@ export function showRoyalePick(
     btn.type = 'button';
     btn.dataset.crew = String(c.crew);
     btn.addEventListener('click', () => {
+      const previous = pickChampion(pick);
       pick = withCrew(pick, c.crew);
       render();
+      if (!preview.panel.hidden && previous !== pickChampion(pick)) showModel();
     });
     crewButtons.set(c.crew, btn);
     crewRow.appendChild(btn);
   }
+  const invite =
+    opts.variant === 'respawn' && !opts.thornfray && !opts.invited
+      ? el('button', 'br-pick-invite', 'Invite a friend')
+      : null;
+  if (invite) {
+    invite.type = 'button';
+    invite.title = 'Share a link before you start. Play as opponents in public Solo Respawn.';
+    crewRow.append(invite);
+  }
   const crewBox = el('div', 'br-pick-crew');
   crewBox.append(el('small', '', 'Crew'), crewRow, crewLine);
-  if (!opts.thornfray) head.appendChild(crewBox);
+  if (!opts.thornfray && !opts.invited) head.appendChild(crewBox);
   const skinRow = el('div', 'menu-skins');
   const sigilRow = el('div', 'menu-sigils');
   const sigilButtons = new Map<string, HTMLButtonElement>();
@@ -277,7 +329,11 @@ export function showRoyalePick(
   });
   const back = el('button', 'menu-btn', 'Back') as HTMLButtonElement;
   back.type = 'button';
-  const play = el('button', 'menu-btn primary br-pick-play', 'Play') as HTMLButtonElement;
+  const play = el(
+    'button',
+    'menu-btn primary br-pick-play',
+    opts.invited ? 'Join friend' : 'Play',
+  ) as HTMLButtonElement;
   play.type = 'button';
   const row = el('div', 'br-pick-row');
   row.append(random, back);
@@ -285,6 +341,7 @@ export function showRoyalePick(
   actions.append(play, row);
   side.append(
     name,
+    guard,
     roleLine,
     blurb,
     el('div', 'menu-label', 'Skin'),
@@ -298,13 +355,45 @@ export function showRoyalePick(
   body.append(grid, preview.panel, side);
   card.append(head, body);
 
+  function showGoal(): void {
+    const mode = opts.thornfray ? 'thornfray' : opts.variant;
+    const solo = mode === 'respawn' && !pick.crew;
+    const last = solo ? lastSoloScore(pick.championId) : null;
+    const settings = getSettings();
+    const combo =
+      solo &&
+      !settings.stepsOff &&
+      settings.royaleStepsDone.includes(championComboStep(pick.championId));
+    const { goal, play } = pickGoal(progress, pick.championId, mode, last, combo);
+    const crests = soloCrests(progress);
+    const earned = crests.includes(pick.championId);
+    // Surface the next goal where a returning player can act on it.
+    // Keep invite instructions and the mode label outside public Solo.
+    const chasing = solo && !opts.invited && crests.length > 0 && crests.length < PRISM_GOAL;
+    label.textContent = chasing ? `Prism · ${crests.length}/${PRISM_GOAL} champions` : heading;
+    label.title = chasing ? 'Get a Solo takedown with another champion to earn their crest.' : '';
+    // On a phone the model replaces the roster and hides the side label.
+    // Keep its shield by the name, even while a spell replaces the Plan.
+    preview.panel.dataset.soloCrest = String(earned);
+    const plan = solo && earned ? [goal, 'Solo crest'].filter(Boolean).join(' · ') : goal;
+    personal.textContent = plan ? ` · ${plan}` : '';
+    personal.title = last === null ? '' : `Last Solo score on this browser: ${last}`;
+    const def = pickChampion(pick);
+    blurb.textContent =
+      play ?? (solo && earned ? nextPlay(pick.championId) : null) ?? def?.blurb ?? '';
+    preview.intro(plan, blurb.textContent);
+  }
+
   function render(): void {
-    const def = CHAMPIONS[pick.championId];
+    const def = pickChampion(pick);
     for (const [id, b] of cards) b.classList.toggle('picked', id === pick.championId);
     name.textContent = def ? (def.name.split(',')[0] ?? def.name) : pick.championId;
+    const hint = guardHint(def);
+    if (guard.textContent !== hint) guard.textContent = hint;
     roleLine.textContent = def?.role ?? '';
     roleLine.style.color = def ? (ROLE_COLORS[def.role] ?? '#c9d8ae') : '';
-    blurb.textContent = def?.blurb ?? '';
+    roleLine.append(personal);
+    showGoal();
     skinRow.textContent = '';
     for (const [i, s] of (SKINS[pick.championId] ?? []).entries()) {
       const btn = el('button', 'menu-skin', s.name) as HTMLButtonElement;
@@ -326,15 +415,26 @@ export function showRoyalePick(
     for (const [crew, b] of crewButtons) b.classList.toggle('picked', crew === (pick.crew ?? 1));
     crewLine.textContent = crewChoice(pick.crew).line;
     play.disabled = !pickReady(sigils);
+    if (invite) {
+      invite.hidden = !!pick.crew;
+      invite.disabled = invite.hidden || play.disabled;
+    }
   }
   render();
 
   let gone = false;
+  window.addEventListener(SETTINGS_EVENT, showGoal);
+  void showPickRanks(cards).then((loaded) => {
+    if (gone || !loaded) return;
+    progress = loaded;
+    showGoal();
+  });
   const remove = (): void => {
     if (gone) return;
     gone = true;
     preview.dispose();
     hideTooltip();
+    window.removeEventListener(SETTINGS_EVENT, showGoal);
     window.removeEventListener('keydown', onKey);
     root.remove();
   };
@@ -361,10 +461,17 @@ export function showRoyalePick(
   };
   window.addEventListener('keydown', onKey);
   back.addEventListener('click', () => opts.onBack());
-  play.addEventListener('click', () => {
-    if (!pickReady(sigils)) return;
-    opts.onPlay({ ...pick, sigils: [sigils[0]!, sigils[1]!] });
-  });
+  let submitted = false;
+  function submit(friend: boolean): void {
+    if (gone || submitted || !pickReady(sigils)) return;
+    if (friend && (!invite || invite.disabled || document.hidden)) return;
+    submitted = true;
+    const choice: RoyalePick = { ...pick, sigils: [sigils[0], sigils[1]] };
+    if (friend) opts.onPlay(choice, true);
+    else opts.onPlay(choice);
+  }
+  play.addEventListener('click', () => submit(false));
+  invite?.addEventListener('click', () => submit(true));
   return { remove };
 }
 
@@ -379,6 +486,18 @@ const JOIN_CSS = `
 .br-join .menu-progress i { width: 40%; animation: br-join-sweep 1.4s ease-in-out infinite alternate; }
 @keyframes br-join-sweep { from { margin-left: 0; } to { margin-left: 60%; } }
 .menu.br-join-over { z-index: 45; }
+.br-room .menu-title { font-size: 21px; margin-bottom: 8px; }
+.br-room p { font-size: 14px; line-height: 1.4; margin: 5px 0; }
+.br-room .menu-sub { font-size: 13px; }
+.br-room-time { color: #bbece7; font-size: 14px; font-variant-numeric: tabular-nums; }
+.br-room .menu-input { margin-top: 6px; font-size: 16px; }
+.br-join:has(.br-room) .menu-btn { min-height: 44px; }
+.br-join:has(.br-room) .planet-emblem { animation: none; }
+@media (max-height: 480px), (max-width: 370px) {
+  .menu-card.br-join:has(.br-room) { max-height: 96vh; padding: 10px 14px; }
+  .br-join:has(.br-room) .planet-emblem { display: none; }
+  .br-room .menu-title { font-size: 17px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .br-join .planet-emblem, .br-join .menu-progress i { animation: none; }
 }
@@ -389,6 +508,8 @@ let joinCssInstalled = false;
 // The joining card, which can also stay over the match it found until the
 // match's first frame is drawn (game/first_frame.ts).
 export interface RoyaleJoiningController extends RoyalePickController {
+  room(msg: SoloRoom, start: (ticket: number) => void): void;
+  starting(): void;
   // The match is built under the card: the card rises over the match's
   // HUD, its pause menu and end screen included, until it is removed.
   overMatch(): void;
@@ -412,16 +533,42 @@ export function showRoyaleJoining(
   bar.appendChild(el('i', ''));
   const cancel = el('button', 'menu-btn', 'Cancel') as HTMLButtonElement;
   cancel.type = 'button';
-  cancel.addEventListener('click', onCancel);
-  card.append(
-    planetEmblem(variant),
-    el('h1', 'menu-title', royaleMode(variant).title),
-    el('p', 'menu-sub', joiningLine(crew)),
-    bar,
-    cancel,
-  );
+  const title = el('h1', 'menu-title', royaleMode(variant).title);
+  const line = el('p', 'menu-sub', joiningLine(crew));
+  const body = el('div', 'br-join-body');
+  body.append(title, line, bar);
+  card.append(planetEmblem(variant), body, cancel);
+  let room: ReturnType<typeof soloRoom> | undefined;
+  let removed = false;
+  let started = false;
+  function remove(): void {
+    if (removed) return;
+    removed = true;
+    room?.dispose();
+    cancel.removeEventListener('click', leave);
+    root.remove();
+  }
+  function leave(): void {
+    remove();
+    onCancel();
+  }
+  cancel.addEventListener('click', leave);
   return {
-    remove: () => root.remove(),
+    room(msg, start) {
+      if (removed || started || variant !== 'respawn' || crew !== 1) return;
+      room ??= soloRoom(body);
+      room.update(msg, start);
+    },
+    starting() {
+      if (removed || started) return;
+      started = true;
+      if (room) {
+        room.dispose();
+        room = undefined;
+        body.replaceChildren(title, line, bar);
+      }
+    },
+    remove,
     overMatch: () => root.classList.add('br-join-over'),
   };
 }

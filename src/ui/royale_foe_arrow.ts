@@ -1,6 +1,6 @@
 // The way to a first fight, decided without the DOM: until the own champion
-// fights (a Q, W or E cast, a takedown or an assist; ui/royale_steps.ts
-// foughtBetween), an edge arrow points at the nearest enemy champion alive
+// fights (or during the Solo Respawn opening), an edge arrow points at
+// the marked opponent or the nearest enemy champion alive
 // and in the team's sight while it is off the screen (ui/royale_edges.ts
 // places it, ahead of the far loud moments). A champion that walked off
 // from the foe it came down beside sees where the fight is. The arrow is a
@@ -41,6 +41,7 @@ export function foeTarget(
   self: { id: number; team: number; pos: { x: number; y?: number; z: number } } | null,
   fought: boolean,
   seen: (id: number) => boolean,
+  preferred: number | null = null,
 ): FoeTarget | null {
   if (fought || !self) return null;
   let best: FoeTarget | null = null;
@@ -49,6 +50,8 @@ export function foeTarget(
     if (u.id === self.id || u.dead || u.kind !== 'champion' || u.team === self.team) continue;
     if (typeof u.pos.y !== 'number' || !seen(u.id)) continue;
     const d = arcDistance(self.pos, u.pos);
+    if (u.id === preferred && d <= FOE_ARROW_M)
+      return { key: 'foe', kind: 'foe', unitId: u.id, at: { x: u.pos.x, y: u.pos.y, z: u.pos.z } };
     if (d <= bestD) {
       bestD = d;
       best = { key: 'foe', kind: 'foe', unitId: u.id, at: { x: u.pos.x, y: u.pos.y, z: u.pos.z } };

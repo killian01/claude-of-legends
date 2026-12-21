@@ -76,7 +76,7 @@ export function buildSense(
     layout,
     skill,
     me,
-    def: s.championId ? championDef(s.championId) : undefined,
+    def: s.championId ? championDef(s.championId, r.anchor === undefined) : undefined,
     hints: hintsFor(s.championId),
     enemies,
     allies,

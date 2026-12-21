@@ -1,7 +1,7 @@
 // The arrows at the screen's edge (src/ui/royale_edges.ts): a target off
 // the screen is pointed at from the safe area's border, a target behind
 // the camera is pointed at too (and chimes when it appears), at most three
-// arrows stand at once and a Seedfall outranks the rest.
+// arrows stand at once and the chosen, visible rival has first priority.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -121,6 +121,7 @@ describe('the arrows', () => {
 
   it('rank a Seedfall over a Rising over the Wrath over the Lodestar over Ablaze', () => {
     expect(EDGE_PRIORITY).toEqual([
+      'rival',
       'seedfall',
       'burr',
       'goal',
@@ -143,6 +144,19 @@ describe('the arrows', () => {
       VIEW,
     );
     expect(arrows.map((a) => a.key)).toEqual(['sf', 'ri', 'wr']);
+  });
+
+  it('keeps the actionable rival ahead of even three Seedfalls, with its countdown', () => {
+    const off = { x: -500, y: 200 };
+    const arrows = edgeArrows(
+      [
+        ...[1, 2, 3].map((n) => target({ ...off, key: `sf${n}`, kind: 'seedfall', distance: n })),
+        target({ ...off, key: 'rival', kind: 'rival', distance: 19, secondsLeft: 52.3 }),
+      ],
+      VIEW,
+    );
+    expect(arrows.map((a) => a.key)).toEqual(['rival', 'sf1', 'sf2']);
+    expect(arrows[0]!.label).toBe('Attack 19 m · 0:53');
   });
 
   it("rank the own Burr's carrier after a Seedfall and before a Rising, its seconds left read", () => {
@@ -463,7 +477,7 @@ describe('the thumb buttons on a phone', () => {
     expect(picks).toContain('.hud-attack');
   });
 
-  it("keep the cache's and the foe's arrows, which are tapped, off every spell, sigil and attack button", () => {
+  it('keep every tappable arrow off every spell, sigil and attack button', () => {
     const view: EdgeView = { width: 844, height: 390, top: 14, right: 26, bottom: 38, left: 26 };
     const ring = compactRing(view);
     const c = thumbCluster();
@@ -474,13 +488,12 @@ describe('the thumb buttons on a phone', () => {
       bottom: view.height - k.bottom + k.r + 4,
     });
     const buttons = [c.attack, ...c.slots, ...c.sigils].map(box);
-    // A cache or a foe off the screen at every heading round the champion.
-    for (const kind of ['cache', 'foe'] as const)
+    for (const kind of ['cache', 'foe', 'rival'] as const)
       for (let deg = 0; deg < 360; deg += 15) {
         const a = (deg * Math.PI) / 180;
         const far = { x: 422 + 3000 * Math.cos(a), y: 195 + 3000 * Math.sin(a) };
         const arrows = edgeArrows([target({ key: kind, kind, ...far, distance: 40 })], view, ring);
-        const [at] = layoutArrows(arrows, [50], buttons, view, ring);
+        const [at] = layoutArrows(arrows, [kind === 'rival' ? 120 : 50], buttons, view, ring);
         const dial = arrowRect(at!, arrowBox(0));
         for (const b of buttons) {
           const hit =

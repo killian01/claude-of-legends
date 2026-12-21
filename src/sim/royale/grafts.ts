@@ -63,6 +63,9 @@ export interface GraftTally {
   camps: number;
   takedowns: number;
   drop: boolean;
+  // Absent until the first Solo takeover. Null while its offer is
+  // pending, trimmed or paid in loot. Only a chosen card can be swapped.
+  arrival?: { cards: string[]; picked: string } | null;
 }
 
 export function tallyOf(mode: RoyaleMode, unitId: number): GraftTally {
@@ -95,6 +98,24 @@ function eligible(def: GraftDef, taken: ReadonlyMap<string, number>, ctx: GraftO
   return def.offerIf ? def.offerIf(ctx) : true;
 }
 
+// Leave the first slot entirely free. Reserve only the slots needed for
+// an aggressive and an escape plan. Held, queued or late cards stay out.
+function openingPlan(id: string): 'press' | 'escape' | undefined {
+  if (id === 'hunters_eye' || id === 'bloodsap') return 'press';
+  if (id === 'second_breath' || id === 'last_rush') return 'escape';
+}
+
+function openingPool(pool: GraftDef[], cards: string[]): GraftDef[] {
+  if (!cards.length) return pool;
+  const missing = (['press', 'escape'] as const).filter(
+    (plan) =>
+      !cards.some((id) => openingPlan(id) === plan) &&
+      pool.some((def) => openingPlan(def.id) === plan),
+  );
+  if (missing.length < 3 - cards.length) return pool;
+  return pool.filter((def) => missing.some((plan) => openingPlan(def.id) === plan));
+}
+
 // The draw (pure over the rng): up to three distinct cards for a champion
 // of `championId` (its role), the grade's first, filled from below.
 export function drawCards(
@@ -104,6 +125,7 @@ export function drawCards(
   held: readonly string[],
   queue: readonly GraftOffer[],
   ctx: GraftOfferCtx,
+  opening = false,
 ): string[] {
   const role = graftRoleOf(championId);
   const taken = claimed(held, queue);
@@ -111,17 +133,19 @@ export function drawCards(
   for (const g of gradesFrom(grade)) {
     const pool = GRAFT_LIST.filter((d) => d.grade === g && eligible(d, taken, ctx));
     while (cards.length < 3 && pool.length > 0) {
-      const weights = pool.map((d) => (d.roles.includes(role) ? GRAFT_ROLE_WEIGHT : 1));
+      const choices = opening && g === 'bough' ? openingPool(pool, cards) : pool;
+      const weights = choices.map((d) => (d.roles.includes(role) ? GRAFT_ROLE_WEIGHT : 1));
       let total = 0;
       for (const w of weights) total += w;
       let r = rng.next() * total;
       let i = 0;
-      while (i < pool.length - 1 && r >= weights[i]!) {
+      while (i < choices.length - 1 && r >= weights[i]!) {
         r -= weights[i]!;
         i++;
       }
-      cards.push(pool[i]!.id);
-      pool.splice(i, 1);
+      const card = choices[i]!;
+      cards.push(card.id);
+      pool.splice(pool.indexOf(card), 1);
     }
     if (cards.length >= 3) break;
   }
@@ -169,6 +193,7 @@ export function offerGraft(
   unitId: number,
   grade: GraftGrade,
   source: 'cache' | 'camp' | 'takedown' = 'cache',
+  opening?: 'drop' | 'arrival',
 ): boolean {
   const s = mode.state;
   if (s.stage === 'over') return false;
@@ -177,15 +202,57 @@ export function offerGraft(
   if (mode.variant === 'one_life' && (u.dead || s.eliminated.includes(unitId))) return false;
   const queue = s.offers.get(unitId) ?? [];
   const held = s.grafts.get(unitId) ?? [];
-  const cards = drawCards(sim.rng, u.championId, grade, held, queue, offerCtx(mode, sim));
+  const cards = drawCards(
+    sim.rng,
+    u.championId,
+    grade,
+    held,
+    queue,
+    offerCtx(mode, sim),
+    !!opening,
+  );
   if (cards.length < 3) {
     mode.lootPieces(sim, u, 1, source);
     return false;
   }
   const offer: GraftOffer = { grade, cards, offeredAt: sim.time };
+  if (opening === 'arrival') offer.arrival = true;
   queue.push(offer);
   trimQueue(queue);
   s.offers.set(unitId, queue);
+  return true;
+}
+
+// A public match can hand the same unit to another person, or back to
+// the same person through the menu. Reopen the original three cards in
+// place of the old pick only if all three are still legal. Keep earned
+// choices and any queue intact. No new draw or fallback loot on a return.
+function reopenArrival(mode: RoyaleMode, sim: Sim, id: number, tally: GraftTally): boolean {
+  const previous = tally.arrival;
+  const s = mode.state;
+  if (!previous || s.stage !== 'play' || s.offers.get(id)?.length) return false;
+  const u = sim.units.get(id);
+  const held = s.grafts.get(id);
+  if (!u || !held) return false;
+  const index = held.lastIndexOf(previous.picked);
+  if (index < 0 || u.grafts[index] !== previous.picked) return false;
+  const remaining = claimed(held, []);
+  remaining.set(previous.picked, remaining.get(previous.picked)! - 1);
+  const ctx = offerCtx(mode, sim);
+  if (!previous.cards.every((card) => eligible(GRAFTS[card]!, remaining, ctx))) return false;
+  held.splice(index, 1);
+  u.grafts.splice(index, 1);
+  if (GRAFTS[previous.picked]?.stat) recalcChampion(u);
+  s.offers.set(id, [
+    {
+      grade: 'bough',
+      cards: previous.cards,
+      offeredAt: sim.time,
+      arrival: true,
+      previous: previous.cards.indexOf(previous.picked),
+    },
+  ]);
+  tally.arrival = null;
   return true;
 }
 
@@ -205,7 +272,15 @@ export function offerOnTrigger(
 ): boolean {
   const grade = graftTrigger(mode, trigger);
   if (!grade) return false;
-  return offerGraft(mode, sim, unitId, grade, source);
+  const opening =
+    mode.variant === 'respawn' && mode.crew === 1 && (trigger === 'drop' || trigger === 'arrival');
+  if (opening && trigger === 'arrival') {
+    const tally = tallyOf(mode, unitId);
+    if (tally.arrival !== undefined) return reopenArrival(mode, sim, unitId, tally);
+    tally.arrival = null;
+    return offerGraft(mode, sim, unitId, grade, source, 'arrival');
+  }
+  return offerGraft(mode, sim, unitId, grade, source, opening ? 'drop' : undefined);
 }
 
 // The drop's offer, once per seat: on its landing pick, or at the drop's
@@ -255,6 +330,8 @@ function take(mode: RoyaleMode, sim: Sim, unitId: number, card: number): void {
   const u = sim.units.get(unitId);
   if (!queue || !head || !u) return;
   queue.shift();
+  if (head.arrival)
+    tallyOf(mode, unitId).arrival = { cards: head.cards, picked: head.cards[card]! };
   holdGraft(mode, u, head.cards[card]!);
   if (queue.length === 0) mode.state.offers.delete(unitId);
 }

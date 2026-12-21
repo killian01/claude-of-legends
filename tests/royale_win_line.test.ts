@@ -3,7 +3,9 @@
 // on a phone; nothing during the drop or once the match is over.
 
 import { describe, expect, it } from 'vitest';
+import { windowStanding } from '../server/royale_ranking';
 import type { SnapRoyale } from '../src/net/royale_wire';
+import { countLine } from '../src/ui/royale_text';
 import { ONE_LIFE_WINS, RESPAWN_WINS, winLine, winLineAside } from '../src/ui/royale_win_line';
 
 const snap = (over: Partial<SnapRoyale> = {}): SnapRoyale => ({
@@ -18,6 +20,28 @@ const snap = (over: Partial<SnapRoyale> = {}): SnapRoyale => ({
 });
 
 describe('the win line', () => {
+  it('distinguishes a climb since landing from winning the whole match', () => {
+    // The global leader already had 30. Three players now share first
+    // place in the newcomer's window, with no second or third place.
+    const scores = new Map([
+      [1, 34],
+      [2, 4],
+      [3, 4],
+      [4, 3],
+    ]);
+    const read = () => {
+      const { rank, gap } = windowStanding(scores, new Map([[1, 30]]), [1, 2, 3, 4], 4);
+      return snap({ rk: rank, gap, rs: 1, score: scores.get(4) });
+    };
+    expect(countLine(read())).toBe('#4 since you landed · Score 3 · 1 to climb');
+    scores.set(4, 4);
+    expect(countLine(read())).toBe('#1 since you landed · Score 4 · Tied for the lead');
+    expect(countLine(read(), true)).toBe('#1 since you landed');
+    for (const compact of [false, true])
+      expect(winLine(read(), 358, compact)).toBe('Most takedowns wins · 4:12 left');
+    expect(winLine(snap({ rk: 1 }), 358)).toContain('you are 1st');
+  });
+
   it('says Respawn: most takedowns wins, the time to the last light, the own rank', () => {
     expect(winLine(snap({ rk: 11 }), 358)).toBe('Most takedowns wins · 4:12 left · you are 11th');
     expect(winLine(snap({ rk: 1 }), 600)).toBe('Most takedowns wins · 0:10 left · you are 1st');

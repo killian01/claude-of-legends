@@ -26,6 +26,7 @@ import type { TeamId } from '../sim/types';
 import type { IWorld } from '../world_api';
 import { GOAL_ARROW_COLOR, goalTarget } from './bout_goal_arrow';
 import { itemIconUrl } from './icons';
+import { availableFoe, type OpeningFrame } from './opening_duel';
 import { BURR_COLOR, burrTarget } from './royale_burr';
 import {
   CACHE_ARROW_COLOR,
@@ -168,9 +169,9 @@ const CSS = `
   box-shadow: 0 0 14px rgba(255, 120, 40, 0.85); }
 .br-edge[data-kind='ablaze'] b { color: #ffb070; }
 /* The own Burr's carrier (ui/royale_burr.ts): a thorn's red. */
-.br-edge[data-kind='burr'] i { background: radial-gradient(circle at 40% 40%, #ffe0e8, ${BURR_COLOR} 60%, #6a0a24);
+.br-edge:is([data-kind='burr'],[data-kind='rival']) i { background: radial-gradient(circle at 40% 40%, #ffe0e8, ${BURR_COLOR} 60%, #6a0a24);
   box-shadow: 0 0 14px rgba(255, 90, 130, 0.9); }
-.br-edge[data-kind='burr'] b { color: ${BURR_COLOR}; }
+.br-edge:is([data-kind='burr'],[data-kind='rival']) b { color: ${BURR_COLOR}; }
 /* A bout's carried goal (ui/bout_goal_arrow.ts): the Sunpith's sun gold. */
 .br-edge[data-kind='goal'] i { background: radial-gradient(circle at 40% 40%, #fffbe8, ${GOAL_ARROW_COLOR} 60%, #7a5208);
   box-shadow: 0 0 14px rgba(255, 211, 90, 0.9); }
@@ -185,17 +186,26 @@ const CSS = `
 .br-edge[data-kind='foe'] b { color: ${FOE_ARROW_COLOR}; }
 /* The same foe on the screen: a tag at its feet, which a tap or a click
    attacks it through. */
-.br-foe-tag { position: absolute; left: 0; top: 10px; pointer-events: auto; cursor: pointer;
+.br-foe-tag { position: absolute; left: 0; top: 10px; pointer-events: none;
   padding: 3px 9px; border-radius: 10px; white-space: nowrap; font-size: 13px; font-weight: 700;
   color: #ffe4de; background: rgba(70, 12, 6, 0.86); border: 1px solid ${FOE_ARROW_COLOR};
   box-shadow: 0 0 12px rgba(255, 100, 80, 0.7); animation: br-foe-pulse 1.1s ease-in-out infinite; }
 .br-foe-tag[hidden] { display: none; }
+.br-foe-tag.link { border-color: #ffdd87; color: #ffdf91; animation: none;
+  background: #261b11; box-shadow: 0 0 10px rgba(255, 202, 97, 0.4); }
+.br-foe-tag.rival { border-color: ${BURR_COLOR}; color: #ffe4ef; animation: none;
+  background: #4a182b; box-shadow: 0 0 10px rgba(255, 110, 142, 0.45); }
+/* The edge layer is a sibling of the HUD so its pixels stay unscaled. */
+.hud.aiming-spell ~ .br-edges .br-foe-tag,
+.hud.aiming-spell ~ .br-edges .br-edge.walks :is(i, b) {
+  pointer-events: none; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .br-foe-tag { animation: none; } }
 @keyframes br-foe-pulse { 50% { box-shadow: 0 0 20px rgba(255, 100, 80, 1); } }
 /* Keep the tap area close to the feet and clear of the next row of names. */
-.hud.compact .br-foe-tag { top: 0; font-size: 12px; padding: 5px 10px; }
+.hud.compact ~ .br-edges .br-foe-tag { top: 0; font-size: 12px; padding: 5px 10px; }
 /* A tap or a click on it walks there: the dial and its line take the
    pointer, the dial's catch widened past its glow for a thumb. */
-.br-edge.walks i, .br-edge.walks b { pointer-events: auto; cursor: pointer; }
+.br-foe-tag.walks, .br-edge.walks i, .br-edge.walks b { pointer-events: auto; cursor: pointer; }
 .br-edge.walks i::before { content: ''; position: absolute; inset: -${CACHE_TAP_PAD_PX}px;
   border-radius: 50%; }
 .br-flight { position: absolute; width: 34px; height: 34px; border-radius: 7px; pointer-events: none;
@@ -260,6 +270,8 @@ export interface MomentsHost {
   // The own champion fought since it landed (ui/royale_steps.ts
   // foughtBetween): the way to a first fight is no longer pointed.
   fought(): boolean;
+  opening?(): OpeningFrame | null;
+  rival?(): number | null;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -274,6 +286,10 @@ const el = <K extends keyof HTMLElementTagNameMap>(
 };
 
 type View = SnapRoyale & { caches: SnapCache[] };
+
+function promptsQ(opening: OpeningFrame | null | undefined): boolean {
+  return !!opening?.qReady && (opening.need === 'q' || opening.follow === 'Q');
+}
 
 export class RoyaleHudMoments {
   private readonly moments: RoyaleMoments;
@@ -308,6 +324,8 @@ export class RoyaleHudMoments {
   private cacheAim: CacheTarget | null = null;
   // The champion the way-to-a-first-fight arrow points at, this frame.
   private foeAim: FoeTarget | null = null;
+  // Match a tap to this exact Burr even when a snapshot beats the next paint.
+  private rivalUntil: number | null = null;
   // The tag at that foe's feet while it is on the screen.
   private foeTag: HTMLElement | null = null;
   private wasWhole = false;
@@ -750,17 +768,48 @@ export class RoyaleHudMoments {
     const own = world.units.get(selfId);
     const cache = standing && own ? cacheTarget(r, own.pos, this.openedCache !== null) : null;
     this.cacheAim = cache;
-    const inSight = (id: number): boolean => world.isVisible(selfTeam, id);
+    const opening = this.host.opening?.();
+    // During a follow-up, losing the held foe ends the mark. Never let
+    // foeTarget's nearest fallback turn another body into a new button.
+    const marked = opening && (opening.follow || promptsQ(opening)) ? opening.targetId : null;
+    const inSight = (id: number): boolean =>
+      !!own &&
+      (marked === null || id === marked) &&
+      (!opening?.follow || own.attackTargetId === id) &&
+      availableFoe(world, own, id);
+    const chosen = this.host.rival?.() ?? null;
+    const rival = chosen !== null && burr?.carrierId === chosen && inSight(chosen) ? chosen : null;
     const mine = own ? { id: selfId, team: selfTeam, pos: own.pos } : null;
     const foe =
-      standing && mine ? foeTarget(world.units.values(), mine, this.host.fought(), inSight) : null;
-    this.foeAim = foe;
+      standing && mine
+        ? foeTarget(
+            world.units.values(),
+            mine,
+            rival === null && this.host.fought(),
+            inSight,
+            rival ?? opening?.targetId,
+          )
+        : null;
+    const revenge = rival !== null && foe?.unitId === rival;
+    const linked = opening && opening.targetId === foe?.unitId ? opening : null;
+    const held = !!foe && own?.attackTargetId === foe.unitId;
+    const passive = held || promptsQ(linked);
+    this.foeAim = passive ? null : foe;
+    this.rivalUntil = revenge ? (r?.bu?.u ?? null) : null;
+    // A clickable version gets its own node. The same mark in fog is
+    // only a direction and may never inherit the attack listener.
+    const actionable =
+      revenge && this.host.attack && !passive && !this.host.root.classList.contains('aiming-spell');
+    const mark =
+      burr && actionable
+        ? { ...burr, key: `rival:${rival}:${this.rivalUntil}`, kind: 'rival' as const }
+        : burr;
     const goal = standing ? goalTarget(r, selfId, own?.pos ?? null) : null;
     const pointed = [
       ...hunted,
-      ...(burr ? [burr] : []),
+      ...(mark ? [mark] : []),
       ...(goal ? [goal] : []),
-      ...(foe ? [foe] : []),
+      ...(foe && !revenge ? [foe] : []),
       ...(cache ? [cache] : []),
     ];
     const any = (r?.sf?.length ?? 0) > 0 || pointed.length > 0;
@@ -788,7 +837,7 @@ export class RoyaleHudMoments {
         const p = projector.project(h.at, ARROW_LIFT_M);
         if (!p) continue;
         const hidden = p.hidden === true;
-        if (h.kind === 'foe' && onScreen({ ...p, hidden }, view)) {
+        if ((h.kind === 'foe' || (h === mark && revenge)) && onScreen({ ...p, hidden }, view)) {
           const feet = projector.project(h.at, 0);
           if (feet && !feet.behind && feet.hidden !== true) tagAt = feet;
         }
@@ -841,10 +890,11 @@ export class RoyaleHudMoments {
           node.dataset.kind = a.kind;
           node.append(el('i', ''), el('b', ''));
           if (a.kind === 'cache') this.makeWalk(node);
-          if (a.kind === 'foe') this.makeAttack(node);
+          if (a.kind === 'foe' || a.kind === 'rival') this.makeAttack(node);
           this.edges.appendChild(node);
           this.arrows.set(a.key, node);
         }
+        if (a.kind === 'foe' || a.kind === 'rival') this.attackButton(node, !passive);
         const label = node.lastElementChild as HTMLElement;
         if (label.textContent !== a.label) {
           label.textContent = a.label;
@@ -880,7 +930,7 @@ export class RoyaleHudMoments {
         seen.add(a.key);
       }
     }
-    this.placeFoeTag(tagAt);
+    this.placeFoeTag(tagAt, linked, revenge, held);
     for (const [key, node] of this.arrows) {
       if (seen.has(key)) continue;
       node.remove();
@@ -898,6 +948,7 @@ export class RoyaleHudMoments {
     node.classList.add('walks');
     node.title = 'Walk to the cache';
     node.addEventListener('pointerdown', (e) => {
+      if (this.host.root.classList.contains('aiming-spell')) return;
       e.preventDefault();
       e.stopPropagation();
       const at = cacheArrowWalk(this.cacheAim, this.view()?.caches);
@@ -908,24 +959,44 @@ export class RoyaleHudMoments {
 
   // The tag at the first foe's feet while it stands on the screen, the
   // arrow's counterpart: hidden with no point.
-  private placeFoeTag(at: { x: number; y: number } | null): void {
+  private placeFoeTag(
+    at: { x: number; y: number } | null,
+    opening: OpeningFrame | null,
+    revenge: boolean,
+    held: boolean,
+  ): void {
     if (!at) {
       if (this.foeTag) this.foeTag.hidden = true;
       return;
     }
     if (!this.foeTag) {
-      const tap = this.host.root.classList.contains('compact');
-      const tag = el(
-        'div',
-        'br-foe-tag',
-        this.host.attack ? (tap ? 'Foe: tap to attack' : 'Foe: click to attack') : 'Foe',
-      );
+      const tag = el('div', 'br-foe-tag', '');
       this.makeAttack(tag);
       this.edges.appendChild(tag);
       this.foeTag = tag;
     }
+    const tap = this.host.root.classList.contains('compact');
+    const aim = opening && promptsQ(opening);
+    let label = 'Foe';
+    if (aim) label = opening.hint;
+    else if (held) label = revenge ? 'Rival · 2×' : 'Target';
+    else if (revenge) label = 'Attack · 2× score';
+    else if (this.host.attack) label = tap ? 'Foe: tap to attack' : 'Foe: click to attack';
+    if (this.foeTag.textContent !== label) this.foeTag.textContent = label;
+    this.foeTag.classList.toggle(
+      'link',
+      held || opening?.need === 'q' || opening?.need === 'strike',
+    );
+    this.foeTag.classList.toggle('rival', revenge && !aim);
+    this.attackButton(this.foeTag, !held && !aim);
     this.foeTag.hidden = false;
     this.foeTag.style.transform = `translate(calc(${at.x.toFixed(1)}px - 50%), ${at.y.toFixed(1)}px)`;
+  }
+
+  private attackButton(node: HTMLElement, active: boolean): void {
+    if (!this.host.attack || node.classList.contains('walks') === active) return;
+    node.classList.toggle('walks', active);
+    node.title = active ? 'Attack this champion' : '';
   }
 
   // The foe's arrow as a button, while a person plays the match: a tap or
@@ -935,18 +1006,45 @@ export class RoyaleHudMoments {
   private makeAttack(node: HTMLElement): void {
     const attack = this.host.attack;
     if (!attack) return;
-    if (node.classList.contains('br-edge')) node.classList.add('walks');
-    node.title = 'Attack this champion';
     node.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const { world, selfTeam } = this.host;
+      const { world, root, selfId } = this.host;
+      if (
+        this.disposed ||
+        node.parentElement !== this.edges ||
+        node.hidden ||
+        !node.classList.contains('walks') ||
+        root.classList.contains('aiming-spell')
+      )
+        return;
+      const self = world.units.get(selfId);
+      const r = this.view();
+      if (!self || self.dead || r?.st !== 'play') return;
       const id = foeArrowAttack(
         this.foeAim,
         (u) => world.units.get(u)?.dead === false,
-        (u) => world.isVisible(selfTeam, u),
+        (u) => availableFoe(world, self, u),
       );
-      if (id !== null) attack(id);
+      const opening = this.host.opening?.();
+      if (
+        id === null ||
+        self.attackTargetId === id ||
+        opening?.follow ||
+        promptsQ(opening) ||
+        (opening && opening.need !== 'done' && opening.targetId !== id) ||
+        (this.rivalUntil === null && this.host.fought())
+      )
+        return;
+      if (
+        this.rivalUntil !== null &&
+        (this.host.rival?.() !== id ||
+          r.bu?.u !== this.rivalUntil ||
+          burrTarget(r, world.time)?.carrierId !== id ||
+          self.attackTargetId !== null)
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      attack(id);
     });
     node.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -1022,6 +1120,12 @@ export class RoyaleHudMoments {
   // before the first.
   sinceHit(time: number): number | null {
     return Number.isFinite(this.lastHit) ? time - this.lastHit : null;
+  }
+
+  // The target also exists while the cache itself is on screen and
+  // needs no arrow. Reuse the frame's search for the guide.
+  get hasFirstCache(): boolean {
+    return this.cacheAim !== null;
   }
 
   // How many arrows stand now (for the dev harness's checks).

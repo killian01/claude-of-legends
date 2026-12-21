@@ -31,6 +31,7 @@ import {
   graftChip,
   graftFolded,
   graftNames,
+  graftSwap,
   laterBox,
 } from '../src/ui/royale_grafts';
 import {
@@ -60,6 +61,12 @@ const inside = (b: ScreenBox, w: number, h: number): boolean =>
   b.left >= 0 && b.top >= 0 && b.right <= w && b.bottom <= h;
 
 describe('the cards', () => {
+  it('explains which power can be taken again in the same slot', () => {
+    expect(graftSwap(OFFER)).toBeNull();
+    expect(graftSwap({ ...OFFER, prev: 0 })).toBe('Take Keen Edge again or switch.');
+    expect(graftSwap({ ...OFFER, prev: 3 })).toBeNull();
+  });
+
   it('say the key, the name, the grade and a short concrete line', () => {
     const cards = graftCards(OFFER, null);
     expect(cards.map((c) => c.key)).toEqual(['1', '2', '3']);
@@ -94,13 +101,15 @@ describe('the cards', () => {
     expect(Object.values(GRADE_HINTS).every((h) => h.length > 0 && h.length <= 26)).toBe(true);
   });
 
-  it('fold when put off or in a fight, never over the globe, and open again from the chip', () => {
+  it('fold on Later even over the globe, fold in a fight, and open again from the chip', () => {
     // sinceHit, dropping, put off, reopened, since landing
     const settled = GRAFT_SETTLE_S + 1;
     expect(graftFolded(1, false, false, false, settled)).toBe(true);
     expect(graftFolded(5, false, false, false, settled)).toBe(false);
     expect(graftFolded(null, false, false, false, settled)).toBe(false);
     expect(graftFolded(1, true, false, false, null)).toBe(false);
+    expect(graftFolded(null, true, true, false, null)).toBe(true);
+    expect(graftFolded(null, true, true, true, null)).toBe(false);
     expect(graftFolded(null, false, true, false, settled)).toBe(true);
     expect(graftFolded(null, false, true, true, settled)).toBe(false);
     expect(graftFolded(1, false, false, true, settled)).toBe(false);
@@ -124,7 +133,7 @@ describe('the cards', () => {
     expect(graftFolded(null, false, false, false, GRAFT_SETTLE_S)).toBe(false);
     // Opened from the chip meanwhile, they stay open.
     expect(graftFolded(null, false, false, true, 3)).toBe(false);
-    // Never over the globe: the drop has no landing yet.
+    // The drop has no landing yet.
     expect(graftFolded(null, true, false, false, null)).toBe(false);
     expect(graftFolded(null, true, false, false, 0)).toBe(false);
   });
@@ -388,5 +397,10 @@ describe('the mirror', () => {
     expect(world.units.get(2)!.grafts).toEqual([]);
     world.pickGraft(1, 2);
     expect(sent.at(-1)).toEqual({ t: 'graft', pick: 2 });
+    world.applyServer(snap({ ...base, offer: OFFER }));
+    world.clearSoloActions();
+    expect(world.royaleView()).not.toHaveProperty('offer');
+    world.applyServer(snap({ ...base, offer: OFFER }));
+    expect(world.royaleView()).toMatchObject({ graftSession: 1, offer: OFFER });
   });
 });

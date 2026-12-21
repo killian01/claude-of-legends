@@ -9,6 +9,7 @@
 // whose record builders this reuses): what never reaches the wire can never
 // be read off it.
 
+import { personalCombat, personalHit } from '../src/net/combat_notes';
 import type { ServerMsg, SnapEvent, SnapMobile, SnapUnit, SnapWall } from '../src/net/protocol';
 import type { SeatLabel, SnapCache, SnapDusk, SnapRoyale, WirePoint } from '../src/net/royale_wire';
 import { heartwoodOf } from '../src/sim/content/grafts';
@@ -183,7 +184,7 @@ function royaleEvents(
   const self = viewer.unitId;
   const sees = (id: number): boolean => id === self || sim.isVisible(viewer.team, id);
   const isChampion = (id: number): boolean => sim.units.get(id)?.kind === 'champion';
-  const out: SnapEvent[] = [];
+  const out: SnapEvent[] = personalCombat(events, self, sees);
   for (const ev of events) {
     switch (ev.type) {
       case 'death': {
@@ -210,7 +211,24 @@ function royaleEvents(
         break;
       case 'damage':
         if (ev.sourceId === self && ev.targetId !== self) {
-          out.push({ e: 'dmg', targetId: ev.targetId, amount: Math.round(ev.amount) });
+          const hit = personalHit(ev);
+          if (
+            ev.q &&
+            sim.royale.variant === 'respawn' &&
+            sim.royale.crew === 1 &&
+            !ctx.bout &&
+            (sees(ev.targetId) ||
+              events.some(
+                (e) =>
+                  e.type === 'death' &&
+                  e.unitId === ev.targetId &&
+                  e.killerId === self &&
+                  isChampion(ev.targetId),
+              ))
+          ) {
+            hit.q = 1;
+          }
+          out.push(hit);
         }
         break;
       case 'cast':

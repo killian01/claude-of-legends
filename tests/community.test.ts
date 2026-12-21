@@ -12,7 +12,7 @@ const stores: CommunityService[] = [];
 afterEach(() => {
   for (const s of stores.splice(0)) s.close();
 });
-function setup() {
+function setup(onBlock?: () => void) {
   let now = at;
   const players = [1, 2, -3, -4].map((id, i) => ({
     id,
@@ -20,6 +20,7 @@ function setup() {
     points: 4,
   }));
   const deps: SocialDeps = {
+    onBlock,
     find: (id) => players.find((p) => p.id === id),
     accountByName: (n) => players.find((p) => p.id > 0 && p.name === n)?.id,
     ladder: () =>
@@ -85,7 +86,8 @@ describe('community safety and encounters', () => {
     expect(chatLine('x'.repeat(500), false)?.text.length).toBe(200);
   });
   it('requires a meeting for guest requests and mutual friendship for private messages', () => {
-    const { call, s, x, y, advance } = setup();
+    let revoked = 0;
+    const { call, s, x, y, advance } = setup(() => revoked++);
     expect(() => call(-3, 'request', y)).toThrow();
     s.meet('match', -3, [-4], at);
     advance(6000);
@@ -97,10 +99,12 @@ describe('community safety and encounters', () => {
     expect(call(-4, 'notes', x).notes?.[0]).toMatchObject({ mine: false, text: 'hello' });
     expect(call(-4).view.contacts[0]?.unread).toBeUndefined();
     call(-4, 'report', x, 'Spam');
+    expect(revoked).toBe(1);
     expect(s.blocked(-3, -4)).toBe(true);
     expect(() => call(-3, 'message', y, 'blocked')).toThrow();
     expect(call(-3).view.recent).toHaveLength(0);
     call(-4, 'unblock', x);
+    expect(revoked).toBe(1);
     expect(s.blocked(-4, -3)).toBe(false);
     expect(() => call(-3, 'message', y, 'ex')).toThrow();
   });
@@ -149,7 +153,8 @@ describe('community safety and encounters', () => {
     expect(call(1, 'profile', y).profile?.duel).toBeUndefined();
   });
   it('uses the last public result per other player and respects blocks and time bounds', () => {
-    const { call, s, x, advance } = setup();
+    let revoked = 0;
+    const { call, s, x, advance } = setup(() => revoked++);
     const progress: Progress = { champions: {} };
     const first = {
       champion: 'sylra',
@@ -173,6 +178,7 @@ describe('community safety and encounters', () => {
     expect(feed[0]).toMatchObject({ highlight: 'Personal best', ref: x, takedowns: 8 });
     expect(JSON.stringify(feed)).not.toContain('"owner":');
     expect(call(1, 'block', x).view.feed).toEqual([]);
+    expect(revoked).toBe(1);
     advance(48 * 3600000);
     expect(call(2).view.feed).toEqual([]);
   });

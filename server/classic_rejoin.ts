@@ -12,6 +12,19 @@
 import type { TeamId } from '../src/sim/types';
 import type { HeldSeat, RejoinRegistry } from './rejoin';
 
+// A held seat belongs to the account, even when the new socket loaded
+// another map. Keep the reservation until it opens the right screen.
+// The order matches the socket handler, which asks the 5v5 first.
+export function rejoinNotice(screen: unknown, classic: boolean, royale: boolean): string | null {
+  if (screen !== 'classic' && screen !== 'royale' && screen !== 'spectate') return null;
+  if (classic)
+    return screen === 'classic' ? null : 'Your 5v5 seat is waiting. Choose 5v5 to return.';
+  if (royale && screen !== 'royale') {
+    return 'Your Battle Royale seat is waiting. Choose Battle Royale to return.';
+  }
+  return null;
+}
+
 export interface RejoinableEntry {
   match: { restorePlayer(clientId: number, seat: HeldSeat): void };
   abandonedAt: number | null;

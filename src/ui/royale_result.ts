@@ -10,6 +10,7 @@
 // rows are the top crews, the viewer's own crew marked. Pure;
 // ui/royale_hud.ts draws it.
 
+import type { PostMatchAction } from '../game/flow';
 import type { RoyaleResult } from '../net/royale_wire';
 import type { GoalModel } from './royale_goal';
 import { nextMatchNote } from './royale_goal_lines';
@@ -81,9 +82,32 @@ function windowOf(r: RoyaleResult): { rank: number; of: number; score: number } 
   return rank !== null && rank >= 1 && of !== null && score !== null ? { rank, of, score } : null;
 }
 
-// The seat's tally as the card counts it: since landing for a drop-in.
+// The personal best and replay target exclude stand-in points.
 export function respawnTally(r: RoyaleResult): number {
-  return windowOf(r)?.score ?? r.score;
+  const raw = windowOf(r)?.score ?? r.score;
+  const credit = r.creditedScore;
+  return r.v === 'respawn' &&
+    !r.crew &&
+    typeof credit === 'number' &&
+    Number.isSafeInteger(credit) &&
+    credit >= 0 &&
+    credit <= raw
+    ? credit
+    : raw;
+}
+
+// Only a voluntary replay takes a target along. A drop-in compares the
+// score earned in this seat, including any double-score takedowns.
+export function scoreToBeat(action: PostMatchAction, result: RoyaleResult | null): number | null {
+  if (action !== 'again' || result?.v !== 'respawn' || result.crew) return null;
+  return whole(respawnTally(result));
+}
+
+function playAgain(result: RoyaleResult): string {
+  const score = scoreToBeat('again', result);
+  if (score === null) return 'Play again';
+  const action = result.rematch ? 'Play solo' : 'Play again';
+  return score === 0 ? `${action} · Get a takedown` : `${action} · Score ${score + 1}`;
 }
 
 // Respawn's best the card stands on (ADR 0033): the one the line kept
@@ -100,18 +124,22 @@ export function cardBest(r: RoyaleResult, cached: number): number {
 // match's place.
 function respawnLines(r: RoyaleResult, mine: RoyaleEndMine, won: boolean): string[] {
   const w = windowOf(r);
-  const tally = w?.score ?? r.score;
+  const raw = w?.score ?? r.score;
+  const tally = respawnTally(r);
   const lines: string[] = [];
   const assists = whole(mine.assists) ?? 0;
   const held = whole(r.held);
   const did =
     assists > 0 ? `${takedownsText(tally)} and ${assistsText(assists)}` : takedownsText(tally);
-  lines.push(held !== null ? `${did} in ${clockText(held)}` : did);
+  if (raw !== tally)
+    lines.push(`Your score · ${tally} of ${raw} · Bot scored ${raw - tally} while away`);
+  else lines.push(held !== null ? `${did} in ${clockText(held)}` : did);
   const by = whole(r.gap?.by);
   const above = (w?.rank ?? r.place) - 1;
   if (!won && by !== null && by >= 1 && above >= 1) {
     const short = by === 1 ? 'One takedown' : takedownsText(by);
-    lines.push(`${short} short of ${ordinal(above)}`);
+    // Landed ranks can skip places when several seats share a score.
+    lines.push(w ? `Next higher score was ${raw + by}` : `${short} short of ${ordinal(above)}`);
   }
   const best = whole(mine.best) ?? 0;
   if (best > 0 && tally > best) lines.push(`A new best: ${takedownsText(tally)}`);
@@ -170,7 +198,7 @@ export function royaleEnd(
     rows,
     grafts: r.grafts && r.grafts.length > 0 ? `Grafts: ${graftNames(r.grafts).join(', ')}` : null,
     goal,
-    again: oneLife ? 'Play again' : 'Play the next match',
+    again: playAgain(r),
     againNote: nextMatchNote(goal),
     other: `Try ${royaleMode(otherVariant(r.v)).title}`,
     home: 'Back home',

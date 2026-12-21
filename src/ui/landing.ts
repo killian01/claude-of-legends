@@ -16,7 +16,9 @@ import { CODE_MAX } from '../game/invite';
 import { rememberPendingJoin, tabStore } from '../game/lobby_memory';
 import { appNav } from '../game/nav';
 import { updateSettings } from '../game/settings';
+import { watchSoloInvite } from '../game/solo_invite';
 import { loadLanding, untilLanded } from '../net/landing';
+import type { SoloResume } from '../net/progress';
 import { type AuthedAccount, type AuthFormControl, buildAuthForm } from './auth';
 import { setPortrait } from './champion_art';
 import { mountCommunity } from './community';
@@ -60,6 +62,7 @@ import { mountOwnPanel, type OwnPanel } from './own_panel_view';
 import { buildPage, ensurePageCss, navLink } from './page';
 import { progressPanel } from './progress_panel';
 import { buildRepoLink } from './repo_link';
+import { soloResumeButton } from './solo_resume';
 
 // How many news stand on the page, newest first; the section holds the rest.
 export const NEWS_SHOWN = 3;
@@ -156,6 +159,10 @@ const CSS = `
    it again: without this an empty green light stood under the button
    whenever nobody was on. */
 .pg.land .pg-presence[hidden] { display: none; }
+.pg.land .solo-resume { max-width: 100%; }
+.pg.land .solo-resume .menu-btn { min-height: 44px; padding-inline: 20px; color: #ffebc1;
+  border-color: #bd975d; background: #051021dc; }
+.pg.land .solo-resume .menu-btn:is(:hover, :focus-visible) { background: #153552; }
 
 /* The own panel (ui/own_panel_view.ts), a band at the hero's foot: who the
    visitor is in the game, from the first page. The mark and the name at the
@@ -378,6 +385,8 @@ export type LandingResult =
   // invite code still to honour on the other side of the sign-in (ADR
   // 0036), null when there is none or the invitation was turned down.
   | { kind: 'account'; account: AuthedAccount; join: string | null }
+  | { kind: 'soloInvite'; key: string }
+  | { kind: 'resumeSolo'; seat: SoloResume }
   // Chose a match as a Guest (ADR 0024), on the ladder from its first
   // points (ADR 0027): the battle royale on one of its rule sets (ADR
   // 0031), or the 5v5's public queue.
@@ -410,6 +419,8 @@ export async function showLanding(
     const finish = (result: LandingResult): void => {
       if (leaving) return;
       leaving = true;
+      stopInvites();
+      resume.stop();
       const leave = (): void => {
         stopReveal();
         stopEmbers();
@@ -421,9 +432,12 @@ export async function showLanding(
       // A Guest's match asks for its Guest (POST /api/guest) with the
       // cookie the landing's request set, so the match and the own panel
       // are the same Guest: Play waits for that answer, a moment at most.
-      if (result.kind === 'guest') void untilLanded(pagePromise).then(leave);
+      if (result.kind === 'guest' || result.kind === 'soloInvite')
+        void untilLanded(pagePromise).then(leave);
       else leave();
     };
+    const stopInvites = watchSoloInvite((key) => finish({ kind: 'soloInvite', key }));
+    const resume = soloResumeButton((seat) => finish({ kind: 'resumeSolo', seat }), !!invite);
     const play = (door: LandingDoor): void => finish({ kind: door.kind, play: door.play });
     const scrollTo = (target: HTMLElement): void => {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -466,7 +480,7 @@ export async function showLanding(
     ownBar.appendChild(ownHost);
     inner.appendChild(ownBar);
     const activity = el('div', 'co-strip');
-    inner.append(progressPanel(pagePromise), activity);
+    inner.append(progressPanel(pagePromise, resume.update), activity);
     const social = mountCommunity(root, {
       guest: true,
       landed: pagePromise,
@@ -506,7 +520,7 @@ export async function showLanding(
       if (to) finish({ kind: 'guest', play: to });
     });
     codeField.placeholder = 'Lobby code';
-    waysSec.append(waysHead, mapChoices(play, classicWeek, thornfrayLive, codeLine));
+    waysSec.append(waysHead, mapChoices(play, classicWeek, thornfrayLive, codeLine, social.meetup));
     inner.appendChild(waysSec);
     const champsSec = championGuide();
     inner.appendChild(champsSec);
@@ -737,6 +751,7 @@ export async function showLanding(
       royale,
       onDeparture,
     });
+    royale.parentElement?.after(resume.root);
 
     // The invitation (ui/invite_card.ts, ADR 0036): a band under the bar,
     // before the hero, the first thing read on a page an invite link
@@ -762,7 +777,10 @@ export async function showLanding(
           markOwnRow(ladder, name);
           if (panel) sayAccount(accountCardWords(panel.own()));
         },
-        onBreathe: (on) => playBtn.classList.toggle('glow', !on),
+        onBreathe: (on) => {
+          playBtn.classList.toggle('glow', !on);
+          if (band.hidden) resume.dismissInvite();
+        },
       });
     }
     void pagePromise.then((page) => {

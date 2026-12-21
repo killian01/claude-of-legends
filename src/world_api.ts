@@ -3,7 +3,7 @@
 // offline Sim satisfies it structurally; the online mirror world will
 // implement it in phase 6, pinned by a parity test.
 
-import type { SeatLabel, SnapCache, SnapRoyale } from './net/royale_wire';
+import type { RallyChoice, RoyaleView, SeatLabel } from './net/royale_wire';
 import type { ChampionDef } from './sim/content/champions';
 import type { GameMap, WardenPit } from './sim/content/map';
 import type { FavorStacks } from './sim/favors';
@@ -68,7 +68,7 @@ export interface IWorld {
   // client keeps it in between); null in a 5v5. Absent on a world that
   // never runs one, which reads as a 5v5 too. Not `royale`: the offline
   // Sim holds the mode's own state under that name, and satisfies IWorld.
-  royaleView?(): (SnapRoyale & { caches: SnapCache[] }) | null;
+  royaleView?(): RoyaleView | null;
   // The drop: the landing point picked on the globe, a point on the
   // planet's sphere.
   // The unit first, like every order here, so the offline Sim's own
@@ -76,7 +76,9 @@ export interface IWorld {
   pickDrop?(unitId: number, p: Vec3): void;
   // A card of the seat's open Graft offer (CONTEXT.md: Graft), 0 to 2; the
   // offline Sim's own pickGraft satisfies the seam.
-  pickGraft?(unitId: number, pick: number): void;
+  pickGraft?(unitId: number, pick: number, offer?: string): void;
+  // Voluntary PvP interest. Separate from movement and combat orders.
+  seekRally?(seek: boolean, link?: number, choice?: RallyChoice): void;
   // Who holds a champion's seat in a battle royale, the name and the bot
   // mark, for a champion the mirror has been told of; null otherwise.
   seat?(unitId: number): SeatLabel | null;
@@ -88,6 +90,8 @@ export interface IWorld {
   orderStop(unitId: number): void;
   startRecall(unitId: number): void;
   castAbility(unitId: number, key: AbilityKey, aim: Vec2): boolean;
+  // Online, the self snapshot mirrors only the duration of a flight.
+  readonly selfDashEnd?: number;
   // True when a cast of the key aimed there is a flight the ground refuses
   // (src/sim/combat/dash_line.ts): its line crosses a ledge or a wall. A
   // world that cannot tell does without it.

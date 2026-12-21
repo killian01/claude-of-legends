@@ -50,6 +50,7 @@ import type { Action, Observation, ObsRoyale, ObsUnit } from '../../policy';
 import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
 import { along, type RoyaleLayout } from '../layout';
+import { faceArrival } from './arrival';
 import { holdsEdge, quakePad, quakeToward } from './boughs';
 import { beginHeldOpening, boutCall } from './bout_calls';
 import {
@@ -156,6 +157,17 @@ function move(p: Vec3): Action {
   return { kind: 'move', x: p.x, y: p.y, z: p.z };
 }
 
+// Use the same visible tell and reaction roll as a sidestep. Guard when
+// there is no longer time to walk clear, saving enough mana for a jab.
+function guard(sense: Sense, seconds: number, clearance: number): Action | null {
+  const { s, def, me } = sense;
+  if (s.championId !== 'dain' || !s.abilityReady.W || !def) return null;
+  const { Q, W } = def.abilities;
+  if (W.spec.kind !== 'self_or_ally' || s.mana < W.manaCost + Q.manaCost) return null;
+  if (seconds < 0 || seconds >= 1 || seconds * sense.speed >= clearance) return null;
+  return { kind: 'cast', key: 'W', x: me.x, y: me.y, z: me.z };
+}
+
 // The sidestep: a bolt on course, a hostile zone underfoot, a telegraph
 // landing here. The skill decides whether the bot reacts at all.
 export function dodge(sense: Sense, rng: Rng): Action | null {
@@ -172,6 +184,8 @@ export function dodge(sense: Sense, rng: Rng): Action | null {
     const lateral = norm(lat);
     if (lateral > p.radius + SELF_RADIUS + 0.5) continue;
     if (rng.next() >= sense.skill.dodge) return null;
+    const block = guard(sense, ahead / Math.max(1, p.speed), p.radius + SELF_RADIUS - lateral);
+    if (block) return block;
     const side = lateral > 1e-3 ? (scale(lat, 1 / lateral) as Vec3) : (turnLeft(dir, me) as Vec3);
     return move(along(me, side, DODGE_STEP, R));
   }
@@ -189,13 +203,20 @@ export function dodge(sense: Sense, rng: Rng): Action | null {
     }
     if (d > zn.radius + SELF_RADIUS) continue;
     if (rng.next() >= sense.skill.dodge) return null;
+    if (zn.detonateAt !== null) {
+      const block = guard(sense, zn.detonateAt - sense.obs.time, zn.radius + SELF_RADIUS - d);
+      if (block) return block;
+    }
     return move(awayFrom(sense, at, zn.radius + SELF_RADIUS + 1 - d));
   }
   for (const e of sense.enemies) {
     if (!e.windup) continue;
     const at = { x: e.windup.x, y: e.windup.y ?? 0, z: e.windup.z };
-    if (dist(me, at) > WINDUP_DANGER_RADIUS) continue;
+    const d = dist(me, at);
+    if (d > WINDUP_DANGER_RADIUS) continue;
     if (rng.next() >= sense.skill.dodge) return null;
+    const block = guard(sense, e.windup.resolveAt - sense.obs.time, WINDUP_DANGER_RADIUS - d);
+    if (block) return block;
     return move(awayFrom(sense, at, DODGE_STEP));
   }
   return null;
@@ -541,8 +562,10 @@ export function decide(
   };
   const r = obs.royale;
   if (!r) return NOOP;
-  // An open Graft offer is answered first, dead, flying or dropping.
-  const graft = graftPick(obs);
+  // Keep the opening choice for anyone taking over this seat before
+  // landing. The bot takes it on its first decision in play.
+  const wait = r.stage === 'drop' && r.variant === 'respawn' && r.anchor === undefined && !r.bout;
+  const graft = wait ? null : graftPick(obs);
   if (graft) return why('graft', graft);
   if (r.stage === 'drop') {
     if (r.drop) return NOOP;
@@ -583,6 +606,10 @@ export function decide(
   if (sidestep) return why('dodge', sidestep);
 
   if (sense.enemies.length > 0) {
+    // Keep an isolated opponent in sight while their long Grace lasts.
+    // An errand, a fresh threat or the Dusk still takes precedence.
+    const watch = errand ? null : faceArrival(sense);
+    if (watch) return why('watch-arrival', watch);
     // An ambush waits in its bush with the champion it waits on in sight,
     // and strikes on its cue; a hit taken ends the wait.
     const ambush = sense.s.hpFrac >= CALL_HP && !sense.struck ? ambushCall(sense) : null;

@@ -3,6 +3,7 @@
 // go out once per unit per client, tracked by the caller-owned `known` set;
 // a unit leaving vision lands in `gone` and is re-sent full when it returns.
 
+import { personalCombat, personalHit } from '../src/net/combat_notes';
 import { emberTimes } from '../src/net/ember';
 import type {
   SelfSnap,
@@ -219,6 +220,9 @@ function chargesRecord(u: Unit): Pick<SelfSnap, 'ch'> {
 // path still to walk as x, z pairs (the plane's prediction reads it).
 export function selfRecord(u: Unit, time: number, seat: SeatAck, path = true): SelfSnap {
   const self: SelfSnap = {
+    ...((u.championId === 'ashvyn' || u.championId === 'dain') && u.passiveStacks > 0
+      ? { stacks: u.passiveStacks }
+      : {}),
     mana: Math.round(u.mana),
     maxMana: Math.round(u.maxMana),
     ad: Math.round(u.stats.ad),
@@ -255,7 +259,10 @@ export function selfRecord(u: Unit, time: number, seat: SeatAck, path = true): S
     self.path = u.path.slice(0, PATH_SENT_MAX).flatMap((p) => [round2(p.x), round2(p.z)]);
   }
   if (u.attackTargetId !== null) self.tgt = u.attackTargetId;
-  if (u.activeDash) self.dash = 1;
+  if (u.activeDash) {
+    self.dash = 1;
+    self.dashMs = Math.max(1, Math.ceil((1000 * u.activeDash.remaining) / u.activeDash.speed));
+  }
   const armed = u.recastArmed;
   if (!u.dead && armed && armed.until > time) {
     self.recast = { key: armed.key, until: armed.until, origin: { ...armed.origin } };
@@ -345,7 +352,9 @@ export function buildSnapshot(
     if (enemyFavors && hasAnyFavor(enemyFavors)) self.enemyFavors = enemyFavors;
   }
 
-  const snapEvents: SnapEvent[] = [];
+  const snapEvents: SnapEvent[] = personalCombat(events, selfUnitId, (id) =>
+    sim.isVisible(team, id),
+  );
   for (const ev of events) {
     if (ev.type === 'death') {
       // Champion deaths are global (the kill feed, genre standard); other
@@ -360,7 +369,7 @@ export function buildSnapshot(
       snapEvents.push({ e: 'gold', amount: ev.amount });
     } else if (ev.type === 'damage' && ev.sourceId === selfUnitId && ev.targetId !== selfUnitId) {
       // Personal: only the damage YOU deal travels, for your own numbers.
-      snapEvents.push({ e: 'dmg', targetId: ev.targetId, amount: Math.round(ev.amount) });
+      snapEvents.push(personalHit(ev));
     } else if (ev.type === 'cast' && sim.isVisible(team, ev.unitId)) {
       snapEvents.push({
         e: 'cast',

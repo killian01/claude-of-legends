@@ -188,6 +188,18 @@ describe('the 5v5 door guard in main.ts', () => {
   });
 
   it('shuts them while the account has a seat held in a running 5v5', () => {
-    expect(mainTs).toMatch(/classicSeatHeld\(\s*rejoins\.held\(client\.accountId\)/);
+    expect(mainTs).toMatch(
+      /function holdsClassic\(owner: number\)[^{]+\{\s*return classicSeatHeld\(\s*rejoins\.held\(owner\),\s*\(matchId\) => matches\.get\(matchId\)\?\.endedAt === null/,
+    );
+    expect(mainTs).toContain('const heldClassic = (): boolean => holdsClassic(client.accountId)');
+    expect(mainTs).toContain('classicDoorRefused(msg.t, heldClassic)');
+  });
+
+  it('uses the same 5v5 hold before offering or claiming a menu resume', () => {
+    expect(mainTs).toContain('!holdsClassic(player.id) ? royale.soloResume(player.id) : undefined');
+    expect(mainTs).toMatch(/heldClassic\(\) \|\|\s*!royale\.resumeSolo\(client, msg\.resumeSolo\)/);
+    const handshake = mainTs.indexOf('holdsClassic(who.accountId)');
+    expect(handshake).toBeGreaterThan(0);
+    expect(handshake).toBeLessThan(mainTs.indexOf('other.ws.close(4409'));
   });
 });

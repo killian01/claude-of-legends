@@ -229,9 +229,10 @@ export function pickCast(
     const role = hints.keys[key];
     if (role === 'escape') continue;
     const ability = def.abilities[key];
-    // A cast that needs an ally to land on is never pressed: in a
-    // free-for-all there is none (Dain's Cinder Guard).
+    // Crew rescue needs an ally target. Solo Cinder Guard is a reactive
+    // defense (brain.ts dodge). Never spend it as an attack buff.
     if (ability.spec.kind === 'dash' && ability.spec.toAlly) continue;
+    if (s.championId === 'dain' && key === 'W') continue;
     const range = abilityRange(ability);
     const minR = hints.minRange?.[key] ?? 0;
     if (role === 'steroid') {

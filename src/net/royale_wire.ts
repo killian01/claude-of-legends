@@ -87,17 +87,30 @@ export interface SnapWatch {
   m: number;
 }
 
-// The recipient's own open Graft offer: its grade, the three cards, and
-// when card 0 is taken for them.
+// The recipient's own open Graft offer. It waits for the player.
 export interface SnapGraftOffer {
   g: GraftGrade;
   c: [string, string, string];
+  // Zero-based index of the previous choice for a reopened Arrival slot.
+  prev?: number;
   // When it was offered (it stays open until the pick): with the cards,
   // what tells one offer from the next.
   u: number;
 }
 
 export interface SnapRoyale {
+  // Echo on consent or dismissal. This is not a join key or a player id.
+  rallyLink?: number;
+  // Deadline of a private offer or a pending request, for both people.
+  rallyUntil?: number;
+  // Echo on Accept in the public pool. Names only the open request.
+  rallyAsk?: number;
+  // Voluntary Solo rendezvous. Only a public meeting point can be shared.
+  rally?:
+    | 'open'
+    | 'asked'
+    | 'waiting'
+    | { at: { x: number; y: number; z: number }; until: number; rival?: number };
   v: RoyaleVariant;
   st: RoyaleStage;
   // Sim time the drop ends, and the last light goes out.
@@ -113,6 +126,8 @@ export interface SnapRoyale {
   people: number;
   // The recipient's own takedowns and, once out or over, their place.
   score?: number;
+  // Only for the viewer's personal goal when a bot has scored on the seat.
+  creditedScore?: number;
   place?: number;
   // Respawn: the score leader; where they stand only while shown.
   leader?: { i: number; s: number; at?: WirePoint };
@@ -259,6 +274,8 @@ export type ThornfrayClientMsg =
 // Sent to each person when their match ends or they are out for good.
 export interface RoyaleResult {
   t: 'royale_result';
+  // Only for the original two sockets still at the end of a shared start.
+  rematch?: { ticket: number; remainingMs: number };
   v: RoyaleVariant;
   place: number;
   of: number;
@@ -318,16 +335,43 @@ export interface RoyaleResult {
   // drop-in; 0 before the first. Absent when the line is gone or the
   // server is older.
   bestBefore?: number;
+  // Solo Respawn personal score if a stand-in scored while disconnected.
+  // The seat and ranking keep the full match score.
+  creditedScore?: number;
 }
+
+// One particular public acceptance, or consent to use the two invited
+// players' positions once. An older client can still meet at the center.
+export type RallyChoice = { reply: number; between?: never } | { between: true; reply?: never };
+
+// One private invitation before a public Solo match.
+export type SoloRoom =
+  | { t: 'solo_room'; state: 'host'; key: string; remainingMs: number }
+  | { t: 'solo_room'; state: 'ready'; ticket: number; remainingMs: number }
+  | { t: 'solo_room'; state: 'guest'; remainingMs: number };
 
 // What a player sends for the mode.
 export type RoyaleClientMsg =
+  | { t: 'solo_again'; ticket: number; accept: boolean }
+  | {
+      t: 'solo_continue';
+      ticket: number;
+      championId: string;
+      sigils: [string, string];
+      skin?: number;
+    }
+  // Distinct from Play so older servers cannot immediately seat a waiting host.
+  | { t: 'solo_host'; championId: string; sigils: [string, string]; skin?: number }
+  | { t: 'solo_start'; ticket: number }
+  | { t: 'rally'; seek: boolean; link?: number; reply?: number; between?: true }
   // Enter a battle royale: joins a running match when one takes people
   // (ADR 0025's drop in), else starts one at once; `c` the crew size,
   // Trios or Fives (ADR 0034), Solo when absent.
   | {
       t: 'royale';
       v: RoyaleVariant;
+      // Join this public Solo match only, never silently send a friend elsewhere.
+      inviteKey?: string;
       championId: string;
       sigils: [string, string];
       skin?: number;
@@ -336,8 +380,9 @@ export type RoyaleClientMsg =
   // The landing point picked during the drop; in Respawn, while dead, the
   // point picked to come back at.
   | { t: 'drop'; x: number; y: number; z: number }
-  // A card of the open Graft offer.
-  | { t: 'graft'; pick: number }
+  // The key of the cards on screen guards against a different queue head
+  // by the time the order arrives. Older clients only send the index.
+  | { t: 'graft'; pick: number; offer?: string }
   // Once out: the next survivor to watch.
   | { t: 'watch'; next?: boolean };
 
@@ -345,7 +390,12 @@ export type RoyaleClientMsg =
 // IWorld.royale): the last snapshot's block, with the last caches list
 // and, during the drop, everyone else's last picks, which the block only
 // carries once a second.
-export type RoyaleView = SnapRoyale & { caches: SnapCache[] };
+export type RoyaleView = SnapRoyale & {
+  caches: SnapCache[];
+  inviteKey?: string;
+  // Local only. No pending choice survives the gap while a bot plays.
+  graftSession?: number;
+};
 
 // Who holds a champion's seat in a battle royale: the name the seat plays
 // under (a person's, or a bot's invented one) and the bot mark.

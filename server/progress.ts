@@ -1,6 +1,14 @@
-import { daily, type Frame, type MissionState, missionsAt, WEEKLY_GOAL } from '../src/net/missions';
+import {
+  daily,
+  daybreak,
+  type Frame,
+  type MissionState,
+  missionsAt,
+  WEEKLY_GOAL,
+} from '../src/net/missions';
 import type { Mode, Progress } from '../src/net/progress';
 import { weekend } from '../src/net/season';
+import { PRISM_GOAL, type SoloCrestAward, soloCrests } from '../src/net/solo_crests';
 import { CHAMPIONS } from '../src/sim/content/champions';
 import type { MatchRecord } from './records';
 import { playedByHand, seatWay } from './ways';
@@ -32,6 +40,28 @@ export function history(records: readonly MatchRecord[], owner: number): Progres
   return progress;
 }
 
+// An early exit keeps the cosmetic. Never synthesize a played match, rank,
+// public milestone, star or best from a single takedown.
+export function earnSoloCrest(
+  progress: Progress,
+  championId: string,
+  now: number,
+): SoloCrestAward | undefined {
+  if (!Object.hasOwn(CHAMPIONS, championId)) return;
+  const earned = soloCrests(progress);
+  if (earned.includes(championId)) return;
+  earned.push(championId);
+  progress.soloCrests = earned;
+  const count = earned.length;
+  if (count === PRISM_GOAL && !progress.missions?.frames.includes('prism')) {
+    const state = missionsAt(progress.missions, now);
+    unlock(state, 'prism');
+    progress.missions = state;
+    return { championId, count, prism: true };
+  }
+  return { championId, count };
+}
+
 export function complete(progress: Progress, match: Finish, now: number): void {
   const { champion, mode, takedowns, points } = match;
   if (!Object.hasOwn(CHAMPIONS, champion)) return;
@@ -41,13 +71,20 @@ export function complete(progress: Progress, match: Finish, now: number): void {
   if (match.won) c.wins++;
   const previous = c.best[mode] ?? 0;
   c.best[mode] = Math.max(previous, takedowns);
+  const returned = daybreak(progress, now).ready;
+  const stars = awardMissions(progress, match, now);
+  const earned = milestones(progress, match.won, match.kills, match.assists);
+  if (returned && progress.missions) {
+    unlock(progress.missions, 'daybreak');
+    earned.push('Daybreak frame unlocked');
+  }
   progress.last = {
-    stars: awardMissions(progress, match, now),
+    stars,
     champion,
     mode,
     at: now,
     points,
-    earned: milestones(progress, match.won, match.kills, match.assists),
+    earned,
     record: previous > 0 && takedowns > previous,
   };
 }

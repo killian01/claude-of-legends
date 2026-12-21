@@ -1,10 +1,27 @@
 // A reconnect's hello takes its 5v5 seat back from the bot holding it.
 
 import { describe, expect, it } from 'vitest';
-import { rejoinClassic } from '../server/classic_rejoin';
+import { rejoinClassic, rejoinNotice } from '../server/classic_rejoin';
 import { Match } from '../server/match';
 import { closeMatch } from '../server/match_close';
 import { RejoinRegistry } from '../server/rejoin';
+
+it('keeps a held seat off the wrong map and out of the spectator view', () => {
+  for (const screen of ['classic', 'royale', 'spectate']) {
+    expect(rejoinNotice(screen, false, false)).toBeNull();
+  }
+  for (const screen of ['royale', 'spectate']) {
+    expect(rejoinNotice(screen, true, false)).toMatch(/5v5/);
+  }
+  for (const screen of ['classic', 'spectate']) {
+    expect(rejoinNotice(screen, false, true)).toMatch(/Battle Royale/);
+  }
+  expect(rejoinNotice('classic', true, false)).toBeNull();
+  expect(rejoinNotice('royale', false, true)).toBeNull();
+  expect(rejoinNotice('royale', true, true)).toMatch(/5v5/);
+  expect(rejoinNotice(undefined, true, false)).toBeNull();
+  expect(rejoinNotice({ screen: 'classic' }, false, true)).toBeNull();
+});
 
 function dropped(): {
   rejoins: RejoinRegistry;

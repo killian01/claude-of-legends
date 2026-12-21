@@ -31,11 +31,13 @@ export interface RoyaleEntry {
 export function royaleEnterMsg(
   variant: RoyaleVariant,
   pick: RoyaleEntry,
+  inviteKey?: string,
 ): Extract<RoyaleClientMsg, { t: 'royale' }> {
   return {
     t: 'royale',
     v: variant,
     championId: pick.championId,
+    ...(inviteKey !== undefined ? { inviteKey } : {}),
     sigils: [pick.sigils[0], pick.sigils[1]],
     skin: pick.skin,
     ...(pick.crew === 3 || pick.crew === 5 ? { c: pick.crew } : {}),
@@ -46,8 +48,14 @@ export function startRoyale(
   send: (msg: RoyaleClientMsg) => void,
   variant: RoyaleVariant,
   pick: RoyaleEntry,
+  inviteKey?: string,
 ): void {
-  send(royaleEnterMsg(variant, pick));
+  send(royaleEnterMsg(variant, pick, inviteKey));
+}
+
+export function hostSoloMsg(pick: RoyaleEntry): Extract<RoyaleClientMsg, { t: 'solo_host' }> {
+  const { championId, sigils, skin } = pick;
+  return { t: 'solo_host', championId, sigils: [...sigils], skin };
 }
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

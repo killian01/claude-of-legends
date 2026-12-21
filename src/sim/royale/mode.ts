@@ -849,6 +849,9 @@ export class RoyaleMode {
         if (lodestar || run !== null || holder) this.tally.markTakedowns++;
         // A Burr settled counts double and pays a piece more (burr.ts).
         const burr = burrTakedown(this, sim, victim, taker);
+        if (burr.factor > 1 && this.crew === 1 && !this.bout) {
+          sim.pushEvent({ type: 'contact', unitId: taker.id, targetId: victim.id, cue: 'revenge' });
+        }
         if (burr.pieces > 0) this.tally.burrTakedowns++;
         this.lootPieces(sim, taker, 1 + pay.pieces + burr.pieces, 'takedown');
         const share = streakShare(taker.killStreak);

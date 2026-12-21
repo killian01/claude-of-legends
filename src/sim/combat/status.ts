@@ -3,6 +3,7 @@
 // passives compose these helpers through the hooks in passive_types.ts.
 
 import { favorBonus, outOfCombat } from '../favors';
+import type { CombatCtx } from '../sim_context';
 import type { DamageType } from '../types';
 import type { Unit } from '../unit';
 import type { EffectSpec, Power } from './effects';
@@ -30,6 +31,7 @@ export type Status =
   // (combat/shield_burst.ts); plain shields carry none.
   | {
       kind: 'shield';
+      cinder?: 'ready' | 'hit';
       until: number;
       remaining: number;
       burst?: {
@@ -240,12 +242,23 @@ export function healFactor(u: Unit, time: number): number {
 // Consumes shields oldest-first and returns the damage left after absorption.
 // A drained shield with a burst payload survives the prune: the shield burst
 // step fires and removes it on the same tick.
-export function absorbWithShields(u: Unit, amount: number, time: number): number {
+export function absorbWithShields(
+  u: Unit,
+  amount: number,
+  time: number,
+  events?: CombatCtx['events'],
+): number {
   let left = amount;
   for (const s of u.statuses) {
     if (left <= 0) break;
     if (s.kind !== 'shield' || s.until <= time || s.remaining <= 0) continue;
     const absorbed = Math.min(s.remaining, left);
+    // Confirm only this shield's first absorption, even when it breaks
+    // between snapshots. No attacker or hidden position is exposed.
+    if (s.cinder === 'ready') {
+      s.cinder = 'hit';
+      events?.push({ type: 'contact', unitId: u.id, targetId: u.id, cue: 'guard' });
+    }
     s.remaining -= absorbed;
     left -= absorbed;
   }

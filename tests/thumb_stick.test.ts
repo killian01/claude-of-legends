@@ -18,6 +18,17 @@ import {
 const vp = { width: 800, height: 400 };
 
 describe('which touch is the stick', () => {
+  it('a chosen duel walk survives the old finger moving or lifting', () => {
+    const stick = new ThumbStick();
+    expect(stick.down(2, 100, 200, vp)).toBe(true);
+    stick.cancel();
+    expect(stick.active).toBe(false);
+    expect(stick.vector()).toBeNull();
+    expect(stick.move(2, 120, 200)).toBe(false);
+    expect(stick.up(2)).toBe(false);
+    expect(stick.down(3, 110, 200, vp)).toBe(true);
+  });
+
   it('is one that lands in the left part, below the score', () => {
     expect(inStickZone(100, 200, vp)).toBe(true);
     expect(inStickZone(500, 200, vp)).toBe(false);

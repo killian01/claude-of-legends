@@ -10,7 +10,7 @@ export function emberTimes(unit: Readonly<Unit>, now: number): EmberTimes | unde
     flurry = 0;
   for (const s of unit.statuses) {
     if (s.until <= now) continue;
-    if (s.kind === 'shield' && s.burst && s.remaining > 0) guard = s.until;
+    if (s.kind === 'shield' && (s.burst || s.cinder) && s.remaining > 0) guard = s.until;
     if (s.kind === 'empower' && s.hits > 0) flurry = s.until;
   }
   return guard || flurry ? [guard, flurry] : undefined;

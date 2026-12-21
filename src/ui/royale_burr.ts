@@ -47,5 +47,6 @@ export function burrWashLine(
   const b = r?.st === 'play' ? r.bu : undefined;
   if (!b || time > b.u) return null;
   const name = nameOf(b.i) ?? 'Your killer';
+  if (!b.at) return `${name} is down · 2× score when they return`;
   return `${name} carries your Burr: take them down for double`;
 }

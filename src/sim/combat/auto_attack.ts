@@ -15,6 +15,7 @@ import { ringGoal } from '../oathfield';
 import { passiveOf, runItemAttackHits } from '../passives';
 import type { CombatCtx } from '../sim_context';
 import { hostile, type Unit } from '../unit';
+import { contact } from './contact';
 import { dealDamage } from './damage';
 import { applyEffects } from './effects';
 import {
@@ -226,6 +227,9 @@ function stepPendingAttack(ctx: CombatCtx, u: Unit): void {
     }
     const edge = dist(target.pos, u.pos) - u.radius - target.radius;
     if (edge <= u.stats.attackRange + STRIKE_GRACE) strike(ctx, u, target);
+    else if (u.kind === 'champion' && target.kind === 'champion') {
+      contact(ctx, target.id, u.id, 'dodge');
+    }
   }
 }
 

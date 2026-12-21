@@ -45,6 +45,7 @@ import { Rng } from '../src/sim/rng';
 import { graftPick } from '../src/sim/royale/bot/graft_pick';
 import {
   drawCards,
+  holdGraft,
   offerGraft,
   offerOnLevels,
   offerOnTrigger,
@@ -87,6 +88,40 @@ function duo(a = 'vesk', b = 'elowen') {
 }
 
 describe('the draw', () => {
+  it('reserves only missing opening plans and keeps the first roll and draw count', () => {
+    const ctx = { ...CTX, variant: 'respawn' as const };
+    const both = (cards: string[]) =>
+      cards.some((id) => id === 'hunters_eye' || id === 'bloodsap') &&
+      cards.some((id) => id === 'last_rush' || id === 'second_breath');
+    let before = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const old = new Rng(seed);
+      const rng = new Rng(seed);
+      const baseline = drawCards(old, 'dain', 'bough', [], [], ctx);
+      if (both(baseline)) before++;
+      const cards = drawCards(rng, 'dain', 'bough', [], [], ctx, true);
+      expect(both(cards)).toBe(true);
+      expect(new Set(cards).size).toBe(3);
+      expect(cards[0]).toBe(baseline[0]);
+      expect(rng.state).toBe(old.state);
+      const late = drawCards(
+        rng,
+        'dain',
+        'bough',
+        ['hunters_eye'],
+        [offer('bough', 0, ['last_rush'])],
+        { ...ctx, phase: 5 },
+        true,
+      );
+      expect(late).toContain('bloodsap');
+      expect(late.some((id) => ['hunters_eye', 'last_rush', 'second_breath'].includes(id))).toBe(
+        false,
+      );
+    }
+    expect(before).toBeLessThan(200);
+    if (process.env.COL_GRAFT_BENCH) console.log({ before, after: 200 });
+  });
+
   it('draws the same three cards from the same seed', () => {
     const a = drawCards(new Rng(7), 'dain', 'bough', [], [], CTX);
     const b = drawCards(new Rng(7), 'dain', 'bough', [], [], CTX);
@@ -272,6 +307,51 @@ describe('the pick', () => {
 });
 
 describe('the triggers', () => {
+  it('reopens the same cards after restore without rerolling or displacing earned offers', () => {
+    const { sim, unitIds } = landed('respawn');
+    const id = unitIds[0]!;
+    const arrive = () => offerOnTrigger(sim.royaleMode!, sim, id, 'arrival');
+    sim.royale!.offers.clear();
+    expect(arrive()).toBe(true);
+    const cards = [...sim.royale!.offers.get(id)![0]!.cards];
+    expect(arrive()).toBe(false);
+    expect(sim.royale!.offers.get(id)).toHaveLength(1);
+    expect(sim.pickGraft(id, 1)).toBe(true);
+    const saved = sim.snapshot();
+    const rng = sim.rng.state;
+    for (const pick of [0, 2]) {
+      sim.restore(saved);
+      expect(arrive()).toBe(true);
+      expect(sim.rng.state).toBe(rng);
+      expect(sim.royale!.offers.get(id)![0]!.cards).toEqual(cards);
+      expect(sim.pickGraft(id, pick)).toBe(true);
+      expect(sim.units.get(id)!.grafts).toEqual([cards[pick]]);
+      expect(sim.royale!.grafts.get(id)).toEqual([cards[pick]]);
+    }
+    expect(offerGraft(sim.royaleMode!, sim, id, 'sprout')).toBe(true);
+    expect(arrive()).toBe(false);
+    expect(sim.royale!.offers.get(id)).toHaveLength(1);
+    expect(sim.units.get(id)!.grafts).toEqual([cards[2]]);
+    expect(sim.pickGraft(id, 0)).toBe(true);
+    holdGraft(sim.royaleMode!, sim.units.get(id)!, cards[0]!);
+    expect(arrive()).toBe(false);
+    expect(sim.royale!.offers.has(id)).toBe(false);
+    expect(sim.units.get(id)!.grafts).toHaveLength(3);
+  });
+
+  it('pays fallback loot only once when an arrival has no legal cards', () => {
+    const { sim, unitIds } = landed('respawn');
+    const u = sim.units.get(unitIds[0]!)!;
+    const all = GRAFT_LIST.flatMap((g) => (g.grade === 'sprout' ? [g.id, g.id] : [g.id]));
+    sim.royale!.grafts.set(u.id, all);
+    sim.royale!.offers.clear();
+    const items = u.items.length;
+    for (let i = 0; i < 4; i++) {
+      expect(offerOnTrigger(sim.royaleMode!, sim, u.id, 'arrival')).toBe(false);
+      expect(u.items.length).toBe(items + 1);
+    }
+  });
+
   it('offers One life a Bough on the first takedown and a Heartwood on the third', () => {
     const { sim, unitIds } = landed('one_life');
     const killer = sim.units.get(unitIds[0]!)!;
@@ -604,14 +684,14 @@ describe('the bot', () => {
       bot: 'royale',
     }));
     const { sim } = buildRoyaleSim(loadPlanet(), 9, seats, 'respawn');
-    // Every open offer, a dead seat's too once it is back, is answered at
-    // the bot's first decision: none waits longer than a respawn.
+    // Drop choices stay available for takeovers until landing. Once in play
+    // no offer waits longer than a respawn.
     let taken = 0;
     let oldest = 0;
     while (sim.time < DROP_S + 90) {
       for (const q of sim.royale!.offers.values()) {
         const head = q[0]!;
-        oldest = Math.max(oldest, sim.time - head.offeredAt);
+        oldest = Math.max(oldest, sim.time - Math.max(head.offeredAt, DROP_S));
       }
       sim.tick();
     }
@@ -632,45 +712,70 @@ function person(clientId: number): RoyalePerson {
 }
 
 describe('a match with picks, replayed', () => {
-  it('re-simulates to the same checksum trail, and not without the picks', () => {
-    const match = new RoyaleMatch(1, 17, 'one_life', [person(1)], royaleFactory(loadPlanet), 12);
+  it('hands a mid-drop player the open choice and lets bots take their own after landing', () => {
+    const match = new RoyaleMatch(1, 17, 'respawn', [], royaleFactory(loadPlanet), 12);
     const sim = match.sim as unknown as Sim;
-    const self = match.players.get(1)!.unitId;
-    const trail: number[] = [];
-    match.pickDrop(1, 0, 80, 0);
-    let picks = 0;
-    while (sim.time < DROP_S + 40) {
-      const head = sim.royale!.offers.get(self)?.[0];
-      if (head && sim.tickCount % 7 === 0) {
-        match.handleCommand(1, { t: 'graft', pick: 2 });
-        picks++;
-      }
-      match.tick();
-      trail.push(sim.checksum());
-    }
-    expect(picks).toBeGreaterThan(0);
-    expect(sim.units.get(self)!.grafts.length).toBeGreaterThan(0);
-    const live = match.replayRecord()!;
-    const record = { ...live, picks: [...live.picks] };
-    const replay = (events: typeof record.events) => {
-      const r = loadRoyaleReplay(loadPlanet(), record)!;
-      const teams = new Map<number, number>();
-      for (const u of r.sim.units.values()) teams.set(u.id, u.team);
-      const queue = [...events];
-      const out: number[] = [];
-      while (r.sim.tickCount < record.ticks) {
-        while (queue.length > 0 && queue[0]!.k === r.sim.tickCount) {
-          applyReplayEvent(r.sim, teams, queue.shift()!);
+    while (sim.time < DROP_S / 2) match.tick();
+    const seat = match.takeBotSeat(person(1))!;
+    const id = seat.unitId;
+    expect(sim.units.get(id)!.grafts).toEqual([]);
+    const cards = sim.royale!.offers.get(id)![0]!.cards;
+    expect(cards.some((card) => ['last_rush', 'second_breath'].includes(card))).toBe(true);
+    expect(cards.some((card) => ['hunters_eye', 'bloodsap'].includes(card))).toBe(true);
+    match.handleCommand(1, { t: 'graft', pick: 1 });
+    while (sim.time < DROP_S + 1) match.tick();
+    expect(sim.units.get(id)!.grafts).toEqual([cards[1]]);
+    for (const u of sim.units.values()) if (u.kind === 'champion') expect(u.grafts).toHaveLength(1);
+    const arrival = match.takeBotSeat(person(2))!.unitId;
+    const next = sim.royale!.offers.get(arrival)![0]!.cards;
+    expect(next).not.toContain(sim.units.get(arrival)!.grafts[0]);
+    expect(next.some((card) => ['last_rush', 'second_breath'].includes(card))).toBe(true);
+    expect(next.some((card) => ['hunters_eye', 'bloodsap'].includes(card))).toBe(true);
+  });
+
+  it.each(['one_life', 'respawn'] as const)(
+    'replays %s to the same checksum trail only with the picks',
+    (variant) => {
+      const match = new RoyaleMatch(1, 17, variant, [person(1)], royaleFactory(loadPlanet), 12);
+      const sim = match.sim as unknown as Sim;
+      const self = match.players.get(1)!.unitId;
+      const trail: number[] = [];
+      match.pickDrop(1, 0, 80, 0);
+      let picks = 0;
+      while (sim.time < DROP_S + 40) {
+        const head = sim.royale!.offers.get(self)?.[0];
+        if (head && sim.tickCount % 7 === 0) {
+          match.handleCommand(1, { t: 'graft', pick: 2 });
+          picks++;
         }
-        r.sim.tick();
-        out.push(r.sim.checksum());
+        match.tick();
+        trail.push(sim.checksum());
       }
-      return { out, sim: r.sim };
-    };
-    const again = replay(record.events);
-    expect(again.out.slice(-trail.length)).toEqual(trail.slice(-again.out.length));
-    expect(again.sim.units.get(self)!.grafts).toEqual(sim.units.get(self)!.grafts);
-    const without = replay(record.events.filter((e) => e.c?.t !== 'graft'));
-    expect(without.sim.units.get(self)!.grafts).not.toEqual(sim.units.get(self)!.grafts);
-  }, 120_000);
+      expect(picks).toBeGreaterThan(0);
+      expect(sim.units.get(self)!.grafts.length).toBeGreaterThan(0);
+      const live = match.replayRecord()!;
+      const record = { ...live, picks: [...live.picks] };
+      const replay = (events: typeof record.events) => {
+        const r = loadRoyaleReplay(loadPlanet(), record)!;
+        const teams = new Map<number, number>();
+        for (const u of r.sim.units.values()) teams.set(u.id, u.team);
+        const queue = [...events];
+        const out: number[] = [];
+        while (r.sim.tickCount < record.ticks) {
+          while (queue.length > 0 && queue[0]!.k === r.sim.tickCount) {
+            applyReplayEvent(r.sim, teams, queue.shift()!);
+          }
+          r.sim.tick();
+          out.push(r.sim.checksum());
+        }
+        return { out, sim: r.sim };
+      };
+      const again = replay(record.events);
+      expect(again.out.slice(-trail.length)).toEqual(trail.slice(-again.out.length));
+      expect(again.sim.units.get(self)!.grafts).toEqual(sim.units.get(self)!.grafts);
+      const without = replay(record.events.filter((e) => e.c?.t !== 'graft'));
+      expect(without.sim.units.get(self)!.grafts).not.toEqual(sim.units.get(self)!.grafts);
+    },
+    120_000,
+  );
 });

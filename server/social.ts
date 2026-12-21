@@ -34,6 +34,7 @@ export interface SocialDeps {
   accountByName: (name: string) => number | undefined;
   remindersAllowed?: (id: number) => boolean;
   keepGuest?: (id: number) => void;
+  onBlock?: () => void;
   transferLink?: (a: number, b: number, accepted: boolean) => boolean;
   accountFriends: (owner: number, now: number) => Friends | undefined;
   accountAction: (id: number, other: number, action: string, now: number) => boolean;
@@ -711,6 +712,7 @@ export class CommunityService {
         this.disconnect(id, target, now);
         this.run('INSERT OR IGNORE INTO blocked VALUES(?,?)', id, target);
         this.blocks.add(`${id}:${target}`);
+        this.deps.onBlock?.();
         break;
       }
       case 'unblock': {

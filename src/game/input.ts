@@ -49,11 +49,10 @@ export interface InputHandlers {
   // The right thumb on a slot (thumb_cast.ts). While it slides, the aim:
   // a world direction and how far along the range, 0..1, or null once
   // back in the dead zone. Then the press ends as a quick tap, an aimed
-  // cast, or a cancel. A sigil carries its slide with the press, since it
-  // has no preview to follow it. The attack button asks for the nearest
-  // enemy.
+  // cast, or a cancel. The release carries the final slide, which can
+  // differ from the last preview. The attack button asks for the nearest enemy.
   onThumbAim(key: AbilityKey, dir: Vec2 | null, k: number): void;
-  onThumbCast(key: AbilityKey, press: SlotPress): void;
+  onThumbCast(key: AbilityKey, press: SlotPress, slide?: { dir: Vec2; k: number }): void;
   onThumbSigil(slot: number, press: SlotPress, dir: Vec2 | null, k: number): void;
   onThumbAttack(): void;
   isTyping(): boolean;
@@ -205,10 +204,14 @@ export function setupInput(renderer: Renderer, handlers: InputHandlers): () => v
   const onKeyUp = (e: KeyboardEvent): void => {
     // An arrow let go is let go, whatever opened meanwhile.
     if (isWalkKey(e.key)) handlers.onWalkKey?.(e.key, false);
-    if (handlers.isTyping()) return;
-    if (heldFromBrowser(e.key)) e.preventDefault();
+    const typing = handlers.isTyping();
+    if (!typing && heldFromBrowser(e.key)) e.preventDefault();
     const key = ABILITY_KEYS[e.key.toLowerCase()];
-    if (key) handlers.onAimEnd(key, renderer.groundPointAt(mouseX, mouseY));
+    if (!key) return;
+    // A HUD action can take the keyboard between press and release.
+    // Drop the aim without picking a point through the overlay.
+    const covered = typing || handlers.isMenuOpen();
+    handlers.onAimEnd(key, covered ? null : renderer.groundPointAt(mouseX, mouseY));
   };
   window.addEventListener('keyup', onKeyUp);
   const onBlur = (): void => handlers.onWalkKey?.(null, false);

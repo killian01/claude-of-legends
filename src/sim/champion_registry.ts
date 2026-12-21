@@ -4,12 +4,13 @@
 // replay, the headless env) resolves through an instance of this registry,
 // and two matches in one process never share forged state.
 
-import { CHAMPIONS, type ChampionDef, UNRELEASED_CHAMPIONS } from './content/champions';
+import { type ChampionDef, championDef } from './content/champions';
 import type { ForgedChampionDef } from './forge/forged_def';
 import { resolveForgedChampion } from './forge/resolve';
 import { validateForged } from './forge/validate';
 
 export class ChampionRegistry {
+  soloRoyale = false;
   // Insertion order is preserved and re-emitted by forgedDefs(): the order
   // definitions are registered in is part of a match's identity (replays
   // re-register them identically).
@@ -21,10 +22,7 @@ export class ChampionRegistry {
   // it; no host admits its id into a match (they check CHAMPIONS).
   get(championId: string): ChampionDef | null {
     return (
-      CHAMPIONS[championId] ??
-      UNRELEASED_CHAMPIONS[championId] ??
-      this.forged.get(championId)?.resolved ??
-      null
+      championDef(championId, this.soloRoyale) ?? this.forged.get(championId)?.resolved ?? null
     );
   }
 

@@ -9,10 +9,12 @@
 // A Graft taken shows as a notice. What the cards say and where they stand
 // is ui/royale_grafts.ts.
 
-import type { SnapGraftOffer, SnapRoyale } from '../net/royale_wire';
+import { graftOfferKey } from '../net/graft_choice';
+import type { RoyaleView, SnapGraftOffer, SnapRoyale } from '../net/royale_wire';
 import { GRAFTS } from '../sim/content/grafts';
 import { setHidden } from './dom_write';
 import { graftImageUrl } from './icon_images';
+import { activeRally } from './rally';
 import { cardsRoomCss } from './royale_cards_room';
 import {
   CARD_GAP_PX,
@@ -25,14 +27,17 @@ import {
   DESK_CARD_W_PX,
   DESK_TOP_PX,
   GRADE_COLORS,
-  GRADE_HINTS,
   GRADE_NAMES,
+  GRAFT_REMINDERS,
   GRAFT_SUBTITLE,
   GRAFT_TITLE,
   type GraftReader,
   graftCards,
   graftChip,
   graftFolded,
+  graftNotice,
+  graftPreview,
+  graftSwap,
   LATER_W_PX,
   PHONE_CARD_GAP_PX,
   PHONE_CARD_H_PX,
@@ -41,6 +46,7 @@ import {
   PHONE_TOP_PX,
   TITLE_H_PX,
 } from './royale_grafts';
+import { foldForFight } from './royale_steps';
 
 const CSS = `
 .br-grafts { position: absolute; left: 50%; top: calc(${DESK_TOP_PX}px + var(--safe-top, env(safe-area-inset-top, 0px)));
@@ -90,6 +96,12 @@ const CSS = `
   color: #fff3d6; font: inherit; font-size: 13px; font-weight: 900; text-align: center; cursor: pointer;
   pointer-events: auto; touch-action: manipulation; z-index: 6;
   animation: br-graft-pulse 1.1s ease-in-out infinite; }
+.br-graft-chip span, .br-graft-chip small { display: block; white-space: nowrap; line-height: 13px; }
+.br-graft-chip small { font-size: 11px; font-weight: 600; color: #ffe3a3; }
+.br-graft-chip.reminder { pointer-events: none; cursor: default; animation: none;
+  padding: 1px 3px; border-width: 1px; border-color: #9c8756; }
+.br-graft-chip.reminder small { font-size: 10.5px; }
+@media (prefers-reduced-motion: reduce) { .br-graft-chip { animation: none; } }
 @keyframes br-graft-pulse { 50% { box-shadow: 0 0 0 7px rgba(232, 196, 90, 0); }
   0%, 100% { box-shadow: 0 0 0 0 rgba(232, 196, 90, 0.6); } }
 /* While the cards are open, what they stand over steps aside. */
@@ -122,8 +134,10 @@ export interface GraftsHost {
   layer: HTMLElement;
   // The HUD's root, whose classes say a phone (compact) and the drop.
   root: HTMLElement;
+  // An offer dismissed on this device has no row to make room for.
+  offersHidden?: () => boolean;
   // A card picked: the seat's pick sent.
-  pick(card: number): void;
+  pick(card: number, offer: string): void;
   // A notice under the HUD's own clock (ui/royale_hud.ts).
   notice(text: string): void;
 }
@@ -135,19 +149,33 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
   return e;
 };
 
-const offerKey = (o: SnapGraftOffer): string => `${o.g}:${o.c.join(',')}:${o.u}`;
+const REMIND_S = 12;
+const RETRY_S = 2;
 
 export class RoyaleHudGrafts {
   private readonly style: HTMLStyleElement;
   private readonly box: HTMLElement;
   private readonly row: HTMLElement;
+  private readonly subtitle = el('small', '');
   private readonly chip: HTMLButtonElement;
+  private readonly chipLabel = el('span', '');
+  private readonly chipDetail = el('small', '');
+  private readonly reminder = el('div', 'br-graft-chip reminder');
+  private readonly name = el('span', '');
+  private readonly effect = el('small', '');
+  private remindUntil = 0;
+  private session = 0;
+  private solo = false;
+  private now = 0;
   private shown: string | null = null;
   // The offer picked here, kept hidden until the snapshot lets it go.
-  private picked: string | null = null;
+  private picked: { key: string; at: number; index: number; id: string } | null = null;
   // Put off with Later, and opened again from the chip, for this offer.
   private putOff: string | null = null;
   private reopened: string | null = null;
+  private foldedForDuel: string | null = null;
+  private fighting = false;
+  private waiting = false;
   private offer: SnapGraftOffer | null = null;
   private held: readonly string[] | null = null;
 
@@ -158,24 +186,30 @@ export class RoyaleHudGrafts {
     this.box = el('div', 'br-grafts');
     this.box.hidden = true;
     const title = el('div', 'ttl', GRAFT_TITLE);
-    title.appendChild(el('small', '', host.subtitle ?? GRAFT_SUBTITLE));
+    title.appendChild(this.subtitle);
     this.row = el('div', 'row');
     const later = el('button', 'later', 'Later');
     later.type = 'button';
     later.title = 'Fold the cards: they wait for you';
     later.addEventListener('click', () => {
       if (!this.offer) return;
-      this.putOff = offerKey(this.offer);
+      this.putOff = this.shown;
       this.reopened = null;
+      this.showOffer(this.offer, true);
     });
     this.box.append(title, this.row, later);
     this.chip = el('button', 'br-graft-chip');
     this.chip.type = 'button';
     this.chip.hidden = true;
+    this.chip.append(this.chipLabel, this.chipDetail);
+    this.reminder.hidden = true;
+    this.reminder.append(this.name, this.effect);
     this.chip.addEventListener('click', () => {
-      if (this.offer) this.reopened = offerKey(this.offer);
+      if (!this.offer) return;
+      this.reopened = this.shown;
+      this.showOffer(this.offer, false);
     });
-    host.layer.append(this.box, this.chip);
+    host.layer.append(this.box, this.chip, this.reminder);
   }
 
   // Once per world tick: the snapshot's offer and Grafts, the own champion
@@ -183,18 +217,41 @@ export class RoyaleHudGrafts {
   // long since it landed (null during the drop), and whether it waits to
   // come back in Respawn.
   update(
-    r: SnapRoyale,
-    _time: number,
+    r: SnapRoyale & Pick<RoyaleView, 'graftSession'>,
+    time: number,
     me: GraftReader | null,
     sinceHit: number | null,
     sinceLanding: number | null,
     waiting = false,
   ): void {
+    this.now = time;
+    this.solo = r.v === 'respawn' && !r.cw && !r.tf;
+    if (this.session !== (r.graftSession ?? 0)) {
+      this.session = r.graftSession ?? 0;
+      this.held = this.picked = this.reopened = this.shown = null;
+      this.foldedForDuel = null;
+      this.remindUntil = 0;
+    }
     this.noteTaken(r.gr ?? []);
+    // A card opened in Grace steps aside at the first hit. A deliberate
+    // tap during the fight or the respawn wait can still open it again.
+    const fighting = foldForFight(sinceHit, true);
+    const duel = !waiting && activeRally(r, time, this.host.offersHidden?.());
+    // The first return gets the same quiet window as landing. A preview
+    // opened on the death screen must not cover the player's next move.
+    const back = this.solo && this.waiting && !waiting && (sinceLanding === 0 || duel);
+    if ((fighting && !this.fighting) || (waiting && !this.waiting) || back) this.reopened = null;
+    this.fighting = fighting;
+    this.waiting = waiting;
     const offer = r.offer ?? null;
-    const key = offer ? offerKey(offer) : null;
-    if (this.picked !== null && this.picked !== key) this.picked = null;
-    this.offer = offer && key !== this.picked ? offer : null;
+    const key = offer ? graftOfferKey(offer.c, offer.u, r.gr?.length ?? 0) : null;
+    // Let a player retry an unchanged offer after a dropped command.
+    // Only another deliberate choice can send a second command.
+    if (this.picked && (this.picked.key !== key || time - this.picked.at >= RETRY_S))
+      this.picked = null;
+    this.offer = this.picked ? null : offer;
+    if (offer || waiting) this.remindUntil = 0;
+    setHidden(this.reminder, r.st !== 'play' || time >= this.remindUntil);
     if (!this.offer || key === null) {
       setHidden(this.box, true);
       setHidden(this.chip, true);
@@ -202,10 +259,16 @@ export class RoyaleHudGrafts {
       this.shown = null;
       return;
     }
+    // Yield once per hand, even if a player keeps sending requests.
+    // Reopening this hand from the chip takes priority over later changes.
+    if (duel && this.foldedForDuel !== key) {
+      this.foldedForDuel = key;
+      this.reopened = null;
+    }
     const folded = graftFolded(
       sinceHit,
       r.st === 'drop',
-      this.putOff === key,
+      this.putOff === key || duel,
       this.reopened === key,
       sinceLanding,
       waiting,
@@ -213,14 +276,18 @@ export class RoyaleHudGrafts {
       // champion (ui/short_window.ts): the cards wait in the chip.
       this.host.root.classList.contains('compact') || this.host.root.classList.contains('short'),
     );
-    if (this.shown !== key) this.build(this.offer, me);
+    if (this.shown !== key) this.build(this.offer, me, key);
+    this.showOffer(this.offer, folded);
+  }
+
+  // Later and the chip change what can be picked immediately, even
+  // between two world ticks.
+  private showOffer(offer: SnapGraftOffer, folded: boolean): void {
     setHidden(this.box, folded);
     setHidden(this.chip, !folded);
     this.host.root.classList.toggle('br-cards-open', !folded);
     if (folded) {
-      const text = graftChip();
-      if (this.chip.textContent !== text) this.chip.textContent = text;
-      const grade = GRADE_COLORS[this.offer.g];
+      const grade = GRADE_COLORS[offer.g];
       if (this.chip.style.getPropertyValue('--c') !== grade)
         this.chip.style.setProperty('--c', grade);
     }
@@ -229,23 +296,32 @@ export class RoyaleHudGrafts {
   // A key or a tap on card `i`: true when an offer was open to take it.
   pick(i: number): boolean {
     const o = this.offer;
-    if (!o || i < 0 || i >= o.c.length) return false;
-    this.picked = offerKey(o);
+    if (!o || !this.shown || !this.isOpen() || !Number.isInteger(i) || i < 0 || i >= o.c.length)
+      return false;
+    this.picked = { key: this.shown, at: this.now, index: this.held?.length ?? 0, id: o.c[i]! };
     this.offer = null;
     this.box.hidden = true;
     this.chip.hidden = true;
     this.host.root.classList.remove('br-cards-open');
     this.shown = null;
-    this.host.pick(i);
+    this.host.pick(i, this.picked.key);
     return true;
   }
 
   isOpen(): boolean {
-    return this.offer !== null;
+    return (
+      !this.box.hidden &&
+      !this.host.layer.hidden &&
+      !this.host.root.classList.contains('overlay-open')
+    );
   }
 
-  private build(offer: SnapGraftOffer, me: GraftReader | null): void {
-    this.shown = offerKey(offer);
+  private build(offer: SnapGraftOffer, me: GraftReader | null, key: string): void {
+    this.shown = key;
+    const swap = graftSwap(offer);
+    this.subtitle.textContent = swap ?? this.host.subtitle ?? GRAFT_SUBTITLE;
+    this.chipLabel.textContent = swap ? 'Choose again' : this.solo ? 'Pick a power' : graftChip();
+    this.chipDetail.textContent = this.solo ? (graftPreview(offer.c) ?? 'Choose 1 of 3') : '';
     this.row.replaceChildren();
     for (const [i, card] of graftCards(offer, me).entries()) {
       const b = el('button', `br-graft ${card.grade}`);
@@ -254,7 +330,7 @@ export class RoyaleHudGrafts {
       b.append(
         el('span', 'k', card.key),
         el('span', 'n', card.name),
-        el('span', 'g', `${GRADE_NAMES[card.grade]} · ${GRADE_HINTS[card.grade]}`),
+        el('span', 'g', `${GRADE_NAMES[card.grade]} · ${card.hint}`),
       );
       // The painting stands beside the card's line, under its name.
       const painting = graftImageUrl(card.id);
@@ -268,7 +344,9 @@ export class RoyaleHudGrafts {
       b.appendChild(el('span', 't', card.text));
       if (card.delta) b.appendChild(el('span', 'd', card.delta));
       b.title = `${card.name} (${card.key})`;
-      b.addEventListener('click', () => this.pick(i));
+      b.addEventListener('click', () => {
+        if (key === this.shown) this.pick(i);
+      });
       this.row.appendChild(b);
     }
   }
@@ -281,8 +359,17 @@ export class RoyaleHudGrafts {
       return;
     }
     if (gr.length > this.held.length) {
+      // Only a locally selected card confirmed at the expected index.
+      // A replacement bot can also add to the list during a disconnect.
+      const pick = this.picked;
+      const effect = pick && GRAFT_REMINDERS[pick.id];
+      if (this.solo && pick && effect && gr[pick.index] === pick.id) {
+        this.name.textContent = GRAFTS[pick.id]!.name;
+        this.effect.textContent = effect;
+        this.remindUntil = this.now + REMIND_S;
+      }
       for (const id of gr.slice(this.held.length)) {
-        this.host.notice(`Graft: ${GRAFTS[id]?.name ?? id}`);
+        this.host.notice(graftNotice(id));
       }
     }
     this.held = gr;
@@ -292,6 +379,7 @@ export class RoyaleHudGrafts {
     this.host.root.classList.remove('br-cards-open');
     this.box.remove();
     this.chip.remove();
+    this.reminder.remove();
     this.style.remove();
   }
 }

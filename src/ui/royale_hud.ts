@@ -11,6 +11,7 @@
 
 import type { PostMatchAction } from '../game/flow';
 import { requestGameFullscreen } from '../game/fullscreen';
+import type { HitNote } from '../net/combat_notes';
 import type { RoyaleNote } from '../net/royale_client';
 import type {
   BoutStart,
@@ -19,6 +20,7 @@ import type {
   SnapRoyale,
   ThornfrayResult,
 } from '../net/royale_wire';
+import type { SoloCrestAward } from '../net/solo_crests';
 import { PRIZE_LASTS } from '../sim/content/bouts/match';
 import type { BoutKind } from '../sim/content/bouts/types';
 import { CAMPS } from '../sim/content/camps';
@@ -33,6 +35,7 @@ import { boutCardWords } from './bout_card';
 import { setPortrait } from './champion_art';
 import { setClassName, setData, setHidden } from './dom_write';
 import { fillEndScreen } from './end_screen';
+import { availableFoe, type DuelInput, OPENING_S, OpeningDuel } from './opening_duel';
 import { resultHero } from './result_hero';
 import { goalBar } from './royale_goal_bar';
 import { prizeSubtitle } from './royale_grafts';
@@ -61,7 +64,8 @@ import {
 } from './royale_layout';
 import { royaleMode } from './royale_modes';
 import type { MomentCall } from './royale_moments';
-import { type RoyaleEndMine, type RoyaleEndModel, royaleEnd } from './royale_result';
+import { BurrReturn } from './royale_rematch';
+import { type RoyaleEndMine, type RoyaleEndModel, royaleEnd, scoreToBeat } from './royale_result';
 import {
   duskOvertakes,
   type FightTally,
@@ -347,6 +351,11 @@ export interface RoyaleHudHost {
   // A person plays the seat (not a replay's viewer, not a coach): the win
   // card on the landing is theirs.
   playing?: boolean;
+  attackFoe?: (id: number) => void;
+  walkTo?: (at: { x: number; y: number; z: number }) => void;
+  openInvite?: () => void;
+  previousScore?: number | null;
+  learnedCombo?: boolean;
   onExit: (action: PostMatchAction) => void;
   // A Thornfray's bout (ADR 0035): its kind and the table it started with
   // (match_start's royale.tf). The layer is built afresh at each bout
@@ -398,6 +407,11 @@ export class RoyaleHud {
   // When this champion landed (ui/royale_steps.ts noteLanding), for the
   // first steps and the Graft cards.
   private landing: Landing = NOT_LANDED;
+  private readonly opening = new OpeningDuel();
+  private cacheInput: DuelInput | null = null;
+  private readonly rematch = new BurrReturn();
+  private rival: number | null = null;
+  private soloFight = false;
   // Fought since it landed (a Q, W or E cast, a takedown or an assist):
   // sticky, read off the tally of the update before.
   private fought = false;
@@ -414,6 +428,14 @@ export class RoyaleHud {
   private readonly grafts: RoyaleHudGrafts;
   // The win card and the win line (ui/royale_win_view.ts).
   private readonly win: RoyaleWinView;
+
+  earnCrest(award: SoloCrestAward): void {
+    this.win.earnCrest(award);
+  }
+
+  get duelOffers() {
+    return this.win.rally;
+  }
   // A Thornfray's bout: its words, its chips, the Lull's card
   // (ui/royale_hud_bout.ts); null in a battle royale.
   private readonly bout: RoyaleHudBout | null;
@@ -480,6 +502,36 @@ export class RoyaleHud {
       root: host.root,
       variant: host.variant,
       playing: host.playing ?? true,
+      previousScore: host.previousScore ?? null,
+      learnedCombo: host.learnedCombo,
+      cacheGuide: () =>
+        !this.fought && !this.openedCache && this.moments.hasFirstCache ? this.cacheInput : null,
+      returning:
+        host.playing && !bout && host.walkTo
+          ? {
+              world: host.world,
+              selfId: host.selfId,
+              selected: (r) => this.rematch.selected(r),
+              walk: host.walkTo,
+            }
+          : undefined,
+      rally:
+        host.playing && !bout && host.world.seekRally && host.walkTo
+          ? {
+              position: () => host.world.units.get(host.selfId)?.pos,
+              current: () => host.world.royaleView?.()?.rally,
+              currentLink: () => host.world.royaleView?.()?.rallyLink,
+              currentAsk: () => host.world.royaleView?.()?.rallyAsk,
+              invite: host.openInvite,
+              canInvite: () => {
+                const now = host.world.royaleView?.();
+                return now?.people === 1 && !!now.inviteKey;
+              },
+              seek: (yes, link, choice) => host.world.seekRally?.(yes, link, choice),
+              walk: host.walkTo,
+              attack: host.attackFoe,
+            }
+          : undefined,
       ...(bout
         ? {
             bout: {
@@ -490,6 +542,8 @@ export class RoyaleHud {
         : {}),
     });
     sub.prepend(this.win.line);
+    if (this.win.rally) sub.prepend(this.win.rally.row);
+    if (this.win.returning) sub.prepend(this.win.returning.row);
     this.moments = new RoyaleHudMoments({
       root: host.root,
       world: host.world,
@@ -507,17 +561,23 @@ export class RoyaleHud {
       },
       ...(host.playing
         ? {
-            walkTo: (at) => host.world.orderMove(host.selfId, at.x, at.z, at.y),
-            attack: (id) => host.world.orderAttack(host.selfId, id),
+            walkTo: host.walkTo ?? ((at) => host.world.orderMove(host.selfId, at.x, at.z, at.y)),
+            attack: host.attackFoe ?? ((id) => host.world.orderAttack(host.selfId, id)),
           }
         : {}),
-      fought: () => this.fought,
+      fought: () => {
+        const frame = this.opening.frame;
+        return this.fought && (!frame || (frame.need === 'done' && !frame.follow));
+      },
+      opening: () => this.opening.frame,
+      rival: () => this.rival,
     });
     this.grafts = new RoyaleHudGrafts({
       layer: this.layer,
       root: host.root,
+      offersHidden: () => this.win.rally?.offersHidden ?? false,
       ...(host.bout ? { subtitle: prizeSubtitle(PRIZE_LASTS) } : {}),
-      pick: (card) => host.world.pickGraft?.(host.selfId, card),
+      pick: (card, offer) => host.world.pickGraft?.(host.selfId, card, offer),
       notice: (text) => this.notice(text, null, 'graft'),
     });
   }
@@ -535,6 +595,46 @@ export class RoyaleHud {
     return this.host.world.royaleView?.() ?? null;
   }
 
+  // Read confirmed personal damage before either the guide or the marker
+  // advances. A defensive spell or a miss must not retire the first foe.
+  stepOpening(
+    hits: readonly HitNote[],
+    falls: readonly RoyaleKill[],
+    hidden: boolean,
+    input: DuelInput,
+  ): number | null {
+    this.cacheInput = null;
+    const r = this.state();
+    const { world, selfId, playing, bout } = this.host;
+    const own = world.units.get(selfId);
+    this.rival = null;
+    if (!playing || !own || !r || r.v !== 'respawn' || r.cw || r.tf || bout || r.st === 'over') {
+      this.opening.frame = null;
+      return null;
+    }
+    this.soloFight = true;
+    this.landing = noteLanding(this.landing, r.st, r.de, world.time);
+    const age = sinceLanding(this.landing, r.st, world.time);
+    if (r.st !== 'play' || age === null) return null;
+    this.rival = this.rematch.target(world, selfId);
+    const result = this.opening.step(world, own, age, hits, falls, input, this.rival);
+    if (this.opening.connected) this.fought = true;
+    if (hidden || this.win.dismissed) {
+      this.opening.frame = null;
+      return null;
+    }
+    this.cacheInput = input;
+    // Keep an explicit attack or a combo in progress on the same target
+    // for the hand, the marker and the next quick tap.
+    const frame = this.opening.frame;
+    if (frame && frame.need !== 'done' && frame.targetId !== this.rival) this.rival = null;
+    return result;
+  }
+
+  get openingFrame() {
+    return this.opening.frame;
+  }
+
   // Once per world tick; `covered` while a menu, an end screen or the turn
   // wall stands over the match.
   update(covered = false): void {
@@ -549,12 +649,13 @@ export class RoyaleHud {
     this.moments.step(r);
     const own = world.units.get(selfId);
     if (own && this.landing.at !== null && !this.fought) this.noteFight(r, own);
+    const returning = own && this.win.returning?.observe(r, time, own.dead);
     this.grafts.update(
       r,
       time,
       own ? { ad: own.stats.ad, maxHp: own.maxHp, grafts: r.gr ?? [] } : null,
       this.moments.sinceHit(time),
-      sinceLanding(this.landing, r.st, time),
+      returning ? 0 : sinceLanding(this.landing, r.st, time),
       r.v === 'respawn' && r.st === 'play' && own?.dead === true,
     );
     const compact = root.classList.contains('compact');
@@ -607,6 +708,7 @@ export class RoyaleHud {
       sinceLanding(this.landing, r.st, time),
       covered || own?.dead === true,
       outside === true,
+      this.opening.frame,
     );
 
     const drop = dropBanner(r, time, touch);
@@ -636,10 +738,16 @@ export class RoyaleHud {
     const row = this.host.world.scoreboard().find((x) => x.unitId === this.host.selfId);
     const now: FightTally = {
       cooldowns: FIGHT_KEYS.map((k) => u.cooldowns[k] ?? 0),
-      takedowns: r.score ?? u.kills,
+      takedowns: r.creditedScore ?? r.score ?? u.kills,
       assists: row?.assists ?? u.assists,
     };
-    if (this.tally !== null && foughtBetween(this.tally, now)) this.fought = true;
+    if (
+      this.tally !== null &&
+      (this.soloFight
+        ? now.takedowns > this.tally.takedowns || now.assists > this.tally.assists
+        : foughtBetween(this.tally, now))
+    )
+      this.fought = true;
     this.tally = now;
   }
 
@@ -750,11 +858,24 @@ export class RoyaleHud {
     // gate (the ultimate, for a drop-in at the bot's level) took the card
     // from the fight's.
     if (r) this.landing = noteLanding(this.landing, r.st, r.de, time);
+    // The duel starts on our own landing. The welcome card only delays
+    // the first step, it cannot extend the window for that duel.
+    const age = r ? sinceLanding(this.landing, r.st, time) : null;
+    const soloOpening =
+      !!this.host.playing &&
+      !this.host.bout &&
+      r?.v === 'respawn' &&
+      !r.cw &&
+      !r.tf &&
+      r.st === 'play' &&
+      !u.dead &&
+      age !== null &&
+      age < OPENING_S;
     let enemyNear = false;
     let enemySeen = false;
     for (const o of world.units.values()) {
       if (o.id === selfId || o.dead || o.kind !== 'champion' || o.team === selfTeam) continue;
-      if (!world.isVisible(selfTeam, o.id)) continue;
+      if (soloOpening ? !availableFoe(world, u, o.id) : !world.isVisible(selfTeam, o.id)) continue;
       enemySeen = true;
       const p = o.pos as { x: number; z: number; y?: number };
       const q = u.pos as { x: number; z: number; y?: number };
@@ -774,17 +895,23 @@ export class RoyaleHud {
       // The win card says what wins first: the steps wait while it is to
       // come or up, and count their landing from its going.
       covered: covered || this.endEl !== null || this.win.holdsSteps(),
-      fold: fight,
+      // Avoid pointing at a cache during the short follow-up. Dusk and
+      // low health still take priority on both layouts.
+      fold: fight || !!this.opening.frame?.follow,
       dead: u.dead,
-      sinceLanding: r ? this.win.stepsLanding(sinceLanding(this.landing, r.st, time), time) : null,
+      sinceLanding: this.win.stepsLanding(age, time),
+      soloOpening,
+      openingCache: !!r?.opening,
       fought: this.fought,
+      secondBreath: r?.gr?.includes('second_breath') ?? false,
       openedCache: this.openedCache,
+      cacheAvailable: this.moments.hasFirstCache,
       padUsed: this.padUsed,
       outside: r && !u.dead ? outsideLight(u.pos, r.dusk) : null,
       overtaken: r && !u.dead ? duskOvertakes(u.pos, r.dusk) : null,
       enemyNear,
       enemySeen,
-      takedowns: r?.score ?? u.kills,
+      takedowns: r?.creditedScore ?? r?.score ?? u.kills,
       level: u.level,
       ultReady: effectiveRank(u, 'R') > 0 && !rCooling,
       ultCast: rCooling,
@@ -820,6 +947,17 @@ export class RoyaleHud {
     };
   }
 
+  returnOffer(first: boolean) {
+    const { world, selfId, playing, bout } = this.host;
+    if (!playing || bout || this.resultShown()) return null;
+    return this.rematch.offer(world, selfId, first);
+  }
+
+  chooseReturn(first: boolean, id: number): void {
+    const { world, selfId, playing, bout } = this.host;
+    if (playing && !bout && !this.resultShown()) this.rematch.choose(world, selfId, first, id);
+  }
+
   resultShown(): boolean {
     return this.endEl !== null;
   }
@@ -832,13 +970,14 @@ export class RoyaleHud {
     result: RoyaleResult,
     extras: readonly HTMLElement[] = [],
     mine?: RoyaleEndMine,
+    together?: HTMLButtonElement,
   ): void {
     this.endEl?.remove();
     const model = royaleEnd(result, mine);
     const end = el('div', 'br-end');
     const progress = this.endProgress(model);
     fillEndScreen(end, 'royale', {
-      head: this.endCard(model, result),
+      head: this.endCard(model, result, together),
       lead: progress ? [progress] : [],
       table: this.endRank(model),
       side: extras,
@@ -908,7 +1047,11 @@ export class RoyaleHud {
   }
 
   // The result: the mode, the title, the lines and the ways on.
-  private endCard(model: RoyaleEndModel, result: RoyaleResult): HTMLElement {
+  private endCard(
+    model: RoyaleEndModel,
+    result: RoyaleResult,
+    together?: HTMLButtonElement,
+  ): HTMLElement {
     const card = el('div', `br-end-card${model.won ? ' won' : ''}`);
     const own = this.host.world.units.get(this.host.selfId);
     const id =
@@ -917,11 +1060,13 @@ export class RoyaleHud {
     if (id) card.append(resultHero(id, own?.skin ?? 0, this.host.selfTeam, model.won));
     const lines = el('div', 'end-lines');
     for (const line of model.lines) lines.appendChild(el('p', 'br-end-line', line));
-    card.append(
-      el('div', 'br-end-kicker', `Battle royale · ${royaleMode(result.v).title}`),
-      el('h2', '', model.title),
-      lines,
-    );
+    const last = this.host.previousScore;
+    const now = scoreToBeat('again', result);
+    const kicker =
+      last != null && now !== null && now > last
+        ? `Goal reached · ${last} → ${now}`
+        : (this.win.crestLine ?? `Battle royale · ${royaleMode(result.v).title}`);
+    card.append(el('div', 'br-end-kicker', kicker), el('h2', '', model.title), lines);
     const btns = el('div', 'br-end-btns');
     const button = (
       text: string,
@@ -943,7 +1088,7 @@ export class RoyaleHud {
     };
     btns.append(
       button(model.again, 'again', true, model.againNote),
-      button(model.other, 'other'),
+      together ?? button(model.other, 'other'),
       button(model.home, 'menu'),
     );
     card.appendChild(btns);

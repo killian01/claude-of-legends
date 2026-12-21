@@ -6,6 +6,7 @@
 
 import { normalizeJoinCode } from '../game/invite';
 import { ChampionRegistry } from '../sim/champion_registry';
+import { castSlot, occupiedUntil } from '../sim/combat/cast_lock';
 import { specForRank } from '../sim/combat/casting';
 import { flightRefused } from '../sim/combat/dash_line';
 import type { Status } from '../sim/combat/status';
@@ -13,6 +14,7 @@ import type { ChampionDef } from '../sim/content/champions';
 import { ITEMS } from '../sim/content/items';
 import type { GameMap, WardenPit } from '../sim/content/map';
 import { creatureOfRing } from '../sim/content/rings';
+import { DECISION_CAP, hasDecisionToken, spendDecisionToken } from '../sim/decision_budget';
 import { draughtLeft } from '../sim/draught';
 import { type FavorStacks, NO_FAVORS } from '../sim/favors';
 import type { ForgedChampionDef } from '../sim/forge/forged_def';
@@ -22,14 +24,16 @@ import type { NavGrid } from '../sim/navgrid';
 import type { Projectile } from '../sim/projectiles';
 import type { RingClock } from '../sim/rings';
 import { padSites, padUnder } from '../sim/royale/pads';
+import { JOIN_UNTIL_END_S } from '../sim/royale/types';
 import { TWO_TEAMS } from '../sim/teams';
-import type { AbilityKey, ScoreRow, TeamId, Vec2 } from '../sim/types';
+import { type AbilityKey, DT, type ScoreRow, type TeamId, type Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { Wall } from '../sim/walls';
 import type { Zone } from '../sim/zones';
 import type { IWorld } from '../world_api';
 import type { ClientMsg, SelfSnap, ServerMsg, SnapUnit } from './protocol';
 import type {
+  RallyChoice,
   RoyaleVariant,
   RoyaleView,
   SeatLabel,
@@ -195,7 +199,7 @@ function materializeUnit(s: SnapUnit): Unit {
     xpBounty: 0,
     sigils: [],
     sigilCooldowns: [],
-    decisionTokens: 0,
+    decisionTokens: DECISION_CAP,
     decisionRefillAt: 0,
     structure: s.s ?? null,
     lane: null,
@@ -230,6 +234,19 @@ export class ClientWorld implements IWorld {
   time = 0;
   winner: TeamId | null = null;
   selfUnitId = 0;
+  selfDashEnd = 0;
+  private lastLiveSnap: number | null = null;
+  // Bridge only the gap before the snapshot acknowledges our first cast.
+  // No predictor means no order numbers, so fall back to a short timeout
+  // or evidence that the first cast arrived. Never predict a hit or cost.
+  private readonly sentCasts = new Map<
+    'windup' | 'dash',
+    {
+      key: AbilityKey;
+      n: number | undefined;
+      expires: number;
+    }
+  >();
   selfTeam: TeamId = 0;
   // The match's team count (ADR 0030), told by match_start.
   teamCount = TWO_TEAMS;
@@ -258,6 +275,8 @@ export class ClientWorld implements IWorld {
   // it (identity blocks, the kill feed, the scoreboard).
   private royaleMatch: { v: RoyaleVariant; seats: number } | null = null;
   private royaleBlock: RoyaleView | null = null;
+  private soloKey?: string;
+  private graftSession = 0;
   private caches: SnapCache[] = [];
   private dropPicks: WirePoint[] = [];
   // In Crews (ADR 0034), the crewmates' landing picks, kept like the others'.
@@ -347,14 +366,39 @@ export class ClientWorld implements IWorld {
     return this.royaleBlock;
   }
 
+  // The held seat needs a new consent and link after reconnect. The last
+  // frame can stay on screen while the client redials.
+  clearSoloActions(): void {
+    this.soloKey = undefined;
+    this.graftSession++;
+    if (this.royaleBlock) {
+      this.royaleBlock.graftSession = this.graftSession;
+      delete this.royaleBlock.rally;
+      delete this.royaleBlock.rallyLink;
+      delete this.royaleBlock.rallyUntil;
+      delete this.royaleBlock.rallyAsk;
+      delete this.royaleBlock.inviteKey;
+      delete this.royaleBlock.offer;
+    }
+  }
+
   // The drop: the landing point picked on the globe (IWorld).
   pickDrop(_unitId: number, p: Vec3): void {
     this.send({ t: 'drop', x: p.x, y: p.y, z: p.z });
   }
 
   // A card of the open Graft offer (IWorld).
-  pickGraft(_unitId: number, pick: number): void {
-    this.send({ t: 'graft', pick });
+  pickGraft(_unitId: number, pick: number, offer?: string): void {
+    this.send({ t: 'graft', pick, ...(offer !== undefined ? { offer } : {}) });
+  }
+
+  seekRally(seek: boolean, link?: number, choice?: RallyChoice): void {
+    this.send({
+      t: 'rally',
+      seek,
+      ...(link !== undefined ? { link } : {}),
+      ...(seek ? choice : undefined),
+    });
   }
 
   // Who holds a champion's seat, as the wire named it (IWorld).
@@ -434,6 +478,15 @@ export class ClientWorld implements IWorld {
     this.royaleBlock = {
       ...r,
       ...this.kept,
+      ...(this.graftSession ? { graftSession: this.graftSession } : {}),
+      ...(this.soloKey &&
+      r.v === 'respawn' &&
+      !r.cw &&
+      !r.tf &&
+      r.st !== 'over' &&
+      this.time < r.end - JOIN_UNTIL_END_S
+        ? { inviteKey: this.soloKey }
+        : {}),
       caches: this.caches,
       picks: this.dropPicks,
       ...(this.dropMates.length > 0 ? { cp: this.dropMates } : {}),
@@ -560,7 +613,14 @@ export class ClientWorld implements IWorld {
   castAbility(_unitId: number, key: AbilityKey, aim: Vec2): boolean {
     if (this.coach) return false;
     const now = this.clock();
+    const self = this.units.get(this.selfUnitId);
+    const slot = self && castSlot(self, key, this.time);
+    if (slot && self) {
+      if (occupiedUntil(self, key, this.time, this.selfDashEnd) > this.time) return false;
+      if ((this.sentCasts.get(slot)?.expires ?? 0) > now) return false;
+    }
     const n = this.predicting ? this.predictor?.cast(this.windupOf(key, now), now) : undefined;
+    if (slot) this.sentCasts.set(slot, { key, n, expires: now + 500 });
     const msg: ClientMsg =
       aim.y === undefined
         ? { t: 'cast', key, x: aim.x, z: aim.z }
@@ -647,6 +707,12 @@ export class ClientWorld implements IWorld {
       // A battle royale's start is a new match even on the same socket.
       if (msg.royale) this.resetMatch();
       this.royaleMatch = msg.royale ?? null;
+      this.soloKey =
+        msg.royale?.v === 'respawn' && !msg.royale.c && !msg.royale.tf ? msg.soloKey : undefined;
+      this.champions.soloRoyale = !!msg.royale && msg.royale.c === undefined;
+      this.sentCasts.clear();
+      this.selfDashEnd = 0;
+      this.lastLiveSnap = null;
       this.selfUnitId = msg.selfUnitId;
       this.selfTeam = msg.team;
       this.teamCount = msg.teams ?? TWO_TEAMS;
@@ -737,6 +803,13 @@ export class ClientWorld implements IWorld {
       ];
     });
     if (msg.self) {
+      const snap = msg.self;
+      this.selfDashEnd = snap.dash ? this.time + (snap.dashMs ?? 250) / 1000 : 0;
+      for (const [slot, sent] of this.sentCasts) {
+        const received =
+          sent.n === undefined ? (snap.cooldowns[sent.key] ?? 0) > this.time : snap.ack >= sent.n;
+        if (snap.dead || received) this.sentCasts.delete(slot);
+      }
       this.favors = msg.self.favors ?? NO_FAVORS;
       this.enemyFavors = msg.self.enemyFavors ?? NO_FAVORS;
       this.boon =
@@ -760,6 +833,11 @@ export class ClientWorld implements IWorld {
         self.dead = msg.self.dead;
         self.respawnAt = msg.self.respawnAt;
         self.cooldowns = msg.self.cooldowns;
+        self.attackTargetId = msg.self.tgt ?? null;
+        if (self.championId === 'dain' || self.championId === 'ashvyn') {
+          self.passiveStacks =
+            msg.self.stacks ?? (self.championId === 'ashvyn' ? self.passiveStacks : 0);
+        }
         self.recastArmed = msg.self.recast ?? null;
         // The charge stores (CONTEXT.md: Charge), for the HUD's count.
         self.charges = {};
@@ -901,15 +979,35 @@ export class ClientWorld implements IWorld {
 
     if (msg.royale) this.applyRoyale(msg.royale);
     if (this.royaleMatch) this.applyWatch(msg.royale?.wa, new Set(msg.units.map((s) => s.i)));
+    // A cast event confirms the spend at the start of this tick, including
+    // a recast or a sigil. An ack alone also covers refused orders. A batch
+    // spanning several ticks has no individual cast times, so start fresh.
+    const self = msg.self && this.units.get(this.selfUnitId);
+    const previous = this.lastLiveSnap;
+    this.lastLiveSnap = self && !self.dead ? this.time : null;
+    const consecutive = previous !== null && Math.abs(this.time - previous - DT) < 1e-6;
+    if (self && (self.dead || !consecutive)) {
+      self.decisionTokens = DECISION_CAP;
+      self.decisionRefillAt = this.time;
+    }
     // A unit in gone may have simply walked into fog. Only a scoped
     // death event confirms that a visible body should play its fall.
     this.deaths.clear();
     for (const e of msg.events) {
+      if (e.e === 'cast' && self && e.unitId === self.id && !self.dead && consecutive)
+        spendDecisionToken(self, previous);
       if (e.e === 'death') this.deaths.add(e.unitId);
       if (e.e === 'death' || e.e === 'royale_out') {
         this.noteSeat(e.unitId, e.n, e.vb === 1);
         if (e.kn) this.noteSeat(e.killerId, e.kn, e.kb === 1);
       }
+    }
+
+    if (self && !self.dead && consecutive && self.decisionTokens < DECISION_CAP) {
+      // Refill the mirror by the same floating-point step as the sim.
+      // The wire rounds the clock and can put the last token a tick early.
+      hasDecisionToken(self, previous + DT);
+      self.decisionRefillAt = this.time;
     }
 
     if (this.predicting && msg.self) {

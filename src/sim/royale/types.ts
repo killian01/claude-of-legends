@@ -146,7 +146,17 @@ export const CLAMOR_S = 3;
 // cast comes back in half its time with half its mana back; from its call,
 // a healthy house bot with no other call walks toward the nearest champion
 // it knows of.
-export const ROYALE_RULES_VERSION = 32;
+// 33: Solo Dain can time Cinder Guard to block a hit without an ally.
+// Solo Respawn arrivals try the side a moving bot is heading towards first.
+// 34: Solo Respawn opening Boughs include two plans when available.
+// House bots leave that choice open until landing.
+// 35: an isolated Solo Respawn bot can circle a visible opponent
+// during the first eight seconds of their long Arrival Grace.
+// 36: a new Solo Respawn arrival starts with the inherited Grafts
+// ready and starts its own chain of hits.
+// 37: a Solo Respawn seat can change its Arrival pick on another
+// takeover, without drawing or paying a second Arrival reward.
+export const ROYALE_RULES_VERSION = 37;
 
 // One of the Dusk's caps: a circle on the sphere, its radius a chord.
 export interface DuskCap {
@@ -207,6 +217,10 @@ export interface GraftOffer {
   grade: GraftGrade;
   cards: string[];
   offeredAt: number;
+  // The seat's single Solo Respawn Arrival choice, separate from the drop.
+  arrival?: true;
+  // The card this slot held before a fresh takeover.
+  previous?: number;
   // A bout's prize (grafts.ts offerPrize): kept through One life's fall.
   prize?: boolean;
 }

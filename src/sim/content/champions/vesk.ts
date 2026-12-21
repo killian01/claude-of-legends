@@ -92,7 +92,9 @@ export const VESK: ChampionDef = {
           {
             kind: 'conditional',
             when: { kind: 'distanceAtLeast', distance: 8.5 },
-            effects: [{ kind: 'damage', base: 28, adRatio: 0.57, dtype: 'physical' }],
+            effects: [
+              { kind: 'damage', base: 28, adRatio: 0.57, dtype: 'physical', onDamage: 'longShot' },
+            ],
           },
         ],
       },

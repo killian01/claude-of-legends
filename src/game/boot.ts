@@ -6,14 +6,17 @@
 // toasts fire here from mirrored state, before (or instead of) the
 // authoritative answer.
 
-import type { PointsReason } from '../net/protocol';
+import type { CombatNote, HitNote } from '../net/combat_notes';
+import type { PointsReason, ResumedPoints } from '../net/protocol';
 import type { RoyaleNote } from '../net/royale_client';
 import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
+import type { SoloCrestAward } from '../net/solo_crests';
 import { schoolColorOf } from '../render/ability_vfx';
 import { aspectColor } from '../render/aspect_colors';
 import { plateHalfWidth } from '../render/champion_plate';
 import { Renderer } from '../render/renderer';
 import type { RenderTerrain } from '../render/terrain';
+import { specForRank } from '../sim/combat/casting';
 import { boutKindOf } from '../sim/content/bouts';
 import { draughtSlot } from '../sim/content/items';
 import { copy, dirTo, dist, onSphere } from '../sim/geo';
@@ -23,9 +26,11 @@ import type { AbilityKey, TeamId, Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import { AFK_KEPT_LINE, afkTitle, afkWarnLine } from '../ui/afk_warn';
 import { blockedAimCheck } from '../ui/aim_blocked';
+import { aimFocus } from '../ui/aim_focus';
 import { boutRules } from '../ui/bout_rules';
 import { seatShops } from '../ui/coach_bar';
 import { attackCursor, defaultCursor } from '../ui/cursors';
+import { DuelFeedback } from '../ui/duel_feedback';
 import { Hud, type NetHooks } from '../ui/hud';
 import { LaneArrow, laneArrowHalf } from '../ui/lane_arrow';
 import {
@@ -38,6 +43,7 @@ import {
   onScreen,
 } from '../ui/lane_guide';
 import { Minimap } from '../ui/minimap';
+import { ATTACK_REACH, availableFoe, openingTap } from '../ui/opening_duel';
 import type { SeatLine } from '../ui/seat_lines';
 import { slotTap } from '../ui/slot_tap';
 import { buildThumbStickView } from '../ui/thumb_stick_view';
@@ -47,6 +53,14 @@ import { WALK_HINT_HOLD_MS, WalkHint, walkHintLine } from '../ui/walk_hint';
 import type { IWorld } from '../world_api';
 import type { AttackNote, CrescentShot } from './attack_notes';
 import { haltGoal, walkGoal } from './cache_pick';
+import {
+  bufferCast,
+  bufferedStep,
+  canFollow,
+  castWait,
+  missingAlly,
+  type PendingCast,
+} from './cast_window';
 import { castSoundOf } from './champion_sounds';
 import { CrewCamera } from './crew_watch';
 import { installCursorLock } from './cursor_lock';
@@ -61,7 +75,14 @@ import { moveRingWanted } from './move_ring';
 import { startMusic, stopMusic } from './music';
 import { OncePerFrame } from './once_per_frame';
 import { lockLandscape, unlockOrientation } from './orientation';
-import { nearestEnemy, pickEnemyAt, pickEnemyOnScreen, pickUnitOnScreen } from './picking';
+import {
+  nearestEnemy,
+  pickEnemyAt,
+  pickEnemyOnScreen,
+  pickUnitOnScreen,
+  targetable,
+  thumbAbilityTarget,
+} from './picking';
 import type { MatchCover } from './practice_clock';
 import { activeRecast } from './recast';
 import { seatCasts, withoutCasts } from './seat_casts';
@@ -102,11 +123,12 @@ export interface CastNote {
 
 // One-shot combat notes accompanying a world tick.
 export interface WorldNotes {
+  combat?: readonly CombatNote[];
   kills: readonly KillNote[];
   golds: readonly number[];
   casts: readonly CastNote[];
   // Damage the player dealt this tick, for personal combat numbers.
-  hits: readonly { targetId: number; amount: number }[];
+  hits: readonly HitNote[];
   // Auto-attacks fired by visible units, for swing animations.
   attacks: readonly AttackNote[];
   crescentShots?: readonly CrescentShot[];
@@ -140,10 +162,11 @@ export interface Presentation {
   setMatchResult(rated: boolean, delta: number, rating: number, queue?: 'forge', way?: 'bot'): void;
   // Points this player's seat banked on the ladder (ADR 0027): the total
   // beside the K/D/A and a pop with the reason.
-  showPoints(delta: number, total: number, reason: PointsReason): void;
+  showPoints(delta: number, total: number, reason: PointsReason, soloCrest?: SoloCrestAward): void;
+  restorePoints(points: ResumedPoints): void;
   // The battle royale's end screen (ui/royale_hud.ts), from the result the
   // server sends this person; nothing in a 5v5.
-  showRoyaleResult(result: RoyaleResult): void;
+  showRoyaleResult(result: RoyaleResult, together?: HTMLButtonElement): void;
   // A Thornfray's bout (ADR 0035): its rule set, read from its match_start
   // (the variant and the table), at every bout's start; the match stays on
   // screen (ui/bout_rules.ts).
@@ -196,6 +219,7 @@ export function startPresentation(
     // HUD draws the mode's layer and leaves out the shop, the gold, the
     // recall and the lanes.
     royale?: RoyaleVariant;
+    previousScore?: number | null;
     // The Range (CONTEXT.md): the HUD calls no wave, lane or creature.
     range?: boolean;
     // The end screen's first button: Play again, or Back to the lobby when
@@ -237,6 +261,7 @@ export function startPresentation(
     options.range === true,
     options.again ?? 'play',
     options.scores === true,
+    options.previousScore ?? null,
   );
   // The thumb controls (CONTEXT.md: Thumb stick): a touchscreen playing
   // by the stick, which moves the minimap and the touch bar out of the
@@ -250,7 +275,7 @@ export function startPresentation(
   // The attack the player gave last (the attack button, a click or a tap on
   // an enemy), which the left thumb's stick keeps while it points that way
   // (thumb_stick.ts stickYields); every walk order lets it go.
-  let attackHold: AttackHold | null = null;
+  let attackHold: (AttackHold & { at: number }) | null = null;
   const minimap = new Minimap(
     stage.el,
     planetMap?.world ?? world,
@@ -258,6 +283,7 @@ export function startPresentation(
     selfId,
     (m) => {
       const p = fromMap(m);
+      pendingCast = null;
       attackHold = null;
       world.orderMove(selfId, p.x, p.z, p.y);
       renderer.flashMarker(p.x, p.z, undefined, p.y);
@@ -311,7 +337,7 @@ export function startPresentation(
     stage.setLandscapeLocked(false);
     hud.setLandscapeLocked(false);
     const cover = { pauseMenu: hud.covers().pauseMenu, ended: hud.endScreenUp() };
-    if (pauseOnFullscreenExit({ ...cover, typing: hud.isChatOpen() })) hud.toggleEscapeMenu();
+    if (pauseOnFullscreenExit({ ...cover, typing: hud.isChatOpen() })) inputHandlers.onToggleMenu();
   });
 
   let hooks: NetHooks = {};
@@ -337,14 +363,28 @@ export function startPresentation(
   // fires at the EXACT aimed point, like the genre without quickcast. Any
   // other order cancels it. Client-side only: the sim contract (and the
   // bots) keep the instant clamped cast.
-  let pendingCast: { key: AbilityKey; aim: Vec2 } | null = null;
+  let pendingCast: PendingCast | null = null;
   // The ability key currently held for aiming (range preview visible).
   let aimingKey: AbilityKey | null = null;
-  const onWindowBlur = (): void => {
-    aimingKey = null;
+  // The target marker must let a spell through while aiming from any
+  // input device. A two-step sigil can also own the armed slot.
+  let armedTap: AbilityKey | 'D' | 'F' | null = null;
+  const setAim = (key: AbilityKey | null): void => {
+    aimingKey = key;
+    hud.setArmedSlot(key ?? armedTap);
+  };
+  // A held key can outlast an entire pause. Disarm it and any queued
+  // release immediately, even when practice won't tick until resume.
+  const cancelCast = (): void => {
+    pendingCast = null;
+    touch.cancelCasts();
+    if (aimingKey === null) return;
+    setAim(null);
     renderer.hideAimPreview();
   };
-  window.addEventListener('blur', onWindowBlur);
+  window.addEventListener('blur', cancelCast);
+  const inputCovered = (): boolean =>
+    hud.isChatOpen() || hud.covers().pauseMenu || hud.endScreenUp();
 
   // Why a spell with no rank did nothing: the deny sound and the line
   // (ui/unlearned_line.ts), in the words of the hands on the screen.
@@ -384,22 +424,40 @@ export function startPresentation(
 
   // Client-side cast gate: the sim (or server) still decides, but the player
   // hears and reads WHY nothing happened instead of pressing a dead key.
-  const tryCast = (key: AbilityKey, aim: Vec2): void => {
+  const tryCast = (key: AbilityKey, aim: Vec2, buffered = false): void => {
     pendingCast = null;
     const u = world.units.get(selfId);
     const def = u?.championId ? world.championDef(u.championId) : null;
     const ab = def?.abilities[key];
     const recast = u && activeRecast(u, key, world.time);
-    if (u && ab && !recast) {
+    if (!u || u.dead || !ab || world.winner !== null || inputCovered()) return;
+    const wait = castWait(u, ab, key, world.time, !!recast, world.selfDashEnd);
+    if (wait.ready > world.time) {
+      if (!buffered && !recast && effectiveRank(u, key) > 0) {
+        pendingCast = bufferCast(key, aim, world.time, wait.ready, performance.now());
+        if (pendingCast) {
+          hud.castPulse(key, 'queued');
+          return;
+        }
+      }
+      hud.castPulse(key, 'denied');
+      if (wait.reason !== 'Cooldown') hud.toast(wait.reason, 750);
+      playSfx('deny');
+      return;
+    }
+    if (!recast) {
       if (effectiveRank(u, key) <= 0) {
         sayUnlearned(u, key, ab.name);
         return;
       }
-      if ((u.cooldowns[key] ?? 0) > world.time) {
+      if (missingAlly(world, u, ab, aim)) {
+        hud.castPulse(key, 'denied');
+        hud.toast(`${ab.name} needs a nearby ally. Aim at a teammate.`, 1400);
         playSfx('deny');
         return;
       }
       if (u.mana < ab.manaCost) {
+        hud.castPulse(key, 'denied');
         playSfx('deny');
         hud.toast(`Not enough mana: ${ab.name} costs ${ab.manaCost}.`);
         hud.flashMana();
@@ -408,6 +466,7 @@ export function startPresentation(
       // A flight across a ledge or a wall is refused by the sim before
       // anything is paid: say so rather than send a press that goes nowhere.
       if (world.flightRefused?.(selfId, key, aim)) {
+        hud.castPulse(key, 'denied');
         playSfx('deny');
         hud.toast(blockedFlightLine(ab.name));
         return;
@@ -416,7 +475,7 @@ export function startPresentation(
         const at = selfAt(u);
         const d = groundDist(at, aim);
         if (d > ab.castRange) {
-          pendingCast = { key, aim: copy(aim) };
+          pendingCast = { kind: 'walk', key, aim: copy(aim) };
           attackHold = null;
           world.orderMove(selfId, aim.x, aim.z, aim.y);
           renderer.flashMarker(aim.x, aim.z, 0x6ac9e8, aim.y);
@@ -425,25 +484,24 @@ export function startPresentation(
       }
     }
     const ok = world.castAbility(selfId, key, aim);
+    hud.castPulse(key, ok ? 'sent' : 'denied');
     // The sim can still refuse (decision budget, stun): that denial must be
     // audible, never a silently dead key.
     if (!ok) playSfx('deny');
     // Your own casts sound like THEIR school (or the creator's pick), not
     // the shared whoosh.
-    if (ok && ab)
+    if (ok)
       playCastSfx(
         recast && ab.recast && 'returnBlink' in ab.recast
-          ? u?.championId === 'fenn'
+          ? u.championId === 'fenn'
             ? 'shroud'
             : 'blink'
-          : castSoundOf(ab, `${u?.championId}_${key}`),
+          : castSoundOf(ab, `${u.championId}_${key}`),
       );
     // Instant abilities spawn no projectile or zone: flash their shape in
     // the ability's school color so the cast visibly happened.
     if (
       ok &&
-      u &&
-      ab &&
       !recast &&
       u.championId !== 'fenn' &&
       u.championId !== 'ashvyn' &&
@@ -465,14 +523,21 @@ export function startPresentation(
     }
   };
 
-  // Fires the queued ground cast the moment the champion is in range.
+  // Release a short buffered tap or a ground cast that just entered range.
   const stepPendingCast = (): void => {
     if (!pendingCast) return;
     const u = world.units.get(selfId);
     const def = u?.championId ? world.championDef(u.championId) : null;
     const ab = def?.abilities[pendingCast.key];
-    if (!u || u.dead || !ab) {
+    if (!u || u.dead || !ab || world.winner !== null || inputCovered()) {
       pendingCast = null;
+      return;
+    }
+    if (pendingCast.kind === 'buffer') {
+      const { ready } = castWait(u, ab, pendingCast.key, world.time, false, world.selfDashEnd);
+      const step = bufferedStep(pendingCast, world.time, performance.now(), ready);
+      if (step === 'cancel') pendingCast = null;
+      else if (step === 'fire') tryCast(pendingCast.key, pendingCast.aim, true);
       return;
     }
     const at = selfAt(u);
@@ -502,15 +567,11 @@ export function startPresentation(
     if (attackHold === null) return null;
     const target = world.units.get(attackHold.targetId);
     if (!target || target.dead || !world.isVisible(selfTeam, target.id)) return null;
-    if (target.statuses.some((s) => s.kind === 'untargetable' && s.until > world.time)) return null;
+    if (!targetable(target, world.time)) return null;
     return dirTo(from, target.pos);
   };
-  // Where the right thumb's aim stands while a slot is held (thumb_cast.ts).
-  let thumbAim: Vec2 | null = null;
-  // How far a sigil reaches (Riftstep's dash), and how far the attack
-  // button looks for somebody to hit.
+  // How far a sigil reaches (Riftstep's dash).
   const SIGIL_REACH = 5.5;
-  const ATTACK_REACH = 14;
   // The click that orders: an attack on the enemy under the cursor, else a
   // walk to the ground point. The right click's, and the left click's too
   // unless the player turned that off (onLeftClick below).
@@ -519,12 +580,15 @@ export function startPresentation(
   // The arrow keys' walk (key_walk.ts), stepped every frame.
   const keyWalk = new KeyWalk();
   const stepKeyWalk = (nowS: number): void => {
-    if (hud.isChatOpen() || hud.covers().pauseMenu || hud.endScreenUp()) keyWalk.releaseAll();
+    if (inputCovered()) {
+      keyWalk.releaseAll();
+      cancelCast();
+    }
     const step = keyWalk.step(nowS);
     if (!step) return;
     const me = world.units.get(selfId);
     if (!me || me.dead) return;
-    pendingCast = null;
+    if (pendingCast?.kind === 'walk') pendingCast = null;
     attackHold = null;
     if (step.kind === 'stop') {
       // Let go beside a cache, the walk ends in its reach (cache_pick.ts).
@@ -535,29 +599,46 @@ export function startPresentation(
     }
     walkHint.clickOrdered();
     hud.movedOnMap();
-    const feet = project(me.pos.x, 0, me.pos.z, me.pos.y);
+    const at = selfAt(me);
+    const feet = project(at.x, 0, at.z, at.y);
     const aim = feet ? keyWalkAim(feet, step.dir) : null;
     const p = aim ? renderer.groundPointAt(aim.x, aim.y) : null;
     if (p) world.orderMove(selfId, p.x, p.z, p.y);
   };
-  const clickOrder = (p: Vec2, sx: number, sy: number): void => {
+  const attackUnit = (id: number): void => {
     pendingCast = null;
+    world.orderAttack(selfId, id);
+    attackHold = { targetId: id, at: world.time };
+    renderer.setAttackTarget(id);
+    hud.setTarget(id);
+  };
+  // A fresh press on a HUD destination or opponent replaces the current
+  // walk. Releasing the old key or thumb must not stop that order.
+  const replaceWalk = (): void => {
+    keyWalk.supersede();
+    touch.cancelWalk();
+    stickOrder = null;
+  };
+  if (options.royale && guide === 'play')
+    hud.setFoeAttack((id) => {
+      const u = world.units.get(selfId);
+      if (!u || u.dead || inputCovered() || world.winner !== null || !availableFoe(world, u, id))
+        return;
+      cancelCast();
+      replaceWalk();
+      walkHint.clickOrdered();
+      attackUnit(id);
+    });
+  const clickOrder = (p: Vec2, sx: number, sy: number): void => {
+    // A right-click cancels the aim and still orders a move or attack.
+    cancelCast();
     walkHint.clickOrdered();
     // The opening shop steps aside for an order on the map (ui/hud.ts).
     hud.movedOnMap();
-    // The genre's cancel: a right-click while aiming drops the cast and
-    // the release becomes a no-op; the move or attack order still goes.
-    if (aimingKey !== null) {
-      aimingKey = null;
-      renderer.hideAimPreview();
-    }
     const enemy =
       pickEnemyOnScreen(world, selfTeam, sx, sy, project) ?? pickEnemyAt(world, p, selfTeam);
     if (enemy) {
-      world.orderAttack(selfId, enemy.id);
-      attackHold = { targetId: enemy.id };
-      renderer.setAttackTarget(enemy.id);
-      hud.setTarget(enemy.id);
+      attackUnit(enemy.id);
     } else {
       attackHold = null;
       // A move order drops the attack reticle but keeps the SELECTION
@@ -571,6 +652,30 @@ export function startPresentation(
       renderer.flashMarker(to.x, to.z, undefined, to.y);
       if (coarsePointer) hud.setTarget(null);
     }
+  };
+  // A local Stop, move or switch can precede its authoritative snapshot.
+  // Only keep a completed combo's aim while both still hold that foe.
+  const thumbMark = (u: Readonly<Unit>, at: Vec2, move: 'q' | 'strike', reach: number) => {
+    // Keep an explicitly selected duel opponent even after the opening
+    // guide ends. A shared point alone never chooses a target.
+    const rival = world.royaleView?.()?.rally;
+    if (
+      typeof rival === 'object' &&
+      rival.until > world.time &&
+      rival.rival !== undefined &&
+      attackHold?.targetId === rival.rival &&
+      !u.dead &&
+      availableFoe(world, u, rival.rival)
+    ) {
+      const target = world.units.get(rival.rival)!;
+      if (groundDist(at, target.pos) <= reach) return target;
+    }
+    const frame = hud.openingFrame;
+    if (frame?.follow && attackHold?.targetId !== frame.targetId) return null;
+    // Prefer a new manual selection until the next snapshot. An old stick
+    // hold must not reclaim a target that went into fog and returned.
+    const selected = attackHold?.at === world.time ? attackHold.targetId : undefined;
+    return openingTap(world, u, at, frame, move, reach, selected);
   };
   const inputHandlers: InputHandlers = {
     onRightClick: (p: Vec2, sx, sy) => clickOrder(p, sx, sy),
@@ -608,6 +713,7 @@ export function startPresentation(
       }
       const now = performance.now();
       if (!shouldResend(stickOrder, dir, now)) return;
+      if (pendingCast?.kind === 'walk') pendingCast = null;
       stickOrder = dir.y === undefined ? { x: dir.x, z: dir.z, at: now } : { ...dir, at: now };
       const p = leadPoint(at, dir, STICK_LEAD_M, world.map.size);
       world.orderMove(selfId, p.x, p.z, p.y);
@@ -629,10 +735,9 @@ export function startPresentation(
       if (slotTap(u, key) !== 'cast') return;
       if (aimingKey !== key) inputHandlers.onCast(key, { x: 0, z: 0 });
       const at = selfAt(u);
-      thumbAim = dir ? aimedPoint(at, dir, k, ab.castRange) : copy(at);
-      renderer.setAimWorld(thumbAim);
+      renderer.setAimWorld(dir ? aimedPoint(at, dir, k, ab.castRange) : copy(at));
     },
-    onThumbCast: (key, press) => {
+    onThumbCast: (key, press, slide) => {
       const u = world.units.get(selfId);
       const def = u?.championId ? world.championDef(u.championId) : null;
       const ab = def?.abilities[key];
@@ -641,12 +746,13 @@ export function startPresentation(
       if (press === 'tap') {
         if (aimingKey === key) inputHandlers.onAimEnd(key, null);
         const at = selfAt(u);
-        const target = nearestEnemy(world, selfTeam, at, ab.castRange);
-        tryCast(key, quickPoint(at, target?.pos ?? null, stickFacing(), ab.castRange));
+        const marked = key === 'Q' ? thumbMark(u, at, 'q', ab.castRange) : null;
+        const target = thumbAbilityTarget(world, u, at, key, ab, marked);
+        tryCast(key, quickPoint(at, target, stickFacing(), ab.castRange));
         return;
       }
-      const aim = press === 'aimed' ? thumbAim : null;
-      thumbAim = null;
+      const aim =
+        press === 'aimed' && slide ? aimedPoint(selfAt(u), slide.dir, slide.k, ab.castRange) : null;
       if (aimingKey === key) inputHandlers.onAimEnd(key, aim);
       else if (aim) tryCast(key, aim);
     },
@@ -667,13 +773,10 @@ export function startPresentation(
       const u = world.units.get(selfId);
       if (!u) return;
       const at = selfAt(u);
-      const target = nearestEnemy(world, selfTeam, at, ATTACK_REACH);
+      const target =
+        thumbMark(u, at, 'strike', ATTACK_REACH) ?? nearestEnemy(world, selfTeam, at, ATTACK_REACH);
       if (target) {
-        pendingCast = null;
-        world.orderAttack(selfId, target.id);
-        attackHold = { targetId: target.id };
-        renderer.setAttackTarget(target.id);
-        hud.setTarget(target.id);
+        attackUnit(target.id);
         return;
       }
       const f = stickFacing();
@@ -703,6 +806,7 @@ export function startPresentation(
       renderer.domElement.style.cursor = enemy ? attackCursor() : defaultCursor();
     },
     onCast: (key, _aim) => {
+      pendingCast = null;
       // Aim-then-cast: the press only raises the preview; the cast fires on
       // release, at wherever the cursor stands THEN. A quick tap still
       // casts almost instantly; right-click cancels the aim.
@@ -718,14 +822,15 @@ export function startPresentation(
         return;
       }
       if (u && !u.dead && ab) {
-        aimingKey = key;
+        setAim(key);
         // A recast returns to a fixed point or the sworn target. Keep the
         // normal release/cancel input without showing the first cast's aim.
         if (activeRecast(u, key, world.time)) {
           renderer.hideAimPreview();
           return;
         }
-        const spec = ab.spec as {
+        const live = specForRank(ab, effectiveRank(u, key));
+        const spec = live as {
           radius?: number;
           range?: number;
           halfAngle?: number;
@@ -733,21 +838,25 @@ export function startPresentation(
         };
         renderer.showAimPreview({
           castRange: ab.castRange,
-          kind: ab.spec.kind,
+          kind: live.kind,
+          focus: aimFocus(live),
           // A champion-targeted cast reaches whoever stands nearest the aim
           // within its search radius: that circle rides the cursor.
-          radius: ab.spec.kind === 'champion_target' ? ab.spec.searchRadius : spec.radius,
+          radius: live.kind === 'champion_target' ? live.searchRadius : spec.radius,
           range: spec.range,
           halfAngle: spec.halfAngle,
           length: spec.length,
           // Red while a flight's line is blocked where it is aimed.
-          refused: blockedAimCheck(world, selfId, key, ab.spec.kind),
+          refused:
+            live.kind === 'dash' && live.toAlly
+              ? (aim) => missingAlly(world, u, ab, aim)
+              : blockedAimCheck(world, selfId, key, live.kind),
         });
       }
     },
     onAimEnd: (key, aim) => {
       if (aimingKey !== key) return;
-      aimingKey = null;
+      setAim(null);
       renderer.hideAimPreview();
       if (aim) tryCast(key, aim);
     },
@@ -776,7 +885,7 @@ export function startPresentation(
       world.startRecall(selfId);
     },
     onStop: () => {
-      pendingCast = null;
+      cancelCast();
       attackHold = null;
       renderer.setAttackTarget(null);
       // A halt beside a cache ends in its reach, where standing opens it.
@@ -789,6 +898,7 @@ export function startPresentation(
       if (key === null) keyWalk.releaseAll();
       else if (down) keyWalk.press(key);
       else keyWalk.release(key);
+      stepKeyWalk(performance.now() / 1000);
     },
     onKey: (lower) => {
       if (walkHint.key(lower, performance.now() / 1000)) {
@@ -798,8 +908,14 @@ export function startPresentation(
     onRecenterCamera: () => renderer.recenterCamera(),
     onToggleShop: () => hud.toggleShop(),
     onToggleScoreboard: () => hud.toggleScoreboard(),
-    onToggleMenu: () => hud.toggleEscapeMenu(),
-    onOpenChat: () => hud.openChat(),
+    onToggleMenu: () => {
+      cancelCast();
+      hud.toggleEscapeMenu();
+    },
+    onOpenChat: () => {
+      cancelCast();
+      hud.openChat();
+    },
     onPing: (aim) => {
       if (hooks.sendPing) hooks.sendPing(aim.x, aim.z);
       else showPing(aim.x, aim.z, 'You', selfTeam);
@@ -835,7 +951,10 @@ export function startPresentation(
   if (moveRing) updateSettings({ moveRingMatches: shownIn + 1 });
   const stickView = coarsePointer ? buildThumbStickView(stage.el, { moveRing }) : null;
   const touch = setupTouchControls(renderer, seatHandlers, {
-    onArmedChange: (label) => hud.setArmedSlot(label),
+    onArmedChange: (label) => {
+      armedTap = label;
+      hud.setArmedSlot(aimingKey ?? label);
+    },
     scheme: () => getSettings().touchScheme,
     ...(stickView ? { stick: stickView } : {}),
   });
@@ -852,14 +971,15 @@ export function startPresentation(
   hud.setSlotClick((key) => {
     pressUnlearned(key);
   });
-  // The lane card's walk: one move order, the way a right-click on the
-  // ground gives it, recorded and budgeted like any other.
+  // Lane and meeting buttons give one ordinary move order.
   hud.setLaneWalk((p) => {
-    pendingCast = null;
+    if (inputCovered() || world.winner !== null || world.units.get(selfId)?.dead) return;
+    cancelCast();
+    if (options.royale) replaceWalk();
     attackHold = null;
-    world.orderMove(selfId, p.x, p.z);
+    world.orderMove(selfId, p.x, p.z, p.y);
     renderer.setAttackTarget(null);
-    renderer.flashMarker(p.x, p.z);
+    renderer.flashMarker(p.x, p.z, undefined, p.y);
   });
   // The recall key on the bar: the recall B gives.
   hud.setRecall(() => inputHandlers.onRecall());
@@ -912,6 +1032,7 @@ export function startPresentation(
   // The world's last two states are eased between over the match time
   // apart (game/tick_ease.ts): one tick, or more on a paced connection.
   const ease = new TickEase();
+  const duel = new DuelFeedback();
   let wardenWasUp = false;
   const ringWasUp = new Map<string, boolean>();
   // The champion's last two positions, for the arrow to ride between ticks
@@ -930,7 +1051,10 @@ export function startPresentation(
     ease.tick(world.time, performance.now());
     const me = world.units.get(selfId);
     // A death ends the attack in the sim: the stick keeps nothing after it.
-    if (me?.dead) attackHold = null;
+    if (!me || me.dead || world.winner !== null) {
+      attackHold = null;
+      cancelCast();
+    }
     selfPrev = selfCurr;
     selfCurr = me ? copy(me.pos) : null;
     touchBar?.setDrink(drinkButton(me, world.time));
@@ -957,8 +1081,37 @@ export function startPresentation(
       ringWasUp.set(clock.ring, up);
     }
     renderer.onSimTick(ease.gapS);
+    const opening =
+      options.royale === 'respawn' && guide === 'play'
+        ? hud.stepOpening(notes?.hits ?? [], notes?.kills ?? [])
+        : null;
     repaint.tick();
     if (notes) {
+      if (guide === 'play' && me) {
+        const kill = notes.kills.find(
+          (k) =>
+            k.killerId === selfId &&
+            k.unitId !== selfId &&
+            (k.n !== undefined ||
+              world.units.get(k.unitId)?.kind === 'champion' ||
+              world.scoreboard().some((row) => row.unitId === k.unitId)),
+        );
+        const call = duel.step(
+          world.time,
+          me.dead,
+          notes.combat ?? [],
+          kill?.unitId ?? null,
+          opening,
+        );
+        if (call?.follow && canFollow(me, call.follow, world.time)) {
+          hud.castPulse(call.follow, 'ready');
+          call.text = call.follow === 'W' ? 'Pinned · W primes Twinshot' : 'Wall stun · Q to Slam';
+        }
+        if (notes.combat?.some((n) => n.e === 'contact' && n.cue === 'reset'))
+          hud.castPulse('Q', 'ready');
+        if (call) renderer.confirmContact(call.style, call.targetId, me.championId);
+        hud.combatFeedback(call, duel.recap);
+      }
       if (notes.kills.length > 0) hud.pushKills(notes.kills);
       if (notes.royale) hud.onRoyaleNotes(notes.royale);
       if (
@@ -1064,9 +1217,14 @@ export function startPresentation(
     },
     setMatchResult: (rated, delta, rating, queue, way) =>
       hud.setMatchResult(rated, delta, rating, queue, way),
-    showPoints: (delta, total, reason) => hud.showPoints(delta, total, reason),
-    showRoyaleResult: (result) => hud.showRoyaleResult(result),
+    showPoints: (delta, total, reason, soloCrest) =>
+      hud.showPoints(delta, total, reason, soloCrest),
+    restorePoints: (points) => hud.restorePoints(points),
+    showRoyaleResult: (result, together) => hud.showRoyaleResult(result, together),
     setBout: (variant, start) => {
+      cancelCast();
+      duel.reset();
+      hud.clearCombat();
       const kind = boutKindOf(start.k[start.b] ?? '');
       if (!kind) return;
       const rules = boutRules(variant, kind);
@@ -1080,7 +1238,7 @@ export function startPresentation(
       startMusic();
     },
     showThornfrayResult: (result) => hud.showThornfrayResult(result),
-    toggleEscapeMenu: () => hud.toggleEscapeMenu(),
+    toggleEscapeMenu: () => inputHandlers.onToggleMenu(),
     covers: () => hud.covers(),
     stage: stage.el,
     drawn: renderer.drawn,
@@ -1092,7 +1250,7 @@ export function startPresentation(
       cancelAnimationFrame(rafId);
       container.removeEventListener('pointerdown', onFirstPointerDown);
       stopFullscreenWatch();
-      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('blur', cancelCast);
       teardownInput();
       cursorLock?.dispose();
       touch.dispose();

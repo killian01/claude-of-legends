@@ -31,7 +31,7 @@
 import { cancelRecall } from '../combat/status';
 import { ROYALE_SKILL_RANK, sharpenedSkill } from '../content/bots/royale_skills';
 import { outOfCombat } from '../favors';
-import type { Vec3 } from '../geo';
+import { dirTo, dist2, type Vec3 } from '../geo';
 import type { ObsRoyale } from '../policy';
 import type { Sim } from '../sim';
 import type { Unit } from '../unit';
@@ -244,6 +244,16 @@ export function arrive(mode: RoyaleMode, sim: Sim, u: Unit): boolean {
   mode.flights.delete(u.id);
   mode.padHold.delete(u.id);
   freshen(u, time);
+  if (respawn && mode.crew === 1 && !mode.bout) {
+    // Keep the build on a fresh takeover. A former bot's last fight
+    // must not spend this player's first shield, escape or attack chain.
+    // A reconnect or a respawn does not come through arrive.
+    u.graftShieldAt = 0;
+    u.graftRushAt = 0;
+    u.graftThornAt = 0;
+    u.graftRootAt = [];
+    u.graftHits = 0;
+  }
   u.pos = { x: at.x, y: at.y, z: at.z };
   clearTally(mode, sim, u);
   beginGrace(mode, u, time, respawn);
@@ -264,9 +274,14 @@ function fairFoes(mode: RoyaleMode, sim: Sim, u: Unit, cap: DuskCap): FoeCandida
     const pos = o.pos as Vec3;
     if (!deepInLight(cap, pos, R)) continue;
     const skill = sharpenedSkill(mode.skillOf(o.id), s.scores.get(o.id) ?? 0, s.dusk.phase);
+    // A turn one step away can send the bot out of sight before a new
+    // player can act. Look five metres ahead on its existing route.
+    const waypoint =
+      s.crew === 1 ? (o.path.find((p) => dist2(pos, p) >= 25) ?? o.path.at(-1)) : undefined;
     out.push({
       id: o.id,
       pos,
+      heading: waypoint ? (dirTo(pos, waypoint) as Vec3 | null) : null,
       soft: ROYALE_SKILL_RANK[skill],
       hpShare: o.maxHp > 0 ? o.hp / o.maxHp : 0,
       level: o.level,

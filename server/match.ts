@@ -11,14 +11,18 @@ import {
   type ReplayEvent,
   type ReplayPick,
 } from '../src/net/replay';
+import { occupiedUntil } from '../src/sim/combat/cast_lock';
 import { attachBot } from '../src/sim/content/bots';
 import type { ForgedChampionDef } from '../src/sim/forge/forged_def';
 import type { LanePreference, PlaybookDef } from '../src/sim/playbook/types';
 import type { Sim, SimEvent } from '../src/sim/sim';
 import { isSide } from '../src/sim/teams';
 import type { TeamId } from '../src/sim/types';
+import type { Unit } from '../src/sim/unit';
 import { AFK_IDLE_TICKS, afkCall } from './afk';
 import { dropInTeam } from './drop_in';
+import type { HumanMoments } from './royale_encounters';
+import type { FirstReturn } from './royale_recovery';
 import { buildSnapshot } from './snapshot';
 import { starOrchard } from './star_orchard';
 
@@ -118,6 +122,11 @@ export interface SeatStats {
   firstTakedownTick: number | null;
   firstDeathTick: number | null;
   firstCacheTick: number | null;
+  // First accepted Graft choice by this connection in Solo Respawn.
+  firstGraftTick?: number;
+  // First overlap, damage and exchange with another person in Solo Respawn.
+  human?: HumanMoments;
+  recovery?: FirstReturn;
 }
 
 // The events that make a seat's first moments, as the sims of both modes
@@ -192,6 +201,14 @@ export function withoutOrderNumber(msg: ClientMsg): ClientMsg {
   if (!('n' in msg) || orderNumber(msg) === undefined) return msg;
   const { n: _n, ...rest } = msg as ClientMsg & { n?: number };
   return rest as ClientMsg;
+}
+
+// A later input can reach the server before the first snapshot gets back.
+// Acknowledge it, but never let it erase a paid windup or rescue flight.
+export function overlapsCast(u: Readonly<Unit> | undefined, cmd: ClientMsg, time: number): boolean {
+  return (
+    cmd.t === 'cast' && typeof cmd.key === 'string' && !!u && occupiedUntil(u, cmd.key, time) > time
+  );
 }
 
 export function freshStats(tick: number, x: number, z: number): SeatStats {
@@ -504,6 +521,7 @@ export class Match {
       p.ackAt = this.sim.time;
     }
     const cmd = withoutOrderNumber(msg);
+    if (overlapsCast(this.sim.units.get(p.unitId), cmd, this.sim.time)) return;
     // Recorded raw, then applied through the SAME validated path a replay
     // uses: an invalid command no-ops identically live and replayed.
     this.recordReplay({ k: this.sim.tickCount, u: p.unitId, e: 'cmd', c: cmd });

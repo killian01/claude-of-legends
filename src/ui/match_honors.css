@@ -1,7 +1,14 @@
-.menu-champ .pick-rank {
+.menu-champ .pick-honors {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  inset: 3px 3px auto;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.menu-champ .pick-rank {
+  margin-left: auto;
   background: #0b1528f0;
   border: 1px solid #c9ab63;
   font:
@@ -9,7 +16,45 @@
     sans-serif;
   padding: 0 4px;
   color: #ffe0a2;
-  pointer-events: none;
+}
+.solo-crest,
+.pick-preview[data-solo-crest="true"] .pick-head h2::after {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 18px;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 2px #030816);
+}
+.solo-crest::before,
+.pick-preview[data-solo-crest="true"] .pick-head h2::after {
+  content: "";
+  background: linear-gradient(125deg, #fff4bd 12%, #f9cb61 49%, #bb751f 51%, #ffe497 90%);
+  clip-path: polygon(
+    evenodd,
+    50% 0,
+    98% 16%,
+    89% 65%,
+    76% 82%,
+    50% 100%,
+    24% 82%,
+    11% 65%,
+    2% 16%,
+    50% 0,
+    50% 22%,
+    30% 45%,
+    50% 73%,
+    70% 45%,
+    50% 22%
+  );
+}
+.solo-crest::before {
+  display: block;
+  height: 100%;
+}
+.quest-champ .solo-crest,
+.pick-preview[data-solo-crest="true"] .pick-head h2::after {
+  margin-left: 6px;
 }
 .hud .end-sheet .match-honors {
   --rim: #d3af6a;
