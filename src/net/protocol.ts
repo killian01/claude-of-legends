@@ -128,7 +128,9 @@ export type ClientMsg =
   // frames a second the page drew since the last one (null while hidden),
   // how finely it draws them (null outside a match), and the longest it
   // stood still between two paints since the last one, in ms (null while
-  // hidden).
+  // hidden). The frames and the standstill are told only for a stretch a
+  // match was drawn all along (game/match_span.ts); the echo of a probe
+  // sent between the regular ones carries its number alone.
   | {
       t: 'probe';
       n: number;
@@ -610,7 +612,9 @@ export type ServerMsg =
   | { t: 'player_back'; name: string; team: TeamId }
   // The round-trip probe (server/seat_report.ts): the client echoes it at
   // once, and the time to the echo is the round trip the player lives.
-  | { t: 'probe'; n: number }
+  // x: one sent between the regular ones (server/snap_pace.ts), echoed
+  // with nothing of the page's own, which the next regular one tells whole.
+  | { t: 'probe'; n: number; x?: true }
   // Someone took a bot's seat mid-match (ADR 0025); sent to everyone else.
   | { t: 'player_joined'; name: string; team: TeamId }
   // Sent once to each human player when the finished match is recorded:

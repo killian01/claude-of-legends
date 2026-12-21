@@ -124,6 +124,15 @@ if (drewAny.length > 0) {
   const desks = drewAny.filter((r) => !r.mobile);
   console.log('');
   console.log(`how it ran (${played.length} seats that gave an order):`);
+  // Lines before version 6 counted the menus before a short seat among
+  // its frames, and left out a frame that took over a second: they read
+  // faster than the same play does from 6 on.
+  const older = drewAny.filter((r) => r.v < 6).length;
+  if (older > 0 && older < drewAny.length) {
+    console.log(
+      `  (${older} of these ${drewAny.length} lines are from before version 6, whose frames a second read faster than the same play does since: a rise in slow seats across the two is the count, not the game)`,
+    );
+  }
   console.log(
     `  frames a second: median ${med(drewAny.map((r) => r.fps))}, a quarter under ${quarter(drewAny.map((r) => r.fps))}, under 30: ${of(drewAny.filter((r) => r.fps < 30).length, drewAny)}, lowest moment under 20: ${of(drewAny.filter((r) => r.fpsLow < 20).length, drewAny)}`,
   );

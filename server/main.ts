@@ -200,13 +200,11 @@ import { type ChangedSeat, matchSeatSends, type SeatChange } from './seat_change
 import {
   browserOf,
   buildSeatReport,
+  clearSeatSamples,
   countryOf,
   doorOnWire,
-  fpsOnWire,
-  GAP_UNKNOWN,
-  gapOnWire,
+  echoSample,
   isMobileAgent,
-  qualityOnWire,
   type SeatBrowser,
   type SeatEnd,
   type SeatQueue,
@@ -1229,6 +1227,10 @@ const royale = new RoyaleService({
   newcomer: (owner) => isRoyaleNewcomer(royaleVeterans, owner),
   finishProgress,
   appendSeat: (rec) => appendJsonl(SEATS_FILE, rec),
+  seatOver: (clientId) => {
+    const c = clients.get(clientId);
+    if (c) clearSeatSamples(c);
+  },
   saveReplay: (id, record) => {
     saveJsonAtomic(path.join(REPLAYS_DIR, `${id}.json`), record);
     pruneNumberedJson(REPLAYS_DIR, REPLAY_KEEP, heldReplayIds());
@@ -1261,6 +1263,10 @@ const thornfray = new ThornfrayService({
   newcomer: (owner) => isRoyaleNewcomer(royaleVeterans, owner),
   finishProgress,
   appendSeat: (rec) => appendJsonl(SEATS_FILE, rec),
+  seatOver: (clientId) => {
+    const c = clients.get(clientId);
+    if (c) clearSeatSamples(c);
+  },
   saveReplay: (id, record) => {
     saveJsonAtomic(path.join(REPLAYS_DIR, `${id}.json`), record);
     pruneNumberedJson(REPLAYS_DIR, REPLAY_KEEP, heldReplayIds());
@@ -1316,6 +1322,7 @@ function reportSeat(client: Client, entry: MatchEntry, how: SeatEnd): void {
   } catch (err) {
     console.error('seat report append failed', err);
   }
+  clearSeatSamples(client);
 }
 
 function walkOutOfMatch(
@@ -3364,7 +3371,7 @@ wss.on('connection', (ws, req) => {
   // a second after it can take them, not at its next regular probe.
   const catchUp = setInterval(() => {
     if (ws.readyState !== ws.OPEN || !client.pace.wantsProbe) return;
-    send(id, { t: 'probe', n: probes.send(performance.now(), true) });
+    send(id, { t: 'probe', n: probes.send(performance.now(), true), x: true });
   }, CATCH_UP_PROBE_MS);
   const probeAnswered = (n: unknown, fps: unknown, q: unknown, gap: unknown): void => {
     const rtt = probes.answered(n, performance.now());
@@ -3374,16 +3381,16 @@ wss.on('connection', (ws, req) => {
     if (probes.lastWasExtra) return;
     client.pings.push(rtt);
     if (client.pings.length > PINGS_KEPT) client.pings.shift();
-    // What the page says of itself over the same stretch, one for one.
-    client.gaps.push(gapOnWire(gap) ?? GAP_UNKNOWN);
+    // What the page says of itself over the same stretch, one for one:
+    // of a match it draws, never of a menu (server/seat_report.ts).
+    const said = echoSample(fps, q, gap);
+    client.gaps.push(said.gap);
     if (client.gaps.length > PINGS_KEPT) client.gaps.shift();
-    const rate = fpsOnWire(fps);
-    if (rate !== null) {
-      client.fps.push(rate);
+    if (said.fps !== null) {
+      client.fps.push(said.fps);
       if (client.fps.length > PINGS_KEPT) client.fps.shift();
     }
-    const drawn = qualityOnWire(q);
-    if (drawn !== null) client.quality = seeQuality(client.quality, drawn);
+    if (said.quality !== null) client.quality = seeQuality(client.quality, said.quality);
   };
   send(id, { t: 'welcome', clientId: id, name: who.name });
 

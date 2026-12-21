@@ -11,8 +11,10 @@ import { freshStats, Match, noteMoments, WALK_STEP_MAX } from '../server/match';
 import {
   browserOf,
   buildSeatReport,
+  clearSeatSamples,
   countryOf,
   doorOnWire,
+  echoSample,
   fpsOnWire,
   GAP_UNKNOWN,
   gapOnWire,
@@ -359,6 +361,35 @@ describe('the seat report', () => {
     expect(doorOnWire(600_001)).toBeNull();
     expect(doorOnWire(undefined)).toBeNull();
     expect(doorOnWire(-5)).toBeNull();
+  });
+
+  it("keeps a match's frames and standstill, never a menu's", () => {
+    const drawn = { step: 2, lean: 0, ratio: 1, w: 1280, h: 720, shadows: true };
+    // A match on screen: the echo tells its frames and how long it stood.
+    expect(echoSample(41.5, drawn, 33)).toEqual({ gap: 33, fps: 41.5, quality: drawn });
+    // A queue or a champion select names no drawn quality: its frames,
+    // drawn at the screen's own rate, are not the seat's.
+    expect(echoSample(60, null, 16)).toEqual({ gap: GAP_UNKNOWN, fps: null, quality: null });
+    expect(echoSample(60, undefined, 16).fps).toBeNull();
+    // A match's echo that says nothing of its frames (the stretch began
+    // in a menu, src/game/match_span.ts) still says how finely it draws.
+    expect(echoSample(null, drawn, null)).toEqual({
+      gap: GAP_UNKNOWN,
+      fps: null,
+      quality: drawn,
+    });
+  });
+
+  it("starts a connection's next seat from nothing", () => {
+    const drawn = { step: 3, lean: 1, ratio: 1, w: 1280, h: 720, shadows: false };
+    const kept = {
+      pings: [300, 310],
+      gaps: [16, 2900],
+      fps: [12, 14],
+      quality: seeQuality(null, drawn),
+    };
+    clearSeatSamples(kept);
+    expect(kept).toEqual({ pings: [], gaps: [], fps: [], quality: null });
   });
 
   it("carries a Thornfray seat's bouts by their replay ids", () => {

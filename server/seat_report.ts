@@ -19,7 +19,13 @@ import type { SeatStats } from './match';
 // 3: how finely the page drew, its quality step and pixels (2026-10-06).
 // 4: a Thornfray's seat, with its bouts' replay ids (2026-10-20).
 // 5: the browser's family and the system's (2026-12-21).
-export const SEAT_REPORT_VERSION = 5;
+// 6: the frames a second and the page's standstill are the match's alone
+// (before, a short seat's were also the menus' before it, drawn at the
+// screen's own rate, and the seat before it on the same connection), and
+// a frame that took over a second with the tab in view is counted
+// (2026-12-21). Lines from 6 on read lower than those before for the same
+// play.
+export const SEAT_REPORT_VERSION = 6;
 
 // How the seat ended: the pause menu's Leave or the end screen's way out
 // ('menu'), the socket closing with no word (a closed tab, a lost network:
@@ -293,6 +299,39 @@ export function doorOnWire(v: unknown): number | null {
 
 export function fpsOnWire(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 1000 ? v : null;
+}
+
+// What one echo adds to a seat's samples. The frames and the standstill
+// are a match's: an echo that names no drawn quality came from a menu,
+// and tells neither, whatever it carries (a page loaded before the rule
+// was the page's own sends its menus' frames).
+export interface EchoSample {
+  gap: number;
+  fps: number | null;
+  quality: DrawnQualityWire | null;
+}
+
+export function echoSample(fps: unknown, q: unknown, gap: unknown): EchoSample {
+  const quality = qualityOnWire(q);
+  if (quality === null) return { gap: GAP_UNKNOWN, fps: null, quality: null };
+  return { gap: gapOnWire(gap) ?? GAP_UNKNOWN, fps: fpsOnWire(fps), quality };
+}
+
+// What a connection keeps for the seat it holds.
+export interface SeatSamples {
+  pings: number[];
+  gaps: number[];
+  fps: number[];
+  quality: SeenQuality | null;
+}
+
+// A seat's line is written: the connection's next seat starts from
+// nothing, not from the last echoes of this one.
+export function clearSeatSamples(c: SeatSamples): void {
+  c.pings.length = 0;
+  c.gaps.length = 0;
+  c.fps.length = 0;
+  c.quality = null;
 }
 
 // How finely a page drew over a seat: what the last echo said, and the

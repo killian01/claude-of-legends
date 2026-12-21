@@ -109,6 +109,9 @@ export interface ThornfrayDeps {
   // Whether an owner never banked a battle royale award.
   newcomer?(owner: number): boolean;
   appendSeat(rec: SeatReport): void;
+  // The seat's line is written: what the connection measured for it is
+  // the next seat's to start over (server/seat_report.ts).
+  seatOver?(clientId: number): void;
   // Keeps a bout's replay under its own id.
   saveReplay(matchId: number, record: RoyaleReplay): void;
   now(): number;
@@ -727,6 +730,7 @@ export class ThornfrayService {
     } catch (err) {
       this.deps.log(`seat report append failed: ${String(err)}`);
     }
+    this.deps.seatOver?.(client.id);
   }
 
   // One step of the gathering and of every Thornfray, at the server's 20 Hz.

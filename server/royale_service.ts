@@ -104,6 +104,9 @@ export interface RoyaleDeps {
   // one is.
   newcomer?(owner: number): boolean;
   appendSeat(rec: SeatReport): void;
+  // The seat's line is written: what the connection measured for it is
+  // the next seat's to start over (server/seat_report.ts).
+  seatOver?(clientId: number): void;
   // Keeps a finished match's replay (src/net/replay.ts), when it has one.
   saveReplay(matchId: number, record: RoyaleReplay): void;
   now(): number;
@@ -455,6 +458,7 @@ export class RoyaleService {
     } catch (err) {
       this.deps.log(`seat report append failed: ${String(err)}`);
     }
+    this.deps.seatOver?.(client.id);
   }
 
   private noteEmpty(entry: RoyaleEntry): void {

@@ -74,7 +74,17 @@ describe('wiring', () => {
   });
 
   it('answers every probe with what the page drew and how long it stood still', () => {
-    expect(main.match(/probeEcho\(msg\.n\)/g)).toHaveLength(3);
-    expect(main).toMatch(/fps: frameRate\(\), q: drawnQuality\(\), gap: longestGap\(\)/);
+    expect(main.match(/probeEcho\(msg\.n, msg\.x === true\)/g)).toHaveLength(3);
+    const echo = main.slice(main.indexOf('function probeEcho('));
+    const body = echo.slice(0, echo.indexOf('\n}\n'));
+    // A probe sent between the regular ones is echoed bare, before the
+    // page's counts are read: reading them would start them over.
+    expect(body).toMatch(
+      /if \(extra\) return \{ t: 'probe', n \};\s*const q = drawnQuality\(\);\s*const fps = frameRate\(\);\s*const gap = longestGap\(\);/,
+    );
+    // The frames and the standstill are told for a match's stretch alone
+    // (src/game/match_span.ts).
+    expect(body).toMatch(/const whole = matchSpan\.whole\(q !== null\);/);
+    expect(body).toMatch(/fps: whole \? fps : null, q, gap: whole \? gap : null/);
   });
 });

@@ -284,7 +284,7 @@ describe('the snapshot pace in main.ts', () => {
 
   it('probes a socket that is behind again each second, outside its figures', () => {
     expect(mainTs).toMatch(
-      /!client\.pace\.wantsProbe\) return;\s*send\(id, \{ t: 'probe', n: probes\.send\(performance\.now\(\), true\) \}\);\s*\}, CATCH_UP_PROBE_MS\)/,
+      /!client\.pace\.wantsProbe\) return;\s*send\(id, \{ t: 'probe', n: probes\.send\(performance\.now\(\), true\), x: true \}\);\s*\}, CATCH_UP_PROBE_MS\)/,
     );
     // The echo is told to the pace, then left out of the seat's round trips.
     expect(mainTs).toMatch(

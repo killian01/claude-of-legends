@@ -39,6 +39,7 @@ import {
 } from './game/lobby_memory';
 import { makeWarmup, readLineHints } from './game/map_warmup';
 import { onlineLineup, practiceLineup } from './game/match_lineup';
+import { MatchSpan } from './game/match_span';
 import { CHAMPION_GRACE_MS, ROYALE_GRACE_MS, withinGrace } from './game/model_grace';
 import { warmModelFiles } from './game/model_warmup';
 import { appNav, installNav, sectionFromHash } from './game/nav';
@@ -1460,7 +1461,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
         // once, so the time to the echo is the round trip this page lives.
         case 'probe':
           if (ws.readyState === ws.OPEN) {
-            ws.send(JSON.stringify(probeEcho(msg.n)));
+            ws.send(JSON.stringify(probeEcho(msg.n, msg.x === true)));
           }
           break;
         case 'ping':
@@ -1947,7 +1948,7 @@ async function runRoyale(
           pres?.showPing(msg.x, msg.z, msg.from, msg.team);
           break;
         case 'probe':
-          send(probeEcho(msg.n));
+          send(probeEcho(msg.n, msg.x === true));
           break;
         // A seat changing hands: a line of the feed, and the scoreboard the
         // server sends with it carries the seat's new name and bot mark.
@@ -2214,7 +2215,7 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
           pres?.showPing(msg.x, msg.z, msg.from, msg.team);
           break;
         case 'probe':
-          send(probeEcho(msg.n));
+          send(probeEcho(msg.n, msg.x === true));
           break;
         case 'player_joined':
         case 'player_back':
@@ -2343,8 +2344,14 @@ const matchDoor = new DoorClock();
 document.addEventListener('visibilitychange', () =>
   matchDoor.seen(performance.now(), document.hidden),
 );
-function probeEcho(n: number): Extract<ClientMsg, { t: 'probe' }> {
-  return { t: 'probe', n, fps: frameRate(), q: drawnQuality(), gap: longestGap() };
+const matchSpan = new MatchSpan();
+function probeEcho(n: number, extra = false): Extract<ClientMsg, { t: 'probe' }> {
+  if (extra) return { t: 'probe', n };
+  const q = drawnQuality();
+  const fps = frameRate();
+  const gap = longestGap();
+  const whole = matchSpan.whole(q !== null);
+  return { t: 'probe', n, fps: whole ? fps : null, q, gap: whole ? gap : null };
 }
 function tellLoaded(
   drawn: Promise<unknown>,
