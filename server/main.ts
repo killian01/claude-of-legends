@@ -214,7 +214,7 @@ import {
 } from './seat_report';
 import { leaveAbsentToBots } from './select_absent';
 import { COOKIE_NAME, SESSION_TTL_MS, SessionStore } from './sessions';
-import { pacedEvents, SnapPace } from './snap_pace';
+import { CATCH_UP_PROBE_MS, pacedEvents, SnapPace } from './snap_pace';
 import { CommunityService, chatLine, SocialError } from './social';
 import { MessageBudget, ProbeClock } from './socket_budget';
 import { BOOT_OPEN_RETRY, openWithRetry } from './sqlite_open';
@@ -3351,10 +3351,19 @@ wss.on('connection', (ws, req) => {
     if (ws.readyState !== ws.OPEN) return;
     send(id, { t: 'probe', n: probes.send(performance.now()) });
   }, PING_EVERY_MS);
+  // A connection on a fifth of the stream is asked again each second
+  // (server/snap_pace.ts wantsProbe), so it is back to every tick about
+  // a second after it can take them, not at its next regular probe.
+  const catchUp = setInterval(() => {
+    if (ws.readyState !== ws.OPEN || !client.pace.wantsProbe) return;
+    send(id, { t: 'probe', n: probes.send(performance.now(), true) });
+  }, CATCH_UP_PROBE_MS);
   const probeAnswered = (n: unknown, fps: unknown, q: unknown): void => {
     const rtt = probes.answered(n, performance.now());
     if (rtt === null) return;
     client.pace.echoed(rtt);
+    // The seat's figures are the regular probes': see ProbeClock.send.
+    if (probes.lastWasExtra) return;
     client.pings.push(rtt);
     if (client.pings.length > PINGS_KEPT) client.pings.shift();
     const rate = fpsOnWire(fps);
@@ -3615,6 +3624,7 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     clearInterval(pinger);
+    clearInterval(catchUp);
     const stream = streamLine(id, client.textBytes, req.socket.bytesWritten, ws.extensions);
     if (stream) console.log(stream);
     if (budget.dropped > 0) {

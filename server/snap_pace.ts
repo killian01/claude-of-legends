@@ -20,6 +20,12 @@
 // every probe. The first snapshot of a match (a join, a rejoin, the next
 // bout) and its last always go, and a new match starts its five afresh.
 //
+// A connection that is behind is asked again every CATCH_UP_PROBE_MS, when
+// no probe is waiting for its echo (wantsProbe): its way back to every
+// tick is an echo, and the seat's own probes are several seconds apart,
+// so a page that froze for a moment would otherwise sit on a fifth of the
+// stream for seconds after it was back.
+//
 // Only the server's sending changes: the snapshot itself, and what the
 // sim decides, are the same for every connection. The clock, the buffer
 // and the probe are handed in, so a test drives them.
@@ -31,6 +37,8 @@ export const CLEAR_MARGIN_MS = 500;
 export const QUICKEST_OF = 12;
 export const BUFFERED_LIMIT = 64 * 1024;
 export const BEHIND_EVERY = 5;
+// How often a connection that is behind is probed again.
+export const CATCH_UP_PROBE_MS = 1000;
 // The most events held for one connection: far more than five ticks make.
 export const HELD_EVENTS_MAX = 2000;
 
@@ -56,6 +64,12 @@ export class SnapPace {
 
   get isBehind(): boolean {
     return this.behind;
+  }
+
+  // Whether to probe the connection now, between its regular probes: it
+  // is behind, and nothing is on its way that could say it is back.
+  get wantsProbe(): boolean {
+    return this.behind && this.sources.oldestProbe() === null;
   }
 
   // The round trip of a probe just echoed, ms.

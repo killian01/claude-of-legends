@@ -13,6 +13,7 @@ import {
   BEHIND_EVERY,
   BEHIND_MS,
   BUFFERED_LIMIT,
+  CATCH_UP_PROBE_MS,
   CLEAR_MARGIN_MS,
   HELD_EVENTS_MAX,
   pacedEvents,
@@ -181,6 +182,42 @@ describe('the snapshot pace', () => {
     expect(out.at(-1)).toBe('now');
   });
 
+  it('asks for a probe of its own only while behind with none on its way', () => {
+    const { state, probes, pace } = link();
+    // Keeping up: the regular probes are enough.
+    expect(pace.wantsProbe).toBe(false);
+    // A page that froze: its probe comes back late, and nothing else is out.
+    const stuck = probes.send(state.now);
+    state.now += BEHIND_MS + 500;
+    pace.echoed(probes.answered(stuck, state.now)!);
+    expect(pace.isBehind).toBe(true);
+    expect(pace.wantsProbe).toBe(true);
+    // One goes out: no second one while it waits.
+    state.now += CATCH_UP_PROBE_MS;
+    const extra = probes.send(state.now, true);
+    expect(pace.wantsProbe).toBe(false);
+    // The page is back: the echo clears it, a second after the late one
+    // and not at the next regular probe.
+    state.now += 300;
+    pace.echoed(probes.answered(extra, state.now)!);
+    expect(probes.lastWasExtra).toBe(true);
+    expect(pace.isBehind).toBe(false);
+    expect(pace.wantsProbe).toBe(false);
+    expect(state.now).toBeLessThan(BEHIND_MS + 500 + 2 * CATCH_UP_PROBE_MS);
+  });
+
+  it('keeps asking while the echoes still come back late', () => {
+    const { state, probes, pace } = link();
+    pace.echoed(BEHIND_MS + 1);
+    for (let i = 0; i < 3; i++) {
+      expect(pace.wantsProbe).toBe(true);
+      const n = probes.send(state.now, true);
+      state.now += BEHIND_MS + 1;
+      pace.echoed(probes.answered(n, state.now)!);
+      expect(pace.isBehind).toBe(true);
+    }
+  });
+
   it('sends every tick to a connection with no pace of its own', () => {
     expect(pacedEvents(undefined, match, [1])).toEqual([1]);
   });
@@ -243,6 +280,17 @@ describe('the snapshot pace in main.ts', () => {
     expect(mainTs).toMatch(/buffered: \(\) => ws\.bufferedAmount/);
     expect(mainTs).toMatch(/oldestProbe: \(\) => probes\.oldestSentAt\(\)/);
     expect(mainTs).toMatch(/client\.pace\.echoed\(rtt\)/);
+  });
+
+  it('probes a socket that is behind again each second, outside its figures', () => {
+    expect(mainTs).toMatch(
+      /!client\.pace\.wantsProbe\) return;\s*send\(id, \{ t: 'probe', n: probes\.send\(performance\.now\(\), true\) \}\);\s*\}, CATCH_UP_PROBE_MS\)/,
+    );
+    // The echo is told to the pace, then left out of the seat's round trips.
+    expect(mainTs).toMatch(
+      /client\.pace\.echoed\(rtt\);[^}]*if \(probes\.lastWasExtra\) return;\s*client\.pings\.push\(rtt\)/,
+    );
+    expect(mainTs).toMatch(/clearInterval\(catchUp\)/);
   });
 
   it('paces the 5v5 seats and spectators, and hands the pace to the royale and Thornfray', () => {

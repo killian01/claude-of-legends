@@ -69,14 +69,18 @@ export const PROBES_KEPT = 12;
 export class ProbeClock {
   private n = 0;
   // The probes unanswered, oldest first.
-  private readonly waiting: { n: number; at: number }[] = [];
+  private readonly waiting: { n: number; at: number; extra: boolean }[] = [];
+  private extraEcho = false;
 
   constructor(private readonly kept: number = PROBES_KEPT) {}
 
-  // The number of the next probe, sent at `nowMs`.
-  send(nowMs: number): number {
+  // The number of the next probe, sent at `nowMs`. `extra`: a probe sent
+  // between the regular ones (server/snap_pace.ts wantsProbe), which the
+  // seat's round-trip figures leave out: they would count a bad moment
+  // five times over.
+  send(nowMs: number, extra = false): number {
     this.n += 1;
-    this.waiting.push({ n: this.n, at: nowMs });
+    this.waiting.push({ n: this.n, at: nowMs, extra });
     if (this.waiting.length > this.kept) this.waiting.shift();
     return this.n;
   }
@@ -97,6 +101,12 @@ export class ProbeClock {
     if (i < 0) return null;
     const p = this.waiting[i]!;
     this.waiting.splice(0, i + 1);
+    this.extraEcho = p.extra;
     return nowMs - p.at;
+  }
+
+  // Whether the probe last answered was an extra one.
+  get lastWasExtra(): boolean {
+    return this.extraEcho;
   }
 }

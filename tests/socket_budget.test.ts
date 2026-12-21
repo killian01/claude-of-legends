@@ -84,6 +84,19 @@ describe('MessageBudget', () => {
 });
 
 describe('ProbeClock', () => {
+  it('says whether the probe last answered was an extra one', () => {
+    const c = new ProbeClock();
+    const regular = c.send(0);
+    const extra = c.send(100, true);
+    expect(c.answered(regular, 50)).toBe(50);
+    expect(c.lastWasExtra).toBe(false);
+    expect(c.answered(extra, 400)).toBe(300);
+    expect(c.lastWasExtra).toBe(true);
+    // An echo of nothing leaves it as it was.
+    expect(c.answered(99, 500)).toBeNull();
+    expect(c.lastWasExtra).toBe(true);
+  });
+
   it('times an echo that comes back after the next probe went out', () => {
     // A twelve second stall over three probes, every echo in one burst.
     const c = new ProbeClock();
