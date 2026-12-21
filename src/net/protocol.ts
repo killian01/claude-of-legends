@@ -70,6 +70,12 @@ export interface DrawnQualityWire {
   w: number;
   h: number;
   shadows: boolean;
+  // The browser draws its 3D without a graphics card (game/page_start.ts);
+  // absent when it draws with one.
+  soft?: true;
+  // The player's own choice in the settings (game/quality_start.ts);
+  // absent on Auto.
+  set?: 'low' | 'high';
 }
 
 export type ClientMsg =

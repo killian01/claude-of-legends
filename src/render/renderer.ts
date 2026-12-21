@@ -12,13 +12,10 @@ import {
   receivedDamageSound,
   windupSoundOf,
 } from '../game/champion_sounds';
-import {
-  ladderOverride,
-  type RenderQuality,
-  readDeviceHints,
-  renderQualityFor,
-} from '../game/map_quality';
+import { type RenderQuality, readDeviceHints, renderQualityFor } from '../game/map_quality';
 import { pointOnStage, rectOnStage, stageSizeOf } from '../game/match_stage';
+import { pageStart } from '../game/page_start';
+import { startPin } from '../game/quality_start';
 import { getSettings } from '../game/settings';
 import { playCastSfx, playSfx } from '../game/sfx';
 import { trailEnd } from '../game/spell_audio';
@@ -634,13 +631,24 @@ export class Renderer {
     this.planet = null;
     const hints = readDeviceHints(window);
     this.quality = renderQualityFor(hints, window.devicePixelRatio, terrain.highDetail === true);
+    // What the match starts on: the address over the player's setting
+    // (game/quality_start.ts); what the browser says of how it draws is
+    // told beside it.
+    const start = pageStart();
     this.dial = new QualityDial({
       mode: terrain.planet ? 'royale' : 'classic',
       top: this.quality.pixelRatio,
       phone: hints.coarsePointer,
-      pin: ladderOverride(window.location.search),
+      pin: startPin(start),
+      told: { soft: start.software, set: start.setting },
       now: performance.now(),
     });
+    const applyGraphics = () => {
+      const setting = getSettings().graphics;
+      this.dial.repin(startPin({ ...start, setting }), performance.now(), setting);
+    };
+    window.addEventListener(SETTINGS_EVENT, applyGraphics);
+    this.cleanups.push(() => window.removeEventListener(SETTINGS_EVENT, applyGraphics));
     this.gl = new THREE.WebGLRenderer({ antialias: this.dial.lean.antialias });
     // A build asks the driver nothing about a program it has linked: each
     // answer (the link's status, its log, the shaders' logs) is waited

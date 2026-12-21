@@ -18,6 +18,8 @@ import {
   qualityOverride,
   readDeviceHints,
 } from './map_quality';
+import { startsLight } from './quality_start';
+import { getSettings } from './settings';
 import { downloadModel, type ModelFile } from './slow_line';
 import { fetchOrchardFile, loadStarOrchard } from './star_orchard_records';
 
@@ -67,13 +69,17 @@ export function loadStarOrchardModel(
   if (downloaded) onProgress(1);
   else if (fraction > 0) onProgress(fraction);
   if (!model) {
-    // Which model: the light one on a phone or a tablet, unless the
-    // address says otherwise (map_quality.ts). An address that asks for
-    // one gets it however slow the line.
+    // Which model: the light one on a phone or a tablet, and for a
+    // player who chose Low (quality_start.ts), unless the address says
+    // otherwise (map_quality.ts). An address that asks for one gets it
+    // however slow the line.
     const asked = qualityOverride(window.location.search);
     const choice = chooseModel(
       orchard,
-      asked ?? mapQualityFor(readDeviceHints(window), deviceMemoryGb(window.navigator)),
+      asked ??
+        (startsLight(getSettings().graphics)
+          ? 'light'
+          : mapQualityFor(readDeviceHints(window), deviceMemoryGb(window.navigator))),
     );
     const light =
       asked === null && orchard.modelLight !== null && orchard.modelLightBytes > 0

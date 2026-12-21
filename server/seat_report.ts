@@ -24,7 +24,8 @@ import type { SeatStats } from './match';
 // screen's own rate, and the seat before it on the same connection), and
 // a frame that took over a second with the tab in view is counted
 // (2026-12-21). Lines from 6 on read lower than those before for the same
-// play.
+// play. With it: whether the browser draws in software, and the player's
+// own choice of graphics.
 export const SEAT_REPORT_VERSION = 6;
 
 // How the seat ended: the pause menu's Leave or the end screen's way out
@@ -133,6 +134,12 @@ export interface SeatReport {
   ratio: number | null;
   px: string | null;
   shadows: boolean | null;
+  // Whether the browser said it draws its 3D without a graphics card
+  // (src/game/page_start.ts), and the graphics the player chose in the
+  // settings, 'auto' when they left it to the page
+  // (src/game/quality_start.ts); null when the page never said how it drew.
+  soft: boolean | null;
+  graphics: 'auto' | 'low' | 'high' | null;
 }
 
 // Cloudflare's country header, a two-letter code; its own codes for
@@ -270,6 +277,8 @@ export function buildSeatReport(i: SeatReportInput): SeatReport {
     ratio: q?.ratio ?? null,
     px: q === null ? null : `${q.w}x${q.h}`,
     shadows: q?.shadows ?? null,
+    soft: q === null ? null : q.soft === true,
+    graphics: q === null ? null : (q.set ?? 'auto'),
   };
 }
 
@@ -355,10 +364,19 @@ const whole = (v: unknown, max: number): v is number =>
 // hold, or nothing. Only these fields are kept, whatever else came along.
 export function qualityOnWire(v: unknown): DrawnQualityWire | null {
   if (typeof v !== 'object' || v === null) return null;
-  const { step, lean, ratio, w, h, shadows } = v as Record<string, unknown>;
+  const { step, lean, ratio, w, h, shadows, soft, set } = v as Record<string, unknown>;
   if (!whole(step, 16) || !whole(lean, 4)) return null;
   if (typeof ratio !== 'number' || !(ratio >= 0.25 && ratio <= 4)) return null;
   if (!whole(w, 16384) || !whole(h, 16384) || w === 0 || h === 0) return null;
   if (typeof shadows !== 'boolean') return null;
-  return { step, lean, ratio, w, h, shadows };
+  return {
+    step,
+    lean,
+    ratio,
+    w,
+    h,
+    shadows,
+    ...(soft === true ? { soft: true as const } : {}),
+    ...(set === 'low' || set === 'high' ? { set } : {}),
+  };
 }

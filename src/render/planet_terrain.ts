@@ -12,6 +12,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { versioned } from '../game/asset_version';
 import { loadPlanetRecords, PLANET_ROOT, type PlanetRecords } from '../game/planet_records';
+import { startsLight } from '../game/quality_start';
+import { getSettings } from '../game/settings';
 import type { Vec3 } from '../sim/geo';
 import { prepareFoliage } from './foliage';
 import { duskTree } from './planet_dusk';
@@ -488,6 +490,10 @@ const coarsePointer = (): boolean =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(pointer: coarse)').matches;
 
+// Who gets the light model: a phone or a tablet, and a player who chose
+// Low (game/quality_start.ts).
+const lightGround = (): boolean => coarsePointer() || startsLight(getSettings().graphics);
+
 // A model's download in flight, shared by everyone who asks while it
 // runs: the quick pick starts it (prefetchPlanet) and the match that
 // follows joins it instead of asking again. Once it has ended the
@@ -515,19 +521,19 @@ async function planetModelBytes(light: boolean): Promise<ArrayBuffer | null> {
 // card: the loads forget it and ask again there. Resolves once both have
 // ended, either way.
 export function prefetchPlanet(): Promise<void> {
-  return Promise.all([
-    loadPlanetRecords().catch(() => null),
-    planetModelBytes(coarsePointer()),
-  ]).then(() => undefined);
+  return Promise.all([loadPlanetRecords().catch(() => null), planetModelBytes(lightGround())]).then(
+    () => undefined,
+  );
 }
 
 // The battle royale's terrain in one call: what a host hands the
 // presentation (game/boot.ts) where a 5v5 hands the Star Orchard's. The
-// light model on a coarse pointer, like the Orchard's quality rule.
+// light model on a coarse pointer and for a player who chose Low, like
+// the Orchard's quality rule.
 export async function loadPlanetTerrain(
   opts: { light?: boolean; records?: PlanetRecords } = {},
 ): Promise<RenderTerrain> {
-  const light = opts.light ?? coarsePointer();
+  const light = opts.light ?? lightGround();
   return planetTerrain(await loadPlanetGround({ ...opts, light }));
 }
 

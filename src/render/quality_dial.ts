@@ -37,6 +37,7 @@ import {
   readQualityMemory,
   writeQualityMemory,
 } from '../game/quality_memory';
+import type { GraphicsSetting } from '../game/quality_start';
 import type { DrawnQualityWire } from '../net/protocol';
 
 // One rung: the canvas's pixels per CSS pixel, the ground's shadows, and
@@ -125,8 +126,12 @@ export interface DialSetup {
   // The device's own ratio (map_quality.ts renderQualityFor).
   top: number;
   phone: boolean;
-  // The address's ?quality=, if any.
+  // The rung held from the first frame (game/quality_start.ts): the
+  // address's ?quality= or the player's setting; null for the ladder.
   pin: LadderPin | null;
+  // What the seat report hears beside the rung: whether the browser says
+  // it draws in software, and the player's setting.
+  told?: { soft: boolean; set: GraphicsSetting };
   now: number;
 }
 
@@ -155,8 +160,15 @@ export class QualityDial {
   private readonly start: ModeMemory;
   // Read by the tests that play matches through the dial.
   readonly ladder: QualityLadder;
-  // The rung ?quality= holds the match on; null when the ladder steps it.
-  private readonly pinned: number | null;
+  // The rung the match is held on; null when the ladder steps it.
+  private pinned: number | null;
+  // The context was made for a match held low, with no shadow map: one
+  // cannot be given it later without relinking every lit program.
+  private readonly bornLow: boolean;
+  // Held at some point: what the ladder judged is not a whole match's,
+  // and nothing of it is remembered.
+  private held: boolean;
+  private told: { soft: boolean; set: GraphicsSetting };
   private readonly mode: LadderMode;
   private readonly atStart: QualityMemory;
   private host: DialHost | null = null;
@@ -178,6 +190,9 @@ export class QualityDial {
       setup.mode === 'royale',
     );
     this.pinned = setup.pin === null ? null : setup.pin === 'low' ? this.rungs.length - 1 : 0;
+    this.bornLow = setup.pin === 'low';
+    this.held = setup.pin !== null;
+    this.told = setup.told ?? { soft: false, set: 'auto' };
     this.atStart = readQualityMemory();
     this.start =
       setup.pin === null
@@ -227,8 +242,10 @@ export class QualityDial {
       if (this.ladder.frame(at, scriptMs) !== this.applied) this.apply();
       // Saved at once when the first seconds tell a page far too slow, or
       // stop telling it: a match that ends soon after still tells the next.
-      const held = this.ladder.glanceHeld;
-      if (at - this.savedAt >= SAVE_EVERY_MS || held !== this.savedHeld) this.save(at);
+      const slow = this.ladder.glanceHeld;
+      if (!this.held && (at - this.savedAt >= SAVE_EVERY_MS || slow !== this.savedHeld)) {
+        this.save(at);
+      }
     }
     if (this.shadowsOff && ++this.sinceSweep >= SWEEP_FRAMES) {
       this.sinceSweep = 0;
@@ -253,8 +270,25 @@ export class QualityDial {
     this.ladder.pause(now + RESUME_SETTLE_MS);
   }
 
+  // The player's choice changed mid-match (the settings in the pause
+  // menu). Low holds the floor at once, its fewer pixels and no shadows;
+  // what only a new context changes (quality_memory.ts) waits for the
+  // next match. Away from Low, a match whose context was made low keeps
+  // its floor until the next one; any other goes back to the ladder, or
+  // to its top held.
+  repin(pin: LadderPin | null, now: number, set: GraphicsSetting): void {
+    this.told = { ...this.told, set };
+    const next = pin === null ? null : pin === 'low' ? this.rungs.length - 1 : 0;
+    if (next === this.pinned) return;
+    if (pin !== 'low' && this.bornLow) return;
+    if (pin !== null) this.held = true;
+    this.pinned = next;
+    if (next === null) this.ladder.pause(now + RESUME_SETTLE_MS);
+    this.apply();
+  }
+
   dispose(): void {
-    if (this.pinned === null && this.host) this.save(this.savedAt);
+    if (!this.held && this.host) this.save(this.savedAt);
     reportQuality(null, this.source);
     this.host = null;
   }
@@ -324,6 +358,8 @@ export class QualityDial {
       w: canvas?.width ?? 0,
       h: canvas?.height ?? 0,
       shadows: this.rung.shadows,
+      ...(this.told.soft ? { soft: true as const } : {}),
+      ...(this.told.set !== 'auto' ? { set: this.told.set } : {}),
     };
   }
 }

@@ -261,6 +261,8 @@ describe('the seat report', () => {
       ratio: 1,
       px: '1536x864',
       shadows: true,
+      soft: false,
+      graphics: 'auto',
     });
     const none = buildSeatReport({
       at: 0,
@@ -468,6 +470,47 @@ describe('the seat report', () => {
     expect(qualityOnWire({ ...q, w: 0 })).toBeNull();
     expect(qualityOnWire({ ...q, h: 99999 })).toBeNull();
     expect(qualityOnWire({ ...q, shadows: 'yes' })).toBeNull();
+    // A browser drawing in software and the player's own choice are kept
+    // when said, and nothing else is read into them.
+    expect(qualityOnWire({ ...q, soft: true, set: 'low' })).toEqual({
+      ...q,
+      soft: true,
+      set: 'low',
+    });
+    expect(qualityOnWire({ ...q, soft: 'yes', set: 'ultra' })).toEqual(q);
+  });
+
+  it('says whether the page drew in software and what graphics the player chose', () => {
+    const drew = (extra: object) =>
+      buildSeatReport({
+        at: 0,
+        how: 'menu',
+        queue: 'royale',
+        guest: true,
+        dropIn: true,
+        mobile: false,
+        browser: 'chrome',
+        system: 'windows',
+        country: null,
+        stats: freshStats(0, 0, 0),
+        tickCount: 400,
+        unit: null,
+        pings: [],
+        gaps: [],
+        fps: [],
+        quality: seeQuality(null, {
+          step: 5,
+          lean: 2,
+          ratio: 0.75,
+          w: 960,
+          h: 540,
+          shadows: false,
+          ...extra,
+        }),
+      });
+    expect(drew({ soft: true })).toMatchObject({ soft: true, graphics: 'auto' });
+    expect(drew({ set: 'low' })).toMatchObject({ soft: false, graphics: 'low' });
+    expect(drew({})).toMatchObject({ soft: false, graphics: 'auto' });
   });
 
   it('keeps the deepest step of the whole seat, past the last echoes', () => {

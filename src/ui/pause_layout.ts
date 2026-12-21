@@ -99,8 +99,9 @@ export const PHONE_PAUSE: PauseMetrics = {
   buttonH: 44,
   buttonGap: 6,
   leaveGap: 10,
-  rowH: 30,
-  rowGap: 6,
+  // Nine rows and their label in a phone's 390 rows held sideways.
+  rowH: 29,
+  rowGap: 4,
   settingsMinH: 128,
   rowLabelW: 100,
   ladderH: 88,
@@ -108,10 +109,11 @@ export const PHONE_PAUSE: PauseMetrics = {
 };
 
 // The settings panel's rows (ui/settings_panel.ts): the volumes, the
-// announcer, reduced effects, interface size and first steps, with the left click
-// on a mouse, or the touch controls and the upright phone on a touchscreen.
-export const SETTINGS_ROWS_MOUSE = 7;
-export const SETTINGS_ROWS_TOUCH = 8;
+// announcer, reduced effects, graphics, interface size and first steps,
+// with the left click on a mouse, or the touch controls and the upright
+// phone on a touchscreen.
+export const SETTINGS_ROWS_MOUSE = 8;
+export const SETTINGS_ROWS_TOUCH = 9;
 
 export type PauseKind = 'wide' | 'two' | 'one';
 

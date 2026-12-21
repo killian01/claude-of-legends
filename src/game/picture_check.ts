@@ -13,7 +13,7 @@
 // can drive it.
 
 export interface PictureCanvas {
-  getContext(kind: 'webgl2'): unknown;
+  getContext(kind: 'webgl2', attributes?: { failIfMajorPerformanceCaveat: boolean }): unknown;
 }
 
 interface LoseContext {
@@ -29,16 +29,22 @@ export const NO_PICTURE_BODY =
   'The match is drawn in 3D and this browser would not start it. Turn on hardware ' +
   "acceleration in the browser's settings and restart it, or open the game in another browser.";
 
+// A context the page asked for only to see whether it would be given,
+// handed back: a courtesy, and nothing to fail on.
+export function handBack(gl: unknown): void {
+  try {
+    (gl as ContextLike).getExtension?.('WEBGL_lose_context')?.loseContext?.();
+  } catch {
+    // The context was given all the same.
+  }
+}
+
 // One try: whether the canvas gives a WebGL 2 context.
 export function drawsMatch(canvas: PictureCanvas): boolean {
   try {
-    const gl = canvas.getContext('webgl2') as ContextLike | null;
+    const gl = canvas.getContext('webgl2');
     if (!gl) return false;
-    try {
-      gl.getExtension?.('WEBGL_lose_context')?.loseContext?.();
-    } catch {
-      // The context was given: handing it back is a courtesy.
-    }
+    handBack(gl);
     return true;
   } catch {
     return false;

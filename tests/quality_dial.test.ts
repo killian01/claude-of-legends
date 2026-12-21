@@ -342,6 +342,78 @@ describe('the dial', () => {
   });
 });
 
+describe("the player's choice changed in a match on screen", () => {
+  it('takes Low at once, its fewer pixels and no shadows, and tells the seat report', () => {
+    const dial = laptop();
+    const { gl } = attached(dial);
+    const at = play(dial, gl, 10, 30);
+    expect([gl.ratio, gl.shadowMap.autoUpdate]).toEqual([1.25, true]);
+    dial.repin('low', at, 'low');
+    expect([gl.ratio, gl.shadowMap.autoUpdate]).toEqual([0.75, false]);
+    expect(drawnQuality()).toMatchObject({ step: dial.rungs.length - 1, set: 'low' });
+    // What only a new context changes waits for the next match.
+    expect(dial.lean).toEqual({ antialias: true, effectLights: true });
+  });
+
+  it('goes back to the ladder from Low, and remembers nothing of a match it held', () => {
+    const dial = laptop();
+    const { gl } = attached(dial);
+    let at = play(dial, gl, 10, 30);
+    const before = store.get(QUALITY_KEY);
+    dial.repin('low', at, 'low');
+    dial.repin(null, at, 'auto');
+    expect([gl.ratio, gl.shadowMap.autoUpdate]).toEqual([1.25, true]);
+    expect(drawnQuality()).not.toHaveProperty('set');
+    // The ladder steps it again: a page far too slow still goes down.
+    at = play(dial, gl, 75, 150, at);
+    expect(gl.ratio).toBeLessThan(1.25);
+    dial.dispose();
+    // Two minutes far too slow would have been a slow match: nothing of
+    // them is written, the match having been held for a while.
+    expect(store.get(QUALITY_KEY)).toBe(before);
+  });
+
+  it('holds the best picture on High, whatever the frames', () => {
+    const dial = laptop();
+    const { gl } = attached(dial);
+    const at = play(dial, gl, 75, 120);
+    expect(gl.ratio).toBeLessThan(1.25);
+    dial.repin('full', at, 'high');
+    expect([gl.ratio, gl.shadowMap.autoUpdate]).toEqual([1.25, true]);
+    play(dial, gl, 75, 240, at);
+    expect(gl.ratio).toBe(1.25);
+  });
+
+  it('keeps the floor of a match whose context was made low', () => {
+    const dial = laptop('low');
+    const { gl } = attached(dial);
+    expect(gl.shadowMap.enabled).toBe(false);
+    dial.repin(null, 0, 'auto');
+    dial.repin('full', 0, 'high');
+    expect([gl.ratio, gl.shadowMap.autoUpdate]).toEqual([0.75, false]);
+  });
+});
+
+describe('what the seat report hears of the start', () => {
+  it('is a browser drawing in software, and the choice in the settings', () => {
+    const soft = new QualityDial({
+      mode: 'royale',
+      top: 1.25,
+      phone: false,
+      pin: 'low',
+      told: { soft: true, set: 'auto' },
+      now: 0,
+    });
+    attached(soft);
+    expect(drawnQuality()).toMatchObject({ soft: true, lean: 2 });
+    expect(drawnQuality()).not.toHaveProperty('set');
+    soft.dispose();
+    const plain = laptop();
+    attached(plain);
+    expect(drawnQuality()).not.toHaveProperty('soft');
+  });
+});
+
 describe('the planet floor', () => {
   it('stands one rung under the shadowless floor, on the planet only', () => {
     const plain = ladderRungs(1.25, DESK_RATIO_FLOOR);

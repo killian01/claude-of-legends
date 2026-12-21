@@ -144,6 +144,15 @@ if (drewAny.length > 0) {
   console.log(
     `  under 30 and never stepped down: ${top.length} (median held ${med(top.map((r) => r.heldS))} s); under 30 three steps down or more: ${floor.length} (median held ${med(floor.map((r) => r.heldS))} s)`,
   );
+  // From version 6: whether the browser said it draws without a graphics
+  // card, and the graphics the player chose in the settings.
+  const said = played.filter((r) => typeof r.soft === 'boolean');
+  if (said.length > 0) {
+    const soft = said.filter((r) => r.soft);
+    console.log(
+      `  drawing without a graphics card: ${of(soft.length, said)} (median fps ${med(soft.map((r) => r.fps))}); graphics chosen in the settings: Low ${said.filter((r) => r.graphics === 'low').length}, High ${said.filter((r) => r.graphics === 'high').length}`,
+    );
+  }
   console.log(
     `  round trip: median ${med(timed.map((r) => r.pingMs))} ms, over 150 ms: ${of(timed.filter((r) => r.pingMs > 150).length, timed)}, over 250 ms: ${of(timed.filter((r) => r.pingMs > 250).length, timed)}`,
   );

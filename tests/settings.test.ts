@@ -18,6 +18,7 @@ describe('player settings', () => {
       music: 0,
       announcer: false,
       reducedEffects: false,
+      graphics: 'auto',
       uiScale: 'auto',
       touchScheme: 'thumbs',
       practiceBots: 'gentle',
@@ -37,6 +38,7 @@ describe('player settings', () => {
       music: 0.8,
       announcer: true,
       reducedEffects: false,
+      graphics: 'auto',
       uiScale: 'auto',
       touchScheme: 'thumbs',
       practiceBots: 'gentle',
@@ -51,6 +53,14 @@ describe('player settings', () => {
       royaleBest: 0,
       royaleGoal: 0,
     });
+  });
+
+  it('keeps a graphics choice it knows, Auto for anything else', () => {
+    expect(clampSettings({ graphics: 'low' }).graphics).toBe('low');
+    expect(clampSettings({ graphics: 'high' }).graphics).toBe('high');
+    for (const bad of ['ultra', true, 1, null]) {
+      expect(clampSettings({ graphics: bad }).graphics).toBe('auto');
+    }
   });
 
   it('only enables reduced effects for an explicit choice', () => {

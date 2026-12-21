@@ -270,8 +270,11 @@ many frames a second
 the page drew and how finely it drew them (the same answer carries it: the
 step it stood on in its quality ladder and the deepest it went, the size
 of the picture in pixels, how many pixels it drew for each one of the
-page's, whether it drew shadows, and whether it smoothed edges and let
-spells light the ground; never the name of your graphics card), when the
+page's, whether it drew shadows, whether it smoothed edges and let
+spells light the ground, whether your browser said it draws 3D without a
+graphics card (a yes or a no, which is all the page asks it), and the
+graphics setting you chose if you chose one; never the name of your
+graphics card), when the
 seat's first moments came (the first blow your champion gave and took, its
 first takedown, its first fall, the first cache it opened, in seconds from
 the seat's start), the country Cloudflare names for the connection,

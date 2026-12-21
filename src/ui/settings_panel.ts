@@ -4,6 +4,7 @@
 // home screen and by the in-match escape menu; both get live-applying
 // controls.
 
+import { GRAPHICS_CHOICES, type GraphicsSetting } from '../game/quality_start';
 import { getSettings, updateSettings } from '../game/settings';
 import { UI_SCALE_CHOICES, type UiScaleSetting } from '../game/ui_scale';
 
@@ -65,6 +66,7 @@ export function buildSettingsPanel(): HTMLElement {
   );
   effects.title = 'Fewer flashes and particles, no camera shake. Danger zones stay visible.';
   panel.appendChild(effects);
+  panel.appendChild(graphicsRow(s.graphics));
   panel.appendChild(scaleRow(s.uiScale));
   // Only a touchscreen has a way to play by thumb, or a phone to hold
   // upright; a mouse never sees the rows.
@@ -103,6 +105,37 @@ function stepsRow(on: boolean): HTMLElement {
       enabled ? { stepsOff: false, stepsDone: [], royaleStepsDone: [] } : { stepsOff: true },
     ),
   );
+}
+
+// How finely a match is drawn (game/quality_start.ts): the page's own
+// judgment, a light picture for a slow computer or phone, or the best
+// one held. Low takes at once in a match on screen, its fewer pixels and
+// no shadows; the rest of it, and any other change, from the next match.
+const GRAPHICS_HINT =
+  'Auto lowers the picture by itself when the game runs slowly. ' +
+  'Low draws a lighter picture from the start, for a slow computer or phone. ' +
+  'High keeps the best picture whatever the speed. Fully applied from the next match.';
+
+function graphicsRow(value: GraphicsSetting): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'set-row';
+  row.title = GRAPHICS_HINT;
+  const lab = document.createElement('label');
+  lab.textContent = 'Graphics';
+  const select = document.createElement('select');
+  for (const choice of GRAPHICS_CHOICES) {
+    const opt = document.createElement('option');
+    opt.value = choice.value;
+    opt.textContent = choice.label;
+    select.appendChild(opt);
+  }
+  select.value = value;
+  select.addEventListener('change', () => {
+    const picked = GRAPHICS_CHOICES.find((c) => c.value === select.value);
+    if (picked) updateSettings({ graphics: picked.value });
+  });
+  row.append(lab, select);
+  return row;
 }
 
 function leftClickRow(on: boolean): HTMLElement {
