@@ -133,6 +133,11 @@ export interface SnapRoyale {
   // Respawn: where the recipient picked to come back, while dead and once
   // picked (src/sim/royale/return_pick.ts); absent otherwise.
   bk?: WirePoint;
+  // 1: this match runs Respawn's Fevertide (src/sim/royale/fevertide.ts),
+  // every snapshot; absent in a match without it (One life, a Thornfray
+  // bout, a match built with it off), so the pill reads the match's own
+  // rule rather than the client's copy of the switch.
+  fv?: 1;
   // Optional blocks, absent until their rules ship
   // (server/royale_snapshot_blocks.ts builds each one):
   // The recipient's open Graft offer, and the Grafts they hold.

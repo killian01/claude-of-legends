@@ -32,7 +32,15 @@ export interface ItemDef {
   // A consumable (CONTEXT.md: Sapdraught): drunk from its bag slot, it
   // gives `heal` health spread over `seconds` and leaves the bag.
   drink?: { heal: number; seconds: number };
+  // false: built but not yet sold, its release switch off. Absent from
+  // ITEM_LIST (the shop, the playbook editor) and refused by the sim's buy.
+  released?: false;
 }
+
+// Throngbreaker (item_passives.ts, Fray): a bruiser's legendary that
+// grows tougher the more foes press around it. Off until its painting
+// ships with it (docs/design/throngbreaker.md).
+export const THRONGBREAKER_RELEASED = false;
 
 const T1: readonly ItemDef[] = [
   { id: 'iron_blade', name: 'Iron Blade', cost: 350, tier: 1, stats: { ad: 10 } },
@@ -217,6 +225,17 @@ const T3: readonly ItemDef[] = [
     stats: { hp: 650, armor: 25, mr: 25 },
     buildsFrom: ['colossus_heart', 'guard_plate'],
   },
+  {
+    id: 'throngbreaker',
+    name: 'Throngbreaker',
+    cost: 2850,
+    tier: 3,
+    // Fray (item_passives.ts) carries the rest of its defence: up to 24
+    // armor and magic resist with three foes close.
+    stats: { ad: 40, hp: 300, armor: 20 },
+    buildsFrom: ['stone_bulwark', 'iron_blade'],
+    ...(THRONGBREAKER_RELEASED ? {} : { released: false as const }),
+  },
 ];
 
 // Consumables: no stats, so the recalc folds nothing in. Kept out of
@@ -235,6 +254,12 @@ const CONSUMABLES: readonly ItemDef[] = [
 export const ITEMS: Readonly<Record<string, ItemDef>> = Object.fromEntries(
   [...T1, ...T2, ...T3, ...CONSUMABLES].map((i) => [i.id, i]),
 );
+
+// Whether the shop sells it: a known item whose release switch is on.
+export function isSold(itemId: string): boolean {
+  const def = ITEMS[itemId];
+  return def !== undefined && def.released !== false;
+}
 
 // The price after consuming owned components, mirroring the sim's buy rule.
 export function effectiveItemCost(itemId: string, owned: readonly string[]): number {
@@ -266,7 +291,9 @@ export function draughtSlot(bag: readonly string[]): number {
   return bag.findIndex((id) => ITEMS[id]?.drink !== undefined);
 }
 
-export const ITEM_LIST: readonly ItemDef[] = [...T1, ...T2, ...T3];
+export const ITEM_LIST: readonly ItemDef[] = [...T1, ...T2, ...T3].filter(
+  (i) => i.released !== false,
+);
 
 // What the shop sells besides the build: its own section.
 export const CONSUMABLE_LIST: readonly ItemDef[] = CONSUMABLES;

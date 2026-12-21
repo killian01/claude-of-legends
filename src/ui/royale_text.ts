@@ -11,7 +11,6 @@
 import type { SnapDusk, SnapRoyale } from '../net/royale_wire';
 import { ITEM_PASSIVES } from '../sim/content/item_passives';
 import { ITEMS, type ItemDef, type ItemStats } from '../sim/content/items';
-import { FEVERTIDE_RELEASED } from '../sim/content/royale_events';
 import { fevertideOn, fevertideTimes } from '../sim/royale/fevertide';
 import { LAST_LIGHT_FACTOR, lastLightOn } from '../sim/royale/last_light';
 import { nextLootPiece, seatBuild } from '../sim/royale/loot';
@@ -137,15 +136,14 @@ export function doubleBadge(
 
 // The pill beside the rank line while Respawn's Fevertide runs, "Fevertide
 // 0:17", read off the snapshot's clock as the sim reads its own
-// (src/sim/royale/fevertide.ts); null otherwise, and always in a bout,
-// where the mode runs none (`released` its switch).
+// (src/sim/royale/fevertide.ts); null otherwise, and whenever the match
+// itself runs none (its `fv` flag: a bout, a match built with it off).
 export function fevertideBadge(
-  r: Pick<SnapRoyale, 'v' | 'st' | 'de'>,
+  r: Pick<SnapRoyale, 'v' | 'st' | 'de' | 'fv'>,
   time: number,
-  released = FEVERTIDE_RELEASED,
 ): string | null {
   const clock = { variant: r.v, stage: r.st, dropEndsAt: r.de };
-  if (!released || !fevertideOn(clock, time)) return null;
+  if (r.fv !== 1 || !fevertideOn(clock, time)) return null;
   return `Fevertide ${clockText(fevertideTimes(r.de).to - time)}`;
 }
 

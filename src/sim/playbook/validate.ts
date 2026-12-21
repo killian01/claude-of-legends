@@ -7,7 +7,7 @@
 
 import type { CoachOrder } from '../coach';
 import { CHAMPIONS, type ChampionRole, DEFAULT_CHAMPION_ID } from '../content/champions';
-import { ITEMS } from '../content/items';
+import { isSold } from '../content/items';
 import { STAR_ORCHARD_SIZE } from '../content/star_orchard';
 import { isLanePreference } from '../lane_picks';
 import type { AbilityKey } from '../types';
@@ -332,7 +332,7 @@ function trigger(raw: unknown, at: string, depth: number, errors: Errors): Trigg
       return { kind: 'enemyDamage', mostly };
     }
     case 'enemyItem': {
-      if (typeof raw.item !== 'string' || ITEMS[raw.item] === undefined) {
+      if (typeof raw.item !== 'string' || !isSold(raw.item)) {
         errors.add(`${at}: enemyItem needs an item id from the shop`);
         return { kind: 'enemyItem', item: 'iron_blade' };
       }
@@ -451,7 +451,7 @@ function behavior(raw: unknown, at: string, errors: Errors): Behavior {
       return b;
     }
     case 'sell': {
-      if (typeof raw.item !== 'string' || ITEMS[raw.item] === undefined) {
+      if (typeof raw.item !== 'string' || !isSold(raw.item)) {
         errors.add(`${at}: sell needs an item id from the shop`);
         return { kind: 'sell', item: 'iron_blade' };
       }
@@ -556,7 +556,7 @@ function build(raw: unknown, at: string, errors: Errors): string[] | undefined {
   }
   const out: string[] = [];
   for (const id of raw) {
-    if (typeof id !== 'string' || ITEMS[id] === undefined) {
+    if (typeof id !== 'string' || !isSold(id)) {
       errors.add(`${at}: unknown item "${String(id)}"`);
       return undefined;
     }

@@ -52,7 +52,7 @@ const DUSK = {
   b: 0,
 };
 
-const snap = (over: Partial<SnapRoyale> = {}): SnapRoyale => ({
+const base = (over: Partial<SnapRoyale> = {}): SnapRoyale => ({
   v: 'respawn',
   st: 'play',
   de: 10,
@@ -62,6 +62,7 @@ const snap = (over: Partial<SnapRoyale> = {}): SnapRoyale => ({
   people: 2,
   ...over,
 });
+const snap = base;
 
 describe("the Last light's mark", () => {
   it('shows x2 beside the rank line from the Dusk last closing to the end', () => {
@@ -77,6 +78,7 @@ describe("the Last light's mark", () => {
 });
 
 describe("the Fevertide's pill", () => {
+  const snap = (over: Partial<SnapRoyale> = {}): SnapRoyale => base({ fv: 1, ...over });
   it('counts its half minute down beside the rank line, from 2:30 to 3:00', () => {
     expect(fevertideBadge(snap(), 10 + 149.9)).toBeNull();
     expect(fevertideBadge(snap(), 10 + 150)).toBe('Fevertide 0:30');
@@ -84,9 +86,9 @@ describe("the Fevertide's pill", () => {
     expect(fevertideBadge(snap(), 10 + 180)).toBeNull();
   });
 
-  it('never shows in One life, nor with its switch off', () => {
-    expect(fevertideBadge(snap({ v: 'one_life' }), 170)).toBeNull();
-    expect(fevertideBadge(snap(), 170, false)).toBeNull();
+  it('never shows in One life, nor in a match that runs none', () => {
+    expect(fevertideBadge(snap({ v: 'one_life', fv: 1 }), 170)).toBeNull();
+    expect(fevertideBadge({ ...snap(), fv: undefined }, 170)).toBeNull();
   });
 });
 

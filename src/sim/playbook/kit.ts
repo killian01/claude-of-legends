@@ -5,7 +5,13 @@
 // pure over data, reading only the item catalog and the champion roles.
 
 import { CHAMPIONS, type ChampionRole } from '../content/champions';
-import { draughtSlot, effectiveItemCost, ITEMS } from '../content/items';
+import {
+  draughtSlot,
+  effectiveItemCost,
+  ITEMS,
+  isSold,
+  THRONGBREAKER_RELEASED,
+} from '../content/items';
 import type { SlotContext } from './micro';
 import { holds } from './triggers';
 import type { KitDef, SkillKey } from './types';
@@ -48,6 +54,8 @@ export const SHELL_BUILD: readonly string[] = [
   'stone_bulwark',
   'spirit_ward',
   'worldheart',
+  // A fighter's legendary, its Stone Bulwark grown into it, once it is sold.
+  ...(THRONGBREAKER_RELEASED ? ['throngbreaker'] : []),
   'titan_cleaver',
   'swiftplate',
   'swift_treads',
@@ -132,7 +140,7 @@ export function unsatisfied(build: readonly string[], bag: readonly string[]): s
   const seen = new Map<string, number>();
   const out: string[] = [];
   for (const t of build) {
-    if (ITEMS[t] === undefined) continue;
+    if (!isSold(t)) continue;
     const k = (seen.get(t) ?? 0) + 1;
     seen.set(t, k);
     if (ownedCount(bag, t) < k) out.push(t);
