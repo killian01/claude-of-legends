@@ -98,10 +98,12 @@ describe('the files warmed', () => {
     for (const url of files) expect(existsSync(`public${url}`), url).toBe(true);
   });
 
-  it('starts from the map warm-up, once the map is in, in a queue of one', () => {
+  it('starts from the map warm-up, once the grounds are in, in a queue of one', () => {
     const main = readFileSync('src/main.ts', 'utf8');
+    // The planet, then the Star Orchard, then the models: the lightest
+    // ground first, and never a model beside a ground still coming.
     expect(main).toMatch(
-      /start: \(\) => \{\s*void prefetchStarOrchard\(\)\.then\(\(\) =>\s*warmModelFiles\(championWarmFiles\(\)/,
+      /start: \(\) => \{\s*void prefetchPlanet\(\)\s*\.then\(\(\) => prefetchStarOrchard\(\)\)\s*\.then\(\(\) =>\s*warmModelFiles\(championWarmFiles\(\)/,
     );
     expect(main).toMatch(/taken: championAssetsStarted/);
   });

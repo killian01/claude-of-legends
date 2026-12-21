@@ -12,6 +12,7 @@ import { TerrainNavGrid } from '../sim/terrain_nav';
 import { downloadTotal } from './download_total';
 import {
   chooseModel,
+  deviceMemoryGb,
   type ModelChoice,
   mapQualityFor,
   qualityOverride,
@@ -70,7 +71,10 @@ export function loadStarOrchardModel(
     // address says otherwise (map_quality.ts). An address that asks for
     // one gets it however slow the line.
     const asked = qualityOverride(window.location.search);
-    const choice = chooseModel(orchard, asked ?? mapQualityFor(readDeviceHints(window)));
+    const choice = chooseModel(
+      orchard,
+      asked ?? mapQualityFor(readDeviceHints(window), deviceMemoryGb(window.navigator)),
+    );
     const light =
       asked === null && orchard.modelLight !== null && orchard.modelLightBytes > 0
         ? { file: orchard.modelLight, bytes: orchard.modelLightBytes }

@@ -38,7 +38,7 @@ import {
 } from './game/lobby_memory';
 import { makeWarmup, readLineHints } from './game/map_warmup';
 import { onlineLineup, practiceLineup } from './game/match_lineup';
-import { CHAMPION_GRACE_MS, withinGrace } from './game/model_grace';
+import { CHAMPION_GRACE_MS, ROYALE_GRACE_MS, withinGrace } from './game/model_grace';
 import { warmModelFiles } from './game/model_warmup';
 import { appNav, installNav, sectionFromHash } from './game/nav';
 import { loadPlanetRecords, planetWalk } from './game/planet_records';
@@ -100,9 +100,13 @@ import {
   thornfrayResultOf,
   thornfrayStartMsg,
 } from './net/thornfray_client';
-import { championAssetsStarted, whenChampionModelsReady } from './render/champions';
+import {
+  championAssetsStarted,
+  whenChampionModelsReady,
+  whenChampionReady,
+} from './render/champions';
 import { championWarmFiles } from './render/champions/warm_files';
-import { loadPlanetTerrain } from './render/planet_terrain';
+import { loadPlanetTerrain, prefetchPlanet } from './render/planet_terrain';
 import type { RenderTerrain } from './render/terrain';
 import { installVersionedLoading } from './render/versioned_loading';
 import { attachBot } from './sim/content/bots';
@@ -301,22 +305,26 @@ async function loadOrchardRecords(): Promise<StarOrchard | null> {
   }
 }
 
-// The map starts downloading a few seconds after the landing or the home
-// shows (game/map_warmup.ts), so a first 5v5 waits less for it after its
-// select; the play paths below still ask for it themselves. Once the map
-// is in, the champion models and spell effects follow one file at a time
-// (game/model_warmup.ts), never many at once: those would hold up the
-// queue's and the select's own requests.
+// The grounds start downloading a few seconds after the landing or the
+// home shows (game/map_warmup.ts): the planet first, a tenth of the Star
+// Orchard's weight and the ground of the battle royale, then the Orchard,
+// so a first 5v5 waits less for it after its select; the play paths below
+// still ask for theirs themselves. Once both are in, the champion models
+// and spell effects follow one file at a time (game/model_warmup.ts),
+// never many at once: those would hold up the queue's and the select's
+// own requests.
 const warmMap = makeWarmup({
   setTimer: (fn, ms) => window.setTimeout(fn, ms),
   start: () => {
-    void prefetchStarOrchard().then(() =>
-      warmModelFiles(championWarmFiles(), {
-        fetchOne: (url) =>
-          fetch(versioned(url), { priority: 'low' }).then((res) => res.arrayBuffer()),
-        taken: championAssetsStarted,
-      }),
-    );
+    void prefetchPlanet()
+      .then(() => prefetchStarOrchard())
+      .then(() =>
+        warmModelFiles(championWarmFiles(), {
+          fetchOne: (url) =>
+            fetch(versioned(url), { priority: 'low' }).then((res) => res.arrayBuffer()),
+          taken: championAssetsStarted,
+        }),
+      );
   },
 });
 
@@ -1614,8 +1622,9 @@ async function pickForRoyale(
   solo = false,
   thornfray = false,
 ): Promise<RoyalePick | null> {
-  // The map downloads while the person picks, as for every other match.
-  void prefetchStarOrchard();
+  // The planet downloads while the person picks: the ground this match is
+  // drawn on, never the Star Orchard's, which it does not show.
+  void prefetchPlanet();
   return new Promise((resolve) => {
     const leave = (): void => {
       picker.remove();
@@ -1655,7 +1664,7 @@ async function pickForRoyale(
 // holds: the Wanderseed's records, its model drawn as a sphere
 // (render/planet_terrain.ts) and the champions, behind a loading card like
 // the Orchard's. Null after the notice when the planet cannot load.
-async function loadRoyaleGround(): Promise<{
+async function loadRoyaleGround(ownChampionId: string): Promise<{
   map: GameMap;
   terrain: RenderTerrain;
   walk: PlanetWalk;
@@ -1671,14 +1680,31 @@ async function loadRoyaleGround(): Promise<{
   card.append(el('h1', 'menu-title', 'Wanderseed'), line, bar);
   const stopTurnAsk = attachTurnAsk(card);
   try {
+    // The records and the model come together (the quick pick started
+    // both), and the player's own champion is asked for before the rest.
+    void prefetchPlanet();
+    const own = whenChampionReady(ownChampionId);
     const records = await loadPlanetRecords();
     showDone(0.25);
     const terrain = await loadPlanetTerrain({ records });
     showDone(0.75);
-    await whenChampionModelsReady([], (loaded, total) => {
-      line.textContent = `Loading the champions: ${loaded} / ${total}`;
-      showDone(0.75 + 0.25 * (total > 0 ? loaded / total : 1));
-    });
+    // The own champion to the end, the rest of the roster for a short
+    // grace (game/model_grace.ts): any still coming then stand in as the
+    // figure and take their model when it lands.
+    await Promise.all([
+      own,
+      withinGrace(
+        whenChampionModelsReady([], (loaded, total) => {
+          line.textContent = `Loading the champions: ${loaded} / ${total}`;
+          showDone(0.75 + 0.25 * (total > 0 ? loaded / total : 1));
+        }),
+        ROYALE_GRACE_MS,
+        {
+          set: (fn, ms) => window.setTimeout(fn, ms),
+          clear: (h) => window.clearTimeout(h as number),
+        },
+      ),
+    ]);
     showDone(1);
     const layout = assemblePlanet(records.layout);
     return { map: planetGameMap(layout), terrain, walk: planetWalk(records, layout) };
@@ -1705,7 +1731,7 @@ async function runRoyale(
   pick: RoyalePick,
   guest: boolean,
 ): Promise<PostMatchAction> {
-  const loaded = await loadRoyaleGround();
+  const loaded = await loadRoyaleGround(pick.championId);
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
@@ -2008,7 +2034,7 @@ async function runRoyale(
 // then the end screen from thornfray_result. Resolves with the exit the end
 // screen or the pause menu gave.
 async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatchAction> {
-  const loaded = await loadRoyaleGround();
+  const loaded = await loadRoyaleGround(pick.championId);
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
     const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';

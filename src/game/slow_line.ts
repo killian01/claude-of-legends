@@ -10,9 +10,9 @@
 
 // How long the full download runs before its pace is read: long enough
 // that a slow first second does not decide it.
-export const SLOW_LINE_SAMPLE_MS = 5000;
+export const SLOW_LINE_SAMPLE_MS = 3000;
 // The wait still ahead past which the light model is fetched instead.
-export const SLOW_LINE_LIMIT_MS = 30_000;
+export const SLOW_LINE_LIMIT_MS = 15_000;
 // How often a download that brings nothing is looked at again.
 export const SLOW_LINE_CHECK_MS = 1000;
 

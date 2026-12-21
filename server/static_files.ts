@@ -129,6 +129,11 @@ export function etagFor(size: number, mtimeMs: number, gzip: boolean): string {
   return `W/"${tag}${gzip ? '-gz' : ''}"`;
 }
 
+// The validator of a file the build stamped: its content stamp.
+export function stampEtag(stamp: string, gzip: boolean): string {
+  return `W/"s-${stamp}${gzip ? '-gz' : ''}"`;
+}
+
 // If-None-Match under the weak comparison it is defined with.
 export function etagMatches(ifNoneMatch: string | undefined, etag: string): boolean {
   if (!ifNoneMatch) return false;
@@ -159,7 +164,12 @@ export function planStatic(
   // Both answers name the header they depend on, so a cache between here
   // and the browser keeps them apart.
   if (twin !== null) headers.vary = 'Accept-Encoding';
-  headers.etag = etagFor(file.size, file.mtimeMs, gzip);
+  // A file the build's table knows is told apart by its content, so a
+  // deployment that did not change it still answers 304 for it; the size
+  // and the time otherwise (every file of an image has the image's time).
+  const stamp = Object.hasOwn(files, req.pathname) ? files[req.pathname] : undefined;
+  headers.etag =
+    stamp === undefined ? etagFor(file.size, file.mtimeMs, gzip) : stampEtag(stamp, gzip);
   if (etagMatches(req.ifNoneMatch, headers.etag)) return { status: 304, gzip, headers };
   if (movie) {
     // Mobile players probe the first bytes before requesting the rest.

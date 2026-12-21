@@ -16,7 +16,12 @@ export type { ChampionAnimInput } from './anim';
 export { forgedBarY, registerForgedModel } from './forged';
 export { championVisualDef } from './manifest';
 export { cinematicPortraitUrl, ensurePortraitAssets } from './portrait';
-export { type ModelProgress, matchModelIds, whenChampionModelsReady } from './readiness';
+export {
+  type ModelProgress,
+  matchModelIds,
+  whenChampionModelsReady,
+  whenChampionReady,
+} from './readiness';
 export { ChampionVisual, championAssetsStarted, preloadChampionAssets };
 
 // The visual at once when the champion's template is already on hand, null

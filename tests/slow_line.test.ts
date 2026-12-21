@@ -28,6 +28,8 @@ describe('when the light model is the shorter wait', () => {
   it('keeps the full model on a line that brings it in time', () => {
     // 4 MB a second: the rest of the full model in about six seconds.
     expect(prefersLight(pace(5000, 20_000_000))).toBe(false);
+    // 3 MB a second, read at the first look: eleven seconds still to come.
+    expect(prefersLight(pace(SLOW_LINE_SAMPLE_MS, 9_000_000))).toBe(false);
     // Exactly at the limit still waits for it.
     const received = FULL / 2;
     expect(prefersLight(pace(SLOW_LINE_LIMIT_MS, received))).toBe(false);
@@ -36,6 +38,9 @@ describe('when the light model is the shorter wait', () => {
   it('gives the full model up on a line that would hold the card for minutes', () => {
     // 200 kB a second: more than three minutes of full model still to come.
     expect(prefersLight(pace(5000, 1_000_000))).toBe(true);
+    // 1.5 MB a second: the match would be half a minute in before its
+    // player saw it, where the light model takes ten seconds.
+    expect(prefersLight(pace(SLOW_LINE_SAMPLE_MS, 4_500_000))).toBe(true);
   });
 
   it('keeps the full model once less of it is left than the light one', () => {

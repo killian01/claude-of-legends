@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   chooseModel,
+  deviceMemoryGb,
+  LIGHT_MAP_MEMORY_GB,
   ladderOverride,
   mapQualityFor,
   PHONE_PIXEL_RATIO,
@@ -23,6 +25,25 @@ describe('the rule', () => {
   it('gives a coarse pointer the light model and everyone else the full one', () => {
     expect(mapQualityFor({ coarsePointer: true })).toBe('light');
     expect(mapQualityFor({ coarsePointer: false })).toBe('full');
+  });
+
+  it('gives a computer that says it has little memory the light model', () => {
+    const laptop = { coarsePointer: false };
+    expect(mapQualityFor(laptop, 2)).toBe('light');
+    expect(mapQualityFor(laptop, LIGHT_MAP_MEMORY_GB)).toBe('light');
+    expect(mapQualityFor(laptop, 8)).toBe('full');
+    // A browser that says nothing is not held to be small.
+    expect(mapQualityFor(laptop, null)).toBe('full');
+    expect(mapQualityFor({ coarsePointer: true }, 8)).toBe('light');
+  });
+
+  it('reads the memory where the browser says it, as a number above zero', () => {
+    expect(deviceMemoryGb({ deviceMemory: 4 })).toBe(4);
+    expect(deviceMemoryGb({ deviceMemory: 0.5 })).toBe(0.5);
+    expect(deviceMemoryGb({})).toBeNull();
+    expect(deviceMemoryGb(undefined)).toBeNull();
+    expect(deviceMemoryGb({ deviceMemory: '8' })).toBeNull();
+    expect(deviceMemoryGb({ deviceMemory: 0 })).toBeNull();
   });
 
   it('reads the pointer off the page, and assumes a fine one when it cannot', () => {

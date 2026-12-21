@@ -15,6 +15,12 @@
 // How long the loading card waits on the champion models once the map is
 // in, before the match opens with the stand-in figure for any still coming.
 export const CHAMPION_GRACE_MS = 10_000;
+// The battle royale's card waits for the player's own champion, the one
+// body always in the picture, and gives the rest of the roster this long:
+// fifty champions are spread over a planet, a handful in view at the
+// landing, and each one still coming stands in as the figure until its
+// model lands.
+export const ROYALE_GRACE_MS = 3000;
 
 // Starts the champion models once the map's download has settled, either
 // way: a map that fails is the card's to say, never a reason to hold the

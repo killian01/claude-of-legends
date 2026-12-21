@@ -22,6 +22,7 @@ import {
   readFileStamps,
   type StaticFile,
   type StaticRequest,
+  stampEtag,
   statStaticFile,
 } from '../server/static_files';
 
@@ -93,6 +94,33 @@ describe("the cache rule on a file's own stamp", () => {
     expect(planStatic(light('?v=c93138c36c'), map(), 'index-def456.t2m0a1', GLB, FILES)).toEqual(
       expect.objectContaining({ headers: expect.objectContaining({ 'cache-control': IMMUTABLE }) }),
     );
+  });
+
+  it('tells a stamped file apart by its content, whatever the time on disk', () => {
+    // Every file of a deployment's image carries the image's time: a
+    // validator made of it would send an unchanged model again in full.
+    const before = planStatic(light('?v=c93138c36c'), map(), BUILD, GLB, FILES);
+    const tag = before.headers.etag ?? '';
+    expect(tag).toBe(stampEtag('c93138c36c', true));
+    const redeployed = map({ mtimeMs: 9_000_000, gzip: { size: 1, mtimeMs: 9_000_001 } });
+    const again = planStatic(
+      ask({ search: '?v=c93138c36c', ifNoneMatch: tag }),
+      redeployed,
+      'index-def456.t2m0a1',
+      GLB,
+      FILES,
+    );
+    expect(again.status).toBe(304);
+    // The twin and the file still do not share a tag.
+    expect(stampEtag('c93138c36c', false)).not.toBe(stampEtag('c93138c36c', true));
+    // A file whose content changed has a new stamp, so a new tag.
+    const changed = { ...FILES, '/map/star-orchard/map-light.glb': 'ffffffffff' };
+    expect(
+      planStatic(ask({ search: '', ifNoneMatch: tag }), redeployed, BUILD, GLB, changed).status,
+    ).toBe(200);
+    // A file the table does not know keeps the size and the time.
+    const unknown = planStatic(ask({ pathname: '/models/new.glb' }), map(), BUILD, GLB, FILES);
+    expect(unknown.headers.etag).toBe(etagFor(map().size, map().mtimeMs, true));
   });
 
   it('revalidates a stamp that is not the content on disk', () => {

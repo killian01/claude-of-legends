@@ -10,7 +10,7 @@
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
-import { preloadChampionAssets, whenChampionTemplateReady } from './assets';
+import { preloadChampion, preloadChampionAssets, whenChampionTemplateReady } from './assets';
 import { forgedChampionTemplate } from './forged';
 import { CHAMPION_VISUALS } from './manifest';
 
@@ -24,6 +24,18 @@ export function matchModelIds(forgedIds: readonly string[] = []): string[] {
 }
 
 export type ModelProgress = (loaded: number, total: number) => void;
+
+// One champion's model, loaded or not: the battle royale's card waits on
+// the player's own to the end (game/model_grace.ts). Asked for first, so
+// it is the first on the line when nothing was started yet.
+export async function whenChampionReady(championId: string): Promise<void> {
+  preloadChampion(championId);
+  try {
+    (await whenChampionTemplateReady(championId)) ?? (await forgedChampionTemplate(championId));
+  } catch {
+    // Fail-soft, like the renderer: the figure stands in.
+  }
+}
 
 export async function whenChampionModelsReady(
   forgedIds: readonly string[] = [],

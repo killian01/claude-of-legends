@@ -27,8 +27,22 @@ export function readDeviceHints(win: Pick<Window, 'matchMedia'>): DeviceHints {
   }
 }
 
-export function mapQualityFor(hints: DeviceHints): MapQuality {
-  return hints.coarsePointer ? 'light' : 'full';
+// What the browser says of the device's memory, in GB (Chromium's
+// navigator.deviceMemory, which never says more than 8): null where it
+// says nothing.
+export function deviceMemoryGb(nav: object | undefined): number | null {
+  const said = (nav as { deviceMemory?: unknown } | undefined)?.deviceMemory;
+  return typeof said === 'number' && Number.isFinite(said) && said > 0 ? said : null;
+}
+
+// A computer that says it has this much memory or less shares it with
+// its graphics, and the full model's textures alone would take a third
+// of it: it gets the light model like a phone.
+export const LIGHT_MAP_MEMORY_GB = 4;
+
+export function mapQualityFor(hints: DeviceHints, memoryGb: number | null = null): MapQuality {
+  if (hints.coarsePointer) return 'light';
+  return memoryGb !== null && memoryGb <= LIGHT_MAP_MEMORY_GB ? 'light' : 'full';
 }
 
 // What the renderer draws into: the canvas's pixels per CSS pixel, and the

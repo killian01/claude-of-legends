@@ -483,17 +483,51 @@ export function isGroundMesh(o: THREE.Object3D): boolean {
   return false;
 }
 
+const coarsePointer = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(pointer: coarse)').matches;
+
+// A model's download in flight, shared by everyone who asks while it
+// runs: the quick pick starts it (prefetchPlanet) and the match that
+// follows joins it instead of asking again. Once it has ended the
+// browser's own cache answers, the address being stamped.
+const inFlight = new Map<string, Promise<ArrayBuffer | null>>();
+function modelBytes(url: string): Promise<ArrayBuffer | null> {
+  const running = inFlight.get(url);
+  if (running) return running;
+  const started = fetchBytes(url).finally(() => inFlight.delete(url));
+  inFlight.set(url, started);
+  return started;
+}
+
+// The planet's model as loadPlanetGround asks for it: the light one on a
+// coarse pointer, the full one when there is none.
+async function planetModelBytes(light: boolean): Promise<ArrayBuffer | null> {
+  return (
+    (light ? await modelBytes(`${PLANET_ROOT}planet-light.glb`) : null) ??
+    (await modelBytes(`${PLANET_ROOT}planet.glb`))
+  );
+}
+
+// Starts the planet's records and model downloading for a match about to
+// be chosen, so the card at its door is brief. A failure is left to that
+// card: the loads forget it and ask again there. Resolves once both have
+// ended, either way.
+export function prefetchPlanet(): Promise<void> {
+  return Promise.all([
+    loadPlanetRecords().catch(() => null),
+    planetModelBytes(coarsePointer()),
+  ]).then(() => undefined);
+}
+
 // The battle royale's terrain in one call: what a host hands the
 // presentation (game/boot.ts) where a 5v5 hands the Star Orchard's. The
 // light model on a coarse pointer, like the Orchard's quality rule.
 export async function loadPlanetTerrain(
   opts: { light?: boolean; records?: PlanetRecords } = {},
 ): Promise<RenderTerrain> {
-  const light =
-    opts.light ??
-    (typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(pointer: coarse)').matches);
+  const light = opts.light ?? coarsePointer();
   return planetTerrain(await loadPlanetGround({ ...opts, light }));
 }
 
@@ -573,9 +607,7 @@ export async function loadPlanetGround(
   opts: { light?: boolean; records?: PlanetRecords } = {},
 ): Promise<PlanetGround> {
   const records = opts.records ?? (await loadPlanetRecords().catch(() => null));
-  const modelBytes =
-    (opts.light ? await fetchBytes(`${PLANET_ROOT}planet-light.glb`) : null) ??
-    (await fetchBytes(`${PLANET_ROOT}planet.glb`));
+  const modelBytes = await planetModelBytes(opts.light === true);
   if (!records) return standInGroundPlanet();
   try {
     const layout = parseLayout(records.layout);

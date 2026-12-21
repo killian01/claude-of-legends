@@ -5,7 +5,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CHAMPION_GRACE_MS, modelsAfterMap, withinGrace } from '../src/game/model_grace';
+import {
+  CHAMPION_GRACE_MS,
+  modelsAfterMap,
+  ROYALE_GRACE_MS,
+  withinGrace,
+} from '../src/game/model_grace';
 
 // A made-up clock: timers fire when the test moves time on.
 function fakeTimer() {
@@ -151,5 +156,30 @@ describe('wiring', () => {
     expect(body).toMatch(/withinGrace\(\s*whenChampionModelsReady\(/);
     expect(body).toContain('CHAMPION_GRACE_MS');
     expect(body.match(/whenChampionModelsReady\(/g)).toHaveLength(1);
+  });
+
+  // The battle royale's card (src/main.ts loadRoyaleGround): the player's
+  // own champion to the end, the rest of the roster within its own grace.
+  it("the planet's loading card waits on the own champion, and on the rest within its grace", () => {
+    const main = src('main.ts');
+    const start = main.indexOf('async function loadRoyaleGround(');
+    const body = main.slice(start, main.indexOf('\n}\n', start));
+    expect(body).toContain('whenChampionReady(ownChampionId)');
+    expect(body).toMatch(/withinGrace\(\s*whenChampionModelsReady\(/);
+    expect(body).toContain('ROYALE_GRACE_MS');
+    expect(body.match(/whenChampionModelsReady\(/g)).toHaveLength(1);
+    expect(ROYALE_GRACE_MS).toBeGreaterThan(0);
+    expect(ROYALE_GRACE_MS).toBeLessThan(CHAMPION_GRACE_MS);
+    // Every host of a battle royale says whose champion it is.
+    expect(main.match(/await loadRoyaleGround\(pick\.championId\)/g)).toHaveLength(2);
+    expect(main).not.toMatch(/loadRoyaleGround\(\)/);
+  });
+
+  it('the quick pick downloads the planet, the ground its match is drawn on', () => {
+    const main = src('main.ts');
+    const start = main.indexOf('async function pickForRoyale(');
+    const body = main.slice(start, main.indexOf('\n}\n', start));
+    expect(body).toContain('void prefetchPlanet();');
+    expect(body).not.toContain('prefetchStarOrchard');
   });
 });
