@@ -9,7 +9,11 @@
 // The rate is the frames over the time between them, not over the time
 // since the last probe: a tab hidden for four of its five seconds and
 // drawing 60 a second for the fifth said 12 (2026-10-06). An interval over
-// a second is a hidden tab or a stall, left out.
+// a second across which the tab went to the background or came back is
+// left out. With the tab in view all along it was a frame that took that
+// long, and it is counted so: left out, a page drawing a frame every
+// second and a half had only its few quick intervals to go by and read as
+// a fast one. Past ten seconds it is a computer that slept, left out too.
 //
 // A match frame left out to read the snapshots (draw_yield.ts) is no
 // frame drawn: a page drawing once a second while it left out thirty
@@ -27,6 +31,8 @@
 import { pageYield } from './draw_yield';
 
 const LONGEST_MS = 1000;
+// The longest a frame in view is taken to have lasted.
+const STALL_MOST_MS = 10_000;
 // The refresh is searched down to this short, over divisors up to the
 // most, through a clock that rounds a frame's time this far.
 const FASTEST_REFRESH_MS = 1000 / 250;
@@ -79,7 +85,8 @@ let leftAt = 0;
 function paint(at: number): void {
   if (lastPaint !== null) {
     const dt = at - lastPaint;
-    if (!awayed && dt > gap) gap = dt;
+    const away = awayed;
+    if (!away && dt > gap) gap = dt;
     awayed = false;
     // A frame that read the time of the one before, which a clock read in
     // steps gives one frame in nine (Firefox's resistFingerprinting hands
@@ -95,6 +102,11 @@ function paint(at: number): void {
         if (hz !== null) refresh = Math.max(refresh ?? 0, hz);
         recent = [];
       }
+    } else if (!away && dt > LONGEST_MS && dt <= STALL_MOST_MS) {
+      // A frame that took over a second, in view: one frame, all its time,
+      // and nothing to read the refresh off.
+      frames++;
+      spent += dt;
     }
   }
   lastPaint = at;

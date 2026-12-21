@@ -119,8 +119,35 @@ describe("the page's frame rate", () => {
     frameRate(clock);
     paint(60, 1000 / 60);
     // Four seconds behind another tab: no frame, then the first one back.
+    tabTurns(true);
     clock += 4000;
+    tabTurns(false);
     paint(1, 1000 / 60);
+    expect(frameRate(clock)).toBe(60);
+  });
+
+  it('counts a frame that took over a second with the tab in view', async () => {
+    const { frameRate } = await import('../src/game/frame_rate');
+    frameRate(clock);
+    paint(1, 16);
+    // A page drawing in software: a frame every second and a half, and a
+    // few quick intervals between them. Those alone read as sixty.
+    for (let i = 0; i < 4; i++) {
+      paint(1, 1500);
+      paint(2, 1000 / 60);
+    }
+    const rate = frameRate(clock);
+    expect(rate).not.toBeNull();
+    expect(rate!).toBeCloseTo(12 / (4 * 1.5 + 8 / 60), 1);
+    expect(rate!).toBeLessThan(3);
+  });
+
+  it('leaves out a wait no frame can have lasted: a computer that slept', async () => {
+    const { frameRate } = await import('../src/game/frame_rate');
+    frameRate(clock);
+    paint(60, 1000 / 60);
+    paint(1, 45_000);
+    paint(60, 1000 / 60);
     expect(frameRate(clock)).toBe(60);
   });
 });
