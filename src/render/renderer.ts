@@ -876,7 +876,7 @@ export class Renderer {
       ? null
       : fogDimUniforms(this.fogTexture, this.world.map.size, this.terrain.heightAt);
 
-    this.fct = new FloatingText(this.scene, this.terrain.heightAt);
+    this.fct = new FloatingText(this.scene, this.terrain.heightAt, hints.coarsePointer);
     const orchard = !this.planet && world.map.fountains.some((f) => f.crescent);
     this.selfRing = new THREE.Mesh(
       orchard ? facingRingGeometry() : new THREE.RingGeometry(0.85, 1.05, 28),
@@ -1848,8 +1848,9 @@ export class Renderer {
         impactPan = this.sfxPan(victim.pos.x, victim.pos.z);
       }
       const bigness = Math.min(1, hit.amount / Math.max(1, victim.maxHp * 0.15));
-      this.fct.spawn(
-        `-${Math.round(hit.amount)}`,
+      this.fct.spawnDamage(
+        `h${hit.targetId}`,
+        hit.amount,
         bigness > 0.65 ? '#ffb648' : '#ffe9a8',
         victim.pos.x,
         t.barY + 1.4,
@@ -2839,7 +2840,7 @@ export class Renderer {
           creature.playHit();
         }
         if (id === this.followId) {
-          this.fct.spawn(`-${Math.round(dhp)}`, '#ff6a5e', u.pos.x, t.barY + 1.4, u.pos.z);
+          this.fct.spawnDamage(`s${id}`, dhp, '#ff6a5e', u.pos.x, t.barY + 1.4, u.pos.z);
           playSfx(receivedDamageSound(dhp, u.maxHp));
           if (dhp >= u.maxHp * 0.05) this.addShake(0.28);
         } else if (
@@ -3874,7 +3875,7 @@ export class Renderer {
           playSfx('hit', 0.33 * this.sfxGain(u.pos.x, u.pos.z), {
             pan: this.sfxPan(u.pos.x, u.pos.z),
           });
-        this.fct.spawnAmbient(p.amount, u.pos.x, t.barY + 1.1, u.pos.z);
+        this.fct.spawnAmbient(p.amount, u.pos.x, t.barY + 1.1, u.pos.z, p.unitId);
       }
       this.pendingDamage.length = 0;
     }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FloatingText } from '../src/render/floating_text';
+import { FloatingText, MERGE_MS } from '../src/render/floating_text';
 
 describe('combat numbers', () => {
   beforeEach(() => {
@@ -52,6 +52,47 @@ describe('combat numbers', () => {
     text.dispose();
     expect(dispose).toHaveBeenCalledOnce();
     expect(scene.children).toHaveLength(0);
+  });
+
+  it('counts quick hits on one unit up in one number instead of piling them', () => {
+    const now = vi.spyOn(performance, 'now');
+    const scene = new THREE.Scene();
+    const drawn: string[] = [];
+    vi.stubGlobal('document', {
+      createElement: () => ({
+        getContext: () => ({
+          clearRect() {},
+          strokeText() {},
+          fillText(text: string) {
+            drawn.push(text);
+          },
+        }),
+      }),
+    });
+    const text = new FloatingText(scene);
+    now.mockReturnValue(1000);
+    text.spawnDamage('s7', 40, '#f00', 0, 3, 0);
+    now.mockReturnValue(1100);
+    text.spawnDamage('s7', 25.4, '#f00', 0, 3, 0);
+    text.spawnAmbient(12, 0, 3, 0, 9);
+    text.spawnAmbient(8, 0, 3, 0, 9);
+    expect(scene.children).toHaveLength(2);
+    expect(drawn).toContain('-65');
+    expect(drawn).toContain('-20');
+    // Another unit, or the same one once the number has risen, starts anew.
+    text.spawnDamage('s8', 10, '#f00', 0, 3, 0);
+    now.mockReturnValue(1000 + MERGE_MS);
+    text.spawnDamage('s7', 5, '#f00', 0, 3, 0);
+    expect(scene.children).toHaveLength(4);
+  });
+
+  it('keeps fewer bystander numbers on a phone', () => {
+    const scene = new THREE.Scene();
+    const text = new FloatingText(scene, undefined, true);
+    for (let i = 0; i < 30; i++) text.spawnAmbient(15, i * 3, 1, 1, i);
+    expect(scene.children).toHaveLength(8);
+    text.spawn('-300', '#fff', 1, 1, 1);
+    expect(scene.children).toHaveLength(9);
   });
 
   it('reserves the rest of the pool for personal hits in a crowded fight', () => {

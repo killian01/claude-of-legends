@@ -12,12 +12,22 @@ interface Entry {
   baseZ: number;
   slot: number;
   scale: number;
+  // A running total: further hits on the same unit add to this number
+  // instead of stacking a new one over it.
+  key: string | null;
+  amount: number;
+  color: string;
 }
 
 const LIFETIME_MS = 900;
 const MAX_ACTIVE = 48;
 // Cap the grey, third-party numbers before they crowd out personal hits.
 const BACKGROUND_LIMIT = 16;
+// On a phone the same crowd covers a third of the screen: fewer of them.
+const PHONE_BACKGROUND_LIMIT = 8;
+// Hits on one unit this close together read as one blow: the number
+// counts up while it is still low, before it has risen away.
+export const MERGE_MS = 350;
 const SIDES = [0, -1, 1] as const;
 
 // Two rows of three around the impact. Once a number has risen clear,
@@ -85,17 +95,73 @@ export class FloatingText {
   private readonly scene: THREE.Scene;
   private readonly entries: Entry[] = [];
   private readonly pool: THREE.Sprite[] = [];
+  private readonly backgroundLimit: number;
 
   constructor(
     scene: THREE.Scene,
     private readonly groundHeight?: GroundHeight,
+    phone = false,
   ) {
     this.scene = scene;
+    this.backgroundLimit = phone ? PHONE_BACKGROUND_LIMIT : BACKGROUND_LIMIT;
   }
 
-  spawnAmbient(amount: number, x: number, y: number, z: number): void {
-    if (this.entries.length >= BACKGROUND_LIMIT) return;
+  spawnAmbient(amount: number, x: number, y: number, z: number, unitId?: number): void {
+    const key = unitId === undefined ? null : `a${unitId}`;
+    if (key && this.merge(key, amount, '#ded7c8', 0.7)) return;
+    if (this.entries.length >= this.backgroundLimit) return;
     this.spawn(`-${Math.round(amount)}`, '#ded7c8', x, y, z, 0.7);
+    if (key) this.keyLast(key, amount, '#ded7c8');
+  }
+
+  // Damage on one unit from one source of numbers (`key`): added to the
+  // number still rising there, or a new number.
+  spawnDamage(
+    key: string,
+    amount: number,
+    color: string,
+    x: number,
+    y: number,
+    z: number,
+    scale = 1,
+  ): void {
+    if (this.merge(key, amount, color, scale)) return;
+    const before = this.entries.length;
+    this.spawn(`-${Math.round(amount)}`, color, x, y, z, scale);
+    if (this.entries.length > before) this.keyLast(key, amount, color);
+  }
+
+  private keyLast(key: string, amount: number, color: string): void {
+    const entry = this.entries[this.entries.length - 1];
+    if (!entry) return;
+    entry.key = key;
+    entry.amount = amount;
+    entry.color = color;
+  }
+
+  private merge(key: string, amount: number, color: string, scale: number): boolean {
+    const now = performance.now();
+    for (let index = this.entries.length - 1; index >= 0; index--) {
+      const entry = this.entries[index]!;
+      if (now - entry.bornAt >= MERGE_MS) break;
+      if (entry.key !== key) continue;
+      entry.amount += amount;
+      // The hotter colour of the two wins, and the number grows with the total.
+      if (color !== entry.color && scale >= entry.scale) entry.color = color;
+      entry.scale = Math.min(1.6, Math.max(entry.scale, scale) + 0.08);
+      const texture = entry.sprite.material.map!;
+      if (
+        drawLabel(
+          texture.image as HTMLCanvasElement,
+          `-${Math.round(entry.amount)}`,
+          entry.color,
+          30,
+        )
+      )
+        texture.needsUpdate = true;
+      return true;
+    }
+    return false;
   }
 
   spawn(text: string, color: string, x: number, y: number, z: number, scale = 1): void {
@@ -129,6 +195,9 @@ export class FloatingText {
       baseZ: z,
       slot: freeSlot(this.entries, x, z, bornAt),
       scale,
+      key: null,
+      amount: 0,
+      color,
     });
   }
 

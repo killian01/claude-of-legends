@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type PlateBox,
   plateFills,
   plateHalfWidth,
   plateScale,
@@ -37,7 +38,7 @@ describe('champion overhead', () => {
 });
 
 describe('crowded champion plates', () => {
-  const box = (x: number, bottom: number, fixed = false) => ({
+  const box = (x: number, bottom: number, fixed = false): PlateBox => ({
     x,
     bottom,
     fixed,
@@ -66,5 +67,22 @@ describe('crowded champion plates', () => {
     pile[1]!.x = 120;
     separatePlates(pile);
     expect(pile[1]!.lift).toBe(0);
+  });
+
+  it('draws faint the plates a pile cannot lift clear, never the followed one', () => {
+    const self = box(0, 0, true);
+    const pile = [self, ...Array.from({ length: 6 }, (_, i) => box(i * 4, 2))];
+    separatePlates(pile);
+    expect(self.crowded).toBe(false);
+    const clear = pile.filter((b) => !b.crowded);
+    // The followed plate and the first one lifted above it stay whole.
+    expect(clear).toHaveLength(2);
+    expect(pile.filter((b) => b.crowded)).toHaveLength(5);
+    // Spread apart, every plate is whole again.
+    pile.forEach((b, i) => {
+      b.x = i * 150;
+    });
+    separatePlates(pile);
+    expect(pile.every((b) => !b.crowded)).toBe(true);
   });
 });
