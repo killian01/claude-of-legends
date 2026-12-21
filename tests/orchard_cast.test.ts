@@ -24,6 +24,12 @@ const fx = () =>
     sparkBurst: vi.fn(),
     glowFlash: vi.fn(),
     onSound: vi.fn(),
+    groundAt: () => 0,
+    lightPulse: vi.fn(),
+    onShake: vi.fn(),
+    schedule: vi.fn(),
+    decals: { spawn: vi.fn() },
+    debris: { burst: vi.fn() },
     timed: new TimedEffects(new THREE.Scene()),
   }) as unknown as VfxSystem;
 

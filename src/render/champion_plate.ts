@@ -56,6 +56,9 @@ export interface PlateBox {
   height: number;
   fixed: boolean;
   lift: number;
+  // Still over another plate once lifted as far as it may go: drawn faint,
+  // so the pile never hides the followed champion's own bar.
+  crowded?: boolean;
 }
 
 // Stack from the bottom up, with the followed champion anchored. Limit
@@ -65,6 +68,7 @@ export function separatePlates(boxes: PlateBox[]): void {
   for (let i = 0; i < boxes.length; i++) {
     const box = boxes[i]!;
     box.lift = 0;
+    box.crowded = false;
     if (box.fixed) continue;
     for (let j = 0; j < i; j++) {
       const other = boxes[j]!;
@@ -75,8 +79,21 @@ export function separatePlates(boxes: PlateBox[]): void {
       const lift = top - box.bottom;
       if (lift > box.lift && lift <= 1.65 * box.height) box.lift = lift;
     }
+    box.crowded = boxes.some((other, j) => j < i && overlaps(box, other));
   }
 }
+
+// A quarter of a plate's height of overlap is still read through.
+function overlaps(a: PlateBox, b: PlateBox): boolean {
+  if (Math.abs(a.x - b.x) >= (a.width + b.width) / 2) return false;
+  const aBottom = a.bottom + a.lift;
+  const bBottom = b.bottom + b.lift;
+  const overlap = Math.min(aBottom + a.height, bBottom + b.height) - Math.max(aBottom, bBottom);
+  return overlap > 0.25 * Math.min(a.height, b.height);
+}
+
+// How strongly a plate is drawn: whole, or faint under the pile.
+export const CROWDED_PLATE_OPACITY = 0.38;
 
 const ANCHOR = 0.28;
 
@@ -135,6 +152,7 @@ export class ChampionPlate {
   place(): void {
     const lift = this.box.lift / this.box.height;
     this.sprite.center.y = ANCHOR - lift;
+    this.sprite.material.opacity = this.box.crowded ? CROWDED_PLATE_OPACITY : 1;
     for (const mark of this.sprite.parent?.children ?? []) {
       if (mark instanceof THREE.Sprite && mark !== this.sprite) {
         mark.center.y = 0.5 - (lift * this.sprite.scale.y) / mark.scale.y;
