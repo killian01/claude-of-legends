@@ -545,6 +545,11 @@ export class Renderer {
   // The display-grade vignette div, and the low-hp warning's red frame over
   // it in its stead (low_health.ts), painted once, its opacity pulsing.
   private readonly vignette: HTMLDivElement;
+  // The display grade is on the picture.
+  private graded = false;
+  // The fog's picture is older than the world (onSimTick): painted for
+  // the next frame drawn, once, however many ticks came before it.
+  private fogStale = false;
   private readonly lowHpFrame: HTMLDivElement;
   private lowHpActive = false;
   // The battle royale's frost at the screen's edge while the followed
@@ -637,6 +642,10 @@ export class Renderer {
       now: performance.now(),
     });
     this.gl = new THREE.WebGLRenderer({ antialias: this.dial.lean.antialias });
+    // A build asks the driver nothing about a program it has linked: each
+    // answer (the link's status, its log, the shaders' logs) is waited
+    // for, on the first frame that program draws in.
+    this.gl.debug.checkShaderErrors = import.meta.env.DEV;
     this.gl.setPixelRatio(this.dial.rung.ratio);
     this.viewHeight = container.clientHeight;
     this.gl.setSize(container.clientWidth, this.viewHeight);
@@ -658,14 +667,18 @@ export class Renderer {
     this.scene.fog = new THREE.Fog(COLOR_BACKGROUND, 120, 300);
     this.scene.add(this.unitLayer, this.contacts.mesh);
 
-    // A cheap display grade: slight saturation and contrast on the canvas
-    // plus a vignette overlay. The HUD lives outside this container.
-    this.gl.domElement.style.filter = 'saturate(1.08) contrast(1.05)';
+    // A display grade: slight saturation and contrast on the canvas plus a
+    // vignette overlay. The HUD lives outside this container. Both are
+    // laid over the whole picture at the screen's own size each frame,
+    // which a lower canvas ratio does not make cheaper: they stay with
+    // the top rung of a page made at its best (quality_dial.ts onTop).
+    this.gradePicture(this.dial.index === 0);
     if (!container.style.position) container.style.position = 'relative';
     this.vignette = document.createElement('div');
     this.vignette.style.cssText =
       'position:absolute;inset:0;pointer-events:none;' +
       'background:radial-gradient(ellipse at center, transparent 55%, rgba(8,12,5,0.3) 100%);';
+    this.vignette.style.display = this.graded ? '' : 'none';
     container.appendChild(this.vignette);
     this.lowHpFrame = document.createElement('div');
     this.lowHpFrame.style.cssText = LOW_HEALTH_STYLE;
@@ -857,6 +870,10 @@ export class Renderer {
     this.fogCanvas.width = pixels;
     this.fogCanvas.height = pixels;
     this.fogTexture = new THREE.CanvasTexture(this.fogCanvas);
+    // Read larger than it is painted, always: no smaller copies to make
+    // at each upload.
+    this.fogTexture.generateMipmaps = false;
+    this.fogTexture.minFilter = THREE.LinearFilter;
     // It reads the canvas where the camera's ray through it meets the
     // ground (fog_sheet.ts groundBehind), so a clear circle lands on the
     // ground its unit sees, not a few meters up the screen. Scene haze
@@ -971,6 +988,10 @@ export class Renderer {
       onRatio: fitParticles,
       onNear: (near) => this.planet?.culler.setNearOnly(near),
       onShadowless: (off) => setLightBodies(off, this.scene),
+      onTop: (top) => {
+        this.gradePicture(top);
+        this.vignette.style.display = this.graded ? '' : 'none';
+      },
     });
     this.cleanups.push(releaseLightBodies);
     this.onSimTick();
@@ -3472,7 +3493,7 @@ export class Renderer {
     }
 
     this.syncWindups();
-    this.paintFog();
+    this.fogStale = true;
   }
 
   // Windup telegraphs: build one for every visible champion charging a
@@ -3775,6 +3796,13 @@ export class Renderer {
     }
   }
 
+  // The grade on the canvas, for a page drawing at its best: the top rung
+  // of a context made with nothing left out.
+  private gradePicture(top: boolean): void {
+    this.graded = top && this.dial.leanLevel === 0;
+    this.gl.domElement.style.filter = this.graded ? 'saturate(1.08) contrast(1.05)' : '';
+  }
+
   // Dark ground where the viewer's team has no sight, soft-edged holes
   // around every friendly unit.
   private paintFog(): void {
@@ -3851,6 +3879,10 @@ export class Renderer {
     }
     const dtMs = Math.min(100, now - this.lastFrameAt);
     this.lastFrameAt = now;
+    if (this.fogStale) {
+      this.fogStale = false;
+      this.paintFog();
+    }
     this.vfx.lean = !this.dial.rung.shadows;
     // The planet: its stage first (the drop, the landing), then the chart
     // re-centered on the focus, everything already placed carried along.

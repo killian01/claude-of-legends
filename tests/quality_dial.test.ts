@@ -63,14 +63,16 @@ function attached(dial: QualityDial) {
   const ratios: number[] = [];
   const nears: boolean[] = [];
   const shadowless: boolean[] = [];
+  const tops: boolean[] = [];
   dial.attach({
     gl: gl as unknown as THREE.WebGLRenderer,
     scene,
     onRatio: (r) => ratios.push(r),
     onNear: (n) => nears.push(n),
     onShadowless: (off) => shadowless.push(off),
+    onTop: (top) => tops.push(top),
   });
-  return { gl, floor, ratios, nears, shadowless };
+  return { gl, floor, ratios, nears, shadowless, tops };
 }
 
 // Frames on a 60 Hz screen whose GPU takes `msAtTop` at the ratio 1.25, as
@@ -100,6 +102,30 @@ const laptop = (pin: 'full' | 'low' | null = null, mode: 'classic' | 'royale' = 
 
 const remembered = () => JSON.parse(store.get(QUALITY_KEY)!);
 const mem = (lean: number, played: number, slow: number) => ({ lean, played, slow });
+
+describe('what is laid over the whole picture', () => {
+  it('goes with the first step down and is never asked for twice', () => {
+    const dial = laptop();
+    const { gl, tops } = attached(dial);
+    expect(tops).toEqual([]);
+    play(dial, gl, 75, 60);
+    expect(dial.index).toBeGreaterThan(1);
+    expect(tops).toEqual([false]);
+  });
+
+  it('is off from the first picture of a match held low', () => {
+    const { tops } = attached(laptop('low'));
+    expect(tops).toEqual([false]);
+  });
+
+  it('stays on a page that holds its top rung', () => {
+    const dial = laptop();
+    const { gl, tops } = attached(dial);
+    play(dial, gl, 8, 60);
+    expect(dial.index).toBe(0);
+    expect(tops).toEqual([]);
+  });
+});
 
 describe('the shadows on the ground', () => {
   it('stop and start again on the objects that received them, and no other', () => {

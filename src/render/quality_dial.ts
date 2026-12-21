@@ -142,6 +142,10 @@ export interface DialHost {
   // The shadowless rungs reached (true) or left: the made bodies drawn on
   // their light geometry (champions/body_rung.ts), or their full one.
   onShadowless?(off: boolean): void;
+  // The top rung left (false) or come back to: what the page lays over
+  // the whole picture at the screen's own size, whatever the canvas's
+  // ratio, goes with the first step down.
+  onTop?(top: boolean): void;
 }
 
 export class QualityDial {
@@ -159,6 +163,7 @@ export class QualityDial {
   private applied = -1;
   private shadowsOff = false;
   private nearOnly = false;
+  private atTop = true;
   private sinceSweep = 0;
   private savedAt = Number.NEGATIVE_INFINITY;
   private savedHeld = false;
@@ -273,6 +278,11 @@ export class QualityDial {
       host.gl.shadowMap.autoUpdate = !off;
       host.gl.shadowMap.needsUpdate = !off;
       host.onShadowless?.(off);
+    }
+    const top = index === 0;
+    if (top !== this.atTop) {
+      this.atTop = top;
+      host.onTop?.(top);
     }
     const near = rung.near === true;
     if (near !== this.nearOnly) {

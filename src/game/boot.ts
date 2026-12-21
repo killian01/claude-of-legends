@@ -59,6 +59,7 @@ import { KeyWalk, keyWalkAim } from './key_walk';
 import { buildMatchStage, stageSizeOf } from './match_stage';
 import { moveRingWanted } from './move_ring';
 import { startMusic, stopMusic } from './music';
+import { OncePerFrame } from './once_per_frame';
 import { lockLandscape, unlockOrientation } from './orientation';
 import { nearestEnemy, pickEnemyAt, pickEnemyOnScreen, pickUnitOnScreen } from './picking';
 import type { MatchCover } from './practice_clock';
@@ -917,6 +918,14 @@ export function startPresentation(
   // as the renderer's model does.
   let selfPrev: Vec2 | null = null;
   let selfCurr: Vec2 | null = null;
+  // The HUD and the minimap repaint from the world as it stands: once a
+  // tick, or once a picture on a page that draws slower than the world
+  // ticks (game/once_per_frame.ts).
+  const repaint = new OncePerFrame(() => {
+    hud.update();
+    minimap.setLaneGuide(hud.laneGuide());
+    minimap.update(renderer.minimapView(selfId));
+  });
   const onWorldTick = (notes?: WorldNotes): void => {
     ease.tick(world.time, performance.now());
     const me = world.units.get(selfId);
@@ -948,9 +957,7 @@ export function startPresentation(
       ringWasUp.set(clock.ring, up);
     }
     renderer.onSimTick(ease.gapS);
-    hud.update();
-    minimap.setLaneGuide(hud.laneGuide());
-    minimap.update(renderer.minimapView(selfId));
+    repaint.tick();
     if (notes) {
       if (notes.kills.length > 0) hud.pushKills(notes.kills);
       if (notes.royale) hud.onRoyaleNotes(notes.royale);
@@ -1023,6 +1030,7 @@ export function startPresentation(
   function frame(now: number): void {
     if (disposed) return;
     const alpha = ease.alpha(now);
+    repaint.frame();
     renderer.render(alpha, now, pageYield.draws(now));
     placeArrow(alpha);
     stepKeyWalk(now / 1000);
