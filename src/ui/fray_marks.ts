@@ -17,6 +17,7 @@ import './fray_marks.css';
 // How high over the ground a point's label hangs, over its stones; the
 // giant's hangs over its nameplate.
 const POINT_LIFT_M = 5;
+const NAME_PX = 24;
 // How often the boxes the labels keep off are measured.
 const MEASURE_MS = 500;
 const COVERS = '.fray-panel, .fray-down';
@@ -84,7 +85,9 @@ export class FrayMarks {
   private target(g: FrayGoal, n: Node, eye: RoyaleProjector, k: number): MarkTarget | null {
     const body = (over: boolean) => (g.unitId !== null ? eye.unit?.(g.unitId, over) : null);
     const feet = body(false) ?? eye.project(g.at, 0.1);
-    const head = body(true) ?? eye.project(g.at, POINT_LIFT_M);
+    const top = body(true);
+    // Clear of the name over the giant's bar.
+    const head = top ? { ...top, y: top.y - NAME_PX * k } : eye.project(g.at, POINT_LIFT_M);
     if (!feet || !head) return null;
     const bearing = feet.hidden ? (eye.bearing(g.at) ?? undefined) : undefined;
     return { key: g.key, feet, head, bearing, w: n.w * k, h: n.h * k };
