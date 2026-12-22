@@ -15,6 +15,7 @@ import type {
 } from '../src/net/protocol';
 import { visibleTrail } from '../src/net/visible_dash';
 import { unrootedMoveSpeed } from '../src/sim/combat/status';
+import { isFray } from '../src/sim/content/item_passives';
 import { hasAnyFavor } from '../src/sim/favors';
 import type { Projectile } from '../src/sim/projectiles';
 import type { Sim, SimEvent } from '../src/sim/sim';
@@ -245,7 +246,7 @@ export function selfRecord(u: Unit, time: number, seat: SeatAck, path = true): S
     items: [...u.items],
     sigils: [...u.sigils],
     statuses: u.statuses
-      .filter((s) => s.until > time)
+      .filter((s) => s.until > time && !isFray(s))
       .map((s) => ({ k: s.kind, until: round2(s.until), v: statusValue(s) })),
     // What the HUD tells the player (ADR 0026): the self block only, so
     // the other team never learns where this seat plays.
