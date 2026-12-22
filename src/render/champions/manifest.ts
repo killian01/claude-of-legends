@@ -72,7 +72,7 @@ export interface ChampionPropDef {
 // A GLB prop's materials are named for the role they play
 // (scripts/build_armory.py authors them so): 'accent' takes the skin's
 // accent color, as the procedural props' bands did, and a name starting
-// with 'light' is drawn unlit in its authored color (a lantern's flame).
+// with 'light' is drawn unlit in its authored color or picture (lit glass).
 // Any other material keeps its authored color.
 export type PropMaterialRole = 'accent' | 'light' | null;
 
@@ -192,7 +192,7 @@ export interface ChampionVisualDef {
   props?: readonly ChampionPropDef[];
   // The same body at half its triangles or fewer, on the same skeleton
   // (scripts/build_body_rungs.py): drawn on the dial's shadowless rungs
-  // (body_rung.ts). A made body of one skinned mesh only.
+  // (body_rung.ts). A body of several parts is one mesh here.
   lite?: string;
 }
 
@@ -340,6 +340,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // bone here and the death can drop it beside her.
   sylra: {
     url: '/models/champions/sylra.glb',
+    lite: '/models/champions/sylra_lite.glb',
     // The bounds include the staff, a head above her hat (the file stands
     // 1.095 for a 0.974 body): this height puts her hat near 3.9, well
     // over the roster's chunky casters, because her slender true-scale
@@ -400,6 +401,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   elowen: {
     faceStep: true,
     url: '/models/champions/elowen.glb',
+    lite: '/models/champions/elowen_lite.glb',
     // The pointed toes just clear the floor at the bottom of the idle.
     // Glide retains its original lift of at least 0.42 world units.
     height: 4.2,

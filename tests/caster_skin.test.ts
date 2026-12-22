@@ -1,5 +1,7 @@
 import * as T from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { expect, it } from 'vitest';
+import { BodyRung, skinnedParts } from '../src/render/champions/body_rung';
 import { pose } from './champion_pose';
 
 // Carry the same material ring through the bend. Its area vector turns
@@ -133,3 +135,106 @@ it('assigns each sleeve weight once even in importers that replace duplicate joi
   }
   visual.dispose();
 });
+
+// One limb of the joined light mesh on the live skeleton: the faces whose
+// corners all answer first to its bones, so no skirt enters its cut.
+function limb(mesh: T.SkinnedMesh, bones: RegExp): T.SkinnedMesh {
+  const { geometry: g, skeleton: s } = mesh;
+  const joints = g.getAttribute('skinIndex'),
+    weights = g.getAttribute('skinWeight'),
+    index = g.getIndex()!;
+  const owner = (i: number) => {
+    const slots = [0, 1, 2, 3].sort(
+      (a, b) => weights.getComponent(i, b) - weights.getComponent(i, a),
+    );
+    return s.bones[joints.getComponent(i, slots[0]!)]!.name;
+  };
+  const faces: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const face = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (face.every((v) => bones.test(owner(v)))) faces.push(...face);
+  }
+  const cut = g.clone().setIndex(faces);
+  const part = new T.SkinnedMesh(cut, mesh.material);
+  mesh.parent!.add(part);
+  part.bind(s, mesh.bindMatrix);
+  return part;
+}
+
+for (const id of ['sylra', 'elowen']) {
+  it(`${id} keeps her joints and her ground on the light body`, async () => {
+    const { rig, template, visual, root } = await pose(id);
+    // The test's loader drops the materials, and with them their name.
+    rig.traverse((o) => {
+      const mesh = o as T.SkinnedMesh;
+      if (mesh.isSkinnedMesh) (mesh.material as T.Material).name = 'Body';
+    });
+    const [lead, ...rest] = skinnedParts(rig);
+    const light = await new GLTFLoader().loadAsync(template.def.lite!);
+    const everyPart = [lead!, ...rest].map((m) => {
+      const full = new T.SkinnedMesh(m.geometry, m.material);
+      m.parent!.add(full);
+      full.bind(m.skeleton, m.bindMatrix);
+      return full;
+    });
+    const rung = new BodyRung();
+    rung.pair(
+      lead!.geometry,
+      skinnedParts(light.scene)[0]!.geometry,
+      rest.map((m) => m.geometry),
+    );
+    rung.lite = true;
+    expect(rung.apply(lead!)).toBe(1);
+    const joints: [string, string, RegExp][] =
+      id === 'sylra'
+        ? ['L', 'R'].flatMap((side): [string, string, RegExp][] => {
+            const leg = RegExp(`DEF-(thigh|shin|foot)${side}`);
+            const arm = RegExp(`DEF-(upper_arm|forearm|hand)${side}`);
+            return [
+              [`DEF-thigh${side}`, `DEF-shin${side}`, leg],
+              [`DEF-upper_arm${side}`, `DEF-forearm${side}`, arm],
+              [`DEF-forearm${side}`, `DEF-hand${side}`, arm],
+            ];
+          })
+        : [['R_Thigh', 'R_Calf', /R_(Thigh|Calf)/]];
+    const cuts = joints.map(([from, to, bones]) => ({
+      name: `${from} to ${to}`,
+      area: ring(limb(lead!, bones), from, to),
+    }));
+    const floor = (meshes: T.SkinnedMesh[]) =>
+      Math.min(...meshes.map((m) => new T.Box3().setFromObject(m, true).min.y));
+    const mixer = new T.AnimationMixer(rig);
+    for (const clip of template.clips.values()) {
+      mixer.stopAllAction();
+      const action = mixer.clipAction(clip).setLoop(T.LoopOnce, 1).play();
+      action.clampWhenFinished = true;
+      const least = new Map<string, number>();
+      let drift = 0;
+      let reach = 0;
+      const frames = Math.ceil(clip.duration * 24);
+      // The idle is slow: a third of its frames shows every pose it takes.
+      const step = frames > 120 ? 3 : 1;
+      for (let f = 0; f <= frames; f += step) {
+        mixer.setTime(f / 24);
+        root.updateMatrixWorld(true);
+        for (const { name, area } of cuts)
+          least.set(name, Math.min(least.get(name) ?? Infinity, area()));
+        // No pose passes the bounds she is culled by.
+        const sphere = lead!.boundingSphere!;
+        const corner = new T.Vector3();
+        if (f % 3 === 0)
+          for (let i = 0; i < lead!.geometry.getAttribute('position').count; i += 7)
+            reach = Math.max(
+              reach,
+              lead!.getVertexPosition(i, corner).distanceTo(sphere.center) / sphere.radius,
+            );
+        if (f % 3 === 0) drift = Math.max(drift, Math.abs(floor([lead!]) - floor(everyPart)));
+      }
+      for (const [name, area] of least)
+        expect.soft(area, `${clip.name} ${name}`).toBeGreaterThan(0.9);
+      expect.soft(drift, `${clip.name} ground`).toBeLessThan(0.03);
+      expect.soft(reach, `${clip.name} bounds`).toBeLessThan(1);
+    }
+    visual.dispose();
+  }, 30000);
+}

@@ -196,9 +196,25 @@ Q recovery and falls clear of the brim and skirt.
 
 Run `tests/caster_outline.test.ts`, `tests/caster_motion.test.ts`, `tests/caster_skin.test.ts`,
 `tests/champion_launch.test.ts` and `tests/colossus_scale.test.ts`.
-There is no light file. A light rung would need to pair meshes by name,
-keep shared boundaries and their weights together, preserve the material
-of each part and swap the complete set on the live skeleton.
+
+### The light body
+
+On the dial's shadowless rungs she is drawn on `sylra_lite.glb`: eight skinned parts
+collapsed one by one by `scripts/build_body_rungs.py`, the vertices two parts
+share held in place, then joined into one mesh on the same skeleton, 20,213
+triangles down to 7,595 and eight draws down to one (593 KB). They wear one
+material, so the largest part draws the whole and the others step off the
+camera's layer. The staff is
+no part of the skin and stays as it is. The arms keep a larger share: with
+less, an elbow fell under nine tenths of its section in the fall.
+`tests/body_rungs.test.ts` holds the file to its body, and
+`tests/caster_skin.test.ts` takes its joints and its ground through every clip:
+
+```
+blender -b --factory-startup --python scripts/build_body_rungs.py -- --only sylra --render
+```
+
+Rebuild it after any change to `sylra.glb`.
 
 ### Weight in the casts
 

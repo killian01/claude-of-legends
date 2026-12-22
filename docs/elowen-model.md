@@ -182,6 +182,22 @@ and the open space between the panels.
 
 Run `tests/caster_outline.test.ts`, `tests/caster_motion.test.ts`, `tests/caster_skin.test.ts`,
 `tests/champion_launch.test.ts` and `tests/colossus_scale.test.ts`.
-There is no light file. A light rung would need to pair meshes by name,
-keep shared boundaries and their weights together, preserve the material
-of each part and swap the complete set on the live skeleton.
+
+### The light body
+
+On the dial's shadowless rungs she is drawn on `elowen_lite.glb`: seven skinned parts
+collapsed one by one by `scripts/build_body_rungs.py`, the vertices two parts
+share held in place, then joined into one mesh on the same skeleton, 19,493
+triangles down to 7,998 and seven draws down to one (488 KB). They wear one
+material, so the largest part draws the whole and the others step off the
+camera's layer. The skirt is
+kept whole: it is sparse already, and a lighter one folded over itself on
+the front panel.
+`tests/body_rungs.test.ts` holds the file to its body, and
+`tests/caster_skin.test.ts` takes the right knee and the ground through every clip:
+
+```
+blender -b --factory-startup --python scripts/build_body_rungs.py -- --only elowen --render
+```
+
+Rebuild it after any change to `elowen.glb`.
