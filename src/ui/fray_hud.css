@@ -1,0 +1,757 @@
+/* A Thornfray's screen (docs/design/thornfray.md, What the screen says;
+   ui/fray_hud.ts draws it): one panel at the top, one line in the middle,
+   the start's call, the fall, the result. Blue is the viewer's, red theirs. */
+.hud.fray {
+  --mine: #6db7ff;
+  --theirs: #ff7467;
+  --gold: #f0dca0;
+}
+/* The bar without its bag: the face, the spells and the two bars. */
+.hud.fray.keyboard .hud-deck {
+  grid-template-columns: 90px auto;
+  grid-template-areas: "face spells" "face bars";
+}
+/* What a game of this kind has no use for: the personal line, the points,
+   the bag, the experience, the hints and the guides. */
+.hud.fray
+:is(.hud-kda, .hud-inv, .hud-bar.xp, .hud-hints, .hud-steps, .hud-nudge, .hud-announce, .hud-spot),
+.hud.fray > .hud-overlay:not(.modal) {
+  display: none;
+}
+.fray-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fray-layer [hidden] {
+  display: none;
+}
+
+/* The panel. */
+.fray-panel {
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  left: 50%;
+  width: 400px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: calc(7px + var(--safe-top, env(safe-area-inset-top, 0px))) 20px 9px;
+  border: 1px solid #aa8d54;
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(180deg, #12263af7, #080f1bfa);
+  box-shadow:
+    inset 0 0 0 2px #08111b,
+    0 6px 20px #020711b0;
+  color: #fff3d4;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+  font-variant-numeric: tabular-nums;
+}
+.fray-title {
+  font:
+    700 18px / 22px Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.fray-score {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 44px;
+}
+.fray-n {
+  font:
+    800 42px / 44px system-ui,
+    sans-serif;
+  letter-spacing: -0.5px;
+}
+.fray-n.mine {
+  color: var(--mine);
+}
+.fray-n.theirs {
+  color: var(--theirs);
+}
+.fray-clock {
+  min-width: 74px;
+  font:
+    700 23px / 44px system-ui,
+    sans-serif;
+  color: #fff;
+}
+.fray-panel.hurry .fray-clock {
+  color: var(--theirs);
+}
+/* How far each side is on the way to the goal: both fill to the middle. */
+.fray-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 2px 0 4px;
+}
+.fray-bars i {
+  height: 7px;
+  border-radius: 4px;
+  background: #2b4a6e8a;
+  overflow: hidden;
+}
+.fray-bars i + i {
+  background: #6e2b2b8a;
+  direction: rtl;
+}
+.fray-bars i::before {
+  content: "";
+  display: block;
+  height: 100%;
+  width: calc(var(--f, 0) * 100%);
+  border-radius: 4px;
+  background: #4aa3ff;
+  transition: width 0.3s ease-out;
+}
+.fray-bars i + i::before {
+  background: #ff5e50;
+}
+.fray-foot {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  font:
+    600 13px / 17px system-ui,
+    sans-serif;
+  color: #d5cbb0;
+  white-space: nowrap;
+}
+.fray-foot b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.fray-foot b:first-child {
+  color: var(--mine);
+}
+.fray-foot b:last-child {
+  color: var(--theirs);
+}
+/* "5 left" in place of the two numbers. */
+.fray-panel.count .fray-score {
+  grid-template-columns: 1fr 1fr;
+  column-gap: 26px;
+}
+.fray-left {
+  font:
+    800 34px / 44px system-ui,
+    sans-serif;
+  color: #fff;
+  text-align: right;
+}
+.fray-panel.count .fray-clock {
+  text-align: left;
+}
+.fray-panel.count .fray-bars {
+  display: none;
+}
+
+/* The start's call, and the seconds to it: under the yard, which the globe
+   shows in the upper half of the screen. */
+.fray-call {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: 59%;
+  padding: 20px 0;
+  text-align: center;
+  color: #fff;
+  text-shadow:
+    0 3px 14px #000,
+    0 0 4px #000;
+}
+.fray-call.said {
+  background: linear-gradient(90deg, transparent, #060c17e0 24% 76%, transparent);
+  animation: fray-in 0.28s ease-out;
+}
+.fray-call h2 {
+  margin: 0;
+  font:
+    800 58px / 1.08 Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 2px;
+  color: #ffe6a8;
+}
+.fray-call p {
+  margin: 8px 0 0;
+  font:
+    700 25px / 1.25 system-ui,
+    sans-serif;
+}
+.fray-count {
+  font:
+    800 74px / 1 Cinzel,
+    Georgia,
+    serif;
+  color: #fff;
+}
+.fray-call.said .fray-count {
+  margin-top: 10px;
+  font-size: 50px;
+  color: #ffe6a8;
+}
+@keyframes fray-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+/* The one line, under the champion's feet. */
+.fray-line {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 60%;
+  transform: translateX(-50%);
+  padding: 5px 46px;
+  background: linear-gradient(90deg, transparent, #060c17b8 24% 76%, transparent);
+  white-space: nowrap;
+  font:
+    800 31px / 1.15 system-ui,
+    sans-serif;
+  color: #fff;
+  text-shadow:
+    0 2px 7px #000,
+    0 0 3px #000,
+    0 0 14px #0009;
+}
+.fray-line.mine {
+  color: #8fd0ff;
+}
+.fray-line.theirs {
+  color: #ff958a;
+}
+.fray-line.big {
+  background: none;
+  font-size: 56px;
+}
+.fray-line.pop {
+  animation: fray-pop 0.22s ease-out;
+}
+@keyframes fray-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.35);
+  }
+}
+
+/* The ground burns: the screen's edge. */
+.fray-burn {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  box-shadow:
+    inset 0 0 110px 24px #ff2a1a8c,
+    inset 0 0 20px 6px #ff5a45d9;
+  animation: fray-burn 0.8s ease-in-out infinite alternate;
+}
+@keyframes fray-burn {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* The fall: who, and when the champion is back. */
+.fray-down {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 21%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 16px;
+  padding: 10px 24px 10px 10px;
+  border-radius: 46px;
+  background: linear-gradient(90deg, #2c0d10ec, #0a101de6);
+  border: 1px solid #b3483f;
+  box-shadow: 0 6px 22px #000a;
+  text-shadow: 0 1px 3px #000;
+  white-space: nowrap;
+}
+.fray-down:not(:has(img:not([hidden]))) {
+  grid-template-columns: auto;
+  padding-inline: 28px;
+}
+.fray-down img {
+  grid-row: 1 / 3;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 12%;
+  box-shadow:
+    0 0 0 2px #0a101d,
+    0 0 0 4px #ff5e50;
+}
+.fray-down small {
+  font:
+    700 17px / 20px system-ui,
+    sans-serif;
+  color: var(--theirs);
+}
+.fray-down b {
+  font:
+    800 32px / 36px system-ui,
+    sans-serif;
+  color: #fff;
+}
+.fray-shade {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 34%, #02060dc4);
+}
+
+/* The result, while the world plays on. */
+.fray-over {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: 24%;
+  padding: 26px 0;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, #060c17e0 24% 76%, transparent);
+  text-shadow: 0 3px 16px #000;
+  animation: fray-in 0.32s ease-out;
+}
+.fray-over b {
+  display: block;
+  font:
+    800 78px / 1.05 Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 3px;
+  color: var(--theirs);
+}
+.fray-over.mine b {
+  color: #ffe19c;
+}
+.fray-over small {
+  display: block;
+  margin-top: 6px;
+  font:
+    700 25px / 1.2 system-ui,
+    sans-serif;
+  color: #fff;
+}
+
+/* The kill feed, in the corner the personal line leaves. */
+.fray-feed {
+  position: absolute;
+  top: calc(12px + var(--safe-top, env(safe-area-inset-top, 0px)));
+  right: calc(12px + var(--safe-right, env(safe-area-inset-right, 0px)));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 13px;
+}
+.fray-feed > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 270px;
+  padding: 3px 9px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid #33425c;
+  background: #080f1bd6;
+  color: #e9e4d4;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000;
+  animation: fray-feed 0.22s ease-out;
+}
+.fray-feed > .fray-own {
+  border-color: #b8963f;
+}
+.fray-feed span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 108px;
+  font-weight: 700;
+}
+.fray-feed .mine {
+  color: var(--mine);
+}
+.fray-feed .theirs {
+  color: #ff9087;
+}
+.fray-feed .words {
+  max-width: none;
+  font-weight: 500;
+}
+.fray-feed svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #d9c48c;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+@keyframes fray-feed {
+  from {
+    transform: translateX(12px);
+    opacity: 0;
+  }
+}
+/* The countdown over the yard: the bar has nothing to do yet. */
+.hud.fray.counting :is(.hud-bottom, .hud-slots),
+.hud.fray.counting ~ .stick-ghost {
+  visibility: hidden;
+}
+
+/* A phone held sideways: the thumbs hold both bottom corners, the minimap
+   the top right one. */
+.hud.fray.compact .fray-panel {
+  width: 236px;
+  padding: calc(3px + var(--safe-top, env(safe-area-inset-top, 0px))) 12px 4px;
+  border-radius: 0 0 10px 10px;
+}
+.hud.fray.compact .fray-title {
+  font-size: 11.5px;
+  line-height: 14px;
+  letter-spacing: 1px;
+}
+.hud.fray.compact .fray-score {
+  height: 25px;
+}
+.hud.fray.compact .fray-n {
+  font-size: 25px;
+  line-height: 25px;
+}
+.hud.fray.compact .fray-left {
+  font-size: 21px;
+  line-height: 25px;
+}
+.hud.fray.compact .fray-clock {
+  min-width: 48px;
+  font-size: 15px;
+  line-height: 25px;
+}
+.hud.fray.compact .fray-bars {
+  margin: 1px 0 2px;
+}
+.hud.fray.compact .fray-bars i {
+  height: 4px;
+}
+.hud.fray.compact .fray-foot {
+  font-size: 10.5px;
+  line-height: 13px;
+  gap: 5px;
+}
+.hud.fray.compact .fray-call {
+  top: 56%;
+  padding: 10px 0;
+}
+.hud.fray.compact .fray-call h2 {
+  font-size: 32px;
+  letter-spacing: 1px;
+}
+.hud.fray.compact .fray-call p {
+  margin-top: 3px;
+  font-size: 16px;
+}
+.hud.fray.compact .fray-count {
+  font-size: 46px;
+}
+.hud.fray.compact .fray-call.said .fray-count {
+  margin-top: 4px;
+  font-size: 30px;
+}
+.hud.fray.compact .fray-line {
+  top: 61%;
+  padding: 3px 30px;
+  font-size: 20px;
+}
+.hud.fray.compact .fray-line.big {
+  font-size: 34px;
+}
+.hud.fray.compact .fray-burn {
+  box-shadow:
+    inset 0 0 70px 14px #ff2a1a8c,
+    inset 0 0 12px 3px #ff5a45cc;
+}
+.hud.fray.compact .fray-down {
+  top: 70px;
+  column-gap: 10px;
+  padding: 5px 16px 5px 6px;
+}
+.hud.fray.compact .fray-down img {
+  width: 42px;
+  height: 42px;
+}
+.hud.fray.compact .fray-down small {
+  font-size: 12px;
+  line-height: 14px;
+}
+.hud.fray.compact .fray-down b {
+  font-size: 20px;
+  line-height: 23px;
+}
+.hud.fray.compact .fray-over {
+  top: 22%;
+  padding: 12px 0;
+}
+.hud.fray.compact .fray-over b {
+  font-size: 44px;
+  letter-spacing: 1.5px;
+}
+.hud.fray.compact .fray-over small {
+  margin-top: 2px;
+  font-size: 16px;
+}
+.hud.fray.compact .fray-feed {
+  top: calc(40% + 58px);
+  font-size: 10.5px;
+  gap: 3px;
+}
+.hud.fray.compact.thumbs .fray-feed {
+  top: calc(178px + var(--safe-top, env(safe-area-inset-top, 0px)));
+}
+.hud.fray.compact .fray-feed > div {
+  padding: 2px 7px;
+  gap: 5px;
+}
+.hud.fray.compact .fray-feed > :nth-child(n + 3) {
+  display: none;
+}
+
+/* The labels of what a game fights over, on the stage beside the HUD so
+   their pixels are the picture's (ui/fray_marks.ts). */
+.fray-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  --mine: #6db7ff;
+  --theirs: #ff7467;
+  --none: #f4f1e6;
+}
+.fray-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  --ink: var(--none);
+}
+.fray-mark[data-tone="mine"] {
+  --ink: var(--mine);
+}
+.fray-mark[data-tone="theirs"] {
+  --ink: var(--theirs);
+}
+.fray-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  padding: 5px;
+  background: conic-gradient(var(--take, var(--ink)) calc(var(--f, 1) * 1turn), #0d1728 0);
+  box-shadow:
+    0 0 0 2px #060c17,
+    0 3px 12px #000b;
+  color: var(--ink);
+}
+.fray-mark[data-take="mine"] {
+  --take: var(--mine);
+}
+.fray-mark[data-take="theirs"] {
+  --take: var(--theirs);
+}
+.fray-mark.both .fray-pin {
+  animation: fray-both 0.5s ease-in-out infinite alternate;
+}
+@keyframes fray-both {
+  to {
+    filter: brightness(1.6);
+  }
+}
+.fray-pin b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #0a1424;
+  font:
+    800 23px / 1 Cinzel,
+    Georgia,
+    serif;
+}
+.fray-mark.word .fray-pin {
+  width: auto;
+  height: 32px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--ink);
+}
+.fray-mark.word .fray-pin b {
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 17px;
+  letter-spacing: 1.4px;
+}
+/* Standing over its goal, a stem down to it. */
+.fray-mark.stands .fray-pin::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 8px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+}
+/* At the screen's edge: the way to it, and how far. */
+.fray-way {
+  position: absolute;
+  left: -9px;
+  top: -11px;
+  width: 18px;
+  height: 22px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%);
+  filter: drop-shadow(0 0 2px #000);
+}
+.fray-mark small {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font:
+    800 14px / 16px system-ui,
+    sans-serif;
+  color: #fff;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 2px #000;
+}
+.fray-mark.stands :is(.fray-way, small) {
+  display: none;
+}
+.hud.compact ~ .fray-marks .fray-pin {
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+}
+.hud.compact ~ .fray-marks .fray-pin b {
+  font-size: 16px;
+}
+.hud.compact ~ .fray-marks .fray-mark.word .fray-pin {
+  width: auto;
+  height: 24px;
+  padding: 2px;
+}
+.hud.compact ~ .fray-marks .fray-mark.word .fray-pin b {
+  padding: 0 8px;
+  font-size: 12px;
+}
+.hud.compact ~ .fray-marks .fray-mark small {
+  font-size: 11.5px;
+  line-height: 13px;
+}
+.hud.ended ~ .fray-marks {
+  visibility: hidden;
+}
+
+/* A phone's Menu, Center and Chat as icons, in one column at the left: the
+   words on the screen are the game's, and the chat's button stood on the
+   minimap. */
+.hud.fray.compact .co-quick {
+  top: calc(38% - 96px);
+  left: calc(8px + var(--safe-left, env(safe-area-inset-left, 0px)));
+  right: auto;
+}
+.hud.fray.compact .co-quick:not([open]) summary {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 68px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #aa8d54;
+  border-radius: 6px;
+  background: linear-gradient(#1b3544ed, #080f1bee);
+  font-size: 0;
+}
+.hud.fray.compact .co-quick:not([open]) summary::before {
+  content: "";
+  width: 24px;
+  height: 20px;
+  background: #fff3d4;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 46% 72%, 24% 100%, 24% 72%, 0 72%);
+}
+.hud.fray.compact .co-quick[open] {
+  z-index: 13;
+}
+.hud.fray.compact .hud-chat:has(.hud-chat-line) {
+  left: calc(84px + var(--safe-left, env(safe-area-inset-left, 0px)));
+}
+.hud.fray ~ .touchbar .touchbar-btn {
+  font-size: 0;
+}
+.hud.fray ~ .touchbar .touchbar-btn::before {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+  background: #fff3d4;
+  clip-path: polygon(
+    0 12%,
+    100% 12%,
+    100% 26%,
+    0 26%,
+    0 43%,
+    100% 43%,
+    100% 57%,
+    0 57%,
+    0 74%,
+    100% 74%,
+    100% 88%,
+    0 88%
+  );
+}
+.hud.fray ~ .touchbar .touchbar-btn + .touchbar-btn::before {
+  clip-path: none;
+  background: radial-gradient(
+    circle,
+    #fff3d4 0 3px,
+    transparent 4px 7px,
+    #fff3d4 8px 10px,
+    transparent 11px
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .fray-burn,
+  .fray-call.said,
+  .fray-line.pop,
+  .fray-over,
+  .fray-feed > div,
+  .fray-mark.both .fray-pin {
+    animation: none;
+  }
+}

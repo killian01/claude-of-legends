@@ -36,6 +36,7 @@ import { CODE_JOIN, CODE_PROMPT, CODE_WRONG, codePlay } from './landing_invite';
 import { markOwnRow, mountLandingLadder } from './landing_ladder';
 import {
   accountCardWords,
+  frayDoor,
   LANDING_MODES,
   type LandingDoor,
   type LandingPlay,
@@ -205,8 +206,6 @@ const CSS = `
 .pg-way-week-faces img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover;
   object-position: 50% 18%; border: 1px solid #8a7433; background: #0a1120; margin-left: -6px; }
 .pg-way-week-faces img:first-child { margin-left: 0; }
-.pg-way-live i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #5fe08a;
-  box-shadow: 0 0 6px rgba(95, 224, 138, 0.7); }
 /* Under the rows, a lobby's code typed by hand (ADR 0036): not inside a row,
    since a row is a button. The field is 16 px, so a phone does not zoom the
    page when it takes the focus. */
@@ -459,17 +458,13 @@ export async function showLanding(
         'and the classic 5v5. Nothing to install.',
     );
     const { playBtn, royale } = heroButtons(play);
-    // Someone playing right now, under the button (ui/landing_presence.ts),
-    // and the Thornfray's count on its own way in, from the same read.
-    const thornfrayLive = el('span', 'pg-way-live');
-    thornfrayLive.append(el('i', ''), el('span', ''));
-    thornfrayLive.hidden = true;
+    // Someone playing right now, under the button (ui/landing_presence.ts).
     const presence = el('button', 'pg-presence');
     presence.type = 'button';
     presence.onclick = () =>
       play(door(presence.dataset.mode === 'respawn' ? 'respawn' : 'classic'));
     presence.append(el('i', ''), el('span', ''));
-    mountPresence(presence, thornfrayLive, compactPresence);
+    mountPresence(presence, compactPresence);
 
     // The own panel, a band at the hero's foot (ui/own_panel_view.ts): who
     // the visitor is in the game from the first page. It holds its height
@@ -487,7 +482,7 @@ export async function showLanding(
       strip: activity,
       join: (code) => finish({ kind: 'guest', play: { to: 'lobby', code } }),
       create: () => play(door('lobby')),
-      play: (mode) => play(door(mode)),
+      play: (mode) => play(mode === 'thornfray' ? frayDoor() : door(mode)),
     });
 
     const waysSec = el('section', 'pg-sec pg-ways-sec');
@@ -520,7 +515,7 @@ export async function showLanding(
       if (to) finish({ kind: 'guest', play: to });
     });
     codeField.placeholder = 'Lobby code';
-    waysSec.append(waysHead, mapChoices(play, classicWeek, thornfrayLive, codeLine, social.meetup));
+    waysSec.append(waysHead, mapChoices(play, classicWeek, codeLine, social.meetup));
     inner.appendChild(waysSec);
     const champsSec = championGuide();
     inner.appendChild(champsSec);

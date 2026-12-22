@@ -19,8 +19,8 @@
 // the cookie loc_guest=seed-home-guest reads Thornwick with 340 points,
 // Level 4 and a best of 9.
 //
-// Check the five mode buttons on their two cards, including their icons,
-// touch targets, the private lobby form and the live Thornfray count.
+// Check the four mode buttons on their two cards, including their icons,
+// touch targets and the private lobby form, and the Thornfray's tiles.
 //
 // In fixture mode an invite link (/?join=KMNPQR, ADR 0036) is opened on four
 // more states, the landing's answer read off the request's JSON body:
@@ -272,7 +272,6 @@ async function intercept(page, fixture) {
         queued: 0,
         joinable: true,
         royale: { playing: 3, joinable: true, endsInS: 420 },
-        thornfray: { playing: 5, gathering: 3 },
       });
       return;
     }
@@ -377,8 +376,6 @@ async function measure(page) {
       face: document.querySelector('.own-mark img.own-face')?.getAttribute('src') ?? null,
       ways: [...document.querySelectorAll('.map-choices button[data-way]')].map((row) => {
         const rule = row.querySelector('small') ?? row;
-        const live = row.querySelector('.pg-way-live');
-        const liveText = live?.querySelector('span');
         return {
           id: row.dataset.way,
           box: box(row),
@@ -390,10 +387,17 @@ async function measure(page) {
           lineSize: Number.parseFloat(getComputedStyle(rule).fontSize),
           clipped: row.scrollWidth > row.clientWidth + 1 || row.scrollHeight > row.clientHeight + 1,
           emblem: row.querySelector('svg path')?.getAttribute('d'),
-          live: box(live) ? (liveText?.textContent ?? '') : null,
-          liveWhole: liveText ? liveText.scrollWidth <= liveText.clientWidth + 1 : true,
         };
       }),
+      fray: [...document.querySelectorAll('.fray-band .fray-tile')].map((tile) => ({
+        id: tile.dataset.fray,
+        box: box(tile),
+        title: tile.querySelector('b')?.textContent,
+        line: tile.querySelector('span')?.textContent,
+        art: !!tile.querySelector('img')?.getAttribute('src'),
+        whole:
+          tile.scrollWidth <= tile.clientWidth + 1 && tile.scrollHeight <= tile.clientHeight + 1,
+      })),
       waysLabel: text('.pg-ways-label'),
       code: (() => {
         const line = document.querySelector('.pg-code');
@@ -423,7 +427,7 @@ function overlapArea(a, b) {
 function checkWays(m, size, label) {
   const at = `${size.id} ${label}`;
   const ids = m.ways.map((w) => w.id).join(',');
-  check(ids === 'classic,lobby,respawn,one_life,thornfray', `${at}: five modes (${ids})`);
+  check(ids === 'classic,lobby,respawn,one_life', `${at}: four modes (${ids})`);
   check(m.waysLabel === 'Game modes', `${at}: ${m.waysLabel}`);
   const lobby = m.ways.find((w) => w.id === 'lobby');
   check(lobby?.title === 'Create lobby', `${at}: the lobby button reads ${lobby?.title}`);
@@ -443,7 +447,7 @@ function checkWays(m, size, label) {
   }
   const icons = new Set();
   for (const [i, w] of m.ways.entries()) {
-    const planet = ['respawn', 'one_life', 'thornfray'].includes(w.id);
+    const planet = ['respawn', 'one_life'].includes(w.id);
     check(w.map === (planet ? 'Wanderseed' : 'Star Orchard'), `${at}: ${w.id} on ${w.map}`);
     check(w.box && w.card, `${at}: the ${w.id} button is drawn`);
     check(
@@ -464,16 +468,14 @@ function checkWays(m, size, label) {
       check(overlapArea(w.box, other.box) < 1, `${at}: ${w.id} clears ${other.id}`);
     }
   }
-  const tf = m.ways.find((w) => w.id === 'thornfray');
-  check(tf?.title === 'Thornfray', `${at}: the Thornfray button reads ${tf?.title}`);
-  if (PRESENCE) {
-    check(
-      tf?.live === 'Gathering now: 3 of 8. Join in.',
-      `${at}: the Thornfray row says ${tf?.live}`,
-    );
-    check(tf.liveWhole, `${at}: the full count fits`);
-  } else {
-    check(tf?.live === null, `${at}: no count on the Thornfray row with nobody on`);
+  check(m.fray.length > 0, `${at}: the Thornfray has a game`);
+  for (const [i, t] of m.fray.entries()) {
+    check(t.title && t.line && t.art, `${at}: ${t.id} has a picture, a title and a line`);
+    check(t.whole, `${at}: ${t.id} fits its tile`);
+    if (size.viewport.hasTouch) check(t.box.h >= 44, `${at}: ${t.id} touch target`);
+    for (const other of [...m.fray.slice(0, i), ...m.ways]) {
+      check(overlapArea(t.box, other.box) < 1, `${at}: ${t.id} clears ${other.id}`);
+    }
   }
 }
 

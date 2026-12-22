@@ -79,7 +79,7 @@ import { COMBAT_HUD_CSS } from './combat_hud';
 import { mountCommunity, playerLink } from './community';
 import { COMPACT_ROW_GAP, COMPACT_SCALE, compactTapsCss } from './compact_taps';
 import { abilityDuration, paintCooldown } from './cooldown_dial';
-import { setText } from './dom_write';
+import { setHidden, setText } from './dom_write';
 import { type DuelCall, meter } from './duel_feedback';
 import { type CastPulse, DUEL_CSS, DuelView, lightSlot } from './duel_view';
 import { fillEndScreen } from './end_screen';
@@ -162,6 +162,7 @@ import {
   statLabel,
 } from './describe';
 import { fiveBackLine, fiveShopLine } from './five_wait';
+import { FrayHud } from './fray_hud';
 import { iconDataUrl, itemIconUrl } from './icons';
 import { DISCORD } from './links';
 import { MultikillLadder, type MultikillLook, multikillLook } from './multikill';
@@ -186,7 +187,7 @@ import { ANNOUNCE_FADE_S } from './royale_cards_room';
 import { GoalTrack } from './royale_goal';
 import { type GoalLineView, goalLineView } from './royale_goal_line';
 import { goalLine, goalPopNoteOn } from './royale_goal_lines';
-import { RoyaleHud, type RoyaleHudHost, type RoyaleKill } from './royale_hud';
+import { RoyaleHud, type RoyaleKill } from './royale_hud';
 import {
   ANNOUNCE_TOP_PX,
   ANNOUNCE_Z,
@@ -1572,25 +1573,24 @@ export class Hud {
   private stopShort: () => void;
   private readonly stopThumbScale: () => void;
   private readonly styleEl: HTMLStyleElement;
+  // A match on the Wanderseed (ADR 0031): no gold, shop, recall or lanes.
+  private readonly planet: boolean;
   // The battle royale's layer (ui/royale_hud.ts) and its first steps
-  // (ui/royale_steps.ts), in a match on the Wanderseed; null in a 5v5. A
-  // Thornfray builds it afresh at each bout (setBout).
-  private royale: RoyaleHud | null;
+  // (ui/royale_steps.ts); null in a 5v5 and in a Thornfray's games, whose
+  // own layer (ui/fray_hud.ts) takes its place.
+  private readonly royale: RoyaleHud | null;
+  private readonly fray: FrayHud | null;
   private readonly spellCall = new SpellCall();
   private royaleSteps: RoyaleStepsState | null = null;
   // The Range's own first steps (ui/range_steps.ts); null in a match.
   private rangeSteps: RangeStepsState | null = null;
   // Respawn's wash (ui/royale_life.ts): the life that just ended, under
-  // the subtitle, and the champions last seen, for the killer's recap. A
-  // Thornfray's bouts switch the rule set (setBout).
-  private royaleVariant: RoyaleVariant | null;
-  private royaleLife = new RoyaleLife();
+  // the subtitle, and the champions last seen, for the killer's recap.
+  private readonly royaleVariant: RoyaleVariant | null;
+  private readonly royaleLife = new RoyaleLife();
   // The own falls: the wait's globe stays down over the first.
   private readonly seatFalls = new SeatFalls();
-  private royaleSeen = new SeenChampions();
-  // What the battle royale's layer is built with, kept for a Thornfray's
-  // next bout (setBout).
-  private royaleHost: RoyaleHudHost | null = null;
+  private readonly royaleSeen = new SeenChampions();
   private readonly deathLife: HTMLElement;
   // Respawn's wash: where the goal across matches stands
   // (ui/royale_goal_lines.ts); null outside the battle royale, shown in
@@ -1636,8 +1636,11 @@ export class Hud {
     // The match banks points on the ladder (match_start.scores, ADR 0027).
     scores = false,
     previousScore: number | null = null,
+    // A Thornfray's game (docs/design/thornfray.md): the round it opens on.
+    fray: FrayStart | null = null,
   ) {
     this.range = range;
+    this.planet = royale !== null;
     this.matchScores = scores;
     this.world = world;
     this.selfId = selfId;
@@ -1685,7 +1688,9 @@ export class Hud {
     // So has the Range (ui/range_steps.ts), which leaves the lane's steps
     // for the first match.
     this.steps = stepsStart(guideOff || royale !== null || range, settingsNow.stepsDone);
-    if (royale) this.royaleSteps = royaleStepsStart(guideOff, settingsNow.royaleStepsDone);
+    if (royale && !fray) {
+      this.royaleSteps = royaleStepsStart(guideOff, settingsNow.royaleStepsDone);
+    }
     if (range) this.rangeSteps = rangeStepsStart(guideOff, settingsNow.stepsDone);
     // No shop opens itself, no minions spawn: a battle royale starts on
     // the drop (ADR 0031).
@@ -1697,6 +1702,7 @@ export class Hud {
     if (range || firstWaveIn(this.world.time) === 0) this.sawBattleBegin = true;
     this.stepsInput = !coarsePointer ? 'mouse' : thumbs ? 'thumbs' : 'tap';
     root.className = coarsePointer ? `hud compact${thumbs ? ' thumbs' : ''} turn-needed` : 'hud';
+    if (fray) root.classList.add('fray');
     if (royale) root.classList.add('royale');
     else if (!range) root.classList.add('lanes');
     if (!coarsePointer) root.classList.add('keyboard');
@@ -1767,6 +1773,7 @@ export class Hud {
     this.health = new HudHealthBar(hp, '#3f9b45');
     const mana = mkBar('#3763b8');
     const xp = mkBar('#8a5fc9');
+    xp.bar.classList.add('xp');
     this.manaBar = mana.bar;
     this.manaFill = mana.fill;
     this.manaText = mana.text;
@@ -2022,7 +2029,7 @@ export class Hud {
       // Right-click sells at the fountain for 70 percent of the price.
       slot.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        if (this.royale || !seatShops(this.guideMode)) return;
+        if (this.planet || !seatShops(this.guideMode)) return;
         const u = this.world.units.get(this.selfId);
         const itemId = u?.items[i];
         if (!u || itemId === undefined) return;
@@ -2491,7 +2498,7 @@ export class Hud {
       this.escapeOverlay,
     );
     container.appendChild(root);
-    this.royaleHost = royale
+    const royaleHost = royale
       ? {
           root,
           world,
@@ -2500,8 +2507,8 @@ export class Hud {
           variant: royale,
           touch: coarsePointer,
           playing: guide === 'play',
-          attackFoe: (id) => this.foeAttack?.(id),
-          walkTo: (at) => this.laneWalk?.(at),
+          attackFoe: (id: number) => this.foeAttack?.(id),
+          walkTo: (at: Vec2) => this.laneWalk?.(at),
           openInvite: () => {
             if (!this.escapeOverlay.classList.contains('open')) this.toggleEscapeMenu();
             this.escapeOverlay.querySelector<HTMLButtonElement>('.hud-pause-btn.invite')?.focus();
@@ -2511,33 +2518,17 @@ export class Hud {
           onExit,
         }
       : null;
-    this.royale = this.royaleHost ? new RoyaleHud(this.royaleHost) : null;
+    this.fray = fray ? new FrayHud({ root, world, selfId, onExit }, fray) : null;
+    this.royale = royaleHost && !fray ? new RoyaleHud(royaleHost) : null;
     this.royale?.setAnnounce((text, color, holdMs, keep) =>
       this.announce(text, color, holdMs, keep),
     );
   }
 
-  // A Thornfray's next bout (ADR 0035; ui/bout_rules.ts): the battle
-  // royale's layer built afresh on the round's variant and its start, and
-  // the wash's memory of the last round let go.
-  // The match's layer, the bar and the rest of the HUD stay.
-  setBout(variant: RoyaleVariant, start: FrayStart): void {
-    const host = this.royaleHost;
-    if (!host) return;
-    this.royale?.dispose();
-    // The last bout's line and what waited for it go with it: a page behind
-    // its snapshots says a whole bout's end in bulk.
-    this.announceLine.clear(performance.now());
-    this.hideAnnounce();
-    this.royaleVariant = variant;
-    this.royaleLife = new RoyaleLife();
-    this.royaleSeen = new SeenChampions();
-    this.deathRecap = '';
-    this.royale = new RoyaleHud({ ...host, variant, bout: start });
-    this.royale.setAnnounce((text, color, holdMs, keep) =>
-      this.announce(text, color, holdMs, keep),
-    );
-    this.rootEl.classList.add('thornfray');
+  // The next round of a Thornfray's game, or the same one after a lost
+  // connection: its layer starts over, the bar and the rest stay.
+  setFray(start: FrayStart): void {
+    this.fray?.setStart(start);
   }
 
   setNetHooks(hooks: NetHooks): void {
@@ -2599,6 +2590,8 @@ export class Hud {
   // points say plainly, once per browser, that the match is on a ladder.
   showPoints(delta: number, total: number, reason: PointsReason, soloCrest?: SoloCrestAward): void {
     this.countPoints(delta, total);
+    // A Thornfray's screen says nothing of them (docs/design/thornfray.md).
+    if (this.fray) return;
     if (soloCrest && reason === 'kill') this.royale?.earnCrest(soloCrest);
     this.pointsPop.textContent = popText(delta, reason);
     // In a battle royale, under it, where the points leave the goal's bar:
@@ -2679,30 +2672,12 @@ export class Hud {
     this.syncOverlay();
   }
 
-  // A Thornfray's end screen, after the Final (ui/thornfray_end_view.ts):
-  // the ladder box and the feedback box under it, as the battle royale's.
-  showThornfrayResult(result: FrayResult): void {
-    if (!this.royale) return;
+  // A Thornfray's end screen (ui/fray_end_view.ts): the result, the eight
+  // champions and the ways on, nothing under them.
+  showFrayResult(result: FrayResult): void {
+    if (!this.fray) return;
     if (this.escapeOverlay.classList.contains('open')) this.toggleEscapeMenu();
-    const extras: HTMLElement[] = [];
-    if (this.scores()) {
-      this.endLadder.refresh();
-      extras.push(this.endLadder.root);
-    }
-    extras.push(this.endFeedback.root);
-    const own = this.world.scoreboard().find((r) => r.unitId === this.selfId);
-    if (own && this.guideMode === 'play')
-      extras.unshift(matchHonors([], own, result.place === 1, 'thornfray', this.mode === 'online'));
-    this.royale.showThornfrayResult(result, extras);
-    this.deathOverlay.classList.remove('open');
-    if (!this.endPlayed) {
-      this.endPlayed = true;
-      const sting = result.place === 1 ? 'victory' : null;
-      if (sting) {
-        playSfx(sting);
-        announceVoice(sting, true);
-      }
-    }
+    this.fray.showResult(result);
     this.syncOverlay();
   }
 
@@ -2713,6 +2688,7 @@ export class Hud {
     this.duel.clear();
     hideTooltip();
     this.royale?.dispose();
+    this.fray?.dispose();
     this.stopScale();
     this.stopShort();
     this.stopThumbScale();
@@ -2750,12 +2726,17 @@ export class Hud {
     );
   }
 
+  // The end screen of a match on the planet is up.
+  private planetEndUp(): boolean {
+    return this.royale?.resultShown() === true || this.fray?.resultShown() === true;
+  }
+
   // An end screen is up, the 5v5's or the battle royale's: the HUD stands
   // down behind it (ui/end_screen.ts) and, as under the pause menu, the
   // keyboard is the screen's (game/menu_keys.ts), so Enter or Tab never
   // opens the chat or the scoreboard unseen behind it.
   endScreenUp(): boolean {
-    return this.endOverlay.classList.contains('open') || this.royale?.resultShown() === true;
+    return this.endOverlay.classList.contains('open') || this.planetEndUp();
   }
 
   // What stands over the match right now, for the practice clock
@@ -2834,7 +2815,7 @@ export class Hud {
   toggleShop(): void {
     // No shop in a battle royale: loot is the build (ADR 0031). Nor in a
     // coach seat, whose bot buys its own.
-    if (this.royale || !seatShops(this.guideMode)) return;
+    if (this.planet || !seatShops(this.guideMode)) return;
     const opening = !this.shop.classList.contains('open') && this.shopCalling();
     this.setShopOpen(!this.shop.classList.contains('open'));
     // The glowing Shop's first tap opens the opening shop proper: it
@@ -2858,7 +2839,7 @@ export class Hud {
 
   toggleScoreboard(): void {
     // The two teams' table has nothing to say of fifty champions.
-    if (this.royale) return;
+    if (this.planet) return;
     this.score.classList.toggle('open');
     this.update();
   }
@@ -2870,7 +2851,7 @@ export class Hud {
       'overlay-open',
       this.escapeOverlay.classList.contains('open') ||
         this.endOverlay.classList.contains('open') ||
-        this.royale?.resultShown() === true,
+        this.planetEndUp(),
     );
     // The pause menu: what the HUD draws stands down behind it
     // (ui/pause_menu.ts), so only the dimmed match shows between its boxes.
@@ -2887,7 +2868,7 @@ export class Hud {
       this.shop.classList.contains('open') ||
       this.escapeOverlay.classList.contains('open') ||
       this.endOverlay.classList.contains('open') ||
-      this.royale?.resultShown() === true ||
+      this.planetEndUp() ||
       this.turnWallUp()
     );
   }
@@ -2943,7 +2924,7 @@ export class Hud {
     self: { lane: LaneGuide['lane']; pos: Vec2; dead: boolean },
     guideUp: boolean,
   ): void {
-    if (this.guideMode === 'watch' || this.royale || this.range) return;
+    if (this.guideMode === 'watch' || this.planet || this.range) return;
     const prev = this.guide;
     this.guide = stepGuide(
       prev,
@@ -3026,6 +3007,7 @@ export class Hud {
   // remembered by the browser and told to the seat report, and the step
   // up has priority over the feedback line.
   private stepFirstSteps(u: Readonly<Unit>): void {
+    if (this.fray) return;
     if (this.royale) {
       this.stepRoyaleFirstSteps(u, this.royale);
       return;
@@ -3278,7 +3260,7 @@ export class Hud {
       this.shop.classList.contains('open') ||
       this.escapeOverlay.classList.contains('open') ||
       this.endOverlay.classList.contains('open') ||
-      this.royale?.resultShown() === true
+      this.planetEndUp()
     );
   }
 
@@ -3314,8 +3296,9 @@ export class Hud {
   // battle royale's or the 5v5's, the name in its team's color.
   pushSeatLine(line: SeatLine): void {
     if (line.kind === 'joined') this.social?.welcome(line.name);
-    if (this.royale) {
-      this.royale.seatLine(line);
+    const own = this.fray ?? this.royale;
+    if (own) {
+      own.seatLine(line);
       return;
     }
     const entry = document.createElement('div');
@@ -3338,7 +3321,7 @@ export class Hud {
   private announceRings(rings: readonly RingClock[], mine: FavorStacks, enemy: FavorStacks): void {
     // A favor is a team's claim: a battle royale has no teams to give one
     // to (ADR 0031), and its creatures say nothing of the kind.
-    if (this.royale) return;
+    if (this.planet) return;
     const sum = (f: FavorStacks): number => ASPECT_IDS.reduce((n, a) => n + f[a], 0);
     const mineSum = sum(mine);
     const enemySum = sum(enemy);
@@ -3439,7 +3422,10 @@ export class Hud {
     this.rootEl.classList.add('spotting');
   }
 
-  toast(text: string, holdMs = 1800): void {
+  // `must`: said in a Thornfray's games too, whose screen keeps to its own
+  // few words: there a refused press is the slot's red pulse and its sound.
+  toast(text: string, holdMs = 1800, must = false): void {
+    if (this.fray && !must) return;
     this.toastEl.textContent = text;
     this.toastEl.style.opacity = '1';
     this.rootEl.classList.add('toast-cover');
@@ -3497,7 +3483,7 @@ export class Hud {
   // Drinks the Sapdraught in bag slot `slot` (a click on it, its number
   // key, the touch bar's Drink); a slot holding anything else does nothing.
   drinkSlot(slot: number): void {
-    if (this.royale || !seatShops(this.guideMode)) return;
+    if (this.planet || !seatShops(this.guideMode)) return;
     const u = this.world.units.get(this.selfId);
     const itemId = u?.items[slot];
     if (!u || u.dead || !itemId || !ITEMS[itemId]?.drink) return;
@@ -3652,6 +3638,10 @@ export class Hud {
     if (kills.length === 0) return;
     // The battle royale's deaths take their own path (royaleKills): every
     // champion for themself, named by the death itself.
+    if (this.fray) {
+      this.frayKills(kills, this.fray);
+      return;
+    }
     if (this.royale) {
       this.royaleKills(kills, this.royale);
       return;
@@ -3800,6 +3790,21 @@ export class Hud {
     }
   }
 
+  // A Thornfray's deaths: a line of the feed each, the own fall and the own
+  // takedown heard. What they are worth is told by its layer.
+  private frayKills(kills: readonly RoyaleKill[], fray: FrayHud): void {
+    for (const k of kills) {
+      if (!fray.kill(k)) continue;
+      if (k.unitId === this.selfId) {
+        playSfx('death');
+        announceVoice('self_slain', true, true);
+      } else if (k.killerId === this.selfId) {
+        playSfx('kill');
+        announceVoice('self_kill', true, true);
+      }
+    }
+  }
+
   // Respawn's recap: who, and how close it was. The killer's body is read
   // as last seen (ui/royale_life.ts SeenChampions), the death having taken
   // the sight that showed it, and frozen in the line.
@@ -3893,7 +3898,7 @@ export class Hud {
     // rejoin and a newcomer dropped into a seat are all told their lane.
     // In 5v5 resolve the tutorial first. A waiting lane call only starts
     // its timer when the player can see it. Other modes keep their layout.
-    const lanes = !this.royale && !this.range;
+    const lanes = !this.planet && !this.range;
     if (lanes) this.stepFirstSteps(u);
     const guideUp = lanes && this.stepsEl.classList.contains('on');
     this.stepLaneGuide(u, guideUp);
@@ -3925,7 +3930,7 @@ export class Hud {
       announceVoice('minions_spawned');
     }
     const towerCount = [...this.world.units.values()].filter((x) => x.kind === 'tower').length;
-    if (!this.royale && this.lastTowerCount !== null && towerCount < this.lastTowerCount) {
+    if (!this.planet && this.lastTowerCount !== null && towerCount < this.lastTowerCount) {
       this.announce('A tower has fallen');
       playSfx('tower');
       announceVoice('tower_fallen');
@@ -3940,7 +3945,7 @@ export class Hud {
     // (works identically offline and online, no extra wire events). The
     // Boon is a team's claim: a battle royale never announces its edges
     // (ADR 0031), and hides the line.
-    if (this.royale) this.lastWardenUp = null;
+    if (this.planet) this.lastWardenUp = null;
     const objAt = this.world.objectiveSpawnAt();
     const wardenUp = objAt === null;
     const rings = this.world.ringClocks();
@@ -4081,7 +4086,7 @@ export class Hud {
     }
     this.auraWatch.step(standing);
     // A Respawn Arrival's Grace counts to its floor, then waits on a move.
-    const graceFrom = this.royale ? ownGraceFloor(this.world.royaleView?.(), this.selfId) : null;
+    const graceFrom = this.planet ? ownGraceFloor(this.world.royaleView?.(), this.selfId) : null;
     for (const [s, key, n] of shown) {
       const face =
         s.kind === 'untargetable' && graceFrom !== null
@@ -4291,7 +4296,7 @@ export class Hud {
     this.teamScore.update(
       scoreRows,
       this.world.time,
-      !this.royale && (this.nudgeBlocked() || document.hidden),
+      !this.planet && (this.nudgeBlocked() || document.hidden),
     );
     this.allies?.update(scoreRows, this.world.units, this.world.time);
     const selfRow = scoreRows.find((r) => r.unitId === this.selfId);
@@ -4307,6 +4312,15 @@ export class Hud {
       }
     }
 
+    if (this.fray) {
+      this.fray.update();
+      const left = u.respawnAt - this.world.time;
+      const wait = pauseWaitLine(this.royaleVariant, u.dead, this.fray.resultShown(), left);
+      if (wait !== null) setText(this.pauseWait, wait);
+      setHidden(this.pauseWait, wait === null);
+      this.syncOverlay();
+      return;
+    }
     if (this.royale) {
       // The battle royale's own wash (ui/royale_hud.ts), gone once its end
       // screen stands; and its own end screen, from the server's result.

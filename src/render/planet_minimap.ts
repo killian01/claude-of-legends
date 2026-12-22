@@ -51,6 +51,8 @@ export class PlanetMinimap {
   private paintedAt = Number.NEGATIVE_INFINITY;
   private terrainAt = Number.NEGATIVE_INFINITY;
   private paintedEpoch = -1;
+  // Whether its pads throw here (not in a Thornfray's games).
+  pads = true;
 
   constructor(
     private readonly base: IWorld,
@@ -105,9 +107,9 @@ export class PlanetMinimap {
     this.paintGoals(out, goals);
   }
 
-  // A Thornfray bout's goals (planet_goals.ts goalDots): a ring of the
-  // goal's own radius for a circle or a target, a dot for a carrier,
-  // clamped to the edge like a Seedfall when they stand beyond the window.
+  // What a Thornfray's game fights over (planet_goals.ts goalDots): a ring
+  // of its own radius for a point, a dot for the giant, clamped to the edge
+  // like a Seedfall when they stand beyond the window.
   private paintGoals(g: CanvasRenderingContext2D, goals: readonly GoalDot[]): void {
     const k = PX / MINIMAP_WINDOW;
     for (const goal of goals) {
@@ -116,15 +118,11 @@ export class PlanetMinimap {
       const cy = Math.max(6, Math.min(PX - 6, PX - q.z * k));
       g.strokeStyle = goal.color;
       g.fillStyle = goal.color;
-      g.lineWidth = 2;
-      if (goal.ring) {
-        g.beginPath();
-        g.arc(cx, cy, Math.max(4, goal.radius * k), 0, Math.PI * 2);
-        g.stroke();
-      }
+      g.lineWidth = 3;
       g.beginPath();
-      g.arc(cx, cy, 3, 0, Math.PI * 2);
-      g.fill();
+      g.arc(cx, cy, goal.ring ? Math.max(6, goal.radius * k) : 6, 0, Math.PI * 2);
+      if (goal.ring) g.stroke();
+      else g.fill();
     }
   }
 
@@ -187,7 +185,7 @@ export class PlanetMinimap {
       g.arc(q.x * k, PX - q.z * k, r, 0, Math.PI * 2);
       g.fill();
     };
-    for (const pad of this.ground.layout.pads) dot(pad.at, 3, '#ffcf4a');
+    if (this.pads) for (const pad of this.ground.layout.pads) dot(pad.at, 3, '#ffcf4a');
     for (const [, x, y, z, kind] of caches) {
       if (kind === 2) dot({ x, y, z }, 3.4, '#fffbe6');
       else dot({ x, y, z }, kind === 1 ? 2.6 : 1.7, kind === 1 ? '#ffd23a' : '#fff1b0');

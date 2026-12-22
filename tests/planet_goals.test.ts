@@ -1,66 +1,92 @@
-// A bout's goals drawn from the shape alone (src/render/planet_goals.ts):
-// every primitive of the closed set has a look, its color the holder's (the
-// viewer, another seat, nobody), and a dot on the minimap.
+// What a Thornfray's game fights over, drawn on the planet
+// (src/render/planet_goals.ts): a point's ring, its stones and column in the
+// color of the side that holds it, the arc of a side taking it, the giant's
+// rings; and the marks on the minimap.
 
-import { describe, expect, it } from 'vitest';
-import type { WireGoal } from '../src/net/goal_wire';
-import {
-  GOAL_NONE,
-  GOAL_OTHER,
-  GOAL_SAP,
-  GOAL_SELF,
-  goalDots,
-  goalLook,
-  MAX_GOALS,
-} from '../src/render/planet_goals';
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { FRAY_HEX, FRAY_INK, frayGoals } from '../src/ui/fray_goals';
+import { SELF, snapOf } from './fray_fixture';
 
-const at = { x: 0, y: 80, z: 0 };
+vi.mock('../src/render/point_stones', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/render/point_stones')>();
+  const stones = new THREE.Group();
+  const crown = new THREE.MeshBasicMaterial({ name: real.STONES_CROWN });
+  stones.add(new THREE.Mesh(new THREE.BoxGeometry(), crown));
+  return { ...real, loadStones: async () => stones };
+});
 
-describe("a bout's goals on the planet", () => {
-  it('draws every shape of the closed set', () => {
-    expect(goalLook({ shape: 'circle', holder: null }, 3)).toEqual({
-      color: GOAL_NONE,
-      column: 14,
-      double: false,
-    });
-    expect(goalLook({ shape: 'target', holder: null }, 3).double).toBe(true);
-    expect(goalLook({ shape: 'carrier', holder: 3 }, 3)).toEqual({
-      color: GOAL_SELF,
-      column: 4,
-      double: false,
-    });
-  });
+const { arcCount, goalDots, MAX_GOALS, PlanetGoals } = await import('../src/render/planet_goals');
 
-  it('colors a goal by who holds it: the viewer, another seat, nobody', () => {
-    expect(goalLook({ shape: 'circle', holder: 3 }, 3).color).toBe(GOAL_SELF);
-    expect(goalLook({ shape: 'circle', holder: 5 }, 3).color).toBe(GOAL_OTHER);
-    expect(goalLook({ shape: 'circle', holder: null }, 3).color).toBe(GOAL_NONE);
-    // A viewer with no unit (a replay) sees every holder as another seat.
-    expect(goalLook({ shape: 'circle', holder: 5 }, null).color).toBe(GOAL_OTHER);
-  });
+const points = frayGoals('points', snapOf('points'), SELF, 0);
+const giant = frayGoals('hunt', snapOf('hunt'), SELF, 0);
+const make = () =>
+  new PlanetGoals((p, lift, scale) =>
+    new THREE.Matrix4().makeScale(scale, scale, scale).setPosition(p.x, p.y + lift, p.z),
+  );
+const shown = (g: InstanceType<typeof PlanetGoals>) => g.group.children.filter((c) => c.visible);
+const colorOf = (o: THREE.Object3D) =>
+  ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).color.getHex();
 
-  it("draws a goal nobody holds in its kind's matter: the Sapwell in sap amber", () => {
-    expect(goalLook({ shape: 'circle', holder: null }, 3, 'sapchase').color).toBe(GOAL_SAP);
-    expect(
-      goalDots([{ shape: 'circle', at, radius: 4, holder: null }], 3, 'sapchase')[0]?.color,
-    ).toBe(`#${GOAL_SAP.toString(16).padStart(6, '0')}`);
-    // Held goals keep the holder's colors, and other kinds keep the pale ring.
-    expect(goalLook({ shape: 'circle', holder: 3 }, 3, 'sapchase').color).toBe(GOAL_SELF);
-    expect(goalLook({ shape: 'circle', holder: 5 }, 3, 'sapchase').color).toBe(GOAL_OTHER);
-    expect(goalLook({ shape: 'circle', holder: null }, 3, 'cairnhold').color).toBe(GOAL_NONE);
-    expect(goalLook({ shape: 'circle', holder: null }, 3, 'constructor').color).toBe(GOAL_NONE);
-  });
-
-  it('puts each on the minimap, a ring for what stands on the ground, at most MAX_GOALS', () => {
-    const goals: WireGoal[] = [
-      { shape: 'circle', at, radius: 6, holder: 3 },
-      { shape: 'carrier', at, radius: 2, holder: null },
-    ];
-    expect(goalDots(goals, 3)).toEqual([
-      { at, radius: 6, color: '#ffd35a', ring: true },
-      { at, radius: 2, color: '#bfe0ff', ring: false },
+describe('the points on the planet', () => {
+  it('rings each in the color of its side, with an arc for the side taking it', () => {
+    const g = make();
+    g.update(points, 0);
+    // A: ground, ring, column. B and C are being taken: an arc besides.
+    expect(shown(g)).toHaveLength(3 + 4 + 4);
+    expect(shown(g).slice(0, 3).map(colorOf)).toEqual(Array(3).fill(FRAY_HEX.theirs));
+    const arcs = shown(g).filter((m) => (m as THREE.Mesh).geometry.drawRange.count < 1000);
+    expect(arcs.map(colorOf)).toEqual([FRAY_HEX.mine, FRAY_HEX.theirs]);
+    expect(arcs.map((a) => (a as THREE.Mesh).geometry.drawRange.count)).toEqual([
+      arcCount(0.6),
+      arcCount(0.3),
     ]);
-    const many = Array.from({ length: MAX_GOALS + 3 }, () => goals[0]!);
-    expect(goalDots(many, 3)).toHaveLength(MAX_GOALS);
+    g.update([], 0);
+    expect(shown(g)).toHaveLength(0);
+    g.dispose();
+    expect(g.group.children).toHaveLength(0);
+  });
+
+  it('stands the stones at the heart, their crown in the same color', async () => {
+    const g = make();
+    g.wantStones();
+    await Promise.resolve();
+    await Promise.resolve();
+    g.update(points.slice(0, 1), 0);
+    const body = g.group.children.find((c) => c instanceof THREE.Group)!;
+    expect(body.visible).toBe(true);
+    expect(colorOf(body.children[0]!)).toBe(FRAY_HEX.theirs);
+    g.dispose();
+  });
+
+  it('fills the arc as far as the claim', () => {
+    expect(arcCount(0)).toBe(0);
+    expect(arcCount(0.5)).toBe(arcCount(1) / 2);
+    expect(arcCount(2)).toBe(arcCount(1));
+  });
+});
+
+describe('the giant', () => {
+  it('has two rings at its feet, where it is drawn, and no column', () => {
+    const g = make();
+    g.update(giant, 0, (id) => (id === SELF + 3 ? { x: 7, y: 78, z: 0 } : null));
+    expect(shown(g)).toHaveLength(3);
+    for (const m of shown(g)) {
+      expect(m.matrix.elements[12]).toBe(7);
+      expect(colorOf(m)).toBe(FRAY_HEX.theirs);
+    }
+    g.dispose();
+  });
+});
+
+describe('the minimap', () => {
+  it('marks a point by a ring and the giant by a dot', () => {
+    expect(goalDots(points).map((d) => [d.color, d.ring])).toEqual([
+      [FRAY_INK.theirs, true],
+      [FRAY_INK.none, true],
+      [FRAY_INK.mine, true],
+    ]);
+    expect(goalDots(giant)[0]?.ring).toBe(false);
+    expect(goalDots(Array(9).fill(points[0]!))).toHaveLength(MAX_GOALS);
   });
 });

@@ -1,0 +1,159 @@
+/* A Thornfray's games on the menu (ui/fray_tiles.ts), in the look of the map
+   cards above them (ui/map_cards.css). */
+.fray-band {
+  grid-column: 1 / -1;
+  container-type: inline-size;
+  padding: 18px 2.4% 24px;
+  border: 1px solid #c8ae7673;
+  background: linear-gradient(170deg, #101c30, #070e1a 70%);
+  color: #ccd8e7;
+  text-align: left;
+}
+.pg.home .fray-band {
+  border-radius: 8px;
+}
+.fray-band > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-bottom: 14px;
+}
+.fray-band h3 {
+  margin: 0;
+  color: #fff1cf;
+  font:
+    700 clamp(25px, 3.1cqi, 40px) / 1.15 Cinzel,
+    Georgia,
+    serif;
+}
+.fray-band header p {
+  margin: 0;
+  color: #ccd8e7;
+  font:
+    400 clamp(14px, 1.5cqi, 19px) / 1.4 Arial,
+    sans-serif;
+}
+.fray-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: clamp(12px, 1.6cqi, 22px);
+}
+.fray-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 0 14px;
+  overflow: hidden;
+  border: 1px solid #b5986196;
+  background: #0c1625;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.pg.home .fray-tile {
+  border-radius: 5px;
+}
+.fray-tile img {
+  width: 100%;
+  aspect-ratio: 16 / 8.4;
+  object-fit: cover;
+  margin-bottom: 11px;
+  border-bottom: 1px solid #b5986166;
+  transition: filter 0.2s;
+}
+.fray-tile b {
+  padding: 0 16px;
+  color: #ffe2a5;
+  font:
+    700 clamp(19px, 2.1cqi, 26px) / 1.2 Cinzel,
+    Georgia,
+    serif;
+}
+.fray-tile span {
+  padding: 4px 16px 0;
+  font:
+    700 clamp(14px, 1.45cqi, 18px) / 1.35 Arial,
+    sans-serif;
+  text-wrap: balance;
+}
+.fray-tile:is(:hover, :focus-visible) {
+  border-color: #ffe2a5;
+  background: #1a2940;
+}
+.fray-tile:is(:hover, :focus-visible) img {
+  filter: brightness(1.14);
+}
+.fray-tile:focus-visible {
+  outline: 2px solid #ffe6aa;
+  outline-offset: 2px;
+}
+/* Two games: wide tiles, their pictures no taller than four's. */
+.fray-tiles:has(> :nth-child(2):last-child) .fray-tile img {
+  aspect-ratio: 16 / 6.2;
+}
+/* A phone held upright: the picture beside the words. */
+@container (max-width: 520px) {
+  .fray-tiles {
+    grid-template-columns: 1fr;
+  }
+  .fray-tiles .fray-tile {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    grid-template-rows: 1fr auto auto 1fr;
+    padding: 0;
+  }
+  .fray-tiles .fray-tile img,
+  .fray-tiles:has(> :nth-child(2):last-child) .fray-tile img {
+    grid-row: 1 / -1;
+    height: 100%;
+    min-height: 92px;
+    aspect-ratio: auto;
+    margin: 0;
+    border-bottom: 0;
+    border-right: 1px solid #b5986166;
+  }
+  .fray-tiles .fray-tile :is(b, span) {
+    padding-inline: 13px 8px;
+    font-size: 17px;
+  }
+  .fray-tiles .fray-tile b {
+    grid-row: 2;
+  }
+  .fray-tiles .fray-tile span {
+    grid-row: 3;
+    font-size: 13.5px;
+  }
+}
+
+/* The choice between two matches (ui/fray_choice.ts). */
+.menu-card.fray-choice {
+  width: min(1120px, 95vw);
+  max-height: 96vh;
+  overflow-y: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.fray-choice .menu-btn {
+  display: block;
+  width: 180px;
+  min-height: 44px;
+  margin: 14px auto 0;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .fray-choice .fray-band {
+    padding-block: 8px 12px;
+  }
+  .fray-choice .fray-band > header {
+    margin-bottom: 7px;
+  }
+  .fray-choice .menu-btn {
+    margin-top: 8px;
+  }
+}

@@ -148,6 +148,9 @@ export class PlanetMarks {
   private readonly beacons: THREE.InstancedMesh;
   private readonly beaconMat: THREE.MeshBasicMaterial;
   private readonly padGlowMat: THREE.MeshBasicMaterial;
+  // The pads' light and their arcs, hidden where no pad throws (a
+  // Thornfray's games).
+  readonly pads = new THREE.Group();
   private readonly pickBeam: THREE.Mesh;
   private readonly picks: THREE.Points;
   private readonly pickMat: THREE.PointsMaterial;
@@ -314,8 +317,9 @@ export class PlanetMarks {
     const arcs = new THREE.LineSegments(arcGeo, arcMat);
     for (const o of [discs, rings, arcs]) {
       o.frustumCulled = false;
-      this.group.add(o);
+      this.pads.add(o);
     }
+    this.group.add(this.pads);
     discs.receiveShadow = true;
     this.owned.push(disc, discMat, ring, this.padGlowMat, arcGeo, arcMat);
 

@@ -1,0 +1,146 @@
+// Where the labels of a Thornfray's game stand on the screen: over their
+// goal while it is in view, clear of the top panel, else at the screen's
+// edge on the way to it (docs/design/thornfray.md, Labels in the world).
+// The edge is the battle royale's (ui/royale_edges.ts): the border on a
+// desktop, a ring round the champion on a phone. Pure; ui/fray_marks.ts
+// projects the goals and draws what this answers.
+
+import {
+  clampToEdge,
+  compactRing,
+  type EdgeRect,
+  type EdgeView,
+  edgeDirection,
+  layoutArrows,
+  onScreen,
+} from './royale_edges';
+
+interface Point {
+  x: number;
+  y: number;
+  behind: boolean;
+  hidden?: boolean;
+}
+
+export interface MarkTarget {
+  key: string;
+  // Where it stands on the ground, and where its label would hang.
+  feet: Point;
+  head: Point;
+  // Its way along the ground, for one the planet hides.
+  bearing?: number;
+  // The label's size, pixels.
+  w: number;
+  h: number;
+}
+
+export interface MarkPlace {
+  key: string;
+  x: number;
+  y: number;
+  // Over its goal, or at the edge pointing the way (radians, 0 right).
+  stands: boolean;
+  angle: number;
+}
+
+// The stem under a label, and the room kept between a label and a box.
+export const STEM_PX = 9;
+export const CLEAR_PX = 6;
+// How far to a side a label may leave its goal.
+export const SLIDE_MAX_PX = 150;
+
+const crosses = (a: EdgeRect, b: EdgeRect): boolean =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+// A label over its goal, slid out from under a box that covers it (the
+// panel, the fall's card) by the shortest way that clears it: down as far
+// as its goal, or to a side; null when nowhere near it is free.
+export function standOver(
+  t: MarkTarget,
+  view: EdgeView,
+  covers: readonly EdgeRect[],
+): { x: number; y: number } | null {
+  if (!onScreen(t.feet, view) || t.head.behind) return null;
+  const x = Math.max(t.w / 2 + 4, Math.min(view.width - t.w / 2 - 4, t.head.x));
+  const y = Math.max(t.h / 2 + 4, Math.min(t.head.y, t.feet.y) - STEM_PX - t.h / 2);
+  const free = (at: { x: number; y: number }): boolean => {
+    const box: EdgeRect = {
+      left: at.x - t.w / 2,
+      top: at.y - t.h / 2,
+      right: at.x + t.w / 2,
+      bottom: at.y + t.h / 2 + STEM_PX,
+    };
+    return box.left >= 0 && box.right <= view.width && !covers.some((c) => crosses(box, c));
+  };
+  if (free({ x, y })) return { x, y };
+  const spots = covers
+    .flatMap((c) => [
+      { x, y: c.bottom + CLEAR_PX + t.h / 2 },
+      { x: c.left - CLEAR_PX - t.w / 2, y },
+      { x: c.right + CLEAR_PX + t.w / 2, y },
+    ])
+    .filter((s) => free(s) && s.y - t.h / 2 <= t.feet.y && Math.abs(s.x - x) <= SLIDE_MAX_PX)
+    .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+  return spots[0] ?? null;
+}
+
+export function placeMarks(
+  targets: readonly MarkTarget[],
+  view: EdgeView,
+  covers: readonly EdgeRect[],
+  obstacles: readonly EdgeRect[],
+  compact: boolean,
+): MarkPlace[] {
+  const out: MarkPlace[] = [];
+  const ring = compact ? compactRing(view) : undefined;
+  const away: { t: MarkTarget; x: number; y: number; angle: number }[] = [];
+  for (const t of targets) {
+    const over = standOver(t, view, covers);
+    if (over) {
+      out.push({ key: t.key, ...over, stands: true, angle: 0 });
+      continue;
+    }
+    const from = { ...t.feet, bearing: t.bearing };
+    const { dx, dy } = edgeDirection(from, view);
+    const angle = Math.atan2(dy, dx);
+    away.push(
+      ring
+        ? {
+            t,
+            x: view.width / 2 + ring.rx * Math.cos(angle),
+            y: view.height / 2 + ring.ry * Math.sin(angle),
+            angle,
+          }
+        : { t, ...clampToEdge(from, view, { dx, dy }) },
+    );
+  }
+  const places = layoutArrows(
+    away,
+    away.map((a) => a.t.w + 24),
+    [...obstacles, ...covers],
+    view,
+    ring,
+  );
+  for (const [i, a] of away.entries()) {
+    const at = places[i] ?? a;
+    out.push({ key: a.t.key, x: at.x, y: at.y, stands: false, angle: a.angle });
+  }
+  return out;
+}
+
+// Where the arrow stands round a label pointing at an angle, and the side
+// its distance goes: under it, over it when the arrow points down.
+export function wayAround(
+  angle: number,
+  w: number,
+  h: number,
+): { x: number; y: number; under: boolean } {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const reach = Math.min(
+    (w / 2 + 11) / Math.max(1e-6, Math.abs(c)),
+    (h / 2 + 11) / Math.max(1e-6, Math.abs(s)),
+  );
+  const round = w === h ? w / 2 + 11 : reach;
+  return { x: c * round, y: s * round, under: s < 0.5 };
+}

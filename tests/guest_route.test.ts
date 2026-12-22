@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { guestLoop } from '../src/game/guest_route';
-import { LANDING_WAYS, type LandingPlay, PLAY_NOW } from '../src/ui/landing_modes';
+import { frayDoor, LANDING_WAYS, type LandingPlay, PLAY_NOW } from '../src/ui/landing_modes';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -18,10 +18,14 @@ describe("a Guest's way in", () => {
     expect(LANDING_WAYS.map((w) => [w.id, guestLoop(w.door.play)])).toEqual([
       ['respawn', { loop: 'royale', variant: 'respawn', solo: true }],
       ['one_life', { loop: 'royale', variant: 'one_life', solo: false }],
-      ['thornfray', { loop: 'thornfray' }],
       ['classic', { loop: 'queue' }],
       ['lobby', { loop: 'lobby', code: null }],
     ]);
+  });
+
+  it("takes a game of the Thornfray's band to its own loop, or to the choice of games", () => {
+    expect(guestLoop(frayDoor('points').play)).toEqual({ loop: 'thornfray', game: 'points' });
+    expect(guestLoop({ to: 'thornfray' })).toEqual({ loop: 'thornfray', game: null });
   });
 
   it('opens a private lobby, or joins one by its code', () => {
@@ -58,15 +62,17 @@ describe("a Guest's way in", () => {
     expect(at).toBeGreaterThan(0);
     const body = main.slice(at, main.indexOf('\n}\n', at));
     expect(body).toContain('const route = guestLoop(play);');
-    expect(body).toContain("if (route.loop === 'thornfray') return thornfrayLoop(true);");
+    expect(body).toContain(
+      "if (route.loop === 'thornfray') return thornfrayLoop(true, route.game);",
+    );
     expect(body).not.toContain('play.to');
     // Every session of the loop is a Guest's, Back to the lobby included,
     // and the way after a match is flow.ts's.
     expect(body).toContain('runOnline(choice, true, back)');
     expect(body).toContain('nextStep(end.action, choice.mode, end.lobby)');
-    // The home's Thornfray tile runs the same loop for an account.
+    // The home's Thornfray tiles run the same loop for an account.
     expect(main).toContain("} else if (choice.mode === 'thornfray') {");
-    expect(main).toContain('action = await thornfrayLoop(false);');
+    expect(main).toContain('action = await thornfrayLoop(false, choice.fray ?? null);');
     // The dev server's address door is gone: the landing and the home are
     // the Thornfray's doors now.
     expect(main).not.toContain("has('thornfray')");

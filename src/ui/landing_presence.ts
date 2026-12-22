@@ -1,9 +1,7 @@
 // The landing's live button (ADR 0025). Its Solo Respawn count describes
 // the match open to a newcomer at the last poll. A player may switch crews
-// at select, and the match may change while they pick. Thornfray keeps its
-// own line on its tile (ADR 0035).
+// at select, and the match may change while they pick.
 
-import { BOUT_SEATS } from '../sim/content/bouts/match';
 import { JOIN_UNTIL_END_S, ROYALE_SEATS } from '../sim/royale/types';
 
 export const PRESENCE_ROUTE = '/api/public/presence';
@@ -22,19 +20,11 @@ export interface RoyalePresence {
   endsInS: number | null;
 }
 
-// People in a Thornfray under way and in the gathering open to join; the
-// house bots are never counted.
-export interface ThornfrayPresence {
-  playing: number;
-  gathering: number;
-}
-
 export interface PresenceState {
   playing: number;
   queued: number;
   joinable: boolean;
   royale?: RoyalePresence;
-  thornfray?: ThornfrayPresence;
 }
 
 function clock(seconds: number): string {
@@ -94,33 +84,8 @@ export function presenceLine(p: PresenceState): string | null {
   return liveButton(p)?.line ?? null;
 }
 
-// The Thornfray's line on its own way in: the gathering first, since the
-// way in joins it, then the people in one under way; nothing when nobody
-// is in either. Short enough for one line in a phone's column, upright or
-// sideways.
-export function thornfrayLine(p: PresenceState): string | null {
-  const t = p.thornfray;
-  if (!t) return null;
-  if (t.gathering > 0) return `Gathering now: ${t.gathering} of ${BOUT_SEATS}. Join in.`;
-  if (t.playing > 0) {
-    return t.playing === 1
-      ? 'Someone is playing one now.'
-      : `${t.playing} people are playing one now.`;
-  }
-  return null;
-}
-
 const count = (n: unknown): number | null =>
   typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
-
-function asThornfray(raw: unknown): ThornfrayPresence | undefined {
-  if (typeof raw !== 'object' || raw === null) return undefined;
-  const r = raw as Record<string, unknown>;
-  const playing = count(r.playing);
-  const gathering = count(r.gathering);
-  if (playing === null || gathering === null) return undefined;
-  return { playing, gathering };
-}
 
 function asRoyale(raw: unknown): RoyalePresence | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined;
@@ -142,13 +107,11 @@ function asPresence(raw: unknown): PresenceState | null {
   const r = raw as Record<string, unknown>;
   if (typeof r.playing !== 'number' || typeof r.queued !== 'number') return null;
   const royale = asRoyale(r.royale);
-  const thornfray = asThornfray(r.thornfray);
   return {
     playing: r.playing,
     queued: r.queued,
     joinable: r.joinable === true,
     ...(royale ? { royale } : {}),
-    ...(thornfray ? { thornfray } : {}),
   };
 }
 
@@ -179,23 +142,16 @@ function say(into: HTMLElement, line: string | null): void {
 }
 
 // Fills `into` with the line and keeps it current, the match's clock
-// counting down between reads, and `thornfrayInto`, when given, with the
-// Thornfray's line from the same read; stops by itself once the element
-// has left the page.
-export function mountPresence(
-  into: HTMLElement,
-  thornfrayInto: HTMLElement | null = null,
-  format = presenceLine,
-): void {
+// counting down between reads; stops by itself once the element has left
+// the page.
+export function mountPresence(into: HTMLElement, format = presenceLine): void {
   into.hidden = true;
-  if (thornfrayInto) thornfrayInto.hidden = true;
   let read: { p: PresenceState; at: number } | null = null;
   const show = (): void => {
     const state = read ? presenceAfter(read.p, Date.now() - read.at) : null;
     const line = state ? format(state) : null;
     say(into, line);
     if (into.tagName === 'BUTTON') into.dataset.mode = (state && liveButton(state)?.mode) ?? '';
-    if (thornfrayInto) say(thornfrayInto, read ? thornfrayLine(read.p) : null);
   };
   const refresh = (): void => {
     void fetchPresence().then((p) => {

@@ -18,7 +18,6 @@ import { plateHalfWidth } from '../render/champion_plate';
 import { Renderer } from '../render/renderer';
 import type { RenderTerrain } from '../render/terrain';
 import { specForRank } from '../sim/combat/casting';
-import { frayGameOf } from '../sim/content/bouts/games';
 import { draughtSlot } from '../sim/content/items';
 import { copy, dirTo, dist, onSphere } from '../sim/geo';
 import type { RoyaleVariant } from '../sim/royale/types';
@@ -28,7 +27,6 @@ import type { Unit } from '../sim/unit';
 import { AFK_KEPT_LINE, afkTitle, afkWarnLine } from '../ui/afk_warn';
 import { blockedAimCheck } from '../ui/aim_blocked';
 import { aimFocus } from '../ui/aim_focus';
-import { boutRules } from '../ui/bout_rules';
 import { seatShops } from '../ui/coach_bar';
 import { attackCursor, defaultCursor } from '../ui/cursors';
 import { DuelFeedback } from '../ui/duel_feedback';
@@ -168,12 +166,12 @@ export interface Presentation {
   // The battle royale's end screen (ui/royale_hud.ts), from the result the
   // server sends this person; nothing in a 5v5.
   showRoyaleResult(result: RoyaleResult, together?: HTMLButtonElement): void;
-  // A Thornfray's bout (ADR 0035): its rule set, read from its match_start
-  // (the variant and the table), at every bout's start; the match stays on
-  // screen (ui/bout_rules.ts).
-  setBout(variant: RoyaleVariant, start: FrayStart): void;
-  // A Thornfray's end screen, after the Final (ui/thornfray_end_view.ts).
-  showThornfrayResult(result: FrayResult): void;
+  // A round of a Thornfray's game (docs/design/thornfray.md), from its
+  // match_start: the next one, or the same one again after a lost
+  // connection. The match stays on screen.
+  setFray(start: FrayStart): void;
+  // A Thornfray's end screen (ui/fray_end_view.ts).
+  showFrayResult(result: FrayResult): void;
   // The pause menu, where Leave match lives: what the browser's Back does
   // mid-match instead of leaving (src/game/nav.ts). Back again resumes.
   toggleEscapeMenu(): void;
@@ -220,6 +218,8 @@ export function startPresentation(
     // HUD draws the mode's layer and leaves out the shop, the gold, the
     // recall and the lanes.
     royale?: RoyaleVariant;
+    // A Thornfray's game on it: the round the match opens on.
+    fray?: FrayStart;
     previousScore?: number | null;
     // The Range (CONTEXT.md): the HUD calls no wave, lane or creature.
     range?: boolean;
@@ -248,6 +248,7 @@ export function startPresentation(
   preloadSfx();
   renderer.followUnit(selfId);
   renderer.setViewerTeam(selfTeam);
+  if (options.fray) renderer.setFrayGame(options.fray.g);
   renderer.domElement.style.cursor = defaultCursor();
   const hud = new Hud(
     stage.el,
@@ -263,6 +264,7 @@ export function startPresentation(
     options.again ?? 'play',
     options.scores === true,
     options.previousScore ?? null,
+    options.fray ?? null,
   );
   // The thumb controls (CONTEXT.md: Thumb stick): a touchscreen playing
   // by the stick, which moves the minimap and the touch bar out of the
@@ -1020,20 +1022,15 @@ export function startPresentation(
   // mirror knows where they stand, and back on the champion at the return.
   // One life in Crews (game/crew_watch.ts): a champion out for good
   // watches a crewmate standing; in Solo there is none and it never moves.
-  // A Thornfray's bouts switch the rule set: each bout builds the camera of
-  // its own (setBout), the other one never running in it.
-  const camerasFor = (
-    variant: RoyaleVariant | undefined,
-  ): { beat: BeatCamera | null; crewCam: CrewCamera | null } => ({
-    beat: variant === 'respawn' ? new BeatCamera(world, renderer, selfId) : null,
-    crewCam: variant === 'one_life' ? new CrewCamera(world, renderer, selfId, selfTeam) : null,
-  });
-  let { beat, crewCam } = camerasFor(options.royale);
+  const beat = options.royale === 'respawn' ? new BeatCamera(world, renderer, selfId) : null;
+  const crewCam =
+    options.royale === 'one_life' ? new CrewCamera(world, renderer, selfId, selfTeam) : null;
 
   // The world's last two states are eased between over the match time
   // apart (game/tick_ease.ts): one tick, or more on a paced connection.
   const ease = new TickEase();
   const duel = new DuelFeedback();
+  let shownTeam = selfTeam;
   let wardenWasUp = false;
   const ringWasUp = new Map<string, boolean>();
   // The champion's last two positions, for the arrow to ride between ticks
@@ -1051,6 +1048,12 @@ export function startPresentation(
   const onWorldTick = (notes?: WorldNotes): void => {
     ease.tick(world.time, performance.now());
     const me = world.units.get(selfId);
+    // The Hunt changes sides as the giant falls: the colors follow.
+    if (options.fray && me && me.team !== shownTeam) {
+      shownTeam = me.team;
+      renderer.setViewerTeam(me.team);
+      minimap.setViewerTeam(me.team);
+    }
     // A death ends the attack in the sim: the stick keeps nothing after it.
     if (!me || me.dead || world.winner !== null) {
       attackHold = null;
@@ -1083,7 +1086,7 @@ export function startPresentation(
     }
     renderer.onSimTick(ease.gapS);
     const opening =
-      options.royale === 'respawn' && guide === 'play'
+      options.royale === 'respawn' && !options.fray && guide === 'play'
         ? hud.stepOpening(notes?.hits ?? [], notes?.kills ?? [])
         : null;
     repaint.tick();
@@ -1111,7 +1114,7 @@ export function startPresentation(
         if (notes.combat?.some((n) => n.e === 'contact' && n.cue === 'reset'))
           hud.castPulse('Q', 'ready');
         if (call) renderer.confirmContact(call.style, call.targetId, me.championId);
-        hud.combatFeedback(call, duel.recap);
+        if (!options.fray) hud.combatFeedback(call, duel.recap);
       }
       if (notes.kills.length > 0) hud.pushKills(notes.kills);
       if (notes.royale) hud.onRoyaleNotes(notes.royale);
@@ -1200,7 +1203,7 @@ export function startPresentation(
     pushSeatLine: (line) => hud.pushSeatLine(line),
     showPing,
     warnIdle: (seconds) => {
-      hud.toast(afkWarnLine(seconds), seconds * 1000);
+      hud.toast(afkWarnLine(seconds), seconds * 1000, true);
       document.title = afkTitle(document.title, true);
       window.clearTimeout(afkTitleTimer);
       afkTitleTimer = window.setTimeout(() => {
@@ -1208,7 +1211,7 @@ export function startPresentation(
       }, seconds * 1000);
     },
     keepIdleSeat: () => {
-      hud.toast(AFK_KEPT_LINE);
+      hud.toast(AFK_KEPT_LINE, undefined, true);
       window.clearTimeout(afkTitleTimer);
       document.title = afkTitle(document.title, false);
     },
@@ -1222,21 +1225,18 @@ export function startPresentation(
       hud.showPoints(delta, total, reason, soloCrest),
     restorePoints: (points) => hud.restorePoints(points),
     showRoyaleResult: (result, together) => hud.showRoyaleResult(result, together),
-    setBout: (variant, start) => {
+    setFray: (start) => {
       cancelCast();
       duel.reset();
       hud.clearCombat();
-      const rules = boutRules(variant);
-      hud.setBout(rules.variant, start);
-      renderer.setBoutKind(frayGameOf(start.g)?.kind ?? null);
-      // The last bout's camera lets go: the new one starts on the champion.
+      hud.setFray(start);
+      renderer.setFrayGame(start.g);
+      // The last round's camera lets go: the new one starts on the champion.
       renderer.watchUnit(null);
       renderer.recenterCamera();
-      ({ beat, crewCam } = camerasFor(rules.camera === 'beat' ? 'respawn' : 'one_life'));
-      // The score fades with a bout's end and plays again with the next.
       startMusic();
     },
-    showThornfrayResult: (result) => hud.showThornfrayResult(result),
+    showFrayResult: (result) => hud.showFrayResult(result),
     toggleEscapeMenu: () => inputHandlers.onToggleMenu(),
     covers: () => hud.covers(),
     stage: stage.el,

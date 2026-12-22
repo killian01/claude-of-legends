@@ -32,11 +32,12 @@ import {
 import type { CastSpec } from '../sim/combat/casting';
 import { isFumbled, isRooted, isStealthed, isStunned, isSworn } from '../sim/combat/status';
 import { stoneArena, voidmaulStones } from '../sim/combat/voidmaul_stones';
+import type { FrayGameId } from '../sim/content/bouts/games';
 import { heartwoodOf } from '../sim/content/grafts';
 import { creatureOfRing, WRATH_EXECUTE_FRAC } from '../sim/content/rings';
 import type { VoidmaulAttackKind } from '../sim/content/voidmaul_slam';
 import { onFountain } from '../sim/fountain';
-import { copy } from '../sim/geo';
+import { copy, type Vec3 } from '../sim/geo';
 import type { Projectile } from '../sim/projectiles';
 import { otherTeam } from '../sim/teams';
 import { type AbilityKey, DT, type TeamId, type Vec2 } from '../sim/types';
@@ -140,6 +141,7 @@ import { QualityDial } from './quality_dial';
 import { buildRampart } from './rampart';
 import { RING_FOG_EDGE, ringFogOpening } from './ring_fog';
 import {
+  type CueProjection,
   clearRoyaleProjector,
   onRoyaleCue,
   type RoyaleCue,
@@ -1143,9 +1145,9 @@ export class Renderer {
     this.watchId = id;
   }
 
-  // A Thornfray bout's kind, by id: how its goals are drawn on the planet.
-  setBoutKind(kindId: string | null): void {
-    this.planet?.setBoutKind(kindId);
+  // A Thornfray's game, by id: how what it fights over is drawn.
+  setFrayGame(game: FrayGameId | null): void {
+    this.planet?.setFrayGame(game);
   }
 
   // The team whose fog of war this client renders.
@@ -2712,20 +2714,27 @@ export class Renderer {
   // The planet's points on the screen for the battle royale's HUD
   // (render/royale_cues.ts): the edge arrows and the sounds by bearing.
   private royaleProjector(planet: PlanetStage): RoyaleProjector {
+    const project = (p: Vec3, lift: number): CueProjection => {
+      const w = planet.shownAt(p, lift);
+      const cam = w.clone().applyMatrix4(this.camera.matrixWorldInverse);
+      const v = w.clone().project(this.camera);
+      const r = this.canvasRect();
+      return {
+        x: r.left + ((v.x + 1) / 2) * r.width,
+        y: r.top + ((1 - v.y) / 2) * r.height,
+        behind: cam.z > 0,
+        // Past the horizon the foot projects onto the globe, inside the
+        // screen: the HUD points at it by its bearing instead.
+        hidden: planet.occluded(w),
+      };
+    };
     return {
-      project: (p, lift) => {
-        const w = planet.shownAt(p, lift);
-        const cam = w.clone().applyMatrix4(this.camera.matrixWorldInverse);
-        const v = w.clone().project(this.camera);
-        const r = this.canvasRect();
-        return {
-          x: r.left + ((v.x + 1) / 2) * r.width,
-          y: r.top + ((1 - v.y) / 2) * r.height,
-          behind: cam.z > 0,
-          // Past the horizon the foot projects onto the globe, inside the
-          // screen: the HUD points at it by its bearing instead.
-          hidden: planet.occluded(w),
-        };
+      project,
+      unit: (id, over) => {
+        const at = planet.drawnAt?.(id);
+        if (!at) return null;
+        const p = planet.toSphere(at.x, at.z);
+        return project(p, over ? (this.overheadTop(id) ?? 3) : 0.1);
       },
       bearing: (p) => {
         // The way along the ground from the followed champion, as the

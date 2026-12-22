@@ -20,7 +20,7 @@ const TEAM_COLORS = ['#4a7dd6', '#d65c5c'];
 
 export class Minimap {
   private readonly world: IWorld;
-  private readonly viewerTeam: TeamId;
+  private viewerTeam: TeamId;
   private readonly selfId: number;
   private readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D;
@@ -107,6 +107,11 @@ export class Minimap {
     const g = this.canvas.getContext('2d');
     if (!g) throw new Error('minimap canvas 2d context unavailable');
     this.g = g;
+  }
+
+  // The side the map is seen from, when the viewer changes sides (The Hunt).
+  setViewerTeam(team: TeamId): void {
+    this.viewerTeam = team;
   }
 
   setLaneGuide(guide: Pick<LaneGuide, 'lane' | 'arrived'> | null): void {

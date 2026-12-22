@@ -1,4 +1,6 @@
+import { frayBand } from '../fray_tiles';
 import {
+  frayDoor,
   HERO_RANKED_LINE,
   HERO_ROYALE_LINE,
   LANDING_WAYS,
@@ -42,7 +44,6 @@ export function heroButtons(play: (door: LandingDoor) => void) {
 export function mapChoices(
   play: (door: LandingDoor) => void,
   weekly: HTMLElement,
-  thornfrayLive: HTMLElement,
   code: HTMLFormElement,
   meetup?: HTMLElement,
 ): HTMLElement {
@@ -64,7 +65,8 @@ export function mapChoices(
 
   grid.append(
     classic,
-    buildRoyaleTiles((id) => play(door(id)), thornfrayLive, meetup, 'solo'),
+    buildRoyaleTiles((id) => play(door(id)), meetup, 'solo'),
+    frayBand((game) => play(frayDoor(game))),
   );
   return grid;
 }

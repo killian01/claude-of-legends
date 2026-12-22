@@ -1,34 +1,24 @@
-// A Thornfray's gathering on screen (CONTEXT.md: Thornfray; ADR 0035;
-// docs/design/thornfray.md, Entering): the planet's first wait, one card in
-// the joining card's dress ("Thornfray · 2 of 8 people · starts in 14 s"),
-// its opener's Start now, and Cancel. It stays over the match it starts
-// until the match's first frame is drawn (game/first_frame.ts), as the
-// battle royale's joining card does. The words are ui/bout_text.ts's; the
+// A Thornfray's gathering on screen (docs/design/thornfray.md): the few
+// seconds before a game's match, one card with the game's title and its
+// line, the eight seats as marks that light as people come in, a bar that
+// runs out as it starts, its opener's Start now, and Cancel. It stays over
+// the match it starts until the match's first frame is drawn
+// (game/first_frame.ts), as the battle royale's joining card does. The
 // server's thornfray_gather tells the numbers, each second and on a change.
 
 import type { FrayGather } from '../net/fray_wire';
-import { GATHER_FILL, gatherLine, THORNFRAY_TITLE } from './bout_text';
+import type { FrayGame } from '../sim/content/bouts/games';
+import { BOUT_SEATS } from '../sim/content/bouts/match';
 import { el, screen } from './menu';
 import { planetEmblem } from './planet_emblem';
+import './thornfray_gather.css';
 
-const CSS = `
-.menu-card.tf-gather { width: min(440px, 92vw); text-align: center; }
-.tf-gather .planet-emblem { --planet: 64px; margin: 2px auto 12px;
-  animation: tf-gather-turn 6s linear infinite; }
-@keyframes tf-gather-turn { to { transform: rotate(360deg); } }
-.tf-gather .menu-progress i { width: 40%; animation: tf-gather-sweep 1.4s ease-in-out infinite alternate; }
-@keyframes tf-gather-sweep { from { margin-left: 0; } to { margin-left: 60%; } }
-.tf-gather .tf-gather-line { font-weight: 700; color: #f0dca0; font-variant-numeric: tabular-nums; }
-.tf-gather-btns { display: flex; gap: 8px; }
-.tf-gather-btns .menu-btn { flex: 1 1 0; min-height: 44px; margin-top: 10px; }
-.tf-gather-btns [hidden] { display: none; }
-.menu.tf-gather-over { z-index: 45; }
-@media (prefers-reduced-motion: reduce) {
-  .tf-gather .planet-emblem, .tf-gather .menu-progress i { animation: none; }
+// The longest a gathering waits, seconds: the bar is full there.
+export const GATHER_FULL_S = 10;
+
+export function gatherShare(startsIn: number): number {
+  return Math.max(0, Math.min(1, startsIn / GATHER_FULL_S));
 }
-`;
-
-let cssInstalled = false;
 
 export interface GatherController {
   // What the server told of the gathering.
@@ -41,19 +31,18 @@ export interface GatherController {
 
 export function showThornfrayGathering(
   container: HTMLElement,
+  game: FrayGame,
   opts: { onCancel: () => void; onStart: () => void },
 ): GatherController {
-  if (!cssInstalled) {
-    cssInstalled = true;
-    const style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.appendChild(style);
-  }
   const { root, card } = screen(container);
   card.classList.add('tf-gather');
-  const line = el('p', 'menu-sub tf-gather-line', 'Opening a gathering');
+  const seats = el('div', 'tf-gather-seats');
+  const marks = Array.from({ length: BOUT_SEATS }, () => el('i', ''));
+  seats.append(...marks);
   const bar = el('div', 'menu-progress');
-  bar.appendChild(el('i', ''));
+  const fill = el('i', '');
+  fill.style.width = '100%';
+  bar.appendChild(fill);
   const start = el('button', 'menu-btn primary', 'Start now') as HTMLButtonElement;
   start.type = 'button';
   start.hidden = true;
@@ -67,17 +56,18 @@ export function showThornfrayGathering(
   const btns = el('div', 'tf-gather-btns');
   btns.append(start, cancel);
   card.append(
-    planetEmblem('thornfray'),
-    el('h1', 'menu-title', THORNFRAY_TITLE),
-    line,
-    el('p', 'menu-sub', GATHER_FILL),
+    planetEmblem(game.id),
+    el('h1', 'menu-title', game.title),
+    el('p', 'tf-gather-line', game.line),
+    seats,
     bar,
     btns,
   );
   return {
     update: (g) => {
-      const text = gatherLine(g.people, g.of, g.startsIn);
-      if (line.textContent !== text) line.textContent = text;
+      for (const [i, m] of marks.entries()) m.classList.toggle('in', i < g.people);
+      seats.setAttribute('aria-label', `${g.people} of ${g.of}`);
+      fill.style.width = `${Math.round(gatherShare(g.startsIn) * 100)}%`;
       start.hidden = !g.opener;
     },
     overMatch: () => root.classList.add('tf-gather-over'),

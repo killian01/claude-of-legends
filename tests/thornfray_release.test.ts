@@ -22,12 +22,10 @@ describe('the release', () => {
   });
 
   it('offers it on the home, beside the battle royale', () => {
-    const tiles = read('src/ui/royale_tiles.ts');
-    expect(tiles).toContain("variant('thornfray',");
-    expect(tiles).toContain('button.dataset.royale = id');
-    expect(tiles).toContain("button.addEventListener('click', () => onPick(id));");
-    const home = read('src/ui/home_screen.ts');
-    expect(home).toContain("? { name: accountName, mode: 'thornfray' }");
+    expect(read('src/ui/play_tiles.ts')).toContain('frayBand(onFray)');
+    expect(read('src/ui/home_screen.ts')).toContain(
+      "resolve({ name: accountName, mode: 'thornfray', fray });",
+    );
   });
 
   it('is pointed to from the battle royale record', () => {

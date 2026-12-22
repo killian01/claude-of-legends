@@ -11,8 +11,7 @@ import { SEEDFALL_EVERY_S } from '../sim/content/royale_events';
 
 // The visible rival the player chose to pursue gets the first slot.
 // Otherwise, in priority order: a Seedfall before the own
-// Burr's carrier (the viewer's alone, and counting down) before a bout's
-// carried goal (ui/bout_goal_arrow.ts) before the way to a first fight
+// Burr's carrier (the viewer's alone, and counting down) before the way to a first fight
 // (ui/royale_foe_arrow.ts, a foe a few steps off, ahead of the far loud
 // moments that fill the first minute) before a Rising before the Wrath
 // before the Lodestar before an Ablaze run, and the way to a first cache
@@ -21,7 +20,6 @@ export type EdgeKind =
   | 'rival'
   | 'seedfall'
   | 'burr'
-  | 'goal'
   | 'foe'
   | 'rising'
   | 'wrath'
@@ -32,7 +30,6 @@ export const EDGE_PRIORITY: readonly EdgeKind[] = [
   'rival',
   'seedfall',
   'burr',
-  'goal',
   'foe',
   'rising',
   'wrath',

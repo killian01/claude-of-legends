@@ -1,0 +1,77 @@
+/* A Thornfray's gathering (ui/thornfray_gather.ts). */
+.menu-card.tf-gather {
+  width: min(470px, 92vw);
+  padding: 26px 30px;
+  text-align: center;
+}
+.tf-gather .planet-emblem {
+  --planet: 70px;
+  margin: 0 auto 12px;
+}
+.tf-gather .menu-title {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.15;
+}
+.tf-gather-line {
+  margin: 8px 0 20px;
+  font:
+    700 18px / 1.35 system-ui,
+    sans-serif;
+  color: #fff;
+}
+.tf-gather-seats {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+/* A seat: a head and its shoulders, lit once a person holds it. */
+.tf-gather-seats i {
+  width: 24px;
+  height: 26px;
+  background:
+    radial-gradient(circle 5.5px at 50% 6px, var(--seat, #3a4f6b) 95%, transparent),
+    radial-gradient(ellipse 10.5px 12px at 50% 26px, var(--seat, #3a4f6b) 96%, transparent);
+}
+.tf-gather-seats i.in {
+  --seat: #ffd98c;
+  filter: drop-shadow(0 0 5px #ffd98c88);
+}
+.tf-gather .menu-progress i {
+  transition: width 1s linear;
+}
+.tf-gather-btns {
+  display: flex;
+  gap: 8px;
+}
+.tf-gather-btns .menu-btn {
+  flex: 1 1 0;
+  min-height: 46px;
+  margin-top: 16px;
+}
+.tf-gather-btns [hidden] {
+  display: none;
+}
+.menu.tf-gather-over {
+  z-index: 45;
+}
+@media (max-height: 480px) {
+  .menu-card.tf-gather {
+    padding: 14px 24px;
+  }
+  .tf-gather .planet-emblem {
+    --planet: 44px;
+    margin-bottom: 6px;
+  }
+  .tf-gather .menu-title {
+    font-size: 25px;
+  }
+  .tf-gather-line {
+    margin: 3px 0 12px;
+    font-size: 15.5px;
+  }
+  .tf-gather-seats {
+    margin-bottom: 10px;
+  }
+}

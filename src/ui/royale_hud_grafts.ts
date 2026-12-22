@@ -127,9 +127,6 @@ ${cardsRoomCss()}
 `;
 
 export interface GraftsHost {
-  // The line under the title, the battle royale's when absent (a
-  // Thornfray's prize lasts the next bout, ui/royale_grafts.ts).
-  subtitle?: string;
   // The layer the cards are drawn in (the battle royale's own).
   layer: HTMLElement;
   // The HUD's root, whose classes say a phone (compact) and the drop.
@@ -319,7 +316,7 @@ export class RoyaleHudGrafts {
   private build(offer: SnapGraftOffer, me: GraftReader | null, key: string): void {
     this.shown = key;
     const swap = graftSwap(offer);
-    this.subtitle.textContent = swap ?? this.host.subtitle ?? GRAFT_SUBTITLE;
+    this.subtitle.textContent = swap ?? GRAFT_SUBTITLE;
     this.chipLabel.textContent = swap ? 'Choose again' : this.solo ? 'Pick a power' : graftChip();
     this.chipDetail.textContent = this.solo ? (graftPreview(offer.c) ?? 'Choose 1 of 3') : '';
     this.row.replaceChildren();

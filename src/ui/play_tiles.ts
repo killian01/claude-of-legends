@@ -1,13 +1,17 @@
 import { CODE_MAX, normalizeJoinCode } from '../game/invite';
+import type { FrayGameId } from '../sim/content/bouts/games';
+import type { RoyaleVariant } from '../sim/royale/types';
+import { frayBand } from './fray_tiles';
 import { PLAY_TILES, type PlayTile, type TileId } from './home_tiles';
 import { orchardCard } from './map_cards';
 import { el } from './menu';
-import { buildRoyaleTiles, type RoyaleWay } from './royale_tiles';
+import { buildRoyaleTiles } from './royale_tiles';
 import './play_tiles.css';
 
 export function buildPlayTiles(
   onPick: (tile: PlayTile) => void,
-  onRoyale: (way: RoyaleWay) => void,
+  onRoyale: (way: RoyaleVariant) => void,
+  onFray: (game: FrayGameId) => void,
   join: HTMLElement,
   meetup?: HTMLElement,
 ) {
@@ -29,7 +33,7 @@ export function buildPlayTiles(
   const other = el('div', 'map-extra');
   other.append(tile('bots', 'Bot Academy'), tile('forge'));
   classic.append(actions, other);
-  grid.append(classic, buildRoyaleTiles(onRoyale, undefined, meetup));
+  grid.append(classic, buildRoyaleTiles(onRoyale, meetup), frayBand(onFray));
   join.prepend(tile('lobby', 'Create lobby'));
   return grid;
 }

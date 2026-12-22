@@ -41,6 +41,9 @@ export interface CueProjection {
 export interface RoyaleProjector {
   // A sphere point lifted `lift` meters off its ground.
   project(p: Vec3, lift: number): CueProjection | null;
+  // A champion where the picture draws it, at its feet or over its
+  // nameplate; null for one not drawn.
+  unit?(id: number, over: boolean): CueProjection | null;
   // Radians off the camera's forward along the ground from the followed
   // champion, positive to the right: a sound's pan, and the way to point
   // at what the planet hides.

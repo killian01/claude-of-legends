@@ -1,18 +1,19 @@
-"""The Cairn: one of Cairnhold's three goals (docs/design/cairnhold.md).
+"""The stones at the heart of a point of Hold the Points (docs/design/
+thornfray.md).
 
 Builds, from nothing, public/models/effects/cairn.glb: a stack of five
 rough flat stones a little taller than a champion, four small stones about
 its foot, and a crown stone of light on top. Authored in meters, its foot
 at the origin, up +Z here (+Y once exported); the game stands it at the
-heart of each cairn's ring (src/render/planet_goals.ts).
+heart of each point's ring (src/render/planet_goals.ts).
 
-Material names are a contract with the loader (src/render/sunpith.ts):
+Material names are a contract with the loader (src/render/point_stones.ts):
   light*      is drawn unlit; the crown ('light_crown') is authored white
-              and takes the cairn's holder color in the game;
+              and takes the color of the side that holds it in the game;
   any other   keeps its authored color, lit.
 
 Usage (one command, writes the GLB and, with --render, stills under
-art_src/cairn/ with a 1.8 m post and the Sunpith beside it):
+art_src/cairn/ with a 1.8 m post beside it):
 
   /opt/blender/blender-4.2.23-linux-x64/blender -b --factory-startup \\
       --python scripts/build_cairn.py -- [--render]
@@ -151,15 +152,6 @@ def render_sheet():
     os.makedirs(ART_DIR, exist_ok=True)
     reset()
     build()
-    peer = os.path.join(ROOT, 'public', 'models', 'effects', 'sunpith.glb')
-    try:
-        bpy.ops.import_scene.gltf(filepath=peer)
-        for o in bpy.context.selected_objects:
-            if o.parent is None:
-                o.location = (0, 1.3, 0.3)
-                o.scale = (2, 2, 2)
-    except Exception as err:  # noqa: BLE001
-        print(f'cairn: no peer in the sheet ({err})')
     post = bpy.data.meshes.new('post')
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=0.04, radius2=0.04, depth=1.8)

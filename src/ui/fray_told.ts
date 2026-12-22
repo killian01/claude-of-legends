@@ -1,0 +1,163 @@
+// What a Thornfray's game tells as it happens (docs/design/thornfray.md,
+// Every score is told): the own takedown ("+1"), a point taken or lost, the
+// lead changing, a new hunter, thirty seconds left. FrayWatch reads the
+// round's state a tick at a time and answers what is new; FrayLines keeps
+// them to one line at a time, the pressing ones first, and lets go of one
+// that waited too long to be news. The last five seconds are counted by the
+// screen itself (ui/fray_screen.ts). Pure; ui/fray_hud.ts draws and plays.
+
+import type { SfxName } from '../game/sfx';
+import type { FrayGoal, FrayTone } from './fray_goals';
+
+export interface FrayTold {
+  text: string;
+  tone: FrayTone;
+  sfx: SfxName | null;
+  gain: number;
+  // How long it stays up, seconds.
+  holdS: number;
+  // The higher goes first when two wait.
+  rank: number;
+}
+
+// A round as the watch reads it.
+export interface FrayTick {
+  // Seconds on the round's clock, and how many are left.
+  time: number;
+  left: number;
+  // The viewer's own count, null where a takedown is no point.
+  own: number | null;
+  // Blue's and red's numbers, null where the round has none.
+  mine: number | null;
+  theirs: number | null;
+  // Red's name, null where red is the other side.
+  rival: string | null;
+  goals: readonly FrayGoal[];
+  // The giant's name, null when the round has none.
+  hunter: { unitId: number; name: string } | null;
+  selfId: number;
+}
+
+const HOLD_S = 1.8;
+const PLUS_S = 1.1;
+// Two changes of the lead closer than this are one see-saw: the second is
+// told when it lasted.
+export const LEAD_QUIET_S = 8;
+export const LEFT_S = 30;
+
+const told = (
+  text: string,
+  tone: FrayTone,
+  sfx: SfxName | null,
+  rank: number,
+  holdS = HOLD_S,
+  gain = 1,
+): FrayTold => ({ text, tone, sfx, gain, holdS, rank });
+
+// The own takedown where it is no point: what it did.
+export function downLine(name: string): FrayTold {
+  return told(`${name} is down`, 'mine', null, 1, 1.4);
+}
+
+export class FrayWatch {
+  private own: number | null = null;
+  private readonly holders = new Map<string, FrayTone>();
+  private hunter: number | null = null;
+  // Who the last line said was ahead: 1 the viewer, -1 the rival, 0 nobody.
+  private lead = 0;
+  private leadAt = Number.NEGATIVE_INFINITY;
+  private saidLeft = false;
+  private left: number | null = null;
+
+  step(t: FrayTick): FrayTold[] {
+    const out: FrayTold[] = [];
+    if (this.own !== null && t.own !== null && t.own > this.own) {
+      // The takedown's own sound is played with the death that made it.
+      out.push(told(`+${t.own - this.own}`, 'mine', null, 5, PLUS_S));
+    }
+    this.own = t.own;
+    for (const g of t.goals) {
+      if (g.unitId !== null) continue;
+      const was = this.holders.get(g.key);
+      this.holders.set(g.key, g.tone);
+      if (was === undefined || was === g.tone) continue;
+      if (g.tone === 'mine') out.push(told(`You took ${g.word}`, 'mine', 'objective_won', 4));
+      else if (g.tone === 'theirs')
+        out.push(told(`They took ${g.word}`, 'theirs', 'objective_lost', 4));
+      else if (was === 'mine') out.push(told(`You lost ${g.word}`, 'theirs', 'objective_lost', 4));
+    }
+    if (t.hunter && t.hunter.unitId !== this.hunter) {
+      const first = this.hunter === null;
+      const was = this.hunter === t.selfId;
+      this.hunter = t.hunter.unitId;
+      if (t.hunter.unitId === t.selfId) {
+        out.push(told('You are the hunter', 'mine', 'objective_won', 6, 2.4));
+      } else {
+        const sfx = was ? 'objective_lost' : first ? null : 'gong';
+        out.push(told(`${t.hunter.name} is the hunter`, 'theirs', sfx, 6, 2.4));
+      }
+    }
+    const lead = this.leadLine(t);
+    if (lead) out.push(lead);
+    if (!this.saidLeft && this.left !== null && this.left > LEFT_S && t.left <= LEFT_S) {
+      this.saidLeft = true;
+      out.push(told(`${LEFT_S} seconds left`, 'none', 'chime', 3));
+    }
+    this.left = t.left;
+    return out;
+  }
+
+  private leadLine(t: FrayTick): FrayTold | null {
+    if (t.mine === null || t.theirs === null) return null;
+    const now = Math.sign(t.mine - t.theirs);
+    if (now === 0 || now === this.lead || t.time - this.leadAt < LEAD_QUIET_S) return null;
+    this.lead = now;
+    this.leadAt = t.time;
+    return now > 0
+      ? told('You lead', 'mine', 'objective_won', 2, HOLD_S, 0.6)
+      : told(
+          `${t.rival ?? 'They'} ${t.rival ? 'leads' : 'lead'}`,
+          'theirs',
+          'objective_lost',
+          2,
+          HOLD_S,
+          0.6,
+        );
+  }
+}
+
+// A line that waited this long is no longer news.
+export const STALE_S = 4;
+
+// One line at a time.
+export class FrayLines {
+  private waiting: { line: FrayTold; at: number }[] = [];
+  private up: { line: FrayTold; until: number } | null = null;
+
+  say(lines: readonly FrayTold[], now: number): void {
+    for (const line of lines) this.waiting.push({ line, at: now });
+  }
+
+  // The line up now. `held` while something else has the line's place (the
+  // way back inside, the wait of a fall): nothing new comes up meanwhile,
+  // and what gets old goes unsaid.
+  at(now: number, held = false): FrayTold | null {
+    if (this.up && now >= this.up.until) this.up = null;
+    this.waiting = this.waiting.filter((w) => now - w.at <= STALE_S);
+    if (held) return null;
+    if (!this.up && this.waiting.length > 0) {
+      let best = 0;
+      for (let i = 1; i < this.waiting.length; i++) {
+        if (this.waiting[i]!.line.rank > this.waiting[best]!.line.rank) best = i;
+      }
+      const [next] = this.waiting.splice(best, 1);
+      if (next) this.up = { line: next.line, until: now + next.line.holdS };
+    }
+    return this.up?.line ?? null;
+  }
+
+  clear(): void {
+    this.waiting = [];
+    this.up = null;
+  }
+}

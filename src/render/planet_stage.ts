@@ -17,9 +17,11 @@ import * as THREE from 'three';
 import { ownGraceUntil } from '../net/royale_client';
 import type { RoyaleView, SnapCache, WirePoint } from '../net/royale_wire';
 import { boutLineOf } from '../net/thornfray_client';
+import type { FrayGameId } from '../sim/content/bouts/games';
 import { heartwoodOf } from '../sim/content/grafts';
 import { segmentDist, type Vec3 } from '../sim/geo';
 import { DT, type Vec2 } from '../sim/types';
+import { type FrayGoal, frayGoals } from '../ui/fray_goals';
 import {
   returnGlobeOn,
   returnLight,
@@ -142,6 +144,9 @@ export class PlanetStage {
   // The drop's globe faces a Thornfray bout's Thornyard and holds still,
   // until a drag turns it.
   private yard: { center: Vec3; radius: number } | null = null;
+  // The Thornfray's game played on it (setFrayGame); null in a battle
+  // royale.
+  private frayGame: FrayGameId | null = null;
   // The drop as the last frame drew it (the globe's camera, the dive's
   // start, the fog): a frame's own state. What a click or a tap means is
   // read off the world as it is now (dropNow), never off this: on a slow
@@ -408,7 +413,8 @@ export class PlanetStage {
   returnNow(): boolean {
     const r = this.base.royaleView?.() ?? null;
     const u = this.picker !== null ? this.base.units.get(this.picker) : undefined;
-    if (r === null || u === undefined) return false;
+    // A Thornfray's fallen come back by themselves.
+    if (r === null || u === undefined || this.frayGame !== null) return false;
     return returnGlobeOn(r, u, this.base.time, this.falls.firstFall(u.id, u.dead));
   }
 
@@ -649,11 +655,11 @@ export class PlanetStage {
     );
     // The Heartwoods in sight, standing where the renderer draws them.
     this.marks.graftAura.update(royale?.st === 'play' ? this.heartwoods(drawnAt) : [], now);
-    // A Thornfray bout's goals, on the planet and the globe alike.
-    const goals = boutLineOf(royale)?.goals ?? [];
+    // What a Thornfray's game fights over, on the planet and the globe
+    // alike.
+    const goals = this.frayGoals(royale);
     this.marks.goals.update(
       goals,
-      this.picker,
       now,
       drawnAt
         ? (id) => {
@@ -675,12 +681,7 @@ export class PlanetStage {
       this.landed = true;
       if (this.base.time - this.dropEndsAt < 2) this.pendingLanding = true;
     }
-    this.minimap.paint(
-      now,
-      royale?.dusk ?? null,
-      this.caches,
-      goalDots(goals, this.picker, this.marks.goals.kind()),
-    );
+    this.minimap.paint(now, royale?.dusk ?? null, this.caches, goalDots(goals));
   }
 
   // What the wait's globe marks (ui/royale_return.ts waitMarks): where the
@@ -849,10 +850,18 @@ export class PlanetStage {
   // Per tick: who is in a pad's flight (fast, on its great circle).
   // `gapS`: the match time since the state before (one tick, or a few on a
   // paced connection).
-  // The bout's kind, by id (null outside a bout): its carrier goal's look
-  // (planet_goals.ts setKind).
-  setBoutKind(kindId: string | null): void {
-    this.marks.goals.setKind(kindId);
+  // The game of a Thornfray played on it, null in a battle royale.
+  setFrayGame(game: FrayGameId | null): void {
+    this.frayGame = game;
+    this.marks.pads.visible = this.minimap.pads = game === null;
+    if (game === 'points') this.marks.goals.wantStones();
+  }
+
+  private frayGoals(royale: RoyaleView | null): FrayGoal[] {
+    if (this.frayGame === null || this.picker === null) return [];
+    const team = this.base.units.get(this.picker)?.team;
+    const side = team === 0 || team === 1 ? team : null;
+    return frayGoals(this.frayGame, boutLineOf(royale), this.picker, side);
   }
 
   onTick(gapS = DT): void {
@@ -896,7 +905,8 @@ export class PlanetStage {
   private listenForDrop(): void {
     const el = this.canvas;
     const down = (e: PointerEvent): void => {
-      if (!this.dropNow() && !this.returnNow()) return;
+      // A Thornfray picks no landing: its globe only shows the yard.
+      if (this.frayGame !== null || (!this.dropNow() && !this.returnNow())) return;
       this.drag.active = true;
       this.drag.x = e.clientX;
       this.drag.y = e.clientY;

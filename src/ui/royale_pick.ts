@@ -17,11 +17,11 @@ import type { Progress } from '../net/progress';
 import type { SoloRoom } from '../net/royale_wire';
 import { PRISM_GOAL, soloCrests } from '../net/solo_crests';
 import { preloadChampionAssets } from '../render/champions';
+import type { FrayGame } from '../sim/content/bouts/games';
 import { CHAMPION_LIST } from '../sim/content/champions';
 import { SIGIL_LIST } from '../sim/content/sigils';
 import { SKINS } from '../sim/content/skins';
 import type { RoyaleVariant } from '../sim/royale/types';
-import { THORNFRAY_LABEL, THORNFRAY_LINE, THORNFRAY_TITLE } from './bout_text';
 import { ROLE_COLORS, setPortrait } from './champion_art';
 import { nextPlay, pickGoal } from './champion_goal';
 import { describeSigil } from './describe';
@@ -54,6 +54,7 @@ const CSS = `
   text-transform: uppercase; color: #c9a84a; }
 .br-pick-head .menu-title { margin: 1px 0 2px; }
 .br-pick-head p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #a9b9cf; max-width: 70ch; }
+.br-pick-head p.fray { font-size: 17px; font-weight: 700; color: #fff; }
 .br-pick-body { display: flex; gap: 20px; align-items: stretch; min-height: 0; flex: 1; }
 .br-pick-grid { flex: 1; min-width: 0; display: grid;
   grid-template-columns: repeat(var(--br-cols, 6), minmax(0, 1fr));
@@ -115,7 +116,7 @@ const CSS = `
    stay on the card. */
 @media (max-height: 620px) {
   .br-pick-head { margin: 0 0 8px; }
-  .br-pick-head p, .br-pick-crew-line { display: none; }
+  .br-pick-head p:not(.fray), .br-pick-crew-line { display: none; }
 }
 @media (max-width: 900px) {
   .br-pick-body { flex-direction: column; }
@@ -130,7 +131,7 @@ const CSS = `
 @media (max-width:900px) and (orientation:portrait) {
   .menu-card.br-pick:has(.pick-preview:not([hidden])) { padding: 10px 12px; }
   .br-pick:has(.pick-preview:not([hidden])) .br-pick-head { gap:8px; margin-bottom:8px; }
-  .br-pick:has(.pick-preview:not([hidden])) :is(.br-pick-head p,.br-pick-crew-line,.br-pick-name,.br-pick-role) { display:none; }
+  .br-pick:has(.pick-preview:not([hidden])) :is(.br-pick-head p:not(.fray),.br-pick-crew-line,.br-pick-name,.br-pick-role) { display:none; }
   .br-pick-body:has(.pick-preview:not([hidden])) { gap:4px; flex:none; }
   .br-pick-body .pick-preview { flex:none; }
   .br-pick-side .menu-label { margin: 4px 0 2px; }
@@ -149,7 +150,9 @@ const CSS = `
   .br-pick-head { margin: 0 0 6px; gap: 10px; }
   .br-pick-head .planet-emblem { --planet: 26px; }
   .br-pick-head .menu-title { font-size: 16px; margin: 0; }
-  .br-pick-head small, .br-pick-head p { display: none; }
+  .br-pick-head small, .br-pick-head p:not(.fray) { display: none; }
+  .br-pick-words:has(.fray) { display: flex; align-items: baseline; gap: 14px; }
+  .br-pick-head p.fray { font-size: 14px; }
   .br-pick-body { flex-direction: row; gap: 10px; }
   .br-pick-grid { gap: 5px; }
   .br-pick-grid .menu-champ { aspect-ratio: auto; height: calc((96vh - 66px) / 2); }
@@ -189,9 +192,9 @@ export interface RoyalePickOptions {
   initial: RoyalePick;
   onPlay: (pick: RoyalePick, inviteFriend?: boolean) => void;
   onBack: () => void;
-  // A Thornfray's quick pick (ADR 0035): its own words and no Crew row, a
-  // Thornfray being played Solo.
-  thornfray?: boolean;
+  // A Thornfray's game (docs/design/thornfray.md): its title and its line,
+  // nothing more, and no Crew row.
+  fray?: FrayGame;
   invited?: boolean;
 }
 
@@ -217,26 +220,20 @@ export function showRoyalePick(
   const mode = royaleMode(opts.variant);
   const head = el('div', 'br-pick-head');
   const words = el('div', 'br-pick-words');
-  const heading = opts.invited
-    ? 'Friend invite · Public Solo'
-    : opts.thornfray
-      ? THORNFRAY_LABEL
-      : ROYALE_LABEL;
+  const heading = opts.invited ? 'Friend invite · Public Solo' : ROYALE_LABEL;
   const label = el('small', 'br-pick-label', heading);
+  if (!opts.fray) words.append(label);
   words.append(
-    label,
-    el('h1', 'menu-title', opts.thornfray ? THORNFRAY_TITLE : mode.title),
+    el('h1', 'menu-title', opts.fray?.title ?? mode.title),
     el(
       'p',
-      '',
+      opts.fray ? 'fray' : '',
       opts.invited
         ? 'Join as opponents. Choose Duel via invite when available. Both must agree.'
-        : opts.thornfray
-          ? THORNFRAY_LINE
-          : mode.line,
+        : (opts.fray?.line ?? mode.line),
     ),
   );
-  head.append(planetEmblem(opts.thornfray ? 'thornfray' : opts.variant), words);
+  head.append(planetEmblem(opts.fray?.id ?? opts.variant), words);
 
   const grid = el('div', 'br-pick-grid');
   grid.style.setProperty('--br-cols', String(pickColumns(CHAMPION_LIST.length)));
@@ -296,7 +293,7 @@ export function showRoyalePick(
     crewRow.appendChild(btn);
   }
   const invite =
-    opts.variant === 'respawn' && !opts.thornfray && !opts.invited
+    opts.variant === 'respawn' && !opts.fray && !opts.invited
       ? el('button', 'br-pick-invite', 'Invite a friend')
       : null;
   if (invite) {
@@ -306,7 +303,7 @@ export function showRoyalePick(
   }
   const crewBox = el('div', 'br-pick-crew');
   crewBox.append(el('small', '', 'Crew'), crewRow, crewLine);
-  if (!opts.thornfray && !opts.invited) head.appendChild(crewBox);
+  if (!opts.fray && !opts.invited) head.appendChild(crewBox);
   const skinRow = el('div', 'menu-skins');
   const sigilRow = el('div', 'menu-sigils');
   const sigilButtons = new Map<string, HTMLButtonElement>();
@@ -356,7 +353,12 @@ export function showRoyalePick(
   card.append(head, body);
 
   function showGoal(): void {
-    const mode = opts.thornfray ? 'thornfray' : opts.variant;
+    if (opts.fray) {
+      blurb.textContent = pickChampion(pick)?.blurb ?? '';
+      preview.intro('', blurb.textContent);
+      return;
+    }
+    const mode = opts.variant;
     const solo = mode === 'respawn' && !pick.crew;
     const last = solo ? lastSoloScore(pick.championId) : null;
     const settings = getSettings();

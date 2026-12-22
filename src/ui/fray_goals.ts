@@ -1,0 +1,92 @@
+// What a Thornfray's game fights over, as the screen names it
+// (docs/design/thornfray.md, Labels in the world): the points A, B and C of
+// Hold the Points and the giant of The Hunt, each with its word, its color
+// by the viewer's side (blue yours, red theirs, white nobody's), and for a
+// point who is taking it and how far. The label over it, the arrow at the
+// screen's edge, the ring on the ground and the dot on the minimap all read
+// this. Pure.
+
+import type { FraySide } from '../net/fray_wire';
+import type { BoutLine } from '../net/thornfray_client';
+import type { FrayGameId } from '../sim/content/bouts/games';
+import type { Vec3 } from '../sim/geo';
+
+export type FrayTone = 'mine' | 'theirs' | 'none';
+
+// The three colors, for the page and for the planet.
+export const FRAY_INK: Readonly<Record<FrayTone, string>> = {
+  mine: '#6db7ff',
+  theirs: '#ff7467',
+  none: '#f4f1e6',
+};
+export const FRAY_HEX: Readonly<Record<FrayTone, number>> = {
+  mine: 0x4aa3ff,
+  theirs: 0xff5e50,
+  none: 0xf4f1e6,
+};
+
+export const POINT_LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
+export const HUNTER_WORD = 'HUNTER';
+
+export interface FrayGoal {
+  key: string;
+  word: string;
+  tone: FrayTone;
+  at: Vec3;
+  radius: number;
+  // The champion that carries it (The Hunt's giant), which moves.
+  unitId: number | null;
+  // A point being taken: by whom, and how far, 0 to 1; null when nobody is.
+  taking: { tone: 'mine' | 'theirs'; share: number } | null;
+  // Both sides stand in it: its progress waits.
+  contested: boolean;
+}
+
+export function sideTone(side: FraySide | null, mine: FraySide | null): FrayTone {
+  if (side === null || mine === null) return 'none';
+  return side === mine ? 'mine' : 'theirs';
+}
+
+export function frayGoals(
+  game: FrayGameId,
+  line: Pick<BoutLine, 'goals' | 'claims'> | null,
+  selfId: number,
+  side: FraySide | null,
+): FrayGoal[] {
+  const out: FrayGoal[] = [];
+  let point = 0;
+  for (const [i, g] of (line?.goals ?? []).entries()) {
+    if (game === 'hunt') {
+      if (g.holder === null) continue;
+      out.push({
+        key: 'hunter',
+        word: HUNTER_WORD,
+        tone: g.holder === selfId ? 'mine' : 'theirs',
+        at: g.at,
+        radius: g.radius,
+        unitId: g.holder,
+        taking: null,
+        contested: false,
+      });
+      continue;
+    }
+    const letter = POINT_LETTERS[point++];
+    if (letter === undefined) break;
+    const claim = line?.claims[i] ?? null;
+    const taker = claim ? sideTone(claim[1], side) : 'none';
+    out.push({
+      key: letter,
+      word: letter,
+      tone: claim ? sideTone(claim[0], side) : 'none',
+      at: g.at,
+      radius: g.radius,
+      unitId: null,
+      taking:
+        claim && taker !== 'none' && claim[2] > 0
+          ? { tone: taker, share: Math.min(1, claim[2]) }
+          : null,
+      contested: claim?.[3] === 1,
+    });
+  }
+  return out;
+}

@@ -73,7 +73,7 @@ import {
 } from './game/star_orchard';
 import { loadStarOrchard } from './game/star_orchard_records';
 import { swapsFrom } from './game/swap_notes';
-import { boutArrival, thornfrayNext } from './game/thornfray_flow';
+import { roundArrival, type ThornfrayNext, thornfrayNext } from './game/thornfray_flow';
 import { voidmaulSlamsFrom } from './game/voidmaul_slam_notes';
 import { buildIdFromMeta, startBuildWatch } from './net/build_watch';
 import { ClientWorld, type PlanetWalk } from './net/client_world';
@@ -140,6 +140,7 @@ import type { RenderTerrain } from './render/terrain';
 import { installVersionedLoading } from './render/versioned_loading';
 import { attachBot } from './sim/content/bots';
 import type { HouseSeat } from './sim/content/bots/house';
+import { type FrayGame, type FrayGameId, frayGameOf } from './sim/content/bouts/games';
 import { CHAMPION_LIST } from './sim/content/champions';
 import { contentFingerprint } from './sim/content/fingerprint';
 import type { GameMap } from './sim/content/map';
@@ -162,6 +163,7 @@ import { buildCoachBar, type CoachBar } from './ui/coach_bar';
 import { type CollectionState, loadCollection } from './ui/collection';
 import { takeDiscordResult } from './ui/discord_entry';
 import { takeConfirmResult } from './ui/email_status';
+import { showFrayChoice } from './ui/fray_choice';
 import { HOME_SECTION_KEYS, type HomeChoice, showHome } from './ui/home_screen';
 import { showLanding } from './ui/landing';
 import type { LandingPlay } from './ui/landing_modes';
@@ -1666,7 +1668,7 @@ function planetNotes(events: Extract<ServerMsg, { t: 'snap' }>['events']): World
 async function pickForRoyale(
   variant: RoyaleVariant,
   solo = false,
-  thornfray = false,
+  fray: FrayGame | null = null,
   invited = false,
 ): Promise<{ pick: RoyalePick; host: boolean } | null> {
   // The planet downloads while the person picks: the ground this match is
@@ -1685,12 +1687,12 @@ async function pickForRoyale(
       SIGIL_LIST.map((s) => s.id),
       FIRST_ROYALE_CHAMPION,
     );
-    const retry = retryForPick(variant, solo, thornfray, invited, remembered);
-    const initial = retry ?? (solo || thornfray ? withCrew(remembered, 1) : remembered);
+    const retry = retryForPick(variant, solo, fray !== null, invited, remembered);
+    const initial = retry ?? (solo || fray ? withCrew(remembered, 1) : remembered);
     const picker = showRoyalePick(container, {
       variant,
       initial,
-      thornfray,
+      fray: fray ?? undefined,
       invited,
       onPlay: (pick, host = false) => {
         // Keep the host free to share the link until the Start click.
@@ -1701,7 +1703,7 @@ async function pickForRoyale(
         if (!acceptedSoloRetry(retry, pick)) {
           // A Thornfray's pick keeps the crew the battle royale's had.
           updateSettings({
-            royalePick: thornfray || invited ? withCrew(pick, remembered.crew ?? 1) : pick,
+            royalePick: fray || invited ? withCrew(pick, remembered.crew ?? 1) : pick,
           });
         }
         resolve({ pick, host });
@@ -2261,13 +2263,17 @@ async function runRoyale(
 
 // --- a Thornfray (ADR 0035) ---
 
-// One Thornfray: the gathering (ui/thornfray_gather.ts), then six bouts on
-// one socket and one guarded match layer (game/thornfray_flow.ts): each
-// bout's match_start resets the mirror and switches the screen's rule set
-// to the bout's (Presentation.setBout), the planet and the renderer kept;
-// then the end screen from thornfray_result. Resolves with the exit the end
-// screen or the pause menu gave.
-async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatchAction> {
+// One match of a game: the gathering (ui/thornfray_gather.ts), then its
+// rounds on one socket and one guarded match layer (game/thornfray_flow.ts):
+// each round's match_start resets the mirror and starts the screen's layer
+// over (Presentation.setFray), the planet and the renderer kept; then the
+// end screen from thornfray_result. Resolves with the exit the end screen or
+// the pause menu gave.
+async function runThornfray(
+  pick: RoyalePick,
+  game: FrayGame,
+  guest: boolean,
+): Promise<PostMatchAction> {
   matchDoor.open(performance.now(), document.hidden);
   const loaded = await loadRoyaleGround(pick.championId);
   if (!loaded) return 'menu';
@@ -2279,13 +2285,12 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
     };
     const world = new ClientWorld((msg) => send(msg), loaded.map, loaded.walk);
     let pres: Presentation | null = null;
-    // The unit the match on screen follows, and the bout to switch it to
-    // once it opens.
+    // The unit the match on screen follows, and the round it opens on.
     let shownSelf: number | null = null;
-    let bout: { variant: RoyaleVariant; start: FrayStart } | null = null;
+    let round: { variant: RoyaleVariant; start: FrayStart } | null = null;
     let ends: MatchEndReporter | null = null;
     let openedAt = 0;
-    const gathering = showThornfrayGathering(container, {
+    const gathering = showThornfrayGathering(container, game, {
       onCancel: () => finish('menu'),
       onStart: () => send(thornfrayStartMsg()),
     });
@@ -2296,7 +2301,7 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
     let pendingResult: FrayResult | null = null;
     let shownResult: FrayResult | null = null;
     // The snapshots, played out at the server's tick (net/paced_snaps.ts);
-    // a bout's start lets the last bout's through first.
+    // a round's start lets the last round's through first.
     const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>(
       (msg) => {
         const changed = world.applyServer(msg);
@@ -2324,9 +2329,8 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
       layer.closed();
       resolve(action);
     };
-    // One layer across every bout, guarded once the match is on screen:
-    // Back opens the pause menu during a Lull as during a bout. The result
-    // lifts the guard.
+    // One layer across every round, guarded once the match is on screen.
+    // The result lifts the guard.
     const layer = appNav().push('session', () => finish('menu'));
     const open = (): void => {
       gathering.overMatch();
@@ -2343,13 +2347,13 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
           mode: 'online',
           guest,
           guide: 'play',
-          royale: bout?.variant ?? 'one_life',
+          royale: round?.variant ?? 'respawn',
+          fray: round?.start,
         },
       );
       pres = opening;
       tellLoaded(opening.drawn, send);
       shownSelf = world.selfUnitId;
-      if (bout) opening.setBout(bout.variant, bout.start);
       void untilDrawn(opening.drawn, FIRST_FRAME_WAIT_MS, (run, ms) => {
         const id = window.setTimeout(run, ms);
         return () => window.clearTimeout(id);
@@ -2376,14 +2380,14 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
         pendingPoints = null;
       }
       if (pendingResult) {
-        opening.showThornfrayResult(pendingResult);
+        opening.showFrayResult(pendingResult);
         shownResult = pendingResult;
         pendingResult = null;
       }
     };
     ws.addEventListener('open', () => {
       opened = true;
-      for (const msg of thornfrayOpenMsgs({ ...pick, game: 'last_standing' })) send(msg);
+      for (const msg of thornfrayOpenMsgs({ ...pick, game: game.id })) send(msg);
     });
     ws.addEventListener('message', (event) => {
       if (finished) return;
@@ -2402,7 +2406,7 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
       if (result) {
         layer.unguard();
         if (pres) {
-          pres.showThornfrayResult(result);
+          pres.showFrayResult(result);
           shownResult = result;
         } else pendingResult = result;
         ends?.report();
@@ -2411,15 +2415,15 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
       const msg = raw as ServerMsg;
       switch (msg.t) {
         case 'match_start': {
-          // Only a bout's start is this screen's: another match's is never
+          // Only a round's start is this screen's: another match's is never
           // put on the world.
           const start = boutStartOf(msg.royale);
           if (!msg.royale || !start) break;
           registerForgedFromMatch(msg.forgedAssets);
           world.applyServer(msg);
-          bout = { variant: msg.royale.v, start };
-          const arrival = boutArrival(shownSelf, msg.selfUnitId);
-          if (arrival === 'switch') pres?.setBout(bout.variant, bout.start);
+          round = { variant: msg.royale.v, start };
+          const arrival = roundArrival(shownSelf, msg.selfUnitId);
+          if (arrival === 'switch') pres?.setFray(start);
           else if (arrival === 'rebuild') {
             // Another unit to follow: the screen is built again on it at
             // the next snapshot, under the same layer.
@@ -2491,18 +2495,35 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
   });
 }
 
-// Thornfrays back to back (game/thornfray_flow.ts): the quick pick once,
-// without its Crew row, then Play again into a new gathering with the same
-// pick; Battle royale opens the Respawn quick pick. Resolves with the exit
-// that left the loop.
-async function thornfrayLoop(guest: boolean): Promise<PostMatchAction> {
-  const choice = await pickForRoyale('respawn', true, true);
-  if (!choice) return 'menu';
-  for (;;) {
-    const next = thornfrayNext(await runThornfray(choice.pick, guest));
-    if (next.to === 'royale') return royaleLoop(next.variant, guest);
-    if (next.to === 'home') return 'menu';
+// The choice of games again, a layer over the page (ui/fray_choice.ts): null
+// when it is left for the page it came from.
+async function chooseFray(): Promise<FrayGameId | null> {
+  return new Promise((resolve) => {
+    const leave = (game: FrayGameId | null): void => {
+      choice.remove();
+      frame.closed();
+      resolve(game);
+    };
+    const choice = showFrayChoice(container, { onPick: leave, onBack: () => leave(null) });
+    const frame = appNav().push('fray-choice', () => leave(null));
+  });
+}
+
+// A Thornfray's games back to back (game/thornfray_flow.ts): the champion
+// pick once a game, then Play again into a new gathering for the same game
+// with the same pick; Another game goes back to the choice. Resolves with
+// the exit that left the loop.
+async function thornfrayLoop(guest: boolean, first: FrayGameId | null): Promise<PostMatchAction> {
+  for (let id = first ?? (await chooseFray()); id !== null; id = await chooseFray()) {
+    const game = frayGameOf(id);
+    const choice = game ? await pickForRoyale('respawn', true, game) : null;
+    if (!game || !choice) return 'menu';
+    let next: ThornfrayNext;
+    do next = thornfrayNext(await runThornfray(choice.pick, game, guest));
+    while (next === 'again');
+    if (next === 'home') return 'menu';
   }
+  return 'menu';
 }
 
 // What a Guest plays from the landing (ui/landing_modes.ts LandingPlay,
@@ -2519,7 +2540,7 @@ async function playAsGuest(
 ): Promise<PostMatchAction> {
   const route = guestLoop(play);
   if (route.loop === 'royale') return royaleLoop(route.variant, true, route.solo);
-  if (route.loop === 'thornfray') return thornfrayLoop(true);
+  if (route.loop === 'thornfray') return thornfrayLoop(true, route.game);
   clearSoloReturn();
   let choice: HomeChoice =
     route.loop === 'queue'
@@ -2559,7 +2580,7 @@ async function royaleLoop(
   if (resume) requestGameFullscreen();
   const choice: { pick: RoyalePick; host: boolean } | null = resume
     ? { pick: { championId: resume.championId, sigils: [...DEFAULT_SIGILS], skin: 0 }, host: false }
-    : await pickForRoyale(variant, solo, false, !!inviteKey);
+    : await pickForRoyale(variant, solo, null, !!inviteKey);
   if (!choice) return 'menu';
   if (inviteKey && guest && (await openGuest()) === null) {
     await showNotice(container, 'Server unreachable', GUEST_NO_ANSWER, 'Back');
@@ -2852,7 +2873,7 @@ async function boot(): Promise<void> {
         choice.resumeSolo,
       );
     } else if (choice.mode === 'thornfray') {
-      action = await thornfrayLoop(false);
+      action = await thornfrayLoop(false, choice.fray ?? null);
     } else {
       ({ action, lobby } = await runOnline(choice, false, back));
     }

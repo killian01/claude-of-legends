@@ -151,13 +151,6 @@ export interface WinViewHost {
   cacheGuide?: () => DuelInput | null;
   rally?: RallyControls;
   returning?: ReturnControls;
-  // A Thornfray's bout (ADR 0035): the card's words are the kind's
-  // (ui/bout_card.ts) and the line its own (ui/bout_text.ts boutWinLine),
-  // the view built afresh at each bout so the card comes at its landing.
-  bout?: {
-    words: WinCardWords;
-    line: (r: SnapRoyale, time: number, compact: boolean) => string | null;
-  };
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -198,7 +191,7 @@ export class RoyaleWinView {
   constructor(host: WinViewHost) {
     this.host = host;
     this.chase =
-      host.playing && !host.bout && host.variant === 'respawn'
+      host.playing && host.variant === 'respawn'
         ? new ScoreChase(host.previousScore ?? null)
         : null;
     this.state = winCardStart(host.playing);
@@ -206,16 +199,16 @@ export class RoyaleWinView {
     this.style.textContent = CSS;
     document.head.appendChild(this.style);
     this.line = el('span', 'br-win');
-    if (host.rally && host.playing && host.variant === 'respawn' && !host.bout)
+    if (host.rally && host.playing && host.variant === 'respawn')
       this.rally = new RallyView(host.rally);
-    if (host.returning && host.playing && host.variant === 'respawn' && !host.bout)
+    if (host.returning && host.playing && host.variant === 'respawn')
       this.returning = new ReturnWalkView(host.root, host.returning);
     this.line.hidden = true;
     this.card = el('div', 'br-win-card');
     this.card.setAttribute('role', 'status');
     this.title = el('h3', '', '');
     const list = el('ul', '');
-    const lines = host.bout?.words.lines ?? winCardWords(host.variant).lines;
+    const lines = winCardWords(host.variant).lines;
     for (const _ of lines) this.rows.push(list.appendChild(el('li', '')));
     this.say(false);
     const close = el('button', 'br-win-close', '×');
@@ -231,13 +224,12 @@ export class RoyaleWinView {
     host.layer.appendChild(this.card);
   }
 
-  // The card's words, Solo's or the crews' (the first snapshot tells), or
-  // the bout's.
+  // The card's words, Solo's or the crews' (the first snapshot tells).
   private say(crews: boolean, opening: OpeningFrame | null = null, cache?: WinCardWords): void {
     this.crews = crews;
     const words = opening
       ? openingWords(opening)
-      : (cache ?? this.host.bout?.words ?? winCardWords(this.host.variant, crews));
+      : (cache ?? winCardWords(this.host.variant, crews));
     const need = opening?.need ?? (cache ? 'cache' : undefined);
     if (this.card.dataset.need !== need) {
       if (need) this.card.dataset.need = need;
@@ -270,15 +262,7 @@ export class RoyaleWinView {
       root.classList.contains('overlay-open');
     // Once learned, keep only the contextual follow-up. Don't bring back
     // the eight-second tutorial on every replay or hold the cache step.
-    if (
-      !this.state.done &&
-      this.host.learnedCombo &&
-      !this.host.bout &&
-      r.v === 'respawn' &&
-      !r.cw &&
-      !r.tf &&
-      r.st === 'play'
-    )
+    if (!this.state.done && this.host.learnedCombo && r.v === 'respawn' && !r.cw && r.st === 'play')
       this.state = winCardStart(false);
     const frame = !burning && !aside && !this.dismissed && r.st === 'play' ? opening : null;
     const invite = !r.rally && r.people === 1 && since !== null && since >= 15 && since < 27;
@@ -291,22 +275,14 @@ export class RoyaleWinView {
     this.state = stepWinCard(this.state, { time, landed: since !== null, covered: cardCovered });
     const up = winCardUp(this.state, cardCovered);
     if (up) {
-      const quiet =
-        !frame &&
-        !burning &&
-        !this.host.bout &&
-        r.st === 'play' &&
-        r.v === 'respawn' &&
-        !r.cw &&
-        !r.tf &&
-        !active;
+      const quiet = !frame && !burning && r.st === 'play' && r.v === 'respawn' && !r.cw && !active;
       const input = quiet ? this.host.cacheGuide?.() : null;
       if (frame || input || this.card.dataset.need || (r.cw !== undefined) !== this.crews)
         this.say(r.cw !== undefined, frame, input ? cacheWords(input, !!r.opening) : undefined);
     }
     this.card.classList.toggle('on', up);
     const compact = root.classList.contains('compact');
-    const said = this.host.bout ? this.host.bout.line(r, time, compact) : winLine(r, time, compact);
+    const said = winLine(r, time, compact);
     const prompt = !up && frame ? openingLine(frame) : null;
     // A replay already promised its target on the result. Show it on
     // landing beside the card. Start the score's clock only on a free line.

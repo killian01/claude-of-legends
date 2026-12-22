@@ -6,12 +6,13 @@
 // The switch is exhaustive: a new kind of way in that is not routed here is
 // a compile error, never a fall through to the 5v5's queue.
 
+import type { FrayGameId } from '../sim/content/bouts/games';
 import type { RoyaleVariant } from '../sim/royale/types';
 import type { LandingPlay } from '../ui/landing_modes';
 
 export type GuestLoop =
   | { loop: 'royale'; variant: RoyaleVariant; solo: boolean }
-  | { loop: 'thornfray' }
+  | { loop: 'thornfray'; game: FrayGameId | null }
   | { loop: 'queue' }
   | { loop: 'lobby'; code: string | null };
 
@@ -20,7 +21,7 @@ export function guestLoop(play: LandingPlay): GuestLoop {
     case 'royale':
       return { loop: 'royale', variant: play.variant, solo: play.solo === true };
     case 'thornfray':
-      return { loop: 'thornfray' };
+      return { loop: 'thornfray', game: play.game ?? null };
     case 'classic':
       return { loop: 'queue' };
     case 'lobby':

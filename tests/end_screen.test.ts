@@ -40,7 +40,11 @@ describe('the end screen', () => {
     const hud = read('src/ui/hud.ts');
     const up = hud.slice(hud.indexOf('endScreenUp(): boolean {'));
     expect(up.slice(0, up.indexOf('\n  }\n'))).toContain(
-      "this.endOverlay.classList.contains('open') || this.royale?.resultShown() === true",
+      "this.endOverlay.classList.contains('open') || this.planetEndUp()",
+    );
+    // The battle royale's, and a Thornfray's.
+    expect(hud).toContain(
+      'return this.royale?.resultShown() === true || this.fray?.resultShown() === true;',
     );
     // And the class that hides the HUD reads the same.
     expect(hud).toContain("this.rootEl.classList.toggle('ended', this.endScreenUp());");

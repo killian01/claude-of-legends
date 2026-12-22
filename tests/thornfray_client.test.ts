@@ -6,7 +6,6 @@
 // comes after the end.
 
 import { describe, expect, it } from 'vitest';
-import { boutArrival, thornfrayNext } from '../src/game/thornfray_flow';
 import type { FrayResult, FrayStart } from '../src/net/fray_wire';
 import { goalOnWire } from '../src/net/goal_wire';
 import {
@@ -151,7 +150,7 @@ describe('reading a Thornfray off the wire', () => {
 
 describe("a Thornfray's flow", () => {
   it('follows one unit id per seat in every round, whatever its kind and region', () => {
-    // The screen keeps its champion from round to round (boutArrival's
+    // The screen keeps its champion from round to round (roundArrival's
     // 'switch'): buildBoutSim seats the eight in seat order on a map no
     // round adds a unit to before them.
     const seen = new Set<string>();
@@ -161,18 +160,5 @@ describe("a Thornfray's flow", () => {
       }
     }
     expect([...seen]).toHaveLength(1);
-  });
-
-  it('opens on the first round, switches the screen at every later one', () => {
-    expect(boutArrival(null, 3)).toBe('open');
-    expect(boutArrival(3, 3)).toBe('switch');
-    // Another unit to follow: the screen is built again on it.
-    expect(boutArrival(3, 4)).toBe('rebuild');
-  });
-
-  it('plays again into a gathering, or opens the battle royale, or goes home', () => {
-    expect(thornfrayNext('again')).toEqual({ to: 'thornfray' });
-    expect(thornfrayNext('other')).toEqual({ to: 'royale', variant: 'respawn' });
-    expect(thornfrayNext('menu')).toEqual({ to: 'home' });
   });
 });

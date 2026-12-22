@@ -1,0 +1,139 @@
+// The screen of a Thornfray's game at each moment (src/ui/fray_screen.ts).
+
+import { describe, expect, it } from 'vitest';
+import { bestRival, frayScreen, lineHeld } from '../src/ui/fray_screen';
+import { momentOf, snapOf, startOf } from './fray_fixture';
+
+describe('the panel at the top', () => {
+  it("shows the two sides' numbers, the viewer's own first", () => {
+    const p = frayScreen(momentOf('points')).panel!;
+    expect(p).toMatchObject({ title: 'Hold the Points', goal: 'First to 300', left: null });
+    expect(p.numbers).toMatchObject({ mine: '184', theirs: '151', rival: null });
+    expect(p.numbers?.mineShare).toBeCloseTo(184 / 300);
+    expect(p.clock).toBe('4:06');
+    const red = frayScreen(momentOf('points', { side: 1 })).panel!;
+    expect(red.numbers).toMatchObject({ mine: '151', theirs: '184' });
+  });
+
+  it('shows the own count and the best rival with its name, each alone', () => {
+    const p = frayScreen(momentOf('hunt')).panel!;
+    expect(p.numbers).toMatchObject({ mine: '4', theirs: '6', rival: 'Pinetinder' });
+    expect(p.goal).toBe('First to 15');
+    const snap = snapOf('hunt', { cs: [0, 0, 0, 0, 0, 0, 0, 0] });
+    expect(frayScreen(momentOf('hunt', { snap })).panel!.numbers).toMatchObject({
+      you: 'You',
+      rival: '',
+    });
+    expect(bestRival(startOf('hunt'), [9, 0, 0])).toEqual({ count: 0, name: 'Wren' });
+  });
+
+  it('shows how many are left and the round in Last One Standing', () => {
+    const start = startOf('last_standing', { b: 1 });
+    const p = frayScreen(momentOf('last_standing', { start })).panel!;
+    expect(p).toMatchObject({ numbers: null, left: '5 left', goal: 'Round 2 of 3' });
+  });
+
+  it('hurries its clock in the last ten seconds and stops at nothing', () => {
+    const at = (time: number) => frayScreen(momentOf('points', { time })).panel!;
+    expect(at(200).hurry).toBe(false);
+    expect(at(297)).toMatchObject({ hurry: true, clock: '0:09' });
+    expect(at(400).clock).toBe('0:00');
+  });
+
+  it('says what decides once the clock is out and the sides are level', () => {
+    const level = (id: 'points' | 'team_takedowns', over = {}) =>
+      frayScreen(momentOf(id, { time: 310, snap: snapOf(id, { ss: [21, 21], ...over }) })).panel!;
+    expect(level('team_takedowns')).toMatchObject({ title: 'Next takedown wins', hurry: true });
+    expect(level('points').title).toBe('Next point wins');
+    // Once decided, or with a side ahead, the game's own title.
+    expect(level('points', { o: { sd: 0 } }).title).toBe('Hold the Points');
+    expect(level('points', { ss: [22, 21] }).title).toBe('Hold the Points');
+  });
+});
+
+describe('the start', () => {
+  const at = (time: number, over = {}) =>
+    frayScreen(momentOf('points', { time, stage: time < 6 ? 'drop' : 'play', ...over }));
+
+  it('counts down over the yard, then calls the game as the countdown ends', () => {
+    expect(at(1).call).toEqual({ title: null, line: null, count: '5' });
+    expect(at(3).call).toEqual({ title: 'Hold the Points', line: 'Take A, B and C', count: '3' });
+    expect(at(5.9).call?.count).toBe('1');
+    expect(at(6.1).call).toBeNull();
+    expect(at(6.1).panel).not.toBeNull();
+    expect(at(3).panel).toBeNull();
+  });
+
+  it('keeps the call three seconds for a page that draws late', () => {
+    const late = { seenAt: 5 };
+    expect(at(7.9, late).call).toMatchObject({ title: 'Hold the Points', count: null });
+    expect(at(8, late).call).toBeNull();
+    // A page that comes back in the middle of a round goes straight to it.
+    expect(at(60.5, { seenAt: 60 }).call).toBeNull();
+  });
+
+  it('calls the later rounds by their number', () => {
+    const start = startOf('last_standing', { b: 2 });
+    const s = frayScreen(
+      momentOf('last_standing', { start, time: 2, landsAt: 4, stage: 'drop', seenAt: 0 }),
+    );
+    expect(s.call).toEqual({ title: 'Last One Standing', line: 'Round 3 of 3', count: '2' });
+  });
+});
+
+describe('the middle of the screen', () => {
+  const told = { text: '+1', tone: 'mine' as const, sfx: null, gain: 1, holdS: 1, rank: 5 };
+
+  it('says one line, the way back inside before all', () => {
+    expect(frayScreen(momentOf('team_takedowns', { told })).line).toEqual({
+      text: '+1',
+      tone: 'mine',
+      big: true,
+    });
+    const out = frayScreen(momentOf('team_takedowns', { told, outside: true }));
+    expect(out.line?.text).toBe('Get back inside');
+    expect(out.outside).toBe(true);
+    expect(lineHeld(out)).toBe(true);
+  });
+
+  it('counts the last five seconds', () => {
+    const at = (time: number) => frayScreen(momentOf('team_takedowns', { time, told })).line?.text;
+    expect(at(300)).toBe('+1');
+    expect(at(301)).toBe('5');
+    expect(at(305.5)).toBe('1');
+    expect(at(306)).toBe('+1');
+  });
+
+  it('says who took the champion down and when it is back', () => {
+    const killer = { name: 'Wren', championId: 'dain' };
+    const s = frayScreen(
+      momentOf('points', { dead: true, backAt: 62.4, killer, told, outside: true }),
+    );
+    expect(s.down).toEqual({ who: 'Wren', championId: 'dain', text: 'Back in 3', place: null });
+    expect(s.line).toBeNull();
+    expect(s.outside).toBe(false);
+    // Out for the round where there is one life.
+    const snap = snapOf('last_standing', { pl: 6 });
+    expect(frayScreen(momentOf('last_standing', { dead: true, snap })).down).toEqual({
+      who: null,
+      championId: null,
+      text: 'Out',
+      place: '6th',
+    });
+  });
+
+  it('says the result over everything else', () => {
+    const over = (id: 'points' | 'hunt', o: never) =>
+      frayScreen(momentOf(id, { snap: snapOf(id, { o }), dead: true, told })).over;
+    expect(over('points', { sd: 0 } as never)).toMatchObject({ text: 'Victory', tone: 'mine' });
+    expect(over('points', { sd: 1 } as never)).toMatchObject({ text: 'Defeat', tone: 'theirs' });
+    expect(over('hunt', { w: 0 } as never)?.text).toBe('Victory');
+    expect(over('hunt', { w: 1 } as never)).toEqual({
+      text: 'Wren wins',
+      tone: 'theirs',
+      note: null,
+    });
+    const snap = snapOf('last_standing', { o: { w: 1 }, pl: 3 });
+    expect(frayScreen(momentOf('last_standing', { snap })).over?.note).toBe('+5 points');
+  });
+});

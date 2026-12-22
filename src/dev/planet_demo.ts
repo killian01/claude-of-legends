@@ -3,7 +3,9 @@
 // Wanderseed (planet_demo_world.ts), stepped at the sim's 20 Hz. Query
 // flags: ?drop=8 seconds of drop over the globe (0 lands at once),
 // ?dusk=near puts the Dusk's edge a few meters off, ?seed=n, ?royale=1 the
-// battle royale's HUD (Respawn). A probe at window.__planetDemo lets a
+// battle royale's HUD (Respawn), ?fray=points&moment=play a Thornfray's
+// game with its screen (fray_demo_world.ts; moment=end its end screen). A
+// probe at window.__planetDemo lets a
 // headless browser steer it (fall() shows the Respawn wait's globe). Never
 // imported by the game.
 
@@ -13,6 +15,7 @@ import { DUSK_UNIFORMS } from '../render/planet_dusk';
 import { loadPlanetGround, planetTerrain } from '../render/planet_terrain';
 import type { Renderer } from '../render/renderer';
 import { DT } from '../sim/types';
+import { type FrayDemoMoment, FrayDemoWorld } from './fray_demo_world';
 import { PlanetDemoWorld } from './planet_demo_world';
 
 const app = document.querySelector<HTMLElement>('#app');
@@ -36,15 +39,22 @@ const [ground] = await Promise.all([
   whenChampionModelsReady(),
 ]);
 const at = params.get('at')?.split(',').map(Number);
-const world = new PlanetDemoWorld(ground, {
+const seed = Number(params.get('seed') ?? 3);
+const fray = params.get('fray');
+const moment = params.get('moment') ?? 'play';
+const game = fray
+  ? new FrayDemoWorld(ground, fray, (moment === 'end' ? 'won' : moment) as FrayDemoMoment, seed)
+  : null;
+const stage = {
   ...(at && at.length === 3 && at.every(Number.isFinite)
     ? { at: { x: at[0]!, y: at[1]!, z: at[2]! } }
     : {}),
   dropS: Number.isFinite(dropS) ? dropS : 8,
   duskNear: params.get('dusk') === 'near',
   ...(params.has('near') ? { near: Number(params.get('near')) } : {}),
-  seed: Number(params.get('seed') ?? 3),
-});
+  seed,
+};
+const world = game ?? new PlanetDemoWorld(ground, stage);
 const terrain = planetTerrain(ground);
 let renderer: Renderer | null = null;
 // The draw's own time, frame by frame (the last 120), for the probe.
@@ -52,8 +62,9 @@ const frameMs: number[] = [];
 const pres = startPresentation(app, world, world.selfId, 0, () => undefined, {
   terrain,
   fullscreen: false,
-  guide: 'watch',
-  ...(params.get('royale') === '1' ? { royale: 'respawn' as const } : {}),
+  guide: game ? 'play' : 'watch',
+  ...(params.get('royale') === '1' || game ? { royale: 'respawn' as const } : {}),
+  ...(game ? { fray: game.frayStart(), mode: 'online' as const } : {}),
   onRenderer: (r) => {
     renderer = r;
     const render = r.render.bind(r);
@@ -65,6 +76,8 @@ const pres = startPresentation(app, world, world.selfId, 0, () => undefined, {
     };
   },
 });
+
+if (game && moment === 'end') pres.showFrayResult(game.result(params.get('lost') !== '1'));
 
 let paused = params.get('paused') === '1';
 let last = performance.now();
@@ -84,6 +97,7 @@ requestAnimationFrame(frame);
 
 (window as unknown as { __planetDemo: unknown }).__planetDemo = {
   world,
+  pres,
   ground,
   get renderer() {
     return renderer;

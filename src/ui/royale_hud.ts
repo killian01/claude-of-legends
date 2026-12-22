@@ -12,7 +12,6 @@
 import type { PostMatchAction } from '../game/flow';
 import { requestGameFullscreen } from '../game/fullscreen';
 import type { HitNote } from '../net/combat_notes';
-import type { FrayResult, FrayStart } from '../net/fray_wire';
 import type { RoyaleNote } from '../net/royale_client';
 import type { RoyaleResult, SnapDusk, SnapRoyale } from '../net/royale_wire';
 import type { SoloCrestAward } from '../net/solo_crests';
@@ -24,14 +23,12 @@ import { effectiveRank } from '../sim/stats';
 import type { TeamId } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { IWorld } from '../world_api';
-import { frayTitle } from './bout_text';
 import { setPortrait } from './champion_art';
 import { setClassName, setData, setHidden } from './dom_write';
 import { fillEndScreen } from './end_screen';
 import { availableFoe, type DuelInput, OPENING_S, OpeningDuel } from './opening_duel';
 import { resultHero } from './result_hero';
 import { goalBar } from './royale_goal_bar';
-import { RoyaleHudBout } from './royale_hud_bout';
 import { RoyaleHudGrafts } from './royale_hud_grafts';
 import { type MomentDeath, RoyaleHudMoments } from './royale_hud_moments';
 import {
@@ -90,7 +87,6 @@ import {
 import { RoyaleWinView } from './royale_win_view';
 import type { SeatLine } from './seat_lines';
 import { SoloRivals } from './solo_rivals';
-import { thornfrayEndParts } from './thornfray_end_view';
 
 // An enemy champion this close counts as near, for the fight and takedown
 // steps.
@@ -358,10 +354,6 @@ export interface RoyaleHudHost {
   previousScore?: number | null;
   learnedCombo?: boolean;
   onExit: (action: PostMatchAction) => void;
-  // A Thornfray's round (ADR 0035), as match_start's royale.tf told it.
-  // The layer is built afresh at each round (ui/hud.ts setBout), its
-  // variant the round's.
-  bout?: FrayStart;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -442,9 +434,6 @@ export class RoyaleHud {
   get duelOffers() {
     return this.win.rally;
   }
-  // A Thornfray's round: its words (ui/royale_hud_bout.ts); null in a
-  // battle royale.
-  private readonly bout: RoyaleHudBout | null;
 
   constructor(host: RoyaleHudHost) {
     this.host = host;
@@ -493,8 +482,6 @@ export class RoyaleHud {
     this.notes = el('div', 'br-notes');
     this.layer.append(this.feverGlow, top, this.dropEl, this.feed, this.openEl, this.notes);
     host.root.appendChild(this.layer);
-    const bout = host.bout ? new RoyaleHudBout(host.bout) : null;
-    this.bout = bout;
     this.win = new RoyaleWinView({
       layer: this.layer,
       root: host.root,
@@ -505,7 +492,7 @@ export class RoyaleHud {
       cacheGuide: () =>
         !this.fought && !this.openedCache && this.moments.hasFirstCache ? this.cacheInput : null,
       returning:
-        host.playing && !bout && host.walkTo
+        host.playing && host.walkTo
           ? {
               world: host.world,
               selfId: host.selfId,
@@ -514,7 +501,7 @@ export class RoyaleHud {
             }
           : undefined,
       rally:
-        host.playing && !bout && host.world.seekRally && host.walkTo
+        host.playing && host.world.seekRally && host.walkTo
           ? {
               position: () => host.world.units.get(host.selfId)?.pos,
               current: () => host.world.royaleView?.()?.rally,
@@ -530,14 +517,6 @@ export class RoyaleHud {
               attack: host.attackFoe,
             }
           : undefined,
-      ...(bout
-        ? {
-            bout: {
-              words: { title: frayTitle(bout.start), lines: [] },
-              line: (r) => bout.winLine(r),
-            },
-          }
-        : {}),
     });
     sub.prepend(this.win.line);
     if (this.win.rally) {
@@ -605,10 +584,10 @@ export class RoyaleHud {
   ): number | null {
     this.cacheInput = null;
     const r = this.state();
-    const { world, selfId, playing, bout } = this.host;
+    const { world, selfId, playing } = this.host;
     const own = world.units.get(selfId);
     this.rival = null;
-    if (!playing || !own || !r || r.v !== 'respawn' || r.cw || r.tf || bout || r.st === 'over') {
+    if (!playing || !own || !r || r.v !== 'respawn' || r.cw || r.st === 'over') {
       this.opening.frame = null;
       return null;
     }
@@ -662,8 +641,7 @@ export class RoyaleHud {
     const line = duskLine(r, time, compact);
     if (this.duskText.textContent !== line.text) this.duskText.textContent = line.text;
     setClassName(this.duskEl, `br-dusk ${line.tone}`);
-    const bout = this.bout;
-    const count = bout ? bout.topLine(r, time, compact) : countLine(r, compact);
+    const count = countLine(r, compact);
     if (this.joining && !this.joining.isConnected) this.joining = null;
     // Share the rank slot briefly. Never cover the clock, hazard badges,
     // movement controls or a duel the other player has already offered.
@@ -681,10 +659,10 @@ export class RoyaleHud {
     if (this.arrival.textContent !== (arrival ?? '')) this.arrival.textContent = arrival ?? '';
     setHidden(this.countText, arrival !== null);
     if (this.countText.textContent !== count) this.countText.textContent = count;
-    const double = bout ? null : doubleBadge(r, time);
+    const double = doubleBadge(r, time);
     setHidden(this.doubleEl, double === null);
     if (double !== null && this.doubleEl.textContent !== double) this.doubleEl.textContent = double;
-    const fever = bout ? null : fevertideBadge(r, time);
+    const fever = fevertideBadge(r, time);
     setHidden(this.feverEl, fever === null);
     setHidden(this.feverGlow, fever === null);
     if (fever !== null && this.feverEl.textContent !== fever) this.feverEl.textContent = fever;
@@ -877,10 +855,8 @@ export class RoyaleHud {
     const age = r ? sinceLanding(this.landing, r.st, time) : null;
     const soloOpening =
       !!this.host.playing &&
-      !this.host.bout &&
       r?.v === 'respawn' &&
       !r.cw &&
-      !r.tf &&
       r.st === 'play' &&
       !u.dead &&
       age !== null &&
@@ -940,10 +916,6 @@ export class RoyaleHud {
   // `first`: the seat's first fall, told what a return keeps.
   deathWords(u: Readonly<Unit>, first = false): { title: string; sub: string } {
     const r = this.state();
-    // A Thornfray's round of One life: out, its place of eight.
-    if (this.host.variant === 'one_life' && this.bout) {
-      return { title: 'OUT', sub: this.bout.outLine(r?.place) };
-    }
     if (this.host.variant === 'one_life' && r?.cw) {
       return { title: 'OUT', sub: crewOutLine(r.place) };
     }
@@ -962,14 +934,14 @@ export class RoyaleHud {
   }
 
   returnOffer(first: boolean) {
-    const { world, selfId, playing, bout } = this.host;
-    if (!playing || bout || this.resultShown()) return null;
+    const { world, selfId, playing } = this.host;
+    if (!playing || this.resultShown()) return null;
     return this.rematch.offer(world, selfId, first);
   }
 
   chooseReturn(first: boolean, id: number): void {
-    const { world, selfId, playing, bout } = this.host;
-    if (playing && !bout && !this.resultShown()) this.rematch.choose(world, selfId, first, id);
+    const { world, selfId, playing } = this.host;
+    if (playing && !this.resultShown()) this.rematch.choose(world, selfId, first, id);
   }
 
   resultShown(): boolean {
@@ -994,25 +966,6 @@ export class RoyaleHud {
       head: this.endCard(model, result, together),
       lead: progress ? [progress] : [],
       table: this.endRank(model),
-      side: extras,
-      foot: null,
-      ladder: null,
-    });
-    this.host.root.appendChild(end);
-    this.endEl = end;
-    this.host.root.classList.add('overlay-open');
-  }
-
-  // A Thornfray's end screen (ui/thornfray_end_view.ts), from the result the
-  // server sends after the last round; `extras` as the battle royale's.
-  showThornfrayResult(result: FrayResult, extras: readonly HTMLElement[] = []): void {
-    this.endEl?.remove();
-    const end = el('div', 'br-end');
-    fillEndScreen(end, 'royale', {
-      ...thornfrayEndParts(result, (action) => {
-        if (action !== 'menu') requestGameFullscreen();
-        this.host.onExit(action);
-      }),
       side: extras,
       foot: null,
       ladder: null,

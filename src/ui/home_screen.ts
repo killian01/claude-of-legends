@@ -11,6 +11,7 @@
 import { updateSettings } from '../game/settings';
 import { watchSoloInvite } from '../game/solo_invite';
 import type { SoloResume } from '../net/progress';
+import type { FrayGameId } from '../sim/content/bouts/games';
 import type { ForgedChampionDef } from '../sim/forge/forged_def';
 import type { RoyaleVariant } from '../sim/royale/types';
 import type { TeamId } from '../sim/types';
@@ -38,7 +39,6 @@ import { progressPanel } from './progress_panel';
 import { openRosterBrowser } from './roster_browser';
 import { goalLineView } from './royale_goal_line';
 import { goalLine } from './royale_goal_lines';
-import type { RoyaleWay } from './royale_tiles';
 import { seasonPanel } from './season';
 import { createSectionHost } from './section_host';
 import type { Drawer } from './side_drawer';
@@ -90,7 +90,8 @@ export interface HomeChoice {
   // 'forge-queue' is the Forge's own public queue (plan-forge phase 6):
   // same flow as 'queue', a separate ladder, forged champions in select.
   // 'royale' is the battle royale (ADR 0031), on the rule set `royale` names;
-  // 'thornfray' a Thornfray on the same planet (ADR 0035).
+  // 'thornfray' a Thornfray on the same planet (ADR 0035), the game `fray`
+  // names.
   mode:
     | 'practice'
     | 'queue'
@@ -103,6 +104,7 @@ export interface HomeChoice {
     | 'thornfray';
   code?: string;
   royale?: RoyaleVariant;
+  fray?: FrayGameId;
   solo?: true;
   soloInvite?: string;
   resumeSolo?: SoloResume;
@@ -351,13 +353,14 @@ export function showHome(
       if (tile.goes.to === 'mode') done(tile.goes.mode);
       else if (tile.goes.key === 'academy') showAcademy();
     };
-    const onRoyale = (way: RoyaleWay, solo?: true): void => {
+    const onRoyale = (way: RoyaleVariant, solo?: true): void => {
       leave();
-      resolve(
-        way === 'thornfray'
-          ? { name: accountName, mode: 'thornfray' }
-          : { name: accountName, mode: 'royale', royale: way, solo },
-      );
+      resolve({ name: accountName, mode: 'royale', royale: way, solo });
+    };
+    // Without a game (an event's way in), the choice of games opens first.
+    const onFray = (fray?: FrayGameId): void => {
+      leave();
+      resolve({ name: accountName, mode: 'thornfray', fray });
     };
     const main = el('section', 'home-main');
     const join = buildJoinLine(prefillCode, (code) => done('join', code));
@@ -380,9 +383,13 @@ export function showHome(
       strip: activity,
       join: (code) => done('join', code),
       create: () => done('create'),
-      play: (mode, solo) => (mode === 'classic' ? done('queue') : onRoyale(mode, solo)),
+      play: (mode, solo) => {
+        if (mode === 'classic') done('queue');
+        else if (mode === 'thornfray') onFray();
+        else onRoyale(mode, solo);
+      },
     });
-    main.append(banner, buildPlayTiles(onTile, onRoyale, join, social.meetup), join);
+    main.append(banner, buildPlayTiles(onTile, onRoyale, onFray, join, social.meetup), join);
     col.append(main, progressPanel(undefined, resume.update), activity, seasonPanel());
 
     // --- the panels: the reader, the ladder, the bots, the Forge ---

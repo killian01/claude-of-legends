@@ -5,6 +5,7 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { FRAY_GAMES } from '../src/sim/content/bouts/games';
 import { newestOf } from '../src/ui/news';
 import { NEWS } from '../src/ui/news_entries';
 import { emblems } from '../src/ui/planet_emblem';
@@ -31,10 +32,18 @@ describe("the Wanderseed's pictures", () => {
     expect(viewArt('one_life')).toBe('view_dusk');
   });
 
-  it('has a distinct vector icon for each Wanderseed mode', () => {
-    const paths = [emblems.respawn, emblems.one_life, emblems.thornfray];
-    expect(new Set(paths).size).toBe(3);
+  it('has a distinct vector icon for each Wanderseed mode and each game of the Thornfray', () => {
+    const paths = Object.values(emblems);
+    expect(new Set(paths).size).toBe(2 + FRAY_GAMES.length);
     for (const d of paths) expect(d).toMatch(/^M[0-9].*Z$/);
+  });
+
+  it("has a picture for each of the Thornfray's games, light enough for a phone", () => {
+    for (const g of FRAY_GAMES) {
+      const file = path.join(ROOT, 'src/ui/fray_art', `${g.id}.webp`);
+      expect(readFileSync(file).subarray(8, 12).toString('ascii')).toBe('WEBP');
+      expect(`${g.id}: ${statSync(file).size < 90_000}`).toBe(`${g.id}: true`);
+    }
   });
 
   it('uses the same Star Orchard and Wanderseed artwork for visitors and signed-in players', () => {
@@ -57,9 +66,9 @@ describe("the Wanderseed's pictures", () => {
 
   it('keeps the mode emblem on champion select and in the Thornfray queue', () => {
     const gather = readFileSync(path.join(ROOT, 'src/ui/thornfray_gather.ts'), 'utf8');
-    expect(gather).toContain("planetEmblem('thornfray')");
+    expect(gather).toContain('planetEmblem(game.id)');
     const pick = readFileSync(path.join(ROOT, 'src/ui/royale_pick.ts'), 'utf8');
-    expect(pick).toContain("planetEmblem(opts.thornfray ? 'thornfray' : opts.variant)");
+    expect(pick).toContain('planetEmblem(opts.fray?.id ?? opts.variant)');
   });
 });
 

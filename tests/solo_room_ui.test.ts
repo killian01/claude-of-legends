@@ -1,6 +1,7 @@
 import { getEventListeners } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SoloRoom } from '../src/net/royale_wire';
+import { FRAY_GAMES } from '../src/sim/content/bouts/games';
 import {
   joiningLine,
   type RoyalePickOptions,
@@ -170,7 +171,7 @@ describe('a friend link before a Solo match', () => {
     controller.remove();
   });
 
-  it.each([{ invited: true }, { thornfray: true }, { variant: 'one_life' as const }])(
+  it.each([{ invited: true }, { fray: FRAY_GAMES[0] }, { variant: 'one_life' as const }])(
     'does not offer to host with %o',
     (options) => {
       const { onPlay, controller } = picker(options);

@@ -68,7 +68,7 @@ const [PW, PH] = [844, 390];
 const BOTH = ['respawn', 'one_life'] as const;
 // Each rule set's card in Solo and in Crews (ADR 0034).
 const CARDS = BOTH.flatMap((v) => [[v, false] as const, [v, true] as const]);
-// Every card the screen shows, named: the battle royale's.
+// Every card the screen shows, named.
 const WORDS: readonly [string, WinCardWords][] = [
   ...CARDS.map(([v, crews]): [string, WinCardWords] => [
     `${v}${crews ? ' crews' : ''}`,

@@ -1,0 +1,256 @@
+// The screen of a Thornfray's game, decided (docs/design/thornfray.md, What
+// the screen says): from the round as the page knows it, everything the
+// screen says at this moment, and nothing it does not. One panel at the top
+// with the only clock; the start's call in its place while the round is
+// about to begin; one line at a time in the middle; who took the champion
+// down and when it is back; the result while it stands. The labels over the
+// goals are ui/fray_goals.ts. Pure, so a test counts the words of every game
+// at every moment (tests/fray_words.test.ts); ui/fray_hud.ts draws it.
+
+import type { FraySide, FrayStart } from '../net/fray_wire';
+import type { BoutLine } from '../net/thornfray_client';
+import type { FrayGame } from '../sim/content/bouts/games';
+import type { RoyaleStage } from '../sim/royale/types';
+import type { FrayGoal, FrayTone } from './fray_goals';
+import { goalText, overtimeText, roundText } from './fray_text';
+import type { FrayTold } from './fray_told';
+import { clockText, ordinal } from './royale_text';
+
+// The start's call stands this long, ending with the countdown.
+export const CALL_S = 3;
+// A page that draws its first picture later than this into a round has
+// missed the start: no call, the panel at once.
+export const CALL_LATE_S = 6;
+export const COUNT_LAST_S = 5;
+export const HURRY_S = 10;
+
+export interface FrayPanel {
+  title: string;
+  // The two numbers, or how many are left in their place.
+  numbers: {
+    mine: string;
+    theirs: string;
+    // The names under them, each alone: "You", and the best rival's.
+    you: string | null;
+    rival: string | null;
+    // How far each is on the way to the goal, 0 to 1; null with no goal.
+    mineShare: number | null;
+    theirsShare: number | null;
+  } | null;
+  left: string | null;
+  clock: string;
+  hurry: boolean;
+  goal: string;
+}
+
+export interface FrayCall {
+  // Null while only the seconds stand, before the call.
+  title: string | null;
+  line: string | null;
+  count: string | null;
+}
+
+export interface FrayDown {
+  // Who did it, null when nobody did (the ground burned the champion).
+  who: string | null;
+  championId: string | null;
+  text: string;
+  // Out for the round, its place under the word.
+  place: string | null;
+}
+
+export interface FrayOver {
+  text: string;
+  tone: FrayTone;
+  // What the round paid, in a game of several rounds.
+  note: string | null;
+}
+
+export interface FrayScreen {
+  panel: FrayPanel | null;
+  call: FrayCall | null;
+  line: { text: string; tone: FrayTone; big: boolean } | null;
+  down: FrayDown | null;
+  // The screen's edge burns red.
+  outside: boolean;
+  over: FrayOver | null;
+  goals: readonly FrayGoal[];
+}
+
+export interface FrayMoment {
+  game: FrayGame;
+  start: FrayStart;
+  snap: BoutLine | null;
+  goals: readonly FrayGoal[];
+  // The count that ends the round, null for none.
+  scoreTo: number | null;
+  // The match clock, the stage, when the countdown ends and when the round
+  // does, the champions in.
+  time: number;
+  stage: RoyaleStage;
+  landsAt: number;
+  endsAt: number;
+  alive: number;
+  side: FraySide | null;
+  // When the page drew the round's first picture, on the match clock.
+  seenAt: number;
+  // The own champion: down, when it is back, who did it, out of the ground.
+  dead: boolean;
+  backAt: number;
+  killer: { name: string; championId: string | null } | null;
+  outside: boolean;
+  told: FrayTold | null;
+}
+
+export const BACK_INSIDE = 'Get back inside';
+
+const share = (n: number, of: number | null): number | null =>
+  of === null || of <= 0 ? null : Math.max(0, Math.min(1, n / of));
+
+// The seat that holds the most, the viewer's own aside, the earlier seat
+// on a tie: its count and name.
+export function bestRival(
+  start: Pick<FrayStart, 's' | 't'>,
+  counts: readonly number[],
+): { count: number; name: string } | null {
+  let best: { count: number; name: string } | null = null;
+  for (const [i, row] of start.t.entries()) {
+    if (i === start.s) continue;
+    const count = counts[i] ?? 0;
+    if (!best || count > best.count) best = { count, name: row[1] };
+  }
+  return best;
+}
+
+// Blue's and red's numbers: the two sides', else the viewer's own and the
+// best rival's.
+export function frayNumbers(
+  m: Pick<FrayMoment, 'game' | 'start' | 'snap' | 'side'>,
+): { mine: number; theirs: number; rival: string | null } | null {
+  if (m.game.rounds > 1) return null;
+  const ss = m.snap?.ss;
+  if (ss && m.side !== null) {
+    return { mine: ss[m.side], theirs: ss[m.side === 0 ? 1 : 0], rival: null };
+  }
+  const counts = m.snap?.cs ?? [];
+  const best = bestRival(m.start, counts);
+  // At nothing everyone is the best rival: no name yet.
+  const rival = best && best.count > 0 ? best.name : '';
+  return { mine: counts[m.start.s] ?? 0, theirs: best?.count ?? 0, rival };
+}
+
+export function secondsLeft(m: Pick<FrayMoment, 'endsAt' | 'time'>): number {
+  return Math.max(0, m.endsAt - m.time);
+}
+
+function panel(m: FrayMoment): FrayPanel {
+  const n = frayNumbers(m);
+  const left = secondsLeft(m);
+  // Only sides play on past the clock, and only level.
+  const ss = m.snap?.ss;
+  const overtime = left <= 0 && !m.snap?.o && !!ss && ss[0] === ss[1];
+  return {
+    title: overtime ? overtimeText(m.game) : m.game.title,
+    numbers: n && {
+      mine: String(Math.floor(n.mine)),
+      theirs: String(Math.floor(n.theirs)),
+      you: n.rival === null ? null : 'You',
+      rival: n.rival,
+      mineShare: share(n.mine, m.scoreTo),
+      theirsShare: share(n.theirs, m.scoreTo),
+    },
+    left: n ? null : `${m.alive} left`,
+    clock: clockText(left),
+    hurry: left <= HURRY_S,
+    goal: goalText(m.game, m.start.b, m.scoreTo),
+  };
+}
+
+// The countdown and the call at its end, null once the round is under way.
+function call(m: FrayMoment): FrayCall | null {
+  const counting = m.time < m.landsAt || m.stage === 'drop';
+  const from = Math.max(m.seenAt, m.landsAt - CALL_S);
+  const late = m.seenAt > m.landsAt + CALL_LATE_S;
+  const calling = !late && m.time >= from && m.time < from + CALL_S;
+  if (!counting && !calling) return null;
+  const seconds = Math.ceil(m.landsAt - m.time);
+  const count = counting && seconds > 0 ? String(seconds) : null;
+  if (!calling) return { title: null, line: null, count };
+  const line = m.start.b === 0 ? m.game.line : roundText(m.start.b, m.start.n);
+  return { title: m.game.title, line, count };
+}
+
+function down(m: FrayMoment): FrayDown {
+  const who = m.killer?.name ?? null;
+  const championId = m.killer?.championId ?? null;
+  if (m.game.rounds > 1) {
+    const place = m.snap && m.snap.pl > 0 ? ordinal(m.snap.pl) : null;
+    return { who, championId, text: 'Out', place };
+  }
+  const seconds = Math.max(1, Math.ceil(m.backAt - m.time));
+  return { who, championId, text: `Back in ${seconds}`, place: null };
+}
+
+export function over(m: Pick<FrayMoment, 'game' | 'start' | 'snap' | 'side'>): FrayOver | null {
+  const o = m.snap?.o;
+  if (!o) return null;
+  const paid = m.game.rounds > 1 && m.snap ? m.start.t.length - m.snap.pl : null;
+  const note = paid !== null && paid >= 0 ? `+${paid} ${paid === 1 ? 'point' : 'points'}` : null;
+  if ('sd' in o) {
+    return o.sd === m.side
+      ? { text: 'Victory', tone: 'mine', note }
+      : { text: 'Defeat', tone: 'theirs', note };
+  }
+  if (o.w === m.start.s) return { text: 'Victory', tone: 'mine', note };
+  return { text: `${m.start.t[o.w]?.[1] ?? 'A rival'} wins`, tone: 'theirs', note };
+}
+
+export function frayScreen(m: FrayMoment): FrayScreen {
+  const base = { goals: m.goals, line: null, down: null, outside: false, over: null };
+  const done = over(m);
+  // Nothing counts any more: what was fought over needs no name.
+  if (done) return { ...base, panel: panel(m), call: null, over: done, goals: [] };
+  const starting = call(m);
+  if (starting) return { ...base, panel: null, call: starting };
+  if (m.dead) return { ...base, panel: panel(m), call: null, down: down(m) };
+  const left = Math.ceil(secondsLeft(m));
+  const counted = left > 0 && left <= COUNT_LAST_S;
+  const line = m.outside
+    ? { text: BACK_INSIDE, tone: 'theirs' as const, big: false }
+    : counted
+      ? { text: String(left), tone: 'none' as const, big: true }
+      : m.told
+        ? { text: m.told.text, tone: m.told.tone, big: m.told.text.startsWith('+') }
+        : null;
+  return { ...base, panel: panel(m), call: null, line, outside: m.outside };
+}
+
+// Whether the middle of the screen is taken by something else than a told
+// line (ui/fray_told.ts FrayLines).
+export function lineHeld(
+  s: Pick<FrayScreen, 'call' | 'down' | 'outside' | 'over' | 'line'>,
+): boolean {
+  return s.call !== null || s.down !== null || s.over !== null || s.outside;
+}
+
+// Everything the screen says, for the count of words: the panel, the call,
+// the line, the fall, the result, and one word for each goal's label.
+export function screenTexts(s: FrayScreen): string[] {
+  const p = s.panel;
+  return [
+    ...(p ? [p.title, p.clock, p.goal, p.left ?? ''] : []),
+    ...(p?.numbers
+      ? [p.numbers.mine, p.numbers.theirs, p.numbers.you ?? '', p.numbers.rival ?? '']
+      : []),
+    s.call?.title ?? '',
+    s.call?.line ?? '',
+    s.call?.count ?? '',
+    s.line?.text ?? '',
+    s.down?.who ?? '',
+    s.down?.text ?? '',
+    s.down?.place ?? '',
+    s.over?.text ?? '',
+    s.over?.note ?? '',
+    ...s.goals.map((g) => g.word),
+  ].filter((t) => t !== '');
+}

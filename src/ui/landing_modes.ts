@@ -12,8 +12,8 @@
 // sides of the door.
 
 import type { LandingOwn } from '../net/landing';
+import type { FrayGameId } from '../sim/content/bouts/games';
 import type { RoyaleVariant } from '../sim/royale/types';
-import { THORNFRAY_CALL, THORNFRAY_LABEL, THORNFRAY_LINE, THORNFRAY_TITLE } from './bout_text';
 import { type TileId, tileArtUrl } from './home_tiles';
 import { kept } from './own_panel';
 import {
@@ -76,7 +76,7 @@ export function accountCardWords(own: LandingOwn | null): { title: string; line:
 }
 
 // What a way in plays as a Guest (ADR 0024): the battle royale on one of its
-// two rule sets (ADR 0031), a Thornfray (ADR 0035), or the 5v5 on the Star
+// two rule sets (ADR 0031), a Thornfray's game (ADR 0035), or the 5v5 on the Star
 // Orchard. `solo`: the quick pick opens on Solo whatever crew size it
 // remembers (ADR 0034: Play now stays Respawn in Solo, the match the
 // landing's line says is on); the person may still choose a crew on it. A
@@ -84,7 +84,9 @@ export function accountCardWords(own: LandingOwn | null): { title: string; line:
 // (game/guest_route.ts): none falls through to the 5v5's queue.
 export type LandingPlay =
   | { to: 'royale'; variant: RoyaleVariant; solo?: true }
-  | { to: 'thornfray' }
+  // On the game picked, or on the choice of games without one (an event's
+  // way in).
+  | { to: 'thornfray'; game?: FrayGameId }
   | { to: 'classic' }
   // A private lobby (ADR 0036): opened anew without a code, joined with one
   // (an invitation, or a code typed on the landing).
@@ -102,8 +104,13 @@ export const PLAY_NOW: LandingDoor = {
   play: { to: 'royale', variant: 'respawn', solo: true },
 };
 
-// Wanderseed offers Respawn, One life and Thornfray. Star Orchard offers
-// the public 5v5 and private lobbies (ADR 0036).
+// A game of the Thornfray's band (ui/fray_tiles.ts), as a Guest.
+export function frayDoor(game?: FrayGameId): LandingDoor {
+  return { call: 'Play', kind: 'guest', play: { to: 'thornfray', ...(game ? { game } : {}) } };
+}
+
+// Wanderseed offers Respawn and One life. Star Orchard offers the public
+// 5v5 and private lobbies (ADR 0036).
 interface LandingWayBase {
   // The small word over the name: what kind of match it is.
   kicker: string;
@@ -112,7 +119,7 @@ interface LandingWayBase {
   door: LandingDoor;
 }
 export type LandingWay =
-  | (LandingWayBase & { id: RoyaleVariant | 'thornfray'; art?: undefined })
+  | (LandingWayBase & { id: RoyaleVariant; art?: undefined })
   | (LandingWayBase & { id: 'classic' | 'lobby'; art: string });
 
 export const WAYS_LABEL = 'Game modes';
@@ -135,13 +142,6 @@ export const LANDING_WAYS: readonly LandingWay[] = [
       kind: 'guest',
       play: { to: 'royale', variant: 'one_life' },
     },
-  },
-  {
-    id: 'thornfray',
-    kicker: THORNFRAY_LABEL,
-    title: THORNFRAY_TITLE,
-    line: THORNFRAY_LINE,
-    door: { call: THORNFRAY_CALL, kind: 'guest', play: { to: 'thornfray' } },
   },
   {
     id: 'classic',

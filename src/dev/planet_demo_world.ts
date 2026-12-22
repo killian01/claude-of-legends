@@ -470,7 +470,7 @@ export class PlanetDemoWorld implements IWorld {
     let best: Unit | null = null;
     let bestD = reach;
     for (const o of this.units.values()) {
-      if (o.id === u.id || o.dead) continue;
+      if (o.team === u.team || o.dead) continue;
       const d = dist(u.pos, o.pos);
       if (d < bestD) {
         bestD = d;
@@ -762,7 +762,7 @@ export class PlanetDemoWorld implements IWorld {
   }
 
   private damage(from: Unit, to: Unit, amount: number): void {
-    if (to.dead) return;
+    if (to.dead || to.team === from.team) return;
     to.hp -= amount;
     to.lastDamagedAt = this.time;
     if (from.id === this.selfId) this.notes.hits.push({ targetId: to.id, amount });
