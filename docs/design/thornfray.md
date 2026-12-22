@@ -86,8 +86,9 @@ word, a plain word before a name.
 1. **One panel at the top, nothing under it.** The title; a blue number, the clock, a red number; the
    goal in one short line. Blue is you or your side, red is the best rival (with its name) or the
    other side. Last One Standing shows "5 left" in place of the two numbers. It is the largest
-   text on the screen, and its clock is the only clock. In The Hunt one wide red bar under the numbers
-   is the hunter's health, with its name; the hunter's own is blue.
+   text on the screen, and its clock is the only clock. Level at the clock, the title is what ends it:
+   "Next point wins". In The Hunt one wide red bar under the numbers is the hunter's health, with its
+   name; the hunter's own is blue.
 2. **The start.** The title and its line, large, in the middle for 3 seconds, as the countdown ends.
 3. **Labels in the world.** Whatever the game is about carries its word over it: `A`, `B`, `C`, `HUNTER`.
    The arrow at the screen's edge says the same word and the distance. Blue is yours, red theirs,
@@ -99,10 +100,10 @@ word, a plain word before a name.
    the lead changing, a new hunter, the ring closing, 30 seconds left, the last five seconds counted.
    One line at a time.
    What is earned is said as it is earned: "+3 You are the hunter", large, over "Catch them: +1 each",
-   "+1 for your help". The seven others read "Wren is the hunter" over "Run" while it is only named,
-   then "Bring it down: +3" as it starts, twice a round. The panel's small line waits meanwhile, and
-   the line stands clear of the champion it names. "Run" again, and the edge beating red with the
-   heart, each time the hunter comes for the viewer. A hunter that burns reads "Catch someone".
+   "+1 for your help". The seven others read "Wren is the hunter" over "Bring it down: +3" from its
+   naming until it starts. The panel's small line waits meanwhile, and the line stands clear of the
+   champion it names. "Run", and the edge beating red with the heart, each time the hunter comes for
+   the viewer. A hunter that burns reads "Catch someone".
 5. **Outside the yard:** the screen's edge red and "Get back inside". Nothing about it before.
 6. **Down:** who did it and "Back in 3". Out for the round, "Out" with the place and "Leave", and the
    rest of the round live, over the shoulder of the champion that did it, then of whoever takes that
@@ -113,7 +114,10 @@ word, a plain word before a name.
    points, catches and giants felled), Play again, Another game, Home. Pictured: the viewer's champion,
    or the winner's where another won alone. A round of Last One Standing ends on your own place and what it paid ("3rd",
    "+5 points"), and the next one counts down over the first three and you, with their points.
-8. **On the map in the corner** a letter is a point's, on its ring; a champion is a dot, the hunter a big one.
+8. **On the map in the corner** a letter is a point's, on its ring; a champion is a dot, the hunter a
+   big one, and the hunter's nearest prey is a champion's dot, in sight or not.
+9. **Over the bar** only what the player answers at once: stunned, rooted, slowed, burning, and the
+   counter of a champion whose kit turns on it.
 
 Not shown in these games: the Dusk's line, the ladder points as they come, the hints, the first
 steps, the loot, the experience, the bag, a chip for a table, a round's card.

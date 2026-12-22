@@ -13,6 +13,8 @@
 
 import type { SnapCache, SnapClamor, SnapDusk, SnapSeedfall } from '../net/royale_wire';
 import type { Vec3 } from '../sim/geo';
+import type { Unit } from '../sim/unit';
+import { dotRadius, drawMapDot } from '../ui/map_dot';
 import { type MinimapIcon, minimapIcons } from '../ui/royale_hunted';
 import type { IWorld } from '../world_api';
 import { type ChartView, ChartWindow, ChartWorld } from './chart_world';
@@ -28,6 +30,7 @@ const CELLS = 56;
 // The disc a point's letter stands on.
 const LETTER_R = 8;
 const REPAINT_MS = 120;
+const DRAWN_M = 8;
 // A Clamor's flash on the minimap, seconds (CLAMOR_S rings it out).
 const CLAMOR_FLASH_S = 3;
 
@@ -36,6 +39,20 @@ function angleBetween(a: Vec3, b: Vec3): number {
   const cy = a.z * b.x - a.x * b.z;
   const cz = a.x * b.y - a.y * b.x;
   return Math.atan2(Math.hypot(cx, cy, cz), a.x * b.x + a.y * b.y + a.z * b.z);
+}
+
+// Whether a champion stands where a dot would be told: within a second's
+// walk of it. `but`: the hunter itself, close to its own prey.
+export function drawnNear(
+  at: Vec3,
+  units: Iterable<Readonly<Unit>>,
+  but: number | null = null,
+): boolean {
+  for (const u of units) {
+    if (u.id === but || u.kind !== 'champion' || u.dead || u.pos.y === undefined) continue;
+    if (Math.hypot(u.pos.x - at.x, u.pos.y - at.y, u.pos.z - at.z) < DRAWN_M) return true;
+  }
+  return false;
 }
 
 export class PlanetMinimap {
@@ -109,12 +126,35 @@ export class PlanetMinimap {
     this.paintGoals(out, goals);
   }
 
+  private dots: readonly GoalDot[] = [];
+
+  // Over the map's fog (ui/minimap.ts setOverlay): the giant and its prey as
+  // the champions' own dots, at the edge beyond the window. One the map draws
+  // already, from the champion itself, is left to it: told twice a second,
+  // the place trails the champion and would be a second dot.
+  readonly overlay = (g: CanvasRenderingContext2D, size: number): void => {
+    const k = size / MINIMAP_WINDOW;
+    const hunter = this.dots.find((d) => d.giant)?.unitId ?? null;
+    for (const d of this.dots) {
+      const q = this.window.toLocal(d.at);
+      const inside = Math.min(q.x, q.z) >= 0 && Math.max(q.x, q.z) <= MINIMAP_WINDOW;
+      const but = d.giant ? null : hunter;
+      if (inside && drawnNear(d.at, this.base.units.values(), but)) continue;
+      const r = dotRadius(d.look, d.giant);
+      const x = Math.max(r, Math.min(size - r, q.x * k));
+      const y = Math.max(r, Math.min(size - r, size - q.z * k));
+      drawMapDot(g, x, y, d.look, d.giant);
+    }
+  };
+
   // What a Thornfray's game fights over (planet_goals.ts goalDots): a ring
-  // of its own radius for a point, a dot for the giant, clamped to the edge
-  // like a Seedfall when they stand beyond the window.
+  // of its own radius for a point, clamped to the edge like a Seedfall when
+  // it stands beyond the window. The giant and its prey are the overlay's.
   private paintGoals(g: CanvasRenderingContext2D, goals: readonly GoalDot[]): void {
+    this.dots = goals.filter((d) => !d.ring);
     const k = PX / MINIMAP_WINDOW;
     for (const goal of goals) {
+      if (!goal.ring) continue;
       const q = this.window.toLocal(goal.at);
       const cx = Math.max(6, Math.min(PX - 6, q.x * k));
       const cy = Math.max(6, Math.min(PX - 6, PX - q.z * k));
@@ -122,9 +162,8 @@ export class PlanetMinimap {
       g.fillStyle = goal.color;
       g.lineWidth = 3;
       g.beginPath();
-      g.arc(cx, cy, goal.ring ? Math.max(6, goal.radius * k) : 6, 0, Math.PI * 2);
-      if (goal.ring) g.stroke();
-      else g.fill();
+      g.arc(cx, cy, Math.max(6, goal.radius * k), 0, Math.PI * 2);
+      g.stroke();
       if (goal.letter === null) continue;
       // On the ring's rim, where no champion standing in it hides it.
       const up = cy - Math.max(6, goal.radius * k);

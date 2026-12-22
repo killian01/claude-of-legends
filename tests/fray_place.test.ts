@@ -6,6 +6,7 @@ import {
   aimFrom,
   lineIsHigh,
   type MarkTarget,
+  NAMED_SLIDE_PX,
   placeMarks,
   standOver,
   wayAround,
@@ -56,6 +57,29 @@ describe('a label over its goal', () => {
     expect(at.y).toBeLessThan(BAR.top);
   });
 
+  it('never slides down onto the name of the champion it stands over', () => {
+    // Close under the panel: a point's letter comes down, a champion's word
+    // says nothing, the bar being in view.
+    const giant = (x: number) =>
+      target(x, 330, { w: 126, h: 32, plated: true, head: { x, y: 130, behind: false } });
+    expect(standOver({ ...giant(640), plated: false }, VIEW, [PANEL])!.y).toBeGreaterThan(110);
+    expect(standOver(giant(640), VIEW, [PANEL])).toBeNull();
+    expect(placeMarks([giant(640)], VIEW, [PANEL], [BAR], false)).toEqual([]);
+    // A step aside is still over it; a long one points at the ground.
+    const step = standOver(giant(880), VIEW, [PANEL])!;
+    expect(step.x - 63).toBeGreaterThan(PANEL.right);
+    expect(step.x - 880).toBeLessThanOrEqual(NAMED_SLIDE_PX);
+    expect(standOver(giant(800), VIEW, [PANEL])).toBeNull();
+    // Its bar under the ability bar: the edge points at it.
+    const low = target(640, 740, {
+      w: 126,
+      h: 32,
+      plated: true,
+      head: { x: 640, y: 640, behind: false },
+    });
+    expect(placeMarks([low], VIEW, [PANEL], [BAR], false)[0]?.stands).toBe(false);
+  });
+
   it('is left to the edge for a goal out of view, behind or past the horizon', () => {
     expect(standOver(target(-80, 300), VIEW, [])).toBeNull();
     expect(
@@ -97,6 +121,17 @@ describe('a label at the edge', () => {
     for (const [i, [x, y]] of goals.entries()) {
       const m = marks[i]!;
       expect(m.angle, m.key).toBeCloseTo(Math.atan2(y - m.y, x - m.x));
+    }
+  });
+
+  it('keeps a word whole at the side of the screen, its arrow with it', () => {
+    const word = { w: 126, h: 32 };
+    for (const x of [-300, 20, 1262, 1700]) {
+      const [m] = placeMarks([target(x, 360, word)], VIEW, [PANEL], [BAR], false);
+      expect(m!.x - word.w / 2, `${x}`).toBeGreaterThanOrEqual(20);
+      expect(m!.x + word.w / 2, `${x}`).toBeLessThanOrEqual(VIEW.width - 20);
+      // Before it would be cut it is the edge's, with the way to its goal.
+      expect(m!.stands, `${x}`).toBe(false);
     }
   });
 
