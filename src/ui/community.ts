@@ -1,3 +1,4 @@
+import type { Place } from '../net/commons';
 import {
   AVATARS,
   BANNERS,
@@ -13,9 +14,9 @@ import {
   type SocialAnswer,
   type SocialRequest,
 } from '../net/social';
+import { commonsPanel } from './commons_panel';
 import {
   activityRow,
-  activityStrip,
   duelPanel,
   eventClock,
   eventCollection,
@@ -23,7 +24,6 @@ import {
   profileStats,
   time,
 } from './community_highlights';
-
 import { el } from './menu';
 import { goalStep } from './royale_goal';
 import { soloMeetupView } from './solo_meetup_view';
@@ -35,7 +35,9 @@ interface Options {
   join: (code: string) => void;
   play?: (mode: Gathering['mode'], solo?: true) => void;
   create?: () => void;
-  strip?: HTMLElement;
+  // Where the Commons stands on the page (ui/commons_panel.ts), and what
+  // opens a place from it.
+  commons?: { host: HTMLElement; enter: (place: Place) => void };
   landed?: Promise<unknown>;
   match?: boolean;
   royale?: boolean;
@@ -169,9 +171,40 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
   function show(p: Person) {
     showRef(p.ref);
   }
-  const strip = opts.strip ? activityStrip(opts.strip, showRef, () => open('Events')) : undefined;
+  const commons = opts.commons
+    ? commonsPanel(opts.commons.host, {
+        show: showRef,
+        events: () => open('Events'),
+        enter: opts.commons.enter,
+        duel: async (ref, name) => {
+          autoJoin = true;
+          await request({ action: 'challenge', ref });
+          return view?.invites.some((i) => i.outgoing && i.person.ref === ref)
+            ? `Asked ${name}. Your lobby opens when they accept.`
+            : status.textContent || `${name} is not free any more.`;
+        },
+        block: async (ref, name) => {
+          await request({ action: 'block', ref });
+          return status.textContent || `${name} is blocked.`;
+        },
+      })
+    : undefined;
+  // The button floats over the page: where it would stand on the field, it
+  // gives way.
+  function giveWay() {
+    if (!commons || disposed) return;
+    const field = commons.form.getBoundingClientRect();
+    const own = launch.getBoundingClientRect();
+    host.classList.toggle(
+      'co-aside',
+      field.height > 0 &&
+        field.bottom > own.top - 8 &&
+        field.top < own.bottom + 8 &&
+        field.right > own.left - 8,
+    );
+  }
   const meetup =
-    opts.strip && opts.play
+    opts.commons && opts.play
       ? soloMeetupView(remind, () => playGathering('respawn', opts.play))
       : undefined;
 
@@ -616,14 +649,14 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
         ? `${inv.person.name} challenges you`
         : total
           ? `Social · ${total} new`
-          : !opts.match && v.available.length
+          : !opts.match && v.available.length && !commons?.inSight()
             ? `${v.available[0]!.name} is ready for 5v5`
             : '';
     if (notice && notice !== previousNotice && !dock.open && !live()) toast(notice);
     previousNotice = notice;
     if (inv?.code && autoJoin) void join(inv.code, inv.person);
     if (!inv) autoJoin = false;
-    strip?.update(v);
+    commons?.update(v);
     meetup?.tick(v.events);
   }
   async function request(req: SocialRequest, background = false) {
@@ -711,7 +744,8 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
   function pulse() {
     if (document.hidden || disposed) return;
     meetup?.tick();
-    if (!dock.open) strip?.tick();
+    commons?.tick(dock.open);
+    giveWay();
     if (dock.open && section === 'Events' && !card) {
       for (const clock of body.querySelectorAll<HTMLElement>('.co-event time')) {
         const at = Number(clock.dataset.at);
@@ -759,6 +793,8 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
   ])
     host.addEventListener(type, (e) => e.stopPropagation());
   root.addEventListener('col:profile', onProfile);
+  root.addEventListener('scroll', giveWay, { passive: true, signal: timers.signal });
+  window.addEventListener('resize', giveWay, { signal: timers.signal });
   if (opts.match) launch.hidden = true;
   let timer = 0;
   void Promise.resolve(opts.landed).then(() => {
@@ -783,6 +819,7 @@ export function mountCommunity(root: HTMLElement, opts: Options) {
     stop() {
       disposed = true;
       timers.abort();
+      commons?.stop();
       window.clearInterval(timer);
       window.clearTimeout(toastTimer);
       root.removeEventListener('col:profile', onProfile);

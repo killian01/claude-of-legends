@@ -11,6 +11,7 @@
 // chosen. The painting is the tile's, so a mode looks the same on both
 // sides of the door.
 
+import type { Place } from '../net/commons';
 import type { LandingOwn } from '../net/landing';
 import type { FrayGameId } from '../sim/content/bouts/games';
 import type { RoyaleVariant } from '../sim/royale/types';
@@ -107,6 +108,21 @@ export const PLAY_NOW: LandingDoor = {
 // A game of the Thornfray's band (ui/fray_tiles.ts), as a Guest.
 export function frayDoor(game?: FrayGameId): LandingDoor {
   return { call: 'Play', kind: 'guest', play: { to: 'thornfray', ...(game ? { game } : {}) } };
+}
+
+// A place somebody plays or asks to play in (ui/commons_panel.ts), as a Guest:
+// Respawn opens on Solo, the match a newcomer may drop into.
+export function placeDoor(place: Place): LandingDoor {
+  const play: LandingPlay | null =
+    place === 'classic'
+      ? { to: 'classic' }
+      : place === 'respawn'
+        ? PLAY_NOW.play
+        : place === 'one_life'
+          ? { to: 'royale', variant: 'one_life' }
+          : null;
+  if (play) return { call: 'Play', kind: 'guest', play };
+  return frayDoor(place === 'thornfray' ? undefined : (place as FrayGameId));
 }
 
 // Wanderseed offers Respawn and One life. Star Orchard offers the public

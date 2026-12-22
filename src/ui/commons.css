@@ -1,0 +1,504 @@
+/* The Commons (CONTEXT.md): a band of the page like the ones around it, its
+   content on their measure. The height is fixed from the first frame: what
+   is said scrolls inside and never moves the page. */
+.cm {
+  --cm-line: #cda96955;
+  --cm-hair: #7794bf27;
+  --cm-gold: #f6d590;
+  --cm-text: #ecf0fb;
+  --cm-quiet: #a9b9d1;
+  flex: none;
+  box-sizing: border-box;
+  height: 380px;
+  padding: 14px var(--pad, 18px);
+  background: linear-gradient(95deg, #08101d, #101f34 50%, #08101d);
+  border-block: 1px solid #b5986155;
+  color: var(--cm-text);
+  font:
+    400 15px / 1.4 Arial,
+    sans-serif;
+  text-align: left;
+}
+/* Twice the class: over every rule below that sets a display. */
+.cm.cm [hidden] {
+  display: none;
+}
+.cm-in {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  max-width: 1540px;
+  margin: 0 auto;
+}
+.cm button,
+.cm input {
+  box-sizing: border-box;
+  margin: 0;
+  font-family: Arial, sans-serif;
+  letter-spacing: 0;
+}
+.cm button {
+  cursor: pointer;
+}
+.cm button:focus-visible,
+.cm-field:focus-visible,
+.cm-list:focus-visible {
+  outline: 2px solid #ffe3a3;
+  outline-offset: -1px;
+}
+.cm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+}
+.cm-head h2 {
+  margin: 0;
+  color: #ffe8b7;
+  font:
+    700 23px / 1 Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 0.5px;
+}
+.cm .cm-event {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 9px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--cm-gold);
+}
+.cm-event i {
+  font-style: normal;
+  font-size: 15px;
+}
+.cm-event strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    700 15px Cinzel,
+    Georgia,
+    serif;
+}
+.cm-event span {
+  flex: none;
+  color: #ccd7e5;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cm-event.is-live span {
+  color: #86e6c1;
+}
+.cm-event:hover strong {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cm-box {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #060d18b8;
+  border: 1px solid var(--cm-hair);
+  border-radius: 4px;
+}
+.cm-list {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 6px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b49057 transparent;
+  /* The oldest row in sight goes out softly, never cut in two. */
+  mask-image: linear-gradient(transparent, #000 22px);
+}
+/* A short list stands at the foot, over the field. */
+.cm-list > :first-child {
+  margin-top: auto;
+}
+.cm-empty {
+  margin: auto;
+  padding: 12px;
+  color: var(--cm-quiet);
+}
+/* Picture, words, what can be pressed, how long ago, the menu: the last three
+   stand in columns at the right. */
+.cm-row {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: 30px minmax(0, 1fr) auto 74px 24px;
+  align-items: center;
+  column-gap: 11px;
+  min-height: 38px;
+  padding: 3px 10px 3px 14px;
+}
+.cm-row + .cm-row {
+  border-top: 1px solid #7794bf14;
+}
+.cm-face {
+  flex: none;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--cm-line);
+  border-radius: 50%;
+  background: #13233b;
+  color: var(--cm-gold);
+  object-fit: cover;
+  object-position: 50% 20%;
+  text-align: center;
+  font:
+    16px / 27px Georgia,
+    serif;
+}
+.cm-words {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cm .cm-name {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cm-gold);
+  font-size: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cm .cm-name:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cm-text {
+  margin-left: 4px;
+  unicode-bidi: isolate;
+}
+.cm-wrote {
+  color: #fff;
+}
+.cm-did {
+  color: var(--cm-quiet);
+  font-size: 13.5px;
+}
+.cm-did .cm-face {
+  justify-self: center;
+  width: 24px;
+  height: 24px;
+  opacity: 0.85;
+  font-size: 13px;
+  line-height: 21px;
+}
+.cm-did .cm-name {
+  color: #d9c08c;
+  font-weight: 600;
+}
+.cm-mine.cm-wrote {
+  background: #f6d5900d;
+}
+.cm-row time {
+  color: #8a9bb6;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.cm-acts {
+  display: flex;
+  gap: 6px;
+}
+.cm .cm-join {
+  min-width: 64px;
+  min-height: 30px;
+  padding: 0 16px;
+  border: 1px solid #ffe6b4;
+  border-radius: 4px;
+  background: linear-gradient(#ffe2a6, #d5a659);
+  color: #141013;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cm .cm-join:hover,
+.cm .cm-send:hover {
+  filter: brightness(1.1);
+}
+/* Report and block, behind three dots at the row's end. */
+.cm .cm-more {
+  width: 32px;
+  height: 32px;
+  margin: 0 -4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0.6;
+}
+.cm-more::before {
+  content: "";
+  display: block;
+  width: 3px;
+  height: 3px;
+  margin: auto;
+  border-radius: 50%;
+  background: #b5c4da;
+  box-shadow:
+    -6px 0 #b5c4da,
+    6px 0 #b5c4da;
+}
+.cm .cm-more:hover,
+.cm .cm-more[aria-expanded="true"] {
+  opacity: 1;
+}
+.cm .cm-act {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid #d98f83;
+  border-radius: 4px;
+  background: #241822;
+  color: #ffc0b5;
+  font-size: 13px;
+}
+.cm .cm-act:hover {
+  background: #47242a;
+}
+
+.cm .cm-new {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  min-height: 32px;
+  padding: 0 18px;
+  transform: translateX(-50%);
+  border: 1px solid #cba56a;
+  border-radius: 20px;
+  background: #16283f;
+  color: var(--cm-gold);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 16px #010613aa;
+}
+/* What came of a press, over the list's foot: the page never moves for it. */
+.cm-said {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 14px;
+  border: 1px solid #cba56a;
+  border-radius: 4px;
+  background: #16283f;
+  color: #ffeccb;
+  font-size: 14px;
+  box-shadow: 0 4px 16px #010613aa;
+}
+.cm-said:empty {
+  display: none;
+}
+
+.cm-form {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin: 0;
+}
+.cm-field {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #88a6cc73;
+  border-radius: 4px;
+  background: #060d18;
+  color: #fff;
+  /* Under 16 px a phone zooms the page as the field takes the focus. */
+  font-size: 16px;
+}
+.cm-field::placeholder {
+  color: #93a5c2;
+  opacity: 1;
+}
+.cm .cm-send,
+.cm .cm-together {
+  flex: none;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.cm .cm-send {
+  border: 1px solid #ffe6b4;
+  background: linear-gradient(#ffe2a6, #d5a659);
+  color: #141013;
+}
+.cm .cm-together {
+  border: 1px solid #cba56aab;
+  background: #16283f;
+  color: var(--cm-gold);
+}
+.cm .cm-together:hover,
+.cm .cm-together[aria-expanded="true"] {
+  background: #22405f;
+}
+.cm-form :disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.cm-field:disabled {
+  opacity: 1;
+}
+
+.cm-games {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: min(560px, 100%);
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  overflow-y: auto;
+  border: 1px solid #cba56a;
+  border-radius: 4px;
+  background: #0a1526;
+  box-shadow: 0 -6px 30px #010613cc;
+}
+.cm .cm-game {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 92px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--cm-line);
+  border-radius: 4px;
+  background: #0a1120;
+}
+.cm-game img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cm-game b {
+  position: relative;
+  width: 100%;
+  padding: 18px 8px 7px;
+  background: linear-gradient(transparent, #050b16e6 60%);
+  color: #fff4d9;
+  font:
+    700 14px / 1.15 Cinzel,
+    Georgia,
+    serif;
+  text-align: center;
+}
+.cm .cm-game:hover,
+.cm .cm-game:focus-visible {
+  border-color: #ffe3a3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cm-in-now {
+    animation: cm-in-now 0.35s ease-out;
+  }
+  @keyframes cm-in-now {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* A phone held upright: the field over its two buttons' row. */
+@media (max-width: 620px) {
+  .cm {
+    height: 400px;
+    padding-block: 12px;
+  }
+  .cm-head h2 {
+    font-size: 21px;
+  }
+  .cm .cm-event {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0;
+  }
+  .cm-event strong {
+    font-size: 13px;
+  }
+  .cm-event span {
+    font-size: 12px;
+  }
+  /* The time goes under the words, which take the width. */
+  .cm-row {
+    grid-template-columns: 30px minmax(0, 1fr) auto 24px;
+    column-gap: 9px;
+    padding: 5px 8px 5px 10px;
+  }
+  .cm-row > * {
+    grid-row: 1 / 3;
+  }
+  .cm-row .cm-words {
+    grid-row: 1;
+  }
+  .cm-row time {
+    grid-row: 2;
+    grid-column: 2;
+    font-size: 11.5px;
+    text-align: left;
+  }
+  .cm-form {
+    flex-wrap: wrap;
+  }
+  .cm-field {
+    flex: 1 1 100%;
+    padding-inline: 12px;
+  }
+  .cm-field::placeholder {
+    font-size: 14px;
+  }
+  .cm .cm-send,
+  .cm .cm-together {
+    flex: 1;
+    padding-inline: 8px;
+  }
+  .cm .cm-game {
+    height: 74px;
+  }
+  .cm-game b {
+    font-size: 12px;
+  }
+}
+/* A phone held sideways: all of it in one screen. */
+@media (max-height: 500px) {
+  .cm {
+    height: 290px;
+    padding-block: 8px;
+  }
+  .cm-in {
+    gap: 6px;
+  }
+  .cm .cm-game {
+    height: 66px;
+  }
+}

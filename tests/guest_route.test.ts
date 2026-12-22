@@ -9,7 +9,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { guestLoop } from '../src/game/guest_route';
-import { frayDoor, LANDING_WAYS, type LandingPlay, PLAY_NOW } from '../src/ui/landing_modes';
+import { PLACES } from '../src/net/commons';
+import { FRAY_GAME_IDS } from '../src/sim/content/bouts/games';
+import {
+  frayDoor,
+  LANDING_WAYS,
+  type LandingPlay,
+  PLAY_NOW,
+  placeDoor,
+} from '../src/ui/landing_modes';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -26,6 +34,19 @@ describe("a Guest's way in", () => {
   it("takes a game of the Thornfray's band to its own loop, or to the choice of games", () => {
     expect(guestLoop(frayDoor('points').play)).toEqual({ loop: 'thornfray', game: 'points' });
     expect(guestLoop({ to: 'thornfray' })).toEqual({ loop: 'thornfray', game: null });
+  });
+
+  it('opens from the chat the very place a Join names', () => {
+    const doors = Object.fromEntries(PLACES.map((p) => [p, guestLoop(placeDoor(p).play)]));
+    expect(doors).toEqual({
+      classic: { loop: 'queue' },
+      respawn: { loop: 'royale', variant: 'respawn', solo: true },
+      one_life: { loop: 'royale', variant: 'one_life', solo: false },
+      thornfray: { loop: 'thornfray', game: null },
+      ...Object.fromEntries(
+        FRAY_GAME_IDS.map((game) => [game, { loop: 'thornfray' as const, game }]),
+      ),
+    });
   });
 
   it('opens a private lobby, or joins one by its code', () => {

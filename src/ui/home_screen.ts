@@ -377,10 +377,18 @@ export function showHome(
     const actions = el('div', 'home-banner-actions');
     actions.append(roster, resume.root);
     banner.append(art, el('h1', '', 'Choose your battlefield'), actions);
-    const activity = el('div', 'co-strip');
+    const chat = el('section', '');
     const social = mountCommunity(root, {
       guest: false,
-      strip: activity,
+      commons: {
+        host: chat,
+        enter: (place) => {
+          if (place === 'classic') done('queue');
+          else if (place === 'respawn') onRoyale(place, true);
+          else if (place === 'one_life') onRoyale(place);
+          else onFray(place === 'thornfray' ? undefined : place);
+        },
+      },
       join: (code) => done('join', code),
       create: () => done('create'),
       play: (mode, solo) => {
@@ -390,7 +398,7 @@ export function showHome(
       },
     });
     main.append(banner, buildPlayTiles(onTile, onRoyale, onFray, join, social.meetup), join);
-    col.append(main, progressPanel(undefined, resume.update), activity, seasonPanel());
+    col.append(main, progressPanel(undefined, resume.update), chat, seasonPanel());
 
     // --- the panels: the reader, the ladder, the bots, the Forge ---
     const panels = buildHomePanels({
