@@ -51,6 +51,7 @@ import type { IWorld } from '../world_api';
 import {
   buildProjectileMesh,
   buildZoneMesh,
+  endsInBlast,
   resolveSpec,
   schoolColorOf,
   spellColorsOf,
@@ -382,7 +383,7 @@ interface TrackedZone {
   x: number;
   z: number;
   bornAt: number;
-  // A delayed zone's despawn IS its detonation.
+  // A delayed zone's despawn IS its detonation (endsInBlast).
   hasDetonate: boolean;
   // Catalog-built meshes animate themselves. Only generic fills pulse.
   custom: boolean;
@@ -3534,7 +3535,7 @@ export class Renderer {
             z.vfx === 'ashvyn_R' && z.until > 0 && spec?.kind === 'zone'
               ? z.until - spec.duration
               : undefined,
-          hasDetonate: spec?.kind === 'zone' && spec.detonateDelay !== undefined,
+          hasDetonate: endsInBlast(z.vfx, this.world),
           custom: vis?.zone !== undefined,
         });
       }

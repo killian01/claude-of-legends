@@ -45,6 +45,9 @@ SPELL_LENGTHS = {
     "cast_hung_lantern": 0.95,
     "cast_changeling": 0.46,
     "cast_exchange": 0.89,
+    "guard_land": 1.25,
+    "cinder_break": 0.9,
+    "guard_sink": 0.42,
     "shield_wave": 0.49,
     "stone_leap": 0.42,
     "horn_run": 0.39,
@@ -212,6 +215,42 @@ def design_spell(v, name):
         v.gust(0.126, 0.121, 1, 0.72)
         v.coals(0, 0.33, 0.58)
         v.ring(0.023, 315, 0.124, 0.34, 0.54)
+    elif name == "guard_land":
+        # He comes down, the wall of flame is flung to the edge in a quarter
+        # of a second while four basalt slabs grind up round him (220 ms),
+        # and the charred ground breathes embers every 300 ms as it cools.
+        v.drum(0, 1.32)
+        v.wood(0.002, 0.88, 2.2)
+        v.gust(0.15, 0.125, 1.06, 0.58)
+        v.burst(0.012, 0.045, 0.17, 170, 980, 0.92)
+        for i, t in enumerate((0.045, 0.1, 0.156, 0.212)):
+            v.wood(t, 0.62 - i * 0.07, 2.5 - i * 0.2)
+            v.burst(t, 0.003, 0.045, 92, 340, 0.66)
+        v.splinters(0.03, 0.26, 14, 0.42)
+        for i in range(4):
+            t, level = 0.2 + i * 0.3, 0.86**i
+            v.burst(t, 0.04, 0.12, 330, 1900, 0.62 * level)
+            v.splinters(t, 0.22, 7, 0.78 * level)
+    elif name == "cinder_break":
+        # The slabs crack along their molten seams, fly, and come down at
+        # the burst's edge from 400 ms on, the last at 575 ms.
+        v.wood(0, 1.24, 1.55)
+        v.burst(0, 0.0006, 0.034, 640, 3900, 1.18)
+        v.burst(0.004, 0.003, 0.105, 74, 330, 1.42)
+        v.sweep(0.003, 410, 88, 0.082, 0.42, 0.001, 0.16)
+        v.splinters(0.002, 0.2, 20, 0.62)
+        v.gust(0.17, 0.12, 0.74, 0.92)
+        for i, t in enumerate((0.402, 0.468, 0.521, 0.575)):
+            v.wood(t, 0.4 + 0.05 * (i % 2), 1.7 + 0.25 * i)
+            v.splinters(t, 0.09, 4, 0.27)
+    elif name == "guard_sink":
+        # Held out: stone settling back into the ground, faster as it goes,
+        # and the sheath of fire going out with a breath.
+        v.burst(0, 0.05, 0.13, 96, 420, 0.86)
+        v.sweep(0, 128, 54, 0.21, 0.36, 0.04, 0.09)
+        v.splinters(0.02, 0.24, 9, 0.25)
+        v.burst(0.12, 0.035, 0.07, 1500, 5200, 0.34)
+        v.wood(0.31, 0.46, 2.5)
     elif name == "cast_ember_flurry":
         for i, t in enumerate((0, 0.154, 0.27)):
             v.coals(t, 0.32, 0.87)

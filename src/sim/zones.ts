@@ -12,6 +12,10 @@ import { stepTrap, type TrapState } from './traps';
 import type { TeamId, Vec2 } from './types';
 import type { Unit } from './unit';
 
+// The vfx tag of the field that stays after a blast: its spell's tag with a
+// suffix, so its end is never taken for a second blast.
+export const LEFT_VFX_SUFFIX = '_left';
+
 export interface Zone {
   id: number;
   sourceId: number;
@@ -157,7 +161,7 @@ export function stepZones(ctx: CombatCtx): void {
           boundaryNextAt: new Map(),
           insideIds: new Set(),
           leaveZone: null,
-          vfx: z.vfx,
+          vfx: z.vfx !== null ? `${z.vfx}${LEFT_VFX_SUFFIX}` : null,
         });
       }
       ctx.zones.delete(z.id);

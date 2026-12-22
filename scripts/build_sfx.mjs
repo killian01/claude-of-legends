@@ -1766,7 +1766,7 @@ const RECIPES = [
       ],
       [
         B('cast_ember_2.ogg', { start: 0.2, dur: 0.25, pitch: 1.15, gain: -5, fade: 0.1 }),
-        B('cast_explosion_3.ogg', {
+        B('cast_explosion_2.ogg', {
           start: 0.03,
           dur: 0.95,
           pitch: 0.85,
@@ -1835,7 +1835,7 @@ const RECIPES = [
         B('cast_earth_1.ogg', { start: 0.2, dur: 0.75, lp: 800, gain: -9, delay: 1200, fade: 0.4 }),
       ],
       [
-        B('cast_explosion_3.ogg', { pitch: 0.78 }),
+        B('cast_explosion_2.ogg', { pitch: 0.78 }),
         B('cast_crush_1.ogg', { start: 0.03, dur: 0.4, lp: 250, gain: -1, fade: 0.2 }),
         B('cast_rockfall_2.ogg', { pitch: 0.9, hp: 300, gain: -5, delay: 70 }),
         B('cast_thunder_2.ogg', {

@@ -9,7 +9,7 @@ import type { AbilityDef, CastSpec } from '../sim/combat/casting';
 import { SIGILS } from '../sim/content/sigils';
 import type { Projectile } from '../sim/projectiles';
 import type { SpellLook } from '../sim/spell_look';
-import type { Zone } from '../sim/zones';
+import { LEFT_VFX_SUFFIX, type Zone } from '../sim/zones';
 import type { IWorld } from '../world_api';
 import { zoneBorder } from './vfx/shapes';
 
@@ -53,8 +53,10 @@ function schoolOf(spec: CastSpec): School {
 
 // 'championId_KEY' back to the ability it came from; null for sigil tags,
 // auto-attack tracers, and anything malformed.
-function resolveAbility(vfx: string | null, world: IWorld): AbilityDef | null {
-  if (!vfx || vfx.startsWith('sigil_')) return null;
+function resolveAbility(tag: string | null, world: IWorld): AbilityDef | null {
+  if (!tag || tag.startsWith('sigil_')) return null;
+  // A field left behind keeps its spell's colours and look.
+  const vfx = tag.endsWith(LEFT_VFX_SUFFIX) ? tag.slice(0, -LEFT_VFX_SUFFIX.length) : tag;
   const sep = vfx.lastIndexOf('_');
   if (sep <= 0) return null;
   const key = vfx.slice(sep + 1);
@@ -67,6 +69,14 @@ export function resolveSpec(vfx: string | null, world: IWorld): CastSpec | null 
   if (!vfx) return null;
   if (vfx.startsWith('sigil_')) return SIGILS[vfx.slice(6)]?.spec ?? null;
   return resolveAbility(vfx, world)?.spec ?? null;
+}
+
+// The mirror never hears of a detonation: a delayed zone's end is its
+// blast. The field that stays after the blast only runs out.
+export function endsInBlast(vfx: string | null, world: IWorld): boolean {
+  if (vfx?.endsWith(LEFT_VFX_SUFFIX)) return false;
+  const spec = resolveSpec(vfx, world);
+  return spec?.kind === 'zone' && spec.detonateDelay !== undefined;
 }
 
 // The spell look riding on the tagged ability, if it declared one. This

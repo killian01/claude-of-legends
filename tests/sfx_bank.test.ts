@@ -14,6 +14,7 @@ import { SFX_BANK } from '../src/game/sfx_bank';
 import { beatFallback, trailEnd } from '../src/game/spell_audio';
 import { spellVisualOf } from '../src/render/vfx/catalog';
 import { ERUPTION_MS } from '../src/render/vfx/dain_fx';
+import { LANDING_MS, WARD_SINK_MS, WARD_THROW_MS } from '../src/render/vfx/dain_guard';
 import { OVERGROWTH_MS } from '../src/render/vfx/sylra_fx';
 import { CHAMPION_LIST } from '../src/sim/content/champions';
 import { ATTACK_SOUNDS, CAST_SOUNDS } from '../src/sim/content/sounds';
@@ -106,6 +107,9 @@ describe('the recorded sound bank', () => {
     expect(played.get('firefist_hit')).toBe('dain_fx.ts');
     // Emberfall's comet landing, from its detonation in the catalog.
     expect(played.get('emberfall_impact')).toBe('catalog.ts');
+    // Cinder Guard's three beats, as his guard comes and goes.
+    for (const id of ['guard_land', 'cinder_break', 'guard_sink'])
+      expect(played.get(id), id).toBe('embers.ts');
     // Overgrowth's roots tearing up where Sylra's seed bursts.
     expect(played.get('wildroot_burst')).toBe('sylra_fx.ts');
     for (const [id, file] of played)
@@ -125,6 +129,21 @@ describe('the recorded sound bank', () => {
     expect(SFX_BANK.cast_emberfall?.length ?? 0).toBeGreaterThan(1);
     expect(owners('wildroot')).toEqual(['sylra_R']);
     expect(SFX_BANK.cast_wildroot?.length ?? 0).toBeGreaterThan(1);
+  });
+
+  // Cinder Guard's beats: the landing outlasts its wall of flame while the
+  // ground cools, the slabs land with the throw, and the sink ends with them.
+  it.each([
+    ['guard_land', LANDING_MS + 400, 2 * LANDING_MS + 100],
+    ['cinder_break', WARD_THROW_MS - 50, WARD_THROW_MS + 10],
+    ['guard_sink', WARD_SINK_MS - 50, WARD_SINK_MS + 10],
+  ])('fits %s to its beat, with two takes', (id, least, most) => {
+    const takes = SFX_BANK[id] ?? [];
+    expect(takes.length).toBeGreaterThan(1);
+    for (const file of takes) {
+      expect(1000 * seconds(file), file).toBeGreaterThanOrEqual(least);
+      expect(1000 * seconds(file), file).toBeLessThanOrEqual(most);
+    }
   });
 
   // A made ultimate's call ends before its fuse, so the impact lands clean,

@@ -295,6 +295,15 @@ const rifleTracer: NonNullable<SpellVisual['projectileTick']> = (
   mesh.scale.x = Math.min(1, (0.24 + arrowTravel(mesh, x, z, dt)) / 1.36);
 };
 
+// Sylra's brambles: her W, and the patch that follows her ultimate at rank 3.
+const BRAMBLES: SpellVisual = {
+  zone: (radius, _colors, hostile) => buildBrambleField(radius, hostile),
+  zoneTick: (fx, holder, x, z, radius, ageMs) => {
+    tickBrambleField(holder, radius, ageMs);
+    bramblePulse(fx, holder, x, z, radius, ageMs);
+  },
+};
+
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ...DUEL_SPELLS,
   rhoka_W: {
@@ -660,6 +669,8 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       tickOvergrowthTelegraph(fx, holder, x, z, radius, ageMs),
     detonate: overgrowthDetonate,
   },
+  // Rank 3: the brambles that stay for two seconds after the eruption.
+  sylra_R_left: BRAMBLES,
 
   // Sylra Q: the reference's thorn shot off the staff's tip, shedding
   // pollen; the hit is its burst expanding at chest height. The chain hop
@@ -710,13 +721,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   },
 
   // The reference's 24 branching brambles, leaves, roots, seeds and pollen.
-  sylra_W: {
-    zone: (radius, _colors, hostile) => buildBrambleField(radius, hostile),
-    zoneTick: (fx, holder, x, z, radius, ageMs) => {
-      tickBrambleField(holder, radius, ageMs);
-      bramblePulse(fx, holder, x, z, radius, ageMs);
-    },
-  },
+  sylra_W: BRAMBLES,
 
   // Sylra E: the reference's verdant shell closes round whoever took it
   // (membrane, veins, leaves) and rides them for the shield's life; when it

@@ -43,7 +43,7 @@ export class Embers {
       if (this.visible && rescue) {
         fx.rings.spawn(x, z, GUARD_RADIUS, 0xff973e, 370, { width: 0.17, alpha: 0.8 });
         fx.sparkBurst(x, 0.6, z, 0xffbe55, 10, 5, { life: 0.38, up: 5 });
-        fx.onSound('cinder_land', x, z);
+        fx.onSound('guard_land', x, z);
         guardLanding(fx, x, z, GUARD_RADIUS);
       }
     } else if (guard <= time && this.guarding) {
@@ -52,7 +52,7 @@ export class Embers {
         fx.rings.spawn(x, z, GUARD_RADIUS, 0xff4a22, 300, { width: 0.26, alpha: 0.95 });
         fx.sparkBurst(x, 1, z, 0xffac20, 16, 7, { life: 0.38, size: 0.39 });
         fx.onSound('cinder_break', x, z);
-      }
+      } else if (rescue) fx.onSound('guard_sink', x, z);
       if (this.ward) {
         if (broken) this.ward.burst(fx, x, z, GUARD_RADIUS);
         else this.sinking = this.ward.sink(fx);
