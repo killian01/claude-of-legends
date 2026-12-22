@@ -93,11 +93,11 @@ describe('what a game tells', () => {
   it('says the new hunter, the viewer first of all', () => {
     const w = new FrayWatch();
     const wren = { unitId: 14, name: 'Wren' };
-    expect(texts(w.step(tick({ hunter: wren })))).toEqual(['Wren is the hunter']);
+    expect(texts(w.step(tick({ hunter: wren })))).toEqual(['Wren is the giant']);
     expect(w.step(tick({ hunter: wren }))).toEqual([]);
     expect(w.step(tick({ hunter: null }))).toEqual([]);
     expect(texts(w.step(tick({ hunter: { unitId: SELF, name: 'Me' } })))).toEqual([
-      'You are the hunter',
+      'You are the giant',
     ]);
     expect(w.step(tick({ hunter: wren }))[0]?.sfx).toBe('objective_lost');
   });
@@ -107,7 +107,7 @@ describe('what a game tells', () => {
     const w = new FrayWatch();
     // Named, it is not hunting yet: said for as long as that lasts.
     const named = w.step(tick({ hunter: { unitId: 13, name: 'Loam', coming: 23 }, own: 1 }));
-    expect(named).toMatchObject([{ text: 'Loam is the hunter', sub: HUNTED_SUB, about: 13 }]);
+    expect(named).toMatchObject([{ text: 'Loam is the giant', sub: HUNTED_SUB, about: 13 }]);
     const line = new FrayLines();
     line.say(named, 20);
     expect(line.at(22.9)?.sub).toBe(HUNTED_SUB);
@@ -118,7 +118,7 @@ describe('what a game tells', () => {
     const own = 1 + points.felled;
     const won = w.step(tick({ hunter: { unitId: SELF, name: 'Me' }, own }));
     expect(won).toMatchObject([
-      { text: '+3 You are the hunter', sub: `Catch them: +${points.caught} each`, big: true },
+      { text: '+3 You are the giant', sub: `Catch them: +${points.caught} each`, big: true },
     ]);
     // A catch is a plain point.
     const me = { unitId: SELF, name: 'Me' };
@@ -131,10 +131,10 @@ describe('what a game tells', () => {
     const lines = new FrayLines();
     lines.say(w.step(tick({ hunter: { unitId: 15, name: 'Pine' }, own: 3 })), 0);
     expect(lines.at(0)?.text).toBe('+1 for your help');
-    expect(lines.at(1.6)?.text).toBe('Pine is the hunter');
+    expect(lines.at(1.6)?.text).toBe('Pine is the giant');
     // It struck last and the role went to another: the points, plainly.
     const struck = w.step(tick({ hunter: { unitId: 14, name: 'Wren' }, own: 6 }));
-    expect(texts(struck)).toEqual(['+3', 'Wren is the hunter']);
+    expect(texts(struck)).toEqual(['+3', 'Wren is the giant']);
   });
 
   it('lets go of what was said of a role once it passes on', () => {
@@ -142,11 +142,11 @@ describe('what a game tells', () => {
     const lines = new FrayLines();
     const wren = { unitId: 14, name: 'Wren' };
     lines.say(w.step(tick({ hunter: wren })), 20);
-    expect(lines.at(20)?.text).toBe('Wren is the hunter');
+    expect(lines.at(20)?.text).toBe('Wren is the giant');
     lines.say(w.step(tick({ time: 21, hunter: wren, chased: true })), 21);
     expect(lines.at(21)?.text).toBe('Run');
     lines.say(w.step(tick({ time: 21.5, hunter: { unitId: SELF, name: 'Me' } })), 21.5);
-    expect(lines.at(21.5)?.text).toBe('You are the hunter');
+    expect(lines.at(21.5)?.text).toBe('You are the giant');
     expect(lines.at(30)).toBeNull();
   });
 

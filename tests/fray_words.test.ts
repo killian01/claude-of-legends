@@ -52,7 +52,7 @@ function allLines() {
 // are points, a count's where somebody counts.
 function toldLines(id: FrayGameId) {
   return allLines().filter(({ text }) => {
-    if (/the hunter$|help$|^Run$/.test(text)) return id === 'hunt';
+    if (/the giant$|help$|^Run$/.test(text)) return id === 'hunt';
     if (/ [ABC]$/.test(text)) return id === 'points';
     if (text.startsWith('The ring')) return id === 'last_standing';
     if (text.startsWith('+') || /leads?$/.test(text)) return gameOf(id).rounds === 1;
@@ -82,7 +82,7 @@ function hunts(): [string, FrayMoment][] {
     const m = momentOf('hunt', { time: 250, snap: level, told });
     out.push([`past the clock, level, told "${told.text}"`, m]);
   }
-  const own = toldLines('hunt').filter((t) => !/ is the hunter$|^Run$/.test(t.text));
+  const own = toldLines('hunt').filter((t) => !/ is the giant$|^Run$/.test(t.text));
   for (const told of own) out.push([`hunting, told "${told.text}"`, mine({ told })]);
   return out;
 }
@@ -126,8 +126,7 @@ describe('the words on the screen', () => {
       expect.arrayContaining(['+1', 'We took A', 'We lost A', 'They took A', '30 seconds left']),
     );
     const texts = allLines().map((t) => t.text);
-    for (const t of ['+3 You are the hunter', '+1 for your help', 'Run'])
-      expect(texts).toContain(t);
+    for (const t of ['+3 You are the giant', '+1 for your help', 'Run']) expect(texts).toContain(t);
   });
 
   for (const [screen, kept] of Object.entries(KEPT_UP)) {

@@ -131,7 +131,7 @@ export function hunterPrey(b: BoutState | undefined): Vec3 | null {
 
 // Whether the hunter is after one of the hunted: near and on its way to it,
 // or it struck it a moment ago.
-export const CHASED_M = 16;
+export const CHASED_M = 22;
 export const CHASED_S = 3;
 const TOWARD = 0.5;
 

@@ -173,6 +173,8 @@ export class QualityDial {
   private readonly atStart: QualityMemory;
   private host: DialHost | null = null;
   private applied = -1;
+  // The ladder stepped: applied before the next picture (settle).
+  private due = false;
   private shadowsOff = false;
   private nearOnly = false;
   private atTop = true;
@@ -239,7 +241,7 @@ export class QualityDial {
   frame(at: number, scriptMs: number): void {
     if (!this.host) return;
     if (this.pinned === null) {
-      if (this.ladder.frame(at, scriptMs) !== this.applied) this.apply();
+      if (this.ladder.frame(at, scriptMs) !== this.applied) this.due = true;
       // Saved at once when the first seconds tell a page far too slow, or
       // stop telling it: a match that ends soon after still tells the next.
       const slow = this.ladder.glanceHeld;
@@ -257,7 +259,16 @@ export class QualityDial {
   // a page far too slow from its first frames, never counted.
   aside(at: number, scriptMs: number): void {
     if (!this.host || this.pinned !== null) return;
-    if (this.ladder.frame(at, scriptMs, true) !== this.applied) this.apply();
+    if (this.ladder.frame(at, scriptMs, true) !== this.applied) this.due = true;
+  }
+
+  // Right before a picture is drawn: the step the last ones called for. A
+  // canvas sized again is emptied, so a step taken right after a draw left
+  // the page showing nothing until the next one, long on a slow machine.
+  settle(): void {
+    if (!this.due) return;
+    this.due = false;
+    this.apply();
   }
 
   // A frame not drawn (a hold, a lost picture).

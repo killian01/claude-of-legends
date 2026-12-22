@@ -27,7 +27,7 @@ export const FRAY_HEX: Readonly<Record<FrayTone, number>> = {
 };
 
 export const POINT_LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
-export const HUNTER_WORD = 'HUNTER';
+export const GIANT_WORD = 'GIANT';
 export const PREY_WORD = 'PREY';
 
 export interface FrayGoal {
@@ -78,7 +78,7 @@ export function frayGoals(
       out.push({
         key: 'hunter',
         kind: 'giant',
-        word: HUNTER_WORD,
+        word: GIANT_WORD,
         tone: g.holder === selfId ? 'mine' : 'theirs',
         at: g.at,
         radius: g.radius,

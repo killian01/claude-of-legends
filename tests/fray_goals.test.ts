@@ -29,7 +29,7 @@ describe("a game's goals on the screen", () => {
   it('names the giant, red to the seven and blue to itself', () => {
     const snap = snapOf('hunt');
     expect(frayGoals('hunt', snap, SELF, 0)).toMatchObject([
-      { word: 'HUNTER', tone: 'theirs', unitId: SELF + 3 },
+      { word: 'GIANT', tone: 'theirs', unitId: SELF + 3 },
     ]);
     expect(frayGoals('hunt', snap, SELF + 3, 1)[0]?.tone).toBe('mine');
     // Named before it hunts: the word over it already, the warning running.

@@ -4549,6 +4549,7 @@ export class Renderer {
       this.planet.bendScene(this.scene);
       // Left out: the next frame drawn is counted over the whole wait.
       if (!draw) return;
+      this.dial.settle();
       this.placePlates();
       const restore = this.planet.beginDraw(this.vfx.pooledLights());
       this.gl.render(this.scene, this.camera);
@@ -4575,6 +4576,7 @@ export class Renderer {
     this.fogMesh.worldToLocal(this.fogUniforms.cameraLocal.value.copy(this.camera.position));
     this.fogDim?.colFogFromWorld.value.copy(this.fogMesh.matrixWorld).invert();
     if (!draw) return;
+    this.dial.settle();
     this.placePlates();
     this.gl.render(this.scene, this.camera);
     this.programs.keep(this.gl.info.programs ?? []);

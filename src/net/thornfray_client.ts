@@ -186,11 +186,19 @@ export function boutLineOf(view: { tf?: unknown } | null | undefined): BoutLine 
 }
 
 function endRow(v: unknown): FrayEndRow | null {
-  if (!Array.isArray(v) || v.length !== 8) return null;
+  if (!Array.isArray(v) || v.length < 8 || v.length > 9) return null;
   const [seat, name, champion, bot, of, count, takedowns, falls] = v as unknown[];
   if (!int(seat) || typeof name !== 'string' || typeof champion !== 'string') return null;
   if (!sideOrNone(of) || !num(count) || !int(takedowns) || !int(falls)) return null;
-  return [seat, name, champion, bot === 1 ? 1 : 0, of, count, takedowns, falls];
+  const done = huntDone(v[8]);
+  const row = [seat, name, champion, bot === 1 ? 1 : 0, of, count, takedowns, falls] as const;
+  return done ? [...row, done] : [...row];
+}
+
+function huntDone(v: unknown): [number, number, number] | null {
+  if (!Array.isArray(v) || v.length !== 3) return null;
+  const [caught, felled, helped] = v as unknown[];
+  return int(caught) && int(felled) && int(helped) ? [caught, felled, helped] : null;
 }
 
 // A server message that is a Thornfray's result for this person.

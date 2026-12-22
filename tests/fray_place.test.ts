@@ -70,6 +70,9 @@ describe('a label over its goal', () => {
     expect(step.x - 63).toBeGreaterThan(PANEL.right);
     expect(step.x - 880).toBeLessThanOrEqual(NAMED_SLIDE_PX);
     expect(standOver(giant(800), VIEW, [PANEL])).toBeNull();
+    // Its bar under a card and its feet in plain view: no arrow away from it.
+    const card = { left: 480, top: 120, right: 800, bottom: 240 };
+    expect(placeMarks([giant(640)], VIEW, [PANEL, card], [BAR], false)).toEqual([]);
     // Its bar under the ability bar: the edge points at it.
     const low = target(640, 740, {
       w: 126,

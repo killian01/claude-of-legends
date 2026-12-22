@@ -17,6 +17,7 @@ import {
   type Ledger,
   matchCounts,
   matchFalls,
+  matchHunt,
   matchTakedowns,
   newLedger,
   nextBout,
@@ -173,9 +174,10 @@ export function endRows(m: ThornfrayMatch, shown: (seat: number) => SeatShown): 
   const counts = matchCounts(m.ledger);
   const takedowns = matchTakedowns(m.ledger);
   const falls = matchFalls(m.ledger);
+  const hunt = matchHunt(m.ledger);
   return standings(m.ledger).map((seat): FrayEndRow => {
     const who = shown(seat);
-    return [
+    const row: FrayEndRow = [
       seat,
       who.name,
       m.seats[seat]?.championId ?? '',
@@ -185,5 +187,8 @@ export function endRows(m: ThornfrayMatch, shown: (seat: number) => SeatShown): 
       takedowns[seat] ?? 0,
       falls[seat] ?? 0,
     ];
+    const done = hunt?.[seat];
+    if (done) row[8] = done;
+    return row;
   });
 }

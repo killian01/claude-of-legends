@@ -106,6 +106,14 @@ export function standOver(
   return spots[0] ?? null;
 }
 
+// Whether a champion stands in plain view: its feet on the screen, under no
+// box.
+function bodySeen(t: MarkTarget, view: EdgeView, covers: readonly EdgeRect[]): boolean {
+  const { x, y } = t.feet;
+  if (!onScreen(t.feet, view)) return false;
+  return !covers.some((c) => x > c.left && x < c.right && y > c.top && y < c.bottom);
+}
+
 // Whether the bar under a champion's label can be read where it is.
 function barSeen(t: MarkTarget, view: EdgeView, covers: readonly EdgeRect[]): boolean {
   const { x, y, behind, hidden } = t.head;
@@ -181,8 +189,10 @@ export function placeMarks(
       });
       continue;
     }
-    // No room over a champion whose bar is in plain view: the bar says it.
-    if (t.plated && barSeen(t, view, [...covers, ...obstacles])) continue;
+    // No room over a champion that is in plain view: its ring and its bar say
+    // it, and an arrow would send the eye away from it.
+    const boxes = [...covers, ...obstacles];
+    if (t.plated && (barSeen(t, view, boxes) || bodySeen(t, view, boxes))) continue;
     const from = { ...t.feet, bearing: t.bearing };
     const { dx, dy } = edgeDirection(from, view);
     const angle = Math.atan2(dy, dx);

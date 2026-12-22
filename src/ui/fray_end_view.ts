@@ -7,7 +7,6 @@ import type { FrayResult } from '../net/fray_wire';
 import { setPortrait } from './champion_art';
 import { END_ROOT } from './end_layout';
 import { END_WAYS, type FrayEndGroup, type FrayEndSeat, frayEndModel } from './fray_end';
-import type { HuntTally } from './fray_tally';
 import { resultHero } from './result_hero';
 import './fray_end.css';
 
@@ -38,11 +37,11 @@ function group(g: FrayEndGroup): HTMLElement {
 
 export function frayEnd(
   result: FrayResult,
-  // The skin a seat plays in, and The Hunt's catches when they are known.
-  page: { skinOf(seat: number): number; tally: readonly HuntTally[] | null },
+  // The skin a seat plays in.
+  page: { skinOf(seat: number): number },
   onExit: (action: PostMatchAction) => void,
 ): HTMLElement {
-  const m = frayEndModel(result, page.tally);
+  const m = frayEndModel(result);
   // The HUD hides what is not an end screen's root while one is up.
   const root = el('div', `fray-end ${END_ROOT.slice(1)}`);
   const head = el('section', `fray-end-head${m.won ? ' won' : ''}`);

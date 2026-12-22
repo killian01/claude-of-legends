@@ -185,8 +185,8 @@ export class FrayDemoWorld extends PlanetDemoWorld {
 
   result(won: boolean): FrayResult {
     const sided = this.sideOf(0) !== null && this.game.id !== 'hunt';
-    const rows = [...this.units.values()].map(
-      (u, i): FrayEndRow => [
+    const rows = [...this.units.values()].map((u, i): FrayEndRow => {
+      const row: FrayEndRow = [
         i,
         i === 0 ? 'Wanderer 1479' : (this.seat(u.id)?.name.split(' ')[0] ?? ''),
         u.championId ?? '',
@@ -195,8 +195,10 @@ export class FrayDemoWorld extends PlanetDemoWorld {
         u.kills + 5,
         u.kills,
         u.deaths,
-      ],
-    );
+      ];
+      if (this.game.id === 'hunt') row[8] = [u.kills, 1, 2];
+      return row;
+    });
     rows.sort((a, b) => b[5] - a[5] || a[0] - b[0]);
     if (won) rows.sort((a, b) => Number(b[0] === 0) - Number(a[0] === 0));
     return {

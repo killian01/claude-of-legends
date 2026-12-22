@@ -35,7 +35,7 @@ export const FRAY_GAMES: readonly FrayGame[] = [
   {
     id: 'hunt',
     title: 'The Hunt',
-    line: 'One giant. Bring it down to become it',
+    line: 'One giant. Bring it down, then be it',
     who: '1 against 7',
     kind: 'hunt',
     rounds: 1,

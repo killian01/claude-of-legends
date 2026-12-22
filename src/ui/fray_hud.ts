@@ -12,7 +12,6 @@ import { requestGameFullscreen } from '../game/fullscreen';
 import { duckMusic, setHeartbeat, setMusicIntensity } from '../game/music';
 import { playSfx } from '../game/sfx';
 import type { FrayResult, FraySide, FrayStart } from '../net/fray_wire';
-import { markedHunter } from '../net/hunter_side';
 import type { SnapRoyale } from '../net/royale_wire';
 import { type BoutLine, boutLineOf } from '../net/thornfray_client';
 import { royaleProjector, sendRoyaleCue } from '../render/royale_cues';
@@ -34,7 +33,6 @@ import {
   lineHeld,
   secondsLeft,
 } from './fray_screen';
-import { HuntCount } from './fray_tally';
 import { downLine, FrayLines, FrayWatch } from './fray_told';
 import type { EdgeRect } from './royale_edges';
 import type { RoyaleKill } from './royale_hud';
@@ -97,6 +95,9 @@ class Panel {
     const n = p.numbers;
     this.root.classList.toggle('hurry', p.hurry);
     this.root.classList.toggle('count', n === null);
+    // Each alone, the one ahead is no side's: its number is gold, and red is
+    // the giant's.
+    this.root.classList.toggle('alone', n !== null && n.rival !== null);
     this.root.classList.toggle('quiet', p.quiet);
     this.root.classList.toggle('hunt', p.boss !== null);
     setHidden(this.boss, p.boss === null);
@@ -161,7 +162,6 @@ export class FrayHud {
   private game: FrayGame;
   private scoreTo: number | null;
   private watch = new FrayWatch();
-  private count = new HuntCount();
   private readonly lines = new FrayLines();
   private killer: { name: string; championId: string | null } | null = null;
   // The joining card still covers the match: its first picture is to come.
@@ -524,7 +524,6 @@ export class FrayHud {
     const seat = (id: number) => this.start.t.find((t) => t[0] === id);
     if (k.n === undefined && !seat(k.unitId)) return false;
     const burned = k.killerId === 0 || k.killerId === k.unitId;
-    this.count.fell(k.unitId, k.killerId);
     this.feed.fall(
       burned ? null : this.feedName(k.killerId, k.kn),
       this.feedName(k.unitId, k.n),
@@ -543,13 +542,6 @@ export class FrayHud {
     return true;
   }
 
-  // Every world tick, once its deaths are in.
-  ticked(): void {
-    const tf = this.state()?.tf;
-    const mark = this.start.g === 'hunt' ? markedHunter(tf) : null;
-    this.count.hunts(mark?.hunting ? mark.unitId : null);
-  }
-
   seatLine(line: SeatLine): void {
     this.feed.seat(line);
   }
@@ -562,10 +554,8 @@ export class FrayHud {
     if (this.start.n > 1 && !this.endEl) this.sayEnd(result.won);
     this.endEl?.remove();
     const units = this.start.t.map((row) => row[0]);
-    const takedowns = [...result.table].sort((a, b) => a[0] - b[0]).map((row) => row[6]);
     const page = {
       skinOf: (seat: number) => this.host.world.units.get(units[seat] ?? -1)?.skin ?? 0,
-      tally: result.g === 'hunt' ? this.count.result(units, takedowns) : null,
     };
     this.endEl = frayEnd(result, page, (action) => {
       if (action !== 'menu') requestGameFullscreen();

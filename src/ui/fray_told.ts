@@ -127,7 +127,9 @@ export class FrayWatch {
       // role may go to another than who struck last.
       const helped = passed && this.hunter !== t.selfId && gain < felled;
       const line = helped ? `+${gain} for your help` : `+${gain}`;
-      out.push(told(line, 'mine', null, passed ? 7 : 5, helped ? HELP_S : PLUS_S));
+      // Clear of the next giant, often right where the last one fell.
+      const more = { about: passed ? (t.hunter?.unitId ?? null) : null };
+      out.push(told(line, 'mine', null, passed ? 7 : 5, helped ? HELP_S : PLUS_S, 1, more));
     }
     for (const g of t.goals) {
       if (g.kind !== 'point') continue;
@@ -147,12 +149,12 @@ export class FrayWatch {
       if (t.hunter.unitId === t.selfId) {
         const won = gain > 0 ? `+${gain} ` : '';
         const more = { sub: HUNTER_SUB, big: true, role: true as const, ...until };
-        out.push(told(`${won}You are the hunter`, 'mine', 'objective_won', 6, HUNTER_S, 1, more));
+        out.push(told(`${won}You are the giant`, 'mine', 'objective_won', 6, HUNTER_S, 1, more));
       } else {
         const sfx = was ? 'objective_lost' : first ? null : 'gong';
         const about = t.hunter.unitId;
         const more = { sub: HUNTED_SUB, about, role: true as const, ...until };
-        out.push(told(`${t.hunter.name} is the hunter`, 'theirs', sfx, 6, HUNTER_S, 1, more));
+        out.push(told(`${t.hunter.name} is the giant`, 'theirs', sfx, 6, HUNTER_S, 1, more));
       }
     }
     if (t.chased && t.time - this.chasedAt > CHASE_GAP_S) {

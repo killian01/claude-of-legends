@@ -9,7 +9,7 @@ import { HUNT } from '../src/sim/content/bouts/hunt';
 import { HUNTER } from '../src/sim/content/bouts/hunter';
 import { OVERTIME_S, RESULT_S } from '../src/sim/content/bouts/match';
 import { copy, dist, heading, type Vec3 } from '../src/sim/geo';
-import { boutOutcome, boutRanking } from '../src/sim/royale/bouts/end';
+import { boutOutcome, boutRanking, boutResult } from '../src/sim/royale/bouts/end';
 import { boutPrimitives } from '../src/sim/royale/bouts/goals';
 import { chased, hunterOf, hunterPrey, hunterTurn } from '../src/sim/royale/bouts/hunter';
 import { along } from '../src/sim/royale/layout';
@@ -292,21 +292,67 @@ describe('the hunter', () => {
     expect(u.hp - hp).toBeLessThan(u.maxHp * 0.05);
   });
 
-  it("is always the last hit's, a bot's or a person's", () => {
-    // Seat 6 is a person who never strikes; bots bring every hunter down.
-    const { sim, at, unitIds } = landed(3, [6]);
-    const bots = [0, 1, 2, 3, 4, 5, 7];
-    for (const s of bots) sim.policies.set(unitIds[s]!, () => ({ kind: 'noop' }));
-    for (let i = 0; i < 5; i++) {
-      wait(sim, START_S);
+  it('goes round: to who brings it down, unless another that struck it had it less', () => {
+    const { sim, at, unitIds } = landed(3);
+    for (const id of unitIds) sim.policies.set(id, () => ({ kind: 'noop' }));
+    wait(sim, START_S);
+    const first = turn(sim).seat;
+    const [a, b, c] = [0, 1, 2, 3, 4, 5, 6, 7].filter((s) => s !== first) as [
+      number,
+      number,
+      number,
+    ];
+    // Brings down the one that hunts, after the `by` struck it in turn.
+    const falls = (taker: number, ...by: number[]): number => {
       const now = turn(sim).seat;
-      const taker = bots.find((s) => s !== now && s >= i)!;
+      for (const s of by) strike(sim, at(s), at(now));
       const had = counts(sim)[taker]!;
       strikeDown(sim, at(now).id, at(taker).id);
       sim.tick();
       expect(counts(sim)[taker]! - had).toBe(HUNTER.points.felled);
-      expect(turn(sim).seat).toBe(taker);
-    }
+      const next = turn(sim).seat;
+      wait(sim, START_S + RESPAWN_S);
+      return next;
+    };
+    // Its first time: whoever brings it down, whoever else struck.
+    expect(falls(a, b, c)).toBe(a);
+    // The one that just had it is up again and brings it down: it is paid,
+    // and the role goes to one that has not had it.
+    expect(falls(b, c)).toBe(b);
+    expect(falls(a, c)).toBe(c);
+    // Nobody else had a hand in it: its own again.
+    expect(falls(a)).toBe(a);
+  });
+
+  it('of those still waiting for it, goes to the one with the fewest points', () => {
+    const { sim, h, hunted, at } = hunting();
+    const [taker, ahead, behind, idler] = hunted as [number, number, number, number];
+    const b = sim.royale!.bout!;
+    b.goals.find((g) => g.id === 'hunter_turns')!.nums[taker] = 1;
+    b.counts[ahead] = 4;
+    b.counts[behind] = 1;
+    strike(sim, at(behind), at(h));
+    strike(sim, at(ahead), at(h));
+    strikeDown(sim, at(h).id, at(taker).id);
+    sim.tick();
+    // Not the one that never struck it, with nothing at all.
+    expect(counts(sim)[idler]).toBe(0);
+    expect(turn(sim).seat).toBe(behind);
+  });
+
+  it('keeps what every point was made of', () => {
+    const { sim, h, hunted, at } = hunting();
+    strikeDown(sim, at(hunted[3]!).id, at(h).id);
+    sim.tick();
+    strike(sim, at(hunted[1]!), at(h));
+    strikeDown(sim, at(h).id, at(hunted[0]!).id);
+    sim.tick();
+    const { hunt, counts: all } = boutResult(sim.royaleMode!, sim);
+    expect(hunt![h]).toEqual([1, 0, 0]);
+    expect(hunt![hunted[0]!]).toEqual([0, 1, 0]);
+    expect(hunt![hunted[1]!]).toEqual([0, 0, 1]);
+    const { caught, felled, struck } = HUNTER.points;
+    expect(hunt!.map(([c, f, s]) => c * caught + f * felled + s * struck)).toEqual(all);
   });
 
   it('rushes at first, faster and stronger still, then carries its own numbers', () => {

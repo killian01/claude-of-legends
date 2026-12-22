@@ -239,6 +239,7 @@ export function playMatch(m: MatchMachine): Played {
     if (last >= SETTLE && before > 0) belowMs += at - last;
     const scriptMs = m.scriptShare === undefined ? 2 : m.scriptShare * work;
     const aside = m.asides?.some(([a, b]) => at >= a && at < b) === true;
+    dial.settle();
     if (aside) dial.aside(at, scriptMs);
     else {
       if (viewing) dial.pause(at);

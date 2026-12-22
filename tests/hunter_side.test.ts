@@ -1,13 +1,11 @@
 // The Hunt's first hunter is on its side on the page from the moment it is
-// named (src/net/hunter_side.ts), and what the eight did with their points is
-// counted off the deaths everyone is told (src/ui/fray_tally.ts).
+// named (src/net/hunter_side.ts).
 
 import { describe, expect, it } from 'vitest';
 import type { FraySnap } from '../src/net/fray_wire';
 import { markedHunter, NamedHunter } from '../src/net/hunter_side';
 import { CHAMPIONS } from '../src/sim/content/champions';
 import { createChampion } from '../src/sim/unit';
-import { HuntCount } from '../src/ui/fray_tally';
 
 const tf = (shape: 'target' | 'carrier', unitId: number): Pick<FraySnap, 'hu' | 'g'> => ({
   hu: { s: unitId - 1, at: 9 },
@@ -56,35 +54,5 @@ describe('the hunter named before it hunts', () => {
     expect(markedHunter(tf('carrier', 4))).toEqual({ unitId: 4, hunting: true });
     expect(markedHunter({ g: [['circle', 0, 80, 0, 6, null]] })).toBeNull();
     expect(markedHunter(undefined)).toBeNull();
-  });
-});
-
-describe('what the points of The Hunt came from', () => {
-  it('tells the catches from the hunters brought down', () => {
-    const c = new HuntCount();
-    c.hunts(1);
-    c.fell(2, 1);
-    c.fell(3, 1);
-    // Unit 4 brings it down and catches at once, before the next tick.
-    c.fell(1, 4);
-    c.fell(2, 4);
-    c.hunts(4);
-    // The ground takes the hunter: nobody's, and unit 3 takes over.
-    c.fell(4, 0);
-    c.hunts(3);
-    c.fell(1, 3);
-    expect(c.result([1, 2, 3, 4], [2, 0, 1, 2])).toEqual([
-      { catches: 2, felled: 0 },
-      { catches: 0, felled: 0 },
-      { catches: 1, felled: 0 },
-      { catches: 1, felled: 1 },
-    ]);
-  });
-
-  it('says nothing when the page missed some', () => {
-    const c = new HuntCount();
-    c.hunts(1);
-    c.fell(2, 1);
-    expect(c.result([1, 2], [2, 0])).toBeNull();
   });
 });

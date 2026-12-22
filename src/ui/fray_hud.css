@@ -77,6 +77,11 @@
 .fray-n.theirs {
   color: var(--theirs);
 }
+/* Each alone: the one ahead, whoever it is. Red is the giant's. */
+.fray-panel.alone .fray-n.theirs,
+.fray-panel.alone .fray-foot b:last-child {
+  color: #f1cf7a;
+}
 .fray-clock {
   min-width: 74px;
   font:

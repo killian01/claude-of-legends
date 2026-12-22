@@ -6,7 +6,6 @@
 import type { FrayEndRow, FrayResult, FraySide } from '../net/fray_wire';
 import { boutKindOf } from '../sim/content/bouts';
 import { frayGameOf } from '../sim/content/bouts/games';
-import type { HuntTally } from './fray_tally';
 import { placeText } from './royale_text';
 
 export interface FrayEndSeat {
@@ -41,34 +40,27 @@ export interface FrayEndModel {
 
 export const END_WAYS = { again: 'Play again', other: 'Another game', menu: 'Home' } as const;
 
-// What the table counts. In The Hunt the points come from two things, the
-// catches and the giants brought down, told apart when the page saw them all
-// (ui/fray_tally.ts), by seat.
-function columnsOf(
-  r: FrayResult,
-  tally: readonly HuntTally[] | null,
-): [string, (row: FrayEndRow) => number][] {
+// What the table counts. In The Hunt, what the points came from: champions
+// caught, giants brought down, giants helped down.
+function columnsOf(r: FrayResult): [string, (row: FrayEndRow) => number][] {
   const game = frayGameOf(r.g);
   const points: [string, (row: FrayEndRow) => number] = ['Points', (row) => row[5]];
   const takedowns: [string, (row: FrayEndRow) => number] = ['Takedowns', (row) => row[6]];
   if (boutKindOf(game?.kind ?? '')?.sides === 'hunter') {
-    if (!tally) return [points, takedowns];
     return [
       points,
-      ['Catches', (row) => tally[row[0]]?.catches ?? 0],
-      ['Giants felled', (row) => tally[row[0]]?.felled ?? 0],
+      ['Catches', (row) => row[8]?.[0] ?? 0],
+      ['Giants', (row) => row[8]?.[1] ?? 0],
+      ['Helps', (row) => row[8]?.[2] ?? 0],
     ];
   }
   const falls: [string, (row: FrayEndRow) => number] = ['Falls', (row) => row[7]];
   return (game?.rounds ?? 1) > 1 ? [points, takedowns, falls] : [takedowns, falls];
 }
 
-export function frayEndModel(
-  r: FrayResult,
-  tally: readonly HuntTally[] | null = null,
-): FrayEndModel {
+export function frayEndModel(r: FrayResult): FrayEndModel {
   const game = frayGameOf(r.g);
-  const columns = columnsOf(r, tally);
+  const columns = columnsOf(r);
   const seat = (row: FrayEndRow, i: number): FrayEndSeat => ({
     place: i + 1,
     name: row[1],

@@ -14,6 +14,7 @@ import { BOUT_SEATS } from '../../content/bouts/match';
 import type { BoutKind, BoutKindId } from '../../content/bouts/types';
 import { Rng } from '../../rng';
 import { REGION_IDS, type RegionId } from '../layout';
+import type { HuntDone } from './goal_hunter';
 
 // The streams the ledger draws on, each of its own: the yards, and the
 // rounds' seeds.
@@ -21,7 +22,8 @@ export const BOUT_DRAW_SALT = 0x7b0a7f;
 export const BOUT_SEED_SALT = 0x3f17a1;
 
 // A round as it ended: every seat best first, by seat its count, its
-// takedowns and its falls, and the sides' scores when it had any.
+// takedowns and its falls, the sides' scores when it had any, and with a
+// hunter what each count was made of (goal_hunter.ts huntDone).
 export interface BoutResult {
   kind: BoutKindId;
   ranking: number[];
@@ -29,6 +31,7 @@ export interface BoutResult {
   takedowns: number[];
   falls: number[];
   scores?: [number, number];
+  hunt?: HuntDone[];
 }
 
 export interface Ledger {
@@ -109,6 +112,12 @@ export function matchTakedowns(ledger: Ledger): number[] {
 }
 export function matchFalls(ledger: Ledger): number[] {
   return summed(ledger, (r, seat) => r.falls[seat] ?? 0);
+}
+
+// What each seat's count was made of in a match of one round with a hunter,
+// null in any other.
+export function matchHunt(ledger: Ledger): HuntDone[] | null {
+  return ledger.regions.length === 1 ? (ledger.results[0]?.hunt ?? null) : null;
 }
 
 // What the end screen's table shows for each seat: its points over the

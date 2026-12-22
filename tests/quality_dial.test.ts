@@ -84,6 +84,7 @@ function play(
   msAtTop: number,
   seconds: number,
   from = 0,
+  settles = true,
 ): number {
   const p = 1000 / 60;
   let at = from;
@@ -92,6 +93,7 @@ function play(
     const work = msAtTop * (gl.ratio / 1.25) ** 2 * (gl.shadowMap.autoUpdate ? 1 : 0.85);
     free = Math.max(free, at) + work;
     at = Math.max(at + p, Math.floor(free / p) * p);
+    if (settles) dial.settle();
     dial.frame(at, 2);
   }
   return at;
@@ -102,6 +104,22 @@ const laptop = (pin: 'full' | 'low' | null = null, mode: 'classic' | 'royale' = 
 
 const remembered = () => JSON.parse(store.get(QUALITY_KEY)!);
 const mem = (lean: number, played: number, slow: number) => ({ lean, played, slow });
+
+describe('a step of the ladder', () => {
+  it('never empties the canvas after a picture, only right before the next', () => {
+    const dial = laptop();
+    const { gl, ratios } = attached(dial);
+    let at = 0;
+    for (let s = 1; dial.index === 0 && s < 60; s++) at = play(dial, gl, 75, s / 4, at, false);
+    expect(dial.index).toBeGreaterThan(0);
+    expect([gl.ratio, ratios]).toEqual([1.25, []]);
+    dial.settle();
+    expect(gl.ratio).toBe(dial.rung.ratio);
+    const sized = ratios.length;
+    dial.settle();
+    expect(ratios).toHaveLength(sized);
+  });
+});
 
 describe('what is laid over the whole picture', () => {
   it('goes with the first step down and is never asked for twice', () => {

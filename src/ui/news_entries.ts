@@ -47,7 +47,7 @@ export const NEWS: readonly NewsEntry[] = [
     title: 'Thornfray: four short games, pick yours',
     body: [
       'Eight champions, about five minutes, one rule. Team Takedowns: first team to 30. Hold the ' +
-        'Points: every point you hold scores. The Hunt: one giant, bring it down to become it. ' +
+        'Points: every point you hold scores. The Hunt: one giant, bring it down, then be it. ' +
         'Last One Standing: one life, outlive everyone.',
       'Find them under the two maps in Game modes. Nothing to buy and nothing to collect: you land, ' +
         'you fight, and you are back five seconds after a fall.',

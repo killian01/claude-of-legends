@@ -74,8 +74,20 @@ export interface FraySnap {
 }
 
 // One seat at the end, best first: seat, name, champion, bot, side, its
-// count (or its points over the rounds), its takedowns and its falls.
-export type FrayEndRow = [number, string, string, 0 | 1, FraySide | null, number, number, number];
+// count (or its points over the rounds), its takedowns and its falls; in The
+// Hunt also what its count was made of: champions caught, giants brought
+// down, giants it helped bring down.
+export type FrayEndRow = [
+  number,
+  string,
+  string,
+  0 | 1,
+  FraySide | null,
+  number,
+  number,
+  number,
+  [number, number, number]?,
+];
 
 export interface FrayResult {
   t: 'thornfray_result';

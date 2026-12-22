@@ -119,10 +119,10 @@ describe('the middle of the screen', () => {
   });
 
   it('says the new role with what it is worth, the small line silent', () => {
-    const line = { ...told, text: 'X is the hunter', sub: 'Y', big: false, about: 14 };
+    const line = { ...told, text: 'X is the giant', sub: 'Y', big: false, about: 14 };
     const s = frayScreen(momentOf('hunt', { told: line }));
     expect(s.line).toEqual({
-      text: 'X is the hunter',
+      text: 'X is the giant',
       sub: 'Y',
       tone: 'mine',
       big: false,

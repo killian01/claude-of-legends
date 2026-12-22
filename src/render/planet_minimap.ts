@@ -139,6 +139,8 @@ export class PlanetMinimap {
       const q = this.window.toLocal(d.at);
       const inside = Math.min(q.x, q.z) >= 0 && Math.max(q.x, q.z) <= MINIMAP_WINDOW;
       const but = d.giant ? null : hunter;
+      const own = d.unitId !== null ? this.base.units.get(d.unitId) : undefined;
+      if (inside && own && !own.dead) continue;
       if (inside && drawnNear(d.at, this.base.units.values(), but)) continue;
       const r = dotRadius(d.look, d.giant);
       const x = Math.max(r, Math.min(size - r, q.x * k));

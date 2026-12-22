@@ -55,7 +55,6 @@ vi.mock('../src/ui/hud', () => ({
     setRecall() {}
     shopCalling = () => false;
     laneGuide = () => null;
-    frayTicked() {}
     update() {}
   },
 }));

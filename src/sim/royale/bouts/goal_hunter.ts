@@ -3,13 +3,16 @@
 // landing or as the one before falls, shown to everyone, and hunts `warnS`
 // later: the time the others have to run. The first is the strongest of the
 // bots, so nobody's first seconds are spent held by seven. A champion caught
-// is a point to the hunter. The last hit makes the next one: whoever brings
-// the hunter down is paid the most for it and named at once; when nobody did
-// (the dark, its own burn), the last one standing that struck it is, and is
-// paid alike; and each other champion that struck it in the last `strikeS`
-// has a point. When whoever did it fell with it, it keeps its pay and the
-// role goes on to the last one standing that struck. Struck by nobody at all,
-// it goes to the one standing nearest where it fell.
+// is a point to the hunter. Whoever brings the hunter down is paid the most
+// for it; when nobody did (the dark, its own burn), the last one standing
+// that struck it is; and each other champion that struck it in the last
+// `strikeS` has a point.
+//
+// Everyone gets a turn: the next hunter is one of the champions standing that
+// struck this one, and of those only the ones that have held the role the
+// least. Whoever was paid for its fall goes first among them, else the one with the
+// fewest points, else the last to strike. Struck by nobody at all, the role
+// goes to the one standing nearest where it fell.
 //
 // What the tick's falls are worth waits in a slot of its own for the count
 // (score_hunter.ts), which runs next and is the only one to write counts.
@@ -17,11 +20,17 @@
 import type { BoutGoal, BoutHunter, BoutView, GoalSlot } from '../../content/bouts/types';
 import { dist, type Vec3 } from '../../geo';
 import type { SimEvent } from '../../sim';
+import type { BoutState } from '../types';
 import { HUNTER_GOAL_ID, PREY_EVERY_S, PREY_SLOT_ID } from './hunter';
 
 export const DUE_SLOT_ID = 'hunter_due';
 // By seat, when it last struck the hunter standing.
 const STRUCK_SLOT_ID = 'hunter_struck';
+// By seat, how many times it has held the role; how many it caught while it
+// did; and how many hunters it brought down (huntDone).
+const TURNS_SLOT_ID = 'hunter_turns';
+const CAUGHT_SLOT_ID = 'hunter_caught';
+const FELLED_SLOT_ID = 'hunter_felled';
 const NOBODY = -1;
 const NEVER = -999;
 // The marker's reach on the ground.
@@ -81,6 +90,42 @@ function nearestTo(bout: BoutView, at: Vec3 | null, before: number): number {
   return best;
 }
 
+// Who hunts next when `taker` was paid for a hunter's fall (see the header), NOBODY when
+// no champion standing struck it. `due`: what the fall is worth, not in the
+// counts yet.
+function nextOf(bout: BoutView, taker: number | null, due: readonly number[]): number {
+  const struck = bout.goal(STRUCK_SLOT_ID).nums;
+  const turns = bout.goal(TURNS_SLOT_ID).nums;
+  const had = seatsOf(bout).filter(
+    (s) => standing(bout, s) && (struck[s] !== NEVER || s === taker),
+  );
+  if (had.length === 0) return NOBODY;
+  const least = Math.min(...had.map((s) => turns[s]!));
+  const waiting = had.filter((s) => turns[s] === least);
+  if (taker !== null && waiting.includes(taker)) return taker;
+  const points = (s: number): number => bout.counts[s]! + due[s]!;
+  return waiting.reduce((best, s) => {
+    const behind = points(s) - points(best);
+    return behind < 0 || (behind === 0 && struck[s]! > struck[best]!) ? s : best;
+  });
+}
+
+// What a seat's points were made of: the champions it caught as the hunter,
+// the hunters it was paid for, and the falls it had a hand in. Null in a
+// round without a hunter.
+export type HuntDone = [caught: number, felled: number, helped: number];
+export function huntDone(b: BoutState | null | undefined, h: BoutHunter): HuntDone[] | null {
+  const nums = (id: string): number[] | undefined => b?.goals.find((g) => g.id === id)?.nums;
+  const caught = nums(CAUGHT_SLOT_ID);
+  const felled = nums(FELLED_SLOT_ID);
+  if (!b || !caught || !felled) return null;
+  const { points } = h;
+  return b.counts.map((n, s) => {
+    const rest = n - caught[s]! * points.caught - felled[s]! * points.felled;
+    return [caught[s]!, felled[s]!, Math.round(rest / points.struck)];
+  });
+}
+
 // The first of a round: the strongest dealt of the bots, any seat with none.
 function first(bout: BoutView): number {
   const bots = seatsOf(bout).filter((s) => !isPerson(bout, s));
@@ -100,6 +145,7 @@ function make(bout: BoutView, slot: GoalSlot, seat: number): void {
   slot.nums[HUNTING] = 1;
   slot.nums[BEFORE] = seat;
   bout.goal(STRUCK_SLOT_ID).nums.fill(NEVER);
+  bout.goal(TURNS_SLOT_ID).nums[seat]!++;
   bout.setHunter(seat);
 }
 
@@ -139,17 +185,18 @@ function follow(
       taker = by;
     } else if (by === hunter) {
       due[hunter]! += h.points.caught;
+      bout.goal(CAUGHT_SLOT_ID).nums[hunter]!++;
       slot.nums[CAUGHT] = bout.time;
     }
   }
   if (!fell) return;
-  const last = lastToStrike(bout);
-  const paid = taker ?? last;
+  const paid = taker ?? lastToStrike(bout);
+  if (paid !== NOBODY) bout.goal(FELLED_SLOT_ID).nums[paid]!++;
   for (const seat of seatsOf(bout)) {
     if (seat === paid) due[seat]! += h.points.felled;
     else if (bout.time - struck[seat]! <= h.strikeS) due[seat]! += h.points.struck;
   }
-  let next = taker !== null && standing(bout, taker) ? taker : last;
+  let next = nextOf(bout, paid === NOBODY ? null : paid, due);
   if (next === NOBODY) next = nearestTo(bout, bout.seat(hunter)?.pos ?? null, hunter);
   bout.setHunter(null);
   name(slot, next, bout.time + h.warnS);
@@ -179,6 +226,8 @@ export function hunterGoal(h: BoutHunter): BoutGoal {
       const zeros = (): number[] => new Array<number>(bout.seatCount).fill(0);
       bout.goal(DUE_SLOT_ID).nums = zeros();
       bout.goal(STRUCK_SLOT_ID).nums = zeros().fill(NEVER);
+      for (const id of [TURNS_SLOT_ID, CAUGHT_SLOT_ID, FELLED_SLOT_ID])
+        bout.goal(id).nums = zeros();
       slot.nums = [first(bout), bout.landAt + h.warnS, bout.landAt, 0, NOBODY, 0];
       mark(bout, slot);
       lookAround(bout, slot);

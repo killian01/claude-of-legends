@@ -13,7 +13,7 @@ every seat no person takes.
 | Game (`FrayGameId`) | Title | Line under it | Sides | Ends |
 |---|---|---|---|---|
 | `team_takedowns` | Team Takedowns | First team to 30 takedowns | 4 against 4 | 30 takedowns, or 5 minutes |
-| `hunt` | The Hunt | One giant. Bring it down to become it | 1 against 7 | 15 points, or 4 minutes |
+| `hunt` | The Hunt | One giant. Bring it down, then be it | 1 against 7 | 15 points, or 4 minutes |
 | `points` | Hold the Points | Every point you hold scores | 4 against 4 | 400 points, or 5 minutes |
 | `last_standing` | Last One Standing | One life. Outlive everyone | each alone | 3 rounds |
 
@@ -56,11 +56,14 @@ every seat no person takes.
   - **A catch feeds it**: 1 point and a quarter of its health back. After 32 s it tires, and nothing
     heals it any more, so no hunter keeps the role for the round. One that has caught nobody for
     25 s burns, 1.5 percent of its health a second, until it catches someone or falls.
-  - **The last hit makes the next one, always**: 3 points and the role to whoever brings it down, 1
-    point to each other champion that struck it in the last 10 s; it comes back as one of the hunted.
-    When the dark or its own burn takes it, that is the last champion standing that struck it, paid
-    alike; when nobody ever did, the one standing nearest, for nothing. It is never given to a
-    champion that is down.
+  - **Bringing it down pays**: 3 points to whoever does, 1 point to each other champion that struck
+    it in the last 10 s; it comes back as one of the hunted. When the dark or its own burn takes it,
+    the 3 are the last champion's standing that struck it.
+  - **Everyone gets a turn.** The next one is a champion standing that struck it, and those that have
+    been it the least go first: the one that brought it down if it is among them, else the one with
+    the fewest points. So the first time you bring it down you are the giant, and a hand in it is
+    enough once others have had theirs; seven of the eight are it in a round of bots. When nobody
+    ever struck it, the one standing nearest. It is never given to a champion that is down.
   - **The first is a bot**, the strongest dealt.
 - **Bots play every rule a person plays**, from the same public signals, and fight on sight.
 - Between people: with sides, people are dealt to the two sides in turn, newcomers last, so two
@@ -93,9 +96,9 @@ word, a plain word before a name.
    other side. Last One Standing shows "5 left" in place of the two numbers. It is the largest
    text on the screen, and its clock is the only clock. Level at the clock, the title is what ends it:
    "Next point wins". In The Hunt one wide red bar under the numbers is the hunter's health, with its
-   name; the hunter's own is blue.
+   name; the hunter's own is blue. Red is the giant's there: whoever is ahead has its number in gold.
 2. **The start.** The title and its line, large, in the middle for 3 seconds, as the countdown ends.
-3. **Labels in the world.** Whatever the game is about carries its word over it: `A`, `B`, `C`, `HUNTER`.
+3. **Labels in the world.** Whatever the game is about carries its word over it: `A`, `B`, `C`, `GIANT`.
    The arrow at the screen's edge says the same word and the distance. Blue is yours, red theirs,
    white nobody's; a point being taken shows its progress on its ring. The hunter is a giant whoever
    it is: 1.4 times as big, five meters tall at least, its bar 1.4 times as big; it swells as it
@@ -104,8 +107,8 @@ word, a plain word before a name.
 4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost ("We took A"),
    the lead changing, a new hunter, the ring closing, 30 seconds left, the last five seconds counted.
    One line at a time.
-   What is earned is said as it is earned: "+3 You are the hunter", large, over "Catch them: +1 each",
-   "+1 for your help". The seven others read "Wren is the hunter" over "Bring it down: +3" from its
+   What is earned is said as it is earned: "+3 You are the giant", large, over "Catch them: +1 each",
+   "+1 for your help". The seven others read "Wren is the giant" over "Bring it down: +3" from its
    naming until it starts. The panel's small line waits meanwhile, and the line stands clear of the
    champion it names. "Run", and the edge beating red with the heart, each time the hunter comes for
    the viewer. A hunter that burns reads "Catch someone".
@@ -116,7 +119,7 @@ word, a plain word before a name.
    (`server/bout_watch.ts`). The next round takes everyone back by itself.
 7. **The end:** "Victory", "Defeat" or "Wren wins" for 3 seconds, then one screen: the result, the
    eight champions with their takedowns and falls (by side when there are sides; in The Hunt their
-   points, catches and giants felled), Play again, Another game, Home. Pictured: the viewer's champion,
+   points and what they came from: catches, giants, helps), Play again, Another game, Home. Pictured: the viewer's champion,
    or the winner's where another won alone. A round of Last One Standing ends on your own place and what it paid ("3rd",
    "+5 points"), and the next one counts down over the first three and you, with their points.
 8. **On the map in the corner** a letter is a point's, on its ring; a champion is a dot, the hunter a
@@ -138,7 +141,7 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
 - The wire (`src/net/fray_wire.ts`): the entering message names the game (`game`); `FrayStart`
   carries the game, the round, how many, and each seat's side; `FraySnap` carries every seat's count
   (`cs`), the sides' scores (`ss`), each goal's claim (`gp`) and the result while it stands (`o`);
-  `FrayResult` every seat's takedowns and falls. `g` and `gp` name the points in one order, A, B, C;
+  `FrayResult` every seat's takedowns and falls, and in The Hunt what its points came from. `g` and `gp` name the points in one order, A, B, C;
   a point's holder is in `gp`, its `g` naming none. The clock is the mode block's (`end`), the champions
   left its `alive`. `src/net/thornfray_client.ts` reads them.
 - A side is the unit's team, 0 or 1: `match_start` says the viewer's own (`team`) and that there are
@@ -152,6 +155,6 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
   end's sides are null, and the snapshot's `winner`, a team, says nothing. `hu` says who hunts and
   since when, who is about to and from when, and whether its health burns; `pr`, to that one alone,
   where the nearest of the others stands, looked for every half second; `ch`, to one of the hunted,
-  that the hunter is after it (within 16 m and on its way, or it struck it in the last 3 s); the one
+  that the hunter is after it (within 22 m and on its way, or it struck it in the last 3 s); the one
   goal in `g` stands over it, held by its champion, a `target` until it hunts and a `carrier` from
   then on.

@@ -16,6 +16,7 @@ import type { BoutTie } from '../../content/bouts/types';
 import type { Sim } from '../../sim';
 import type { RoyaleMode } from '../mode';
 import type { BoutState } from '../types';
+import { huntDone } from './goal_hunter';
 import type { BoutResult } from './ledger';
 import { type Side, sideOfSeat } from './sides';
 
@@ -149,6 +150,8 @@ export function boutOutcome(mode: RoyaleMode): BoutOutcome | null {
 export function boutResult(mode: RoyaleMode, sim: Sim): BoutResult {
   const b = mode.state.bout!;
   const scores = wholeScores(b);
+  const h = mode.bout?.kind.hunter;
+  const hunt = h ? huntDone(b, h) : null;
   return {
     kind: b.kind,
     ranking: boutRanking(mode, sim),
@@ -156,5 +159,6 @@ export function boutResult(mode: RoyaleMode, sim: Sim): BoutResult {
     takedowns: [...b.takedowns],
     falls: [...b.falls],
     ...(scores ? { scores } : {}),
+    ...(hunt ? { hunt } : {}),
   };
 }

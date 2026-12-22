@@ -43,12 +43,12 @@ const PINNED = [
   },
   {
     kind: 'hunt',
-    version: 1,
+    version: 2,
     engine: 8,
-    checksum: 1568243837,
-    ticks: 3180,
-    counts: [3, 12, 2, 2, 2, 3, 2, 15],
-    ranking: [7, 1, 5, 0, 6, 4, 2, 3],
+    checksum: 3067548067,
+    ticks: 4946,
+    counts: [8, 15, 9, 11, 10, 12, 7, 6],
+    ranking: [1, 5, 3, 4, 2, 0, 6, 7],
   },
   {
     kind: 'points',

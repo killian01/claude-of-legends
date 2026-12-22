@@ -8,7 +8,11 @@ import { END_WAYS, frayEndModel } from '../src/ui/fray_end';
 import { NAMES, sideOf } from './fray_fixture';
 
 const rows = (id: 'points' | 'hunt' | 'last_standing'): FrayEndRow[] =>
-  NAMES.map((name, i) => [i, name, 'dain', i === 0 ? 0 : 1, sideOf(id, i), 20 - i, 9 - i, i]);
+  NAMES.map((name, i): FrayEndRow => {
+    const row: FrayEndRow = [i, name, 'dain', i === 0 ? 0 : 1, sideOf(id, i), 20 - i, 9 - i, i];
+    if (id === 'hunt') row[8] = [11 - i, 2, 3];
+    return row;
+  });
 const result = (over: Partial<FrayResult> = {}): FrayResult => ({
   t: 'thornfray_result',
   g: 'points',
@@ -47,14 +51,9 @@ describe('the end screen', () => {
     expect(m).toMatchObject({ text: 'Wanderer 1479 wins', line: '3rd of 8' });
     expect(m.groups).toHaveLength(1);
     expect(m.groups[0]!.seats[2]!.self).toBe(true);
-    // Its points are not its takedowns: both are shown, or what each point
-    // came from when the page saw them all.
-    expect(m.columns).toEqual(['Points', 'Takedowns']);
-    expect(m.groups[0]!.seats[0]!.cells).toEqual([20, 9]);
-    const tally = NAMES.map((_, i) => ({ catches: 8 - i, felled: 1 }));
-    const told = frayEndModel(result({ ...alone, won: false, place: 3, seat: 2 }), tally);
-    expect(told.columns).toEqual(['Points', 'Catches', 'Giants felled']);
-    expect(told.groups[0]!.seats[1]!.cells).toEqual([19, 7, 1]);
+    // What each point came from, as the server says it.
+    expect(m.columns).toEqual(['Points', 'Catches', 'Giants', 'Helps']);
+    expect(m.groups[0]!.seats[0]!.cells).toEqual([20, 11, 2, 3]);
     // Another won alone: that one's champion is the picture.
     expect(m.hero).toEqual({ championId: 'dain', seat: 0, won: true });
   });

@@ -109,7 +109,7 @@
   --cols: 62px 88px;
 }
 .fray-end-table[data-cols^="Points Catches"] {
-  --cols: 62px 70px 92px;
+  --cols: 56px 66px 58px 54px;
 }
 .fray-seat {
   display: grid;
@@ -270,7 +270,7 @@
     --cols: 48px 72px;
   }
   .fray-end-table[data-cols^="Points Catches"] {
-    --cols: 46px 54px 82px;
+    --cols: 42px 54px 46px 42px;
   }
   .fray-seat {
     grid-template-columns: 30px minmax(0, 1fr) var(--cols);
