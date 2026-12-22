@@ -43,6 +43,12 @@ describe('a label over its goal', () => {
     expect(standOver(target(640, 100), VIEW, [PANEL])).toBeNull();
   });
 
+  it('keeps off the bar at the foot of the screen', () => {
+    const at = standOver(target(640, 650), VIEW, [PANEL, BAR])!;
+    expect(crosses(boxOf(at), BAR)).toBe(false);
+    expect(at.y).toBeLessThan(BAR.top);
+  });
+
   it('is left to the edge for a goal out of view, behind or past the horizon', () => {
     expect(standOver(target(-80, 300), VIEW, [])).toBeNull();
     expect(
@@ -68,13 +74,27 @@ describe('a label at the edge', () => {
     );
     expect(marks.map((m) => m.stands)).toEqual([false, false, false]);
     for (const m of marks) {
-      expect(crosses(boxOf(m), PANEL), m.key).toBe(false);
-      expect(crosses(boxOf(m), BAR), m.key).toBe(false);
+      // The label with its distance, sixteen pixels under or over it.
+      const whole = boxOf(m, 46, 46 + 2 * 17);
+      expect(crosses(whole, PANEL), m.key).toBe(false);
+      expect(crosses(whole, BAR), m.key).toBe(false);
       expect(m.x).toBeGreaterThan(0);
       expect(m.x).toBeLessThan(VIEW.width);
     }
     expect(marks[0]!.angle).toBeCloseTo(-Math.PI / 2);
     expect(marks[2]!.angle).toBeCloseTo(0);
+  });
+
+  it('keeps off a label standing over its own goal', () => {
+    const [over, edge] = placeMarks(
+      [target(200, 640, { key: 'A' }), target(180, 1400, { key: 'B' })],
+      VIEW,
+      [PANEL],
+      [BAR],
+      false,
+    );
+    expect(over!.stands).toBe(true);
+    expect(crosses(boxOf(over!), boxOf(edge!, 46, 80))).toBe(false);
   });
 
   it('stands on the ring round the champion on a phone', () => {

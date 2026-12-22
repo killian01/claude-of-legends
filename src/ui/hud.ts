@@ -2531,6 +2531,11 @@ export class Hud {
     this.fray?.setStart(start);
   }
 
+  // The renderer drew a picture (game/boot.ts frame).
+  drawn(): void {
+    this.fray?.drawn();
+  }
+
   setNetHooks(hooks: NetHooks): void {
     this.netHooks = hooks;
   }

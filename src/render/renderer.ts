@@ -2817,8 +2817,9 @@ export class Renderer {
   private stepRoyaleFrame(planet: PlanetStage): void {
     const r = planet.base.royaleView?.() ?? null;
     const u = this.followId !== null ? planet.base.units.get(this.followId) : undefined;
-    const depth = r && u && !u.dead && r.st === 'play' ? duskDepth(u.pos, r.dusk) : null;
-    const level = frostLevel(depth);
+    // A Thornfray's screen burns red at its edge instead (ui/fray_hud.css).
+    const cold = r && u && !u.dead && r.st === 'play' && !planet.inFray;
+    const level = frostLevel(cold ? duskDepth(u.pos, r.dusk) : null);
     if (Math.abs(level - this.frostShown) > 0.02) {
       this.frostShown = level;
       this.frost.style.opacity = level.toFixed(2);

@@ -1,0 +1,147 @@
+/* The labels of what a game fights over, on the stage beside the HUD so
+   their pixels are the picture's (ui/fray_marks.ts). */
+.fray-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  --mine: #6db7ff;
+  --theirs: #ff7467;
+  --none: #f4f1e6;
+}
+.fray-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  --ink: var(--none);
+}
+.fray-mark[data-tone="mine"] {
+  --ink: var(--mine);
+}
+.fray-mark[data-tone="theirs"] {
+  --ink: var(--theirs);
+}
+.fray-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  padding: 5px;
+  background: conic-gradient(var(--take, var(--ink)) calc(var(--f, 1) * 1turn), #0d1728 0);
+  box-shadow:
+    0 0 0 2px #060c17,
+    0 3px 12px #000b;
+  color: var(--ink);
+}
+.fray-mark[data-take="mine"] {
+  --take: var(--mine);
+}
+.fray-mark[data-take="theirs"] {
+  --take: var(--theirs);
+}
+.fray-mark.both .fray-pin {
+  animation: fray-both 0.5s ease-in-out infinite alternate;
+}
+@keyframes fray-both {
+  to {
+    filter: brightness(1.6);
+  }
+}
+.fray-pin b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #0a1424;
+  font:
+    800 23px / 1 Cinzel,
+    Georgia,
+    serif;
+}
+.fray-mark.word .fray-pin {
+  width: auto;
+  height: 32px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--ink);
+}
+.fray-mark.word .fray-pin b {
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 17px;
+  letter-spacing: 1.4px;
+}
+/* Standing over its goal, a stem down to it. */
+.fray-mark.stands .fray-pin::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 8px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+}
+/* At the screen's edge: the way to it, and how far. */
+.fray-way {
+  position: absolute;
+  left: -9px;
+  top: -11px;
+  width: 18px;
+  height: 22px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%);
+  filter: drop-shadow(0 0 2px #000);
+}
+.fray-mark small {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font:
+    800 14px / 16px system-ui,
+    sans-serif;
+  color: #fff;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 2px #000;
+}
+.fray-mark.stands :is(.fray-way, small) {
+  display: none;
+}
+.hud.compact ~ .fray-marks .fray-pin {
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+}
+.hud.compact ~ .fray-marks .fray-pin b {
+  font-size: 16px;
+}
+.hud.compact ~ .fray-marks .fray-mark.word .fray-pin {
+  width: auto;
+  height: 24px;
+  padding: 2px;
+}
+.hud.compact ~ .fray-marks .fray-mark.word .fray-pin b {
+  padding: 0 8px;
+  font-size: 12px;
+}
+.hud.compact ~ .fray-marks .fray-mark small {
+  font-size: 11.5px;
+  line-height: 13px;
+}
+.hud.ended ~ .fray-marks {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fray-mark.both .fray-pin {
+    animation: none;
+  }
+}

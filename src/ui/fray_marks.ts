@@ -1,8 +1,8 @@
 // The labels of what a Thornfray's game fights over, drawn on the stage
 // beside the HUD (docs/design/thornfray.md, Labels in the world): each goal's
 // word over it, or at the screen's edge with an arrow and how far it is. Its
-// ink is who holds it, its rim fills as it is taken. Projected every frame
-// through the planet's projector (render/royale_cues.ts), placed by
+// ink is who holds it, its rim fills as it is taken. Projected every
+// picture through the planet's projector (render/royale_cues.ts), placed by
 // ui/fray_place.ts. This module only draws.
 
 import { rectOnStage } from '../game/match_stage';
@@ -12,6 +12,7 @@ import type { FrayGoal } from './fray_goals';
 import { type MarkPlace, type MarkTarget, placeMarks, wayAround } from './fray_place';
 import { distanceLabel, type EdgeRect, type EdgeView } from './royale_edges';
 import { arcDistance } from './royale_moments';
+import './fray_marks.css';
 
 // How high over the ground a point's label hangs, over its stones; the
 // giant's hangs over its nameplate.
@@ -46,8 +47,6 @@ export class FrayMarks {
   private covers: EdgeRect[] = [];
   private obstacles: EdgeRect[] = [];
   private measuredAt = Number.NEGATIVE_INFINITY;
-  private raf = 0;
-  private disposed = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -55,12 +54,6 @@ export class FrayMarks {
     private readonly selfId: number,
   ) {
     (root.parentElement ?? root).appendChild(this.layer);
-    const frame = (): void => {
-      if (this.disposed) return;
-      this.place();
-      this.raf = requestAnimationFrame(frame);
-    };
-    this.raf = requestAnimationFrame(frame);
   }
 
   show(goals: readonly FrayGoal[]): void {
@@ -88,36 +81,40 @@ export class FrayMarks {
     return n;
   }
 
-  private target(g: FrayGoal, n: Node, eye: RoyaleProjector): MarkTarget | null {
+  private target(g: FrayGoal, n: Node, eye: RoyaleProjector, k: number): MarkTarget | null {
     const body = (over: boolean) => (g.unitId !== null ? eye.unit?.(g.unitId, over) : null);
     const feet = body(false) ?? eye.project(g.at, 0.1);
     const head = body(true) ?? eye.project(g.at, POINT_LIFT_M);
     if (!feet || !head) return null;
     const bearing = feet.hidden ? (eye.bearing(g.at) ?? undefined) : undefined;
-    return { key: g.key, feet, head, bearing, w: n.w, h: n.h };
+    return { key: g.key, feet, head, bearing, w: n.w * k, h: n.h * k };
   }
 
-  private place(): void {
+  // Every picture, once it is drawn (game/boot.ts): placed before it, the
+  // labels swam a frame behind the ground they stand on.
+  place(): void {
     const eye = royaleProjector();
     const seen = new Set<string>();
     if (eye && this.goals.length > 0) {
       const compact = this.root.classList.contains('compact');
       const size = eye.view();
-      const side = compact ? 30 : 46;
-      const view: EdgeView = { ...size, top: side, right: side, bottom: side + 16, left: side };
+      // The interface size (game/ui_scale.ts), which the HUD beside it has.
+      const k = Number(this.root.style.zoom) || 1;
+      const side = (compact ? 30 : 46) * k;
+      const view: EdgeView = { ...size, top: side, right: side, bottom: side + 16 * k, left: side };
       this.measure();
       const targets: MarkTarget[] = [];
       for (const g of this.goals) {
-        const t = this.target(g, this.node(g), eye);
+        const t = this.target(g, this.node(g), eye, k);
         if (t) targets.push(t);
       }
       const self = eye.self();
-      for (const p of placeMarks(targets, view, this.covers, this.obstacles, compact)) {
+      for (const p of placeMarks(targets, view, this.covers, this.obstacles, compact, k)) {
         const g = this.goals.find((x) => x.key === p.key);
         const n = this.nodes.get(p.key);
         if (!g || !n || (!p.stands && g.unitId === this.selfId)) continue;
         seen.add(p.key);
-        this.draw(n, p, self ? distanceLabel(arcDistance(self, g.at)) : '');
+        this.draw(n, p, k, self ? distanceLabel(arcDistance(self, g.at)) : '');
       }
     }
     for (const [key, n] of this.nodes) {
@@ -127,9 +124,9 @@ export class FrayMarks {
     }
   }
 
-  private draw(n: Node, p: MarkPlace, far: string): void {
+  private draw(n: Node, p: MarkPlace, k: number, far: string): void {
     n.root.classList.toggle('stands', p.stands);
-    n.root.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+    n.root.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${k})`;
     if (p.stands) return;
     const way = wayAround(p.angle, n.w, n.h);
     n.way.style.transform = `translate(${way.x.toFixed(1)}px, ${way.y.toFixed(1)}px) rotate(${p.angle.toFixed(3)}rad)`;
@@ -160,8 +157,6 @@ export class FrayMarks {
   }
 
   dispose(): void {
-    this.disposed = true;
-    cancelAnimationFrame(this.raf);
     this.layer.remove();
     this.nodes.clear();
   }

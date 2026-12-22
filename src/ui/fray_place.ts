@@ -46,15 +46,19 @@ export interface MarkPlace {
 // The stem under a label, and the room kept between a label and a box.
 export const STEM_PX = 9;
 export const CLEAR_PX = 6;
-// How far to a side a label may leave its goal.
+// How far a label at the edge reaches under or over its middle with its
+// distance, and how far of it an arrow's own room holds already.
+export const EDGE_REACH_PX = 48;
+export const DIAL_REACH_PX = 30;
+// How far a label may leave its goal.
 export const SLIDE_MAX_PX = 150;
 
 const crosses = (a: EdgeRect, b: EdgeRect): boolean =>
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 // A label over its goal, slid out from under a box that covers it (the
-// panel, the fall's card) by the shortest way that clears it: down as far
-// as its goal, or to a side; null when nowhere near it is free.
+// panel, the fall's card, the bar) by the shortest way that clears it: down
+// as far as its goal, up, or to a side; null when nowhere near is free.
 export function standOver(
   t: MarkTarget,
   view: EdgeView,
@@ -70,16 +74,24 @@ export function standOver(
       right: at.x + t.w / 2,
       bottom: at.y + t.h / 2 + STEM_PX,
     };
-    return box.left >= 0 && box.right <= view.width && !covers.some((c) => crosses(box, c));
+    const inside = box.left >= 0 && box.right <= view.width && box.top >= 0;
+    return inside && !covers.some((c) => crosses(box, c));
   };
   if (free({ x, y })) return { x, y };
   const spots = covers
     .flatMap((c) => [
       { x, y: c.bottom + CLEAR_PX + t.h / 2 },
+      { x, y: c.top - CLEAR_PX - STEM_PX - t.h / 2 },
       { x: c.left - CLEAR_PX - t.w / 2, y },
       { x: c.right + CLEAR_PX + t.w / 2, y },
     ])
-    .filter((s) => free(s) && s.y - t.h / 2 <= t.feet.y && Math.abs(s.x - x) <= SLIDE_MAX_PX)
+    .filter(
+      (s) =>
+        free(s) &&
+        s.y - t.h / 2 <= t.feet.y &&
+        Math.abs(s.x - x) <= SLIDE_MAX_PX &&
+        Math.abs(s.y - y) <= SLIDE_MAX_PX,
+    )
     .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
   return spots[0] ?? null;
 }
@@ -90,14 +102,23 @@ export function placeMarks(
   covers: readonly EdgeRect[],
   obstacles: readonly EdgeRect[],
   compact: boolean,
+  // The interface size the labels are drawn at.
+  k = 1,
 ): MarkPlace[] {
   const out: MarkPlace[] = [];
   const ring = compact ? compactRing(view) : undefined;
+  const standing: EdgeRect[] = [];
   const away: { t: MarkTarget; x: number; y: number; angle: number }[] = [];
   for (const t of targets) {
-    const over = standOver(t, view, covers);
+    const over = standOver(t, view, [...covers, ...obstacles]);
     if (over) {
       out.push({ key: t.key, ...over, stands: true, angle: 0 });
+      standing.push({
+        left: over.x - t.w / 2,
+        top: over.y - t.h / 2,
+        right: over.x + t.w / 2,
+        bottom: over.y + t.h / 2 + STEM_PX,
+      });
       continue;
     }
     const from = { ...t.feet, bearing: t.bearing };
@@ -114,10 +135,19 @@ export function placeMarks(
         : { t, ...clampToEdge(from, view, { dx, dy }) },
     );
   }
+  // The arrows' own room (ui/royale_edges.ts arrowBox) is a dial's: a
+  // label stands taller, its distance under or over it.
+  const more = Math.max(0, EDGE_REACH_PX * k - DIAL_REACH_PX);
+  const room = [...obstacles, ...covers, ...standing].map((r) => ({
+    left: r.left,
+    right: r.right,
+    top: r.top - more,
+    bottom: r.bottom + more,
+  }));
   const places = layoutArrows(
     away,
     away.map((a) => a.t.w + 24),
-    [...obstacles, ...covers],
+    room,
     view,
     ring,
   );

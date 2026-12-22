@@ -857,6 +857,10 @@ export class PlanetStage {
     if (game === 'points') this.marks.goals.wantStones();
   }
 
+  get inFray(): boolean {
+    return this.frayGame !== null;
+  }
+
   private frayGoals(royale: RoyaleView | null): FrayGoal[] {
     if (this.frayGame === null || this.picker === null) return [];
     const team = this.base.units.get(this.picker)?.team;

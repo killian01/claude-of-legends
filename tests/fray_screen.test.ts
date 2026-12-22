@@ -7,9 +7,9 @@ import { momentOf, snapOf, startOf } from './fray_fixture';
 describe('the panel at the top', () => {
   it("shows the two sides' numbers, the viewer's own first", () => {
     const p = frayScreen(momentOf('points')).panel!;
-    expect(p).toMatchObject({ title: 'Hold the Points', goal: 'First to 300', left: null });
+    expect(p).toMatchObject({ title: 'Hold the Points', goal: 'First to 400', left: null });
     expect(p.numbers).toMatchObject({ mine: '184', theirs: '151', rival: null });
-    expect(p.numbers?.mineShare).toBeCloseTo(184 / 300);
+    expect(p.numbers?.mineShare).toBeCloseTo(184 / 400);
     expect(p.clock).toBe('4:06');
     const red = frayScreen(momentOf('points', { side: 1 })).panel!;
     expect(red.numbers).toMatchObject({ mine: '151', theirs: '184' });

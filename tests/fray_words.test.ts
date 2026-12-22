@@ -79,7 +79,7 @@ function moments(id: FrayGameId): [string, FrayMoment][] {
 
 describe('the words on the screen', () => {
   it('counts words, never numbers, clocks or distances', () => {
-    expect(wordsIn('First to 300')).toBe(2);
+    expect(wordsIn('First to 400')).toBe(2);
     expect(wordsIn('2:41')).toBe(0);
     expect(wordsIn('HUNTER 24 m')).toBe(1);
     expect(wordsIn('+5 points')).toBe(1);

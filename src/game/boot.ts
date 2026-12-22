@@ -1190,6 +1190,7 @@ export function startPresentation(
     repaint.frame();
     renderer.render(alpha, now, pageYield.draws(now));
     placeArrow(alpha);
+    if (options.fray) hud.drawn();
     stepKeyWalk(now / 1000);
     cursorLock?.setFree(hud.covers().pauseMenu || hud.endScreenUp());
     rafId = requestAnimationFrame(frame);

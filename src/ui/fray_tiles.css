@@ -131,7 +131,7 @@
 }
 
 /* The choice between two matches (ui/fray_choice.ts). */
-.menu-card.fray-choice {
+.menu .menu-card.fray-choice.fray-choice {
   width: min(1120px, 95vw);
   max-height: 96vh;
   overflow-y: auto;

@@ -132,9 +132,10 @@ From cheapest to most complete:
 puppeteer-core against the stack on the default ports. They are not part of `pnpm test`.
 `CHROME` names the binary (the default is the Windows install path); `SHOT_DIR` collects
 screenshots where a script supports it. `scripts/e2e_thornfray.mjs` plays a Thornfray as a
-Guest through the landing's Thornfray way in; a whole run takes several minutes on software
-WebGL. The Thornfray's screens alone, with no server, are the dev demo's scenes:
-`/?royale-ui-demo=bout` and `thornfray_end`.
+Guest from the menu's tile to the end screen (`GAME=points`, `SHOTS=<dir>`); a whole run takes
+several minutes on software WebGL. The Thornfray's screens alone, with no server, are the planet
+demo's: `/planet.html?fray=points&moment=play` (every game; the moments are `countdown`, `call`,
+`play`, `last`, `outside`, `down`, `won`, `lost` and `end`).
 
 Three things a Linux machine with a recent Chrome will meet:
 

@@ -4,6 +4,7 @@
 
 import type { FraySide, FraySnap, FrayStart } from '../src/net/fray_wire';
 import { type BoutLine, boutLineOf } from '../src/net/thornfray_client';
+import { boutKindOf } from '../src/sim/content/bouts';
 import {
   FRAY_GAMES,
   type FrayGame,
@@ -27,12 +28,9 @@ export const NAMES = [
 const CHAMPS = ['ashvyn', 'dain', 'fenn', 'korrath', 'elowen', 'vesk', 'sylra', 'nisk'];
 
 export const SIDED: ReadonlySet<FrayGameId> = new Set(['team_takedowns', 'points', 'hunt']);
-export const SCORE_TO: Readonly<Record<FrayGameId, number | null>> = {
-  team_takedowns: 30,
-  hunt: 15,
-  points: 300,
-  last_standing: null,
-};
+// The count that ends a game, its kind's own where it has one already.
+export const scoreToOf = (id: FrayGameId): number | null =>
+  id === 'hunt' ? 15 : (boutKindOf(gameOf(id).kind)?.scoreTo ?? null);
 
 export const gameOf = (id: FrayGameId): FrayGame => frayGameOf(id)!;
 export const ALL_GAMES = FRAY_GAMES.map((g) => g.id);
@@ -83,7 +81,7 @@ export function momentOf(id: FrayGameId, over: Partial<FrayMoment> = {}): FrayMo
     start,
     snap,
     goals: frayGoals(id, snap, SELF, side),
-    scoreTo: SCORE_TO[id],
+    scoreTo: scoreToOf(id),
     time: 60,
     stage: 'play',
     landsAt: 6,

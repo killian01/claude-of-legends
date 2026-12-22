@@ -165,6 +165,11 @@ export class FrayHud {
     this.seenAt = host.world.time;
   }
 
+  // A picture was drawn: the labels go where it put their goals.
+  drawn(): void {
+    this.marks.place();
+  }
+
   // The next round, or the same one again after a lost connection.
   setStart(start: FrayStart): void {
     this.start = start;
