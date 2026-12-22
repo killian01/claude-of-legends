@@ -27,7 +27,7 @@
 // the fight block takes the enemies near the bot alone, and the errand goes
 // with the side (side_calls.ts).
 
-import { SIDE_EYE_M, sideSkill } from '../../content/bots/bout_skills';
+import { SIDE_EYE_M } from '../../content/bots/bout_skills';
 import {
   CALL_HP,
   CALM_NERVE,
@@ -364,13 +364,11 @@ function hitNeutral(sense: Sense, n: ObsUnit, rng: Rng): Action {
 
 // The sharpening: the skill a seat plays this slot, at least its own, by
 // its score and the Dusk's phase (royale_skills.ts sharpenedSkill). In a
-// round with sides by how far its side is behind instead (bout_skills.ts
-// sideSkill): its own takedowns would only pull the side ahead further.
+// round with sides none: a seat plays the skill it was dealt to the end
+// (royale/fill.ts sidedSeatSkills), so a lead is worth what it took.
 export function effectiveSkill(skill: RoyaleSkill, r: ObsRoyale): RoyaleSkill {
-  const scores = r.bout?.scores;
-  const id = scores
-    ? sideSkill(skill.id, scores.other - scores.own, r.bout?.scoreTo)
-    : sharpenedSkill(skill.id, r.score, r.dusk.phase);
+  if (r.bout?.side !== undefined) return skill;
+  const id = sharpenedSkill(skill.id, r.score, r.dusk.phase);
   return id === skill.id ? skill : ROYALE_SKILLS[id];
 }
 

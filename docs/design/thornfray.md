@@ -40,15 +40,16 @@ every seat no person takes.
   taken is held until the other side takes it, and gives one a second. A seat's own count is the
   points it took.
 - **Bots play every rule a person plays**, from the same public signals, and fight on sight.
-- Between people: with sides, people are dealt to the two sides in turn, so two people who enter
-  together are never four against none.
+- Between people: with sides, people are dealt to the two sides in turn, newcomers last, so two
+  people who enter together are never four against none.
 - **Level at the clock**, with sides: the round plays on until one side leads, a minute at most; the
   fewer falls win past it.
 - **A side's bots** keep together, join an ally's fight they can help win and wait out one they
-  cannot, so nobody comes back into a lost fight alone. Each side has the same four skills, and its
-  bots play up while it is behind. Over the points they share themselves out, three on one at most,
-  and leave one they hold in peace. They go with a person who is on the move and never wait on one
-  who stands idle.
+  cannot, so nobody comes back into a lost fight alone. Over the points they share themselves out,
+  three on one at most, and leave one they hold in peace. They go with a person who is on the move
+  and never wait on one who stands idle.
+- **The two sides are balanced once**, by the skills their bots are dealt, a person counted as a
+  normal bot and a newcomer as a gentle one. Nobody plays better or worse for the score.
 - **The ladder**: a takedown and an assist pay as in the battle royale; the end pays 40 to the first
   and 20 to the second and third, or with sides 40 to every person of the winning side.
 

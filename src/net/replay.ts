@@ -20,7 +20,12 @@ import type { LanePreference, PlaybookDef } from '../sim/playbook/types';
 import { boutGameMap, yardOf } from '../sim/royale/bouts/plan';
 import { boutTeams, teamOfSeat } from '../sim/royale/bouts/sides';
 import { crewCount, crewOfSeat } from '../sim/royale/crews';
-import { boutSeatSkills, royaleSeatSkills, sidedSeatSkills } from '../sim/royale/fill';
+import {
+  boutSeatSkills,
+  royaleSeatSkills,
+  type SeatedPeople,
+  sidedSeatSkills,
+} from '../sim/royale/fill';
 import type { RegionId } from '../sim/royale/layout';
 import { type PlanetLayoutRecord, planetGameMap, royaleLayoutOf } from '../sim/royale/planet_map';
 import { ROYALE_RULES_VERSION, type RoyaleCrew, type RoyaleVariant } from '../sim/royale/types';
@@ -300,6 +305,13 @@ export function buildRoyaleSim(
   return { sim, unitIds };
 }
 
+// The people a bout was built with: the seats no bot sat in, and the
+// newcomers among them.
+function peopleIn(record: Pick<ReplayRecord, 'picks' | 'royale'>): SeatedPeople {
+  const seats = record.picks.flatMap((p, i) => (p.bot === undefined && !p.playbook ? [i] : []));
+  return { seats, newcomers: record.royale?.newcomers ?? [] };
+}
+
 // The one sim construction for a Thornfray's bout (ADR 0035), live and
 // replayed alike, beside buildRoyaleSim: one team per seat, or per side when
 // the kind has them (bouts/sides.ts), the planet's map with no camp, ring nor Warden, its ground, the
@@ -339,7 +351,7 @@ export function buildBoutSim(
   const seats = Math.max(BOUT_SEATS, picks.length);
   const guests = royale.guestsOnly === true;
   const skills = kind.sides
-    ? sidedSeatSkills(kind, bout.matchSeed, seats, guests)
+    ? sidedSeatSkills(kind, bout.matchSeed, seats, peopleIn(record), guests)
     : boutSeatSkills(bout.matchSeed, seats, guests);
   // Where everyone waits through the countdown: no system reads it.
   const waiting = yard.center;

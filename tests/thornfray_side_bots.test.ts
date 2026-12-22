@@ -169,12 +169,13 @@ describe('a bot of a side', () => {
     expect(dist(goal(landAt + SIDE_BEAT_S + SIDE_MEET_S + 1), corner)).toBeLessThan(0.01);
   });
 
-  it('plays up while its side is behind, never by its own takedowns', () => {
+  it('plays the skill it was dealt, whatever the score and its own takedowns', () => {
     const r = (own: number, other: number, score = 0) =>
       ({ ...scene([], 1, {}, { scores: { own, other } }).royale!, score }) as ObsRoyale;
-    expect(effectiveSkill(gentle, r(10, 10, 9))).toBe(gentle);
-    expect(effectiveSkill(gentle, r(10, 14))).toBe(normal);
-    expect(effectiveSkill(gentle, r(10, 20))).toBe(strong);
-    expect(effectiveSkill(gentle, r(20, 10))).toBe(gentle);
+    for (const skill of [gentle, normal, strong]) {
+      for (const seen of [r(0, 0), r(10, 10, 9), r(2, 28), r(28, 2, 12)]) {
+        expect(effectiveSkill(skill, seen)).toBe(skill);
+      }
+    }
   });
 });

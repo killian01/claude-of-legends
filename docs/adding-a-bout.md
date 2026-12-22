@@ -97,22 +97,22 @@ node scripts/thornfray_report.mjs --game <id> --seeds 12
 A match's length, what decided its rounds, its takedowns, its margin, the place of each bot skill,
 the share of the time in reach of an enemy spent fighting, and with sides the share of the time an
 ally is in reach and of the falls with none; `--standin` adds a seat that gives no
-order, which should end among the last. On seeds 1 to 12 with eight house bots:
+order, which should end among the last. With eight house bots, on seeds 1 to 24 (Last One Standing 1 to 12):
 
 | | Team Takedowns | Hold the Points | Last One Standing |
 |---|---|---|---|
-| A match | 3:10 to 5:23, median 4:02 | 3:42 to 4:30, median 4:05 | 3:49 to 5:25, median 4:50 |
-| Decided by | its count 10, its clock 2 | its count, 12 of 12 | one standing, 36 of 36 |
+| A match | 3:03 to 4:40, median 3:59 | 3:36 to 4:43, median 4:06 | 3:49 to 5:25, median 4:50 |
+| Decided by | its count, 24 of 24 | its count, 24 of 24 | one standing, 36 of 36 |
 | First fall (median) | 8 s | 10 s | 16 s |
-| A round | 52.9 takedowns | 48.2 takedowns | 7 takedowns |
-| The margin (median) | 3 of 30 | 106 of 400 | 1 point |
-| An ally within 14 m | 90.9 percent of the time | 69.2 percent | |
-| Falls with no ally there | 11.0 percent | 34.9 percent | |
-| Fighting, an enemy in reach | 89.6 percent | 86.0 percent | 88.7 percent |
-| A seat that gives no order | place 7.3 on average | place 7.8 | place 6.0 |
+| A round | 51.9 takedowns | 48.8 takedowns | 7 takedowns |
+| The margin (median) | 6 of 30 | 100 of 400 | 1 point |
+| An ally within 14 m | 89.8 percent of the time | 69.9 percent | |
+| Falls with no ally there | 14.1 percent | 32.3 percent | |
+| Fighting, an enemy in reach | 89.0 percent | 87.0 percent | 88.7 percent |
+| A seat that gives no order | place 7.3 on average | place 7.9 | place 6.0 |
 
-A round of Hold the Points: 18.2 points taken, 23.7 attacks on a held one of which 8.2 fail, 0.6
-seconds idle on one in peace over the eight bots, and a side all on one point 1.7 percent of the
+A round of Hold the Points: 16.4 points taken, 21.0 attacks on a held one of which 7.1 fail, 0.1
+seconds idle on one in peace over the eight bots, and a side all on one point 2.3 percent of the
 time.
 
 ### 8. Release

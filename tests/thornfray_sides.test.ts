@@ -11,11 +11,16 @@ import { describe, expect, it } from 'vitest';
 import { royaleFactory } from '../server/royale_build';
 import { dealThornfray, nextBoutBuild } from '../server/thornfray_match';
 import { applyReplayEvent, applySimCommand } from '../src/net/replay';
-import { SIDE_MIX, SIDE_MIX_GUESTS, sideSkill } from '../src/sim/content/bots/bout_skills';
+import {
+  ROYALE_SKILL_RANK,
+  ROYALE_SKILLS,
+  type RoyaleSkillId,
+} from '../src/sim/content/bots/royale_skills';
 import { frayGameOf } from '../src/sim/content/bouts/games';
 import { OVERTIME_S } from '../src/sim/content/bouts/match';
 import { TEAM_TAKEDOWNS } from '../src/sim/content/bouts/team_takedowns';
 import { dist, type Vec3 } from '../src/sim/geo';
+import { effectiveSkill } from '../src/sim/royale/bot/brain';
 import { boutOutcome, boutRanking, boutResult } from '../src/sim/royale/bouts/end';
 import { HALF_MARGIN_M, RETURN_FAR_M } from '../src/sim/royale/bouts/places';
 import {
@@ -33,7 +38,15 @@ import type { Sim } from '../src/sim/sim';
 import { DT } from '../src/sim/types';
 import type { Unit } from '../src/sim/unit';
 import { loadPlanet } from './royale_planet';
-import { buildBout, idle, land, strikeDown, TEST_BOUT } from './thornfray_fixture';
+import {
+  boutPicks,
+  buildBout,
+  firstRound,
+  idle,
+  land,
+  strikeDown,
+  TEST_BOUT,
+} from './thornfray_fixture';
 
 const SEATS = [0, 1, 2, 3, 4, 5, 6, 7];
 const sideOf = (seat: number): Side => (seat % 2 === 0 ? 0 : 1);
@@ -231,27 +244,79 @@ describe('a side observed', () => {
 });
 
 describe('the skills of the sides', () => {
-  it('are the same four for both, the first seats normal', () => {
+  const RANK = ROYALE_SKILL_RANK;
+  const deal = (seats: number[], newcomers: number[] = [], guestsOnly = false, seed = 5) =>
+    sidedSeatSkills(TEAM_TAKEDOWNS, seed, 8, { seats, newcomers }, guestsOnly);
+  const sumOf = (skills: readonly RoyaleSkillId[], side: number): number =>
+    skills.reduce((a, s, i) => a + (i % 2 === side ? RANK[s] : 0), 0);
+
+  it('are the same four for both when only bots play, on seats the seed draws', () => {
     const orders = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) {
-      const skills = sidedSeatSkills(TEAM_TAKEDOWNS, seed, 8);
+      const skills = deal([], [], false, seed);
       for (const side of [0, 1]) {
         const own = skills.filter((_, i) => i % 2 === side);
-        expect(own[0]).toBe('normal');
-        expect([...own].sort()).toEqual([...SIDE_MIX].sort());
+        expect([...own].sort()).toEqual(['gentle', 'gentle', 'normal', 'strong']);
       }
       orders.add(skills.join());
-      const guests = sidedSeatSkills(TEAM_TAKEDOWNS, seed, 8, true);
-      expect([...guests].sort()).toEqual([...SIDE_MIX_GUESTS, ...SIDE_MIX_GUESTS].sort());
+      expect(deal([], [], false, seed)).toEqual(skills);
     }
-    expect(orders.size).toBeGreaterThan(4);
+    expect(orders.size).toBeGreaterThan(20);
   });
 
-  it('play up while their side is behind, and only then', () => {
-    expect(sideSkill('gentle', 0, 30)).toBe('gentle');
-    expect(sideSkill('gentle', -9, 30)).toBe('gentle');
-    expect(sideSkill('gentle', 3, 30)).toBe('normal');
-    expect(sideSkill('gentle', 6, 30)).toBe('strong');
-    expect(sideSkill('strong', 3, 30)).toBe('strong');
+  it('count the people of each side, a newcomer as a gentle bot', () => {
+    // One person: their three bots weaker by a normal one, the sides level.
+    const one = deal([0]);
+    expect(one[0]).toBe('normal');
+    expect([one[2], one[4], one[6]].sort()).toEqual(['gentle', 'gentle', 'strong']);
+    // A newcomer: their three bots make up for it.
+    const fresh = deal([0], [0]);
+    expect(fresh[0]).toBe('gentle');
+    expect([fresh[2], fresh[4], fresh[6]].sort()).toEqual(['gentle', 'normal', 'strong']);
+    for (const [seats, newcomers] of [
+      [[], []],
+      [[0], []],
+      [[0], [0]],
+      [[0, 1], [1]],
+      [
+        [0, 1, 2],
+        [0, 2],
+      ],
+      [
+        [0, 1, 2, 3, 4],
+        [2, 3, 4],
+      ],
+    ] as const) {
+      const skills = deal([...seats], [...newcomers]);
+      expect(sumOf(skills, 0)).toBe(sumOf(skills, 1));
+      const guests = deal([...seats], [...newcomers], true);
+      expect(guests).not.toContain('strong');
+      expect(sumOf(guests, 0)).toBe(sumOf(guests, 1));
+    }
+  });
+
+  it('are the ones a round is built with, and stay to its end whatever the score', () => {
+    const args = firstRound(TEAM_TAKEDOWNS, 4);
+    const picks = boutPicks(4, 8, TEAM_TAKEDOWNS).map((p, i) => {
+      const { bot: _bot, ...person } = p;
+      return i === 1 ? person : p;
+    });
+    const { sim, unitIds } = buildBout({ ...args, picks });
+    const dealt = () => unitIds.map((id) => sim.royaleMode!.skillOf(id));
+    expect(dealt()).toEqual(deal([1], [], false, 4));
+    land(sim);
+    const before = dealt();
+    for (const scores of [
+      [29, 0],
+      [0, 29],
+    ] as [number, number][]) {
+      sim.royale!.bout!.scores = scores;
+      unitIds.forEach((id, seat) => {
+        const own = ROYALE_SKILLS[before[seat]!];
+        const seen = sim.royaleMode!.observe(sim, sim.units.get(id)!);
+        expect(effectiveSkill(own, { ...seen, score: 9 })).toBe(own);
+      });
+    }
+    expect(dealt()).toEqual(before);
   });
 });

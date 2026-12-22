@@ -97,6 +97,17 @@ describe('the seats', () => {
     expect(() => dealThornfray([], 9, { ...STANDING, kind: 'nothing' })).toThrow(/no bout kind/);
   });
 
+  it('deal the newcomers to the two sides in turn, after those who have played', () => {
+    const fresh = (id: number): RoyalePerson => ({ ...person(id, 70 + id), newcomer: true });
+    const m = dealThornfray([fresh(1), person(2, 72), fresh(3), person(4, 74)], 9, TEAMS);
+    expect(m.seats.map((s) => s.team)).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
+    expect(m.owners.slice(0, 4)).toEqual([72, 74, 71, 73]);
+    expect(m.seats.slice(0, 4).map((s) => s.newcomer === true)).toEqual([false, false, true, true]);
+    // Each alone keeps the order they came in.
+    const alone = dealThornfray([fresh(1), person(2, 72)], 9, STANDING);
+    expect(alone.owners.slice(0, 2)).toEqual([71, 72]);
+  });
+
   it('build each round over the seats as they stand: a person away is the seat bot', () => {
     const m = dealThornfray([person(1, 70), person(2, 71)], 9, STANDING);
     const build = nextBoutBuild(m, (owner) => (owner === 70 ? 5 : null))!;

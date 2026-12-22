@@ -6,7 +6,7 @@
 // planet.
 
 import type { BoutBots } from '../bouts/types';
-import { ROYALE_SKILL_RANK, type RoyaleSkillId } from './royale_skills';
+import type { RoyaleSkillId } from './royale_skills';
 
 // The skills of a Thornfray's eight seats (royale/fill.ts boutSeatSkills),
 // dealt once for the match: four gentle, three normal, one strong. When
@@ -23,11 +23,16 @@ export const BOUT_MIX_GUESTS: Readonly<{ gentle: number; normal: number }> = {
   normal: 4 / 8,
 };
 
-// The four skills of a side (royale/fill.ts sidedSeatSkills), the same for
-// both, the first its first seat's, which is the first a person takes; with
-// only Guests the strong seat plays normal.
-export const SIDE_MIX: readonly RoyaleSkillId[] = ['normal', 'gentle', 'gentle', 'strong'];
-export const SIDE_MIX_GUESTS: readonly RoyaleSkillId[] = ['normal', 'gentle', 'gentle', 'normal'];
+// How a side's bots are dealt (royale/fill.ts sidedSeatSkills), once for the
+// match: skills are counted by ROYALE_SKILL_RANK (gentle 0, normal 1, strong
+// 2), a person who has banked a battle royale award as a normal bot and a
+// newcomer as a gentle one, and both sides are brought to the same sum. Four
+// bots at SIDE_STRENGTH are one strong, one normal and two gentle; with only
+// Guests none is strong and the sum is lower.
+export const SIDE_STRENGTH = 3;
+export const SIDE_STRENGTH_GUESTS = 2;
+export const PERSON_SKILL: RoyaleSkillId = 'normal';
+export const NEWCOMER_SKILL: RoyaleSkillId = 'gentle';
 
 // What a bout's bots read when the kind gives the policy none (a script
 // that calls the brain with a bout's observation alone): no errand, the
@@ -111,15 +116,3 @@ export const POINT_NEAR_M = 9;
 export const POINT_THREAT_M = 15;
 export const POINT_MOST = 3;
 export const POINT_SETTLE_SHARE = 0.5;
-
-// A side's bots play up when it is behind: as normal at least from
-// SIDE_BEHIND_NORMAL of the score that ends the round, as strong from
-// SIDE_BEHIND_STRONG, and at their own skill again once it has caught up.
-export const SIDE_BEHIND_NORMAL = 0.1;
-export const SIDE_BEHIND_STRONG = 0.2;
-export function sideSkill(id: RoyaleSkillId, behind: number, scoreTo = 0): RoyaleSkillId {
-  const share = scoreTo > 0 ? behind / scoreTo : 0;
-  const least: RoyaleSkillId =
-    share >= SIDE_BEHIND_STRONG ? 'strong' : share >= SIDE_BEHIND_NORMAL ? 'normal' : 'gentle';
-  return ROYALE_SKILL_RANK[least] > ROYALE_SKILL_RANK[id] ? least : id;
-}

@@ -27,7 +27,9 @@ export const OVERTIME_S = 60;
 // picks, a yard that may stand still, a round that ends on its count.
 // 3: sides, four against four, and the house bots playing as one.
 // 4: goals a side holds, and the house bots sharing out over them.
-export const BOUT_ENGINE_VERSION = 4;
+// 5: the bots of a side dealt with its people counted, their skill fixed for
+// the match.
+export const BOUT_ENGINE_VERSION = 5;
 
 export function countdownS(index: number): number {
   return index === 0 ? FIRST_COUNTDOWN_S : COUNTDOWN_S;

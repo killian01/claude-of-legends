@@ -45,7 +45,8 @@ export interface ThornfrayMatch {
 
 // A new match of a game: its seats dealt from its seed, the people first,
 // each on its side's team when the game has sides (bouts/sides.ts: dealt in
-// turn).
+// turn, those who have played before the newcomers, so both sides get as
+// many of each).
 // Throws on a game whose kind is not among `kinds`.
 export function dealThornfray(
   people: readonly RoyalePerson[],
@@ -56,7 +57,9 @@ export function dealThornfray(
 ): ThornfrayMatch {
   const kind = boutKindOf(game.kind, kinds);
   if (!kind) throw new Error(`no bout kind ${game.kind}`);
-  const seats = royaleSeats(people, matchSeed, seatCount).map((s, i) => ({
+  const fresh = (p: RoyalePerson): number => (p.newcomer === true ? 1 : 0);
+  const order = kind.sides ? [...people].sort((a, b) => fresh(a) - fresh(b)) : people;
+  const seats = royaleSeats(order, matchSeed, seatCount).map((s, i) => ({
     ...s,
     team: teamOfSeat(kind, i),
   }));

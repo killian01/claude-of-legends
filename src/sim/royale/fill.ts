@@ -5,8 +5,15 @@
 // (bot/skill.ts). Each on a stream of its own, so the sim's stream and the
 // fill's never shift each other.
 
-import { BOUT_MIX, BOUT_MIX_GUESTS, SIDE_MIX, SIDE_MIX_GUESTS } from '../content/bots/bout_skills';
-import type { RoyaleSkillId } from '../content/bots/royale_skills';
+import {
+  BOUT_MIX,
+  BOUT_MIX_GUESTS,
+  NEWCOMER_SKILL,
+  PERSON_SKILL,
+  SIDE_STRENGTH,
+  SIDE_STRENGTH_GUESTS,
+} from '../content/bots/bout_skills';
+import { ROYALE_SKILL_RANK, type RoyaleSkillId } from '../content/bots/royale_skills';
 import type { BoutKind } from '../content/bouts/types';
 import { CHAMPION_LIST } from '../content/champions';
 import { Rng } from '../rng';
@@ -49,25 +56,60 @@ export function boutSeatSkills(
   return skillMix(seats, new Rng((matchSeed ^ SKILL_SALT) >>> 0), guestsOnly, mix);
 }
 
-// The seats' skills in a round with sides: each side the same four, so
-// neither has the better bots; its first seat, the first a person takes,
-// always the first of them, the rest shuffled on the same stream.
+// The people of a round as its skills are dealt: their seats, and which of
+// them are newcomers.
+export interface SeatedPeople {
+  seats: readonly number[];
+  newcomers: readonly number[];
+}
+
+// `bots` skills that add up to `sum`, as near as they can: the strong one
+// first, then normal ones, no two strong while a gentle one is left.
+function skillsOf(bots: number, sum: number, strongest: number): RoyaleSkillId[] {
+  const ranks = new Array<number>(bots).fill(0);
+  let left = sum;
+  if (bots > 0 && strongest >= 2 && left >= 2) {
+    ranks[0] = 2;
+    left -= 2;
+  }
+  for (let level = 1; level <= strongest; level++) {
+    for (let i = 0; i < bots && left > 0; i++) {
+      if (ranks[i]! >= level) continue;
+      left -= level - ranks[i]!;
+      ranks[i] = level;
+    }
+  }
+  return ranks.map((r) => (r === 2 ? 'strong' : r === 1 ? 'normal' : 'gentle'));
+}
+
+// The seats' skills in a round with sides, fixed for the match: the bots of
+// each side dealt so that both sides, the people on them counted, add up to
+// the same (content/bots/bout_skills.ts SIDE_STRENGTH), then shuffled over
+// their seats on the same stream. A person's seat holds what the person was
+// counted as, for the bot that plays it while they are away.
 export function sidedSeatSkills(
   kind: Pick<BoutKind, 'sides'>,
   matchSeed: number,
   seats: number,
+  people: SeatedPeople = { seats: [], newcomers: [] },
   guestsOnly = false,
 ): RoyaleSkillId[] {
   const rng = new Rng((matchSeed ^ SKILL_SALT) >>> 0);
-  const mix = guestsOnly ? SIDE_MIX_GUESTS : SIDE_MIX;
-  const left = new Map<number, RoyaleSkillId[]>();
-  return Array.from({ length: seats }, (_, seat) => {
-    const team = teamOfSeat(kind, seat);
-    const own = left.get(team);
-    if (!own || own.length === 0) {
-      left.set(team, mix.slice(1));
-      return mix[0]!;
-    }
-    return own.splice(rng.int(own.length), 1)[0]!;
+  const out = Array.from({ length: seats }, (_, seat): RoyaleSkillId | null => {
+    if (!people.seats.includes(seat)) return null;
+    return people.newcomers.includes(seat) ? NEWCOMER_SKILL : PERSON_SKILL;
   });
+  const sideSeats = [0, 1].map((side) =>
+    out.map((_, s) => s).filter((s) => teamOfSeat(kind, s) === side),
+  );
+  const counted = sideSeats.map((own) =>
+    own.reduce((a, s) => a + (out[s] ? ROYALE_SKILL_RANK[out[s]] : 0), 0),
+  );
+  const sum = Math.max(guestsOnly ? SIDE_STRENGTH_GUESTS : SIDE_STRENGTH, ...counted);
+  sideSeats.forEach((own, side) => {
+    const bots = own.filter((s) => out[s] === null);
+    const dealt = skillsOf(bots.length, sum - counted[side]!, guestsOnly ? 1 : 2);
+    for (const s of bots) out[s] = dealt.splice(rng.int(dealt.length), 1)[0]!;
+  });
+  return out.map((s) => s ?? 'gentle');
 }
