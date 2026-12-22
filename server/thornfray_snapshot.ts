@@ -2,10 +2,10 @@
 // block of a round's match_start (the game, the round of how many, the
 // recipient's seat and the eight seats), sent at every round's start and
 // again on a rejoin; and the tf block of each snapshot (every seat's count,
-// the recipient's place, the sides' scores, the goals and who holds them,
-// the result while it stands), sent when it changes through sentOnChange,
-// whose memory is the seat's own record: a round seats everyone afresh
-// (server/royale_match.ts), so every round starts it over.
+// the recipient's place, the sides' scores, the goals and who holds them, who
+// hunts, the result while it stands), sent when it changes through
+// sentOnChange, whose memory is the seat's own record: a round seats everyone
+// afresh (server/royale_match.ts), so every round starts it over.
 
 import type { FraySnap, FrayStart, SnapClaim } from '../src/net/fray_wire';
 import { goalOnWire } from '../src/net/goal_wire';
@@ -41,6 +41,7 @@ export function boutSnapBlock(
   const claims = bout
     .claims()
     .map((c): SnapClaim => [c.held, c.taking, round2(c.share), c.contested ? 1 : 0]);
+  const hunter = bout.hunter();
   const outcome = bout.outcome();
   const value: FraySnap = {
     cs: b.counts.map(whole),
@@ -48,6 +49,11 @@ export function boutSnapBlock(
     ...(b.scores ? { ss: [whole(b.scores[0]), whole(b.scores[1])] as [number, number] } : {}),
     ...(goals.length > 0 ? { g: goals } : {}),
     ...(claims.length > 0 ? { gp: claims } : {}),
+    ...(hunter
+      ? {
+          hu: { s: hunter.seat, at: round2(hunter.at), ...(hunter.stale ? { w: 1 as const } : {}) },
+        }
+      : {}),
     ...(outcome ? { o: outcome } : {}),
   };
   return sentOnChange(viewer, 'tf', value, sim.time);

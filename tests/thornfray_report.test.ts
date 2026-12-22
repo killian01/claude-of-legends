@@ -97,6 +97,23 @@ describe('a whole match', () => {
   });
 });
 
+describe('a match of The Hunt', () => {
+  it('counts its hunters, their turns and the seats they came from', () => {
+    const m = playMatch(1, frayGameOf('hunt')!, factory);
+    const h = m.rounds[0]!.hunt!;
+    // The last hunter's turn is cut short by the end, or ends the round.
+    expect(h.hunters - h.turns.length).toBeGreaterThanOrEqual(0);
+    expect(h.hunters - h.turns.length).toBeLessThanOrEqual(1);
+    expect(h.turns.every((s) => s > 0)).toBe(true);
+    expect(h.turns.reduce((a, s) => a + s, 0)).toBeLessThanOrEqual(m.rounds[0]!.lengthS);
+    expect(h.seats).toBeLessThanOrEqual(Math.min(BOUT_SEATS, h.hunters));
+    const g = gameSummary([m], 'hunt')!;
+    expect(g.hunt!.hunters.median).toBe(h.hunters);
+    expect(g.hunt!.won.max).toBe(Math.max(...m.rounds[0]!.counts));
+    expect(formatSummary({ matches: [m] })).toContain('the hunt, a round:');
+  }, 60_000);
+});
+
 // A round written by hand: the seats ranked in seat order unless given.
 function row(over: Partial<RoundRow> = {}): RoundRow {
   return {
@@ -114,6 +131,7 @@ function row(over: Partial<RoundRow> = {}): RoundRow {
     standingS: 0,
     loneFalls: 0,
     points: null,
+    hunt: null,
     burned: 1,
     nearS: 100,
     fightS: 80,

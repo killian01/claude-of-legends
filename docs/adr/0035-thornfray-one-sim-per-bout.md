@@ -216,5 +216,14 @@ record, and a battle royale no seam moves for (`tests/royale_golden.test.ts`). W
   `taking`, `share`) and wired as `gp`. A side's score may run on time held, so two sides are level
   when their whole scores are, which is what everyone reads.
 
+- **A side may change hands** (`sides: 'hunter'`, `royale/bouts/hunter.ts`): one champion on team 1,
+  the seven others on team 0, and the role passes by changing a unit's team while the round runs.
+  Everything that keeps a team beside the unit follows in one place, `src/sim/change_side.ts`: its
+  bolts, zones, pods and walls, the marks and burns between it and its new friends, what its side
+  remembers. On the server the seat and its person follow (`royale_match.ts` followSides), the
+  identity is sent again, and a replayed order is checked against the team the unit is on when it
+  comes, not the pick's. `BoutView.setHunter` is the only seam a goal has on a unit. Each still
+  scores alone: `sideOfSeat` answers only for sides that score together.
+
 `BOUT_ENGINE_VERSION` moves with each of these, so every bout replay from before is refused. The
 eight first kinds are in git's history.

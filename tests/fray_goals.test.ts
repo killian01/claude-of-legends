@@ -32,6 +32,12 @@ describe("a game's goals on the screen", () => {
       { word: 'HUNTER', tone: 'theirs', unitId: SELF + 3 },
     ]);
     expect(frayGoals('hunt', snap, SELF + 3, 1)[0]?.tone).toBe('mine');
+    // Named before it hunts: the word over it already, the warning running.
+    const named = { g: [['target', 4, 79, 2, 2, SELF + 3]], hu: { s: 3, at: 9 } } as never;
+    const coming = (time: number) =>
+      frayGoals('hunt', snapOf('hunt', named), SELF, 0, time)[0]?.coming;
+    expect([6, 7.5, 9].map(coming)).toEqual([0, 0.5, 1]);
+    expect(frayGoals('hunt', snap, SELF, 0, 60)[0]?.coming).toBeNull();
     // Between two giants nobody carries the word.
     expect(
       frayGoals('hunt', snapOf('hunt', { g: [['carrier', 4, 79, 2, 2, null]] }), SELF, 0),

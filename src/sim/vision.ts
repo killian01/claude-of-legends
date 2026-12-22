@@ -124,6 +124,12 @@ export function computeVisibility(
     if (!u.dead) brush.set(u.id, brushIndexAt(map, u.pos));
   }
   for (const target of units.values()) {
+    if (target.seenByAll && !target.dead) {
+      sets.forEach((seen, team) => {
+        if (team !== target.team) seen.add(target.id);
+      });
+      continue;
+    }
     if (target.dead || isStealthed(target, time)) continue;
     // A team's own units need no visibility entry; a NEUTRAL unit (jungle
     // camps) sits in the fog for EVERY team and must be sighted by each.

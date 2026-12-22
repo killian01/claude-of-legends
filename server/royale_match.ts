@@ -86,8 +86,12 @@ export interface RoyalePlayer {
   name: string;
   guest: boolean;
   unitId: number;
+  // Its champion's team, followed when it changes sides (followSides).
   team: number;
   known: Set<number>;
+  // The champions whose identity is to be sent again with their next
+  // record (reidentify).
+  again: Set<number>;
   // sim.tickCount of the last command, for the end's "still playing".
   lastCommandAt: number;
   stats: SeatStats;
@@ -353,6 +357,7 @@ export class RoyaleMatch {
       unitId,
       team: s?.team ?? 0,
       known: new Set(),
+      again: new Set(),
       lastCommandAt: previous?.lastCommandAt ?? this.sim.tickCount,
       stats,
       ack: 0,
@@ -378,10 +383,24 @@ export class RoyaleMatch {
     return player;
   }
 
-  // The seat changed hands: everyone who knows the champion is sent its
-  // identity again, the new name and bot mark with it.
+  // The seat changed hands, or its champion changed sides: everyone who
+  // knows the champion is sent its identity again, the new name, bot mark,
+  // team and body with it.
   private reidentify(unitId: number): void {
-    for (const p of this.players.values()) p.known.delete(unitId);
+    for (const p of this.players.values()) p.again.add(unitId);
+  }
+
+  // The champions that changed sides this tick (src/sim/change_side.ts, The
+  // Hunt): the seat and the person on it go with them, so that person's
+  // orders and sight are their new side's from here on.
+  private followSides(): void {
+    for (const s of this.seats.values()) {
+      const team = this.sim.units.get(s.unitId)?.team;
+      if (team === undefined || team === s.team) continue;
+      s.team = team;
+      for (const p of this.players.values()) if (p.unitId === s.unitId) p.team = team;
+      this.reidentify(s.unitId);
+    }
   }
 
   // A newcomer takes a bot's seat (ADR 0025), with the sigils and skin they
@@ -563,6 +582,7 @@ export class RoyaleMatch {
 
   tick(): readonly RoyaleSimEvent[] {
     this.events = this.sim.tick();
+    if (this.bout) this.followSides();
     this.encounters?.note(this.events, this.sim.tickCount);
     this.watch?.note(this.events);
     for (const p of this.players.values()) {
@@ -614,7 +634,7 @@ export class RoyaleMatch {
     const watched = this.watch?.of(this.sim, p.unitId);
     const snapshot = buildRoyaleSnapshot(
       this.sim,
-      { unitId: p.unitId, team: p.team, known: p.known, seat: p },
+      { unitId: p.unitId, team: p.team, known: p.known, again: p.again, seat: p },
       events,
       {
         seat: (id) => this.seatLabel(id),

@@ -135,7 +135,8 @@ screenshots where a script supports it. `scripts/e2e_thornfray.mjs` plays a Thor
 Guest from the menu's tile to the end screen (`GAME=points`, `SHOTS=<dir>`); a whole run takes
 several minutes on software WebGL. The Thornfray's screens alone, with no server, are the planet
 demo's: `/planet.html?fray=points&moment=play` (every game; the moments are `countdown`, `call`,
-`play`, `last`, `outside`, `down`, `won`, `lost` and `end`).
+`play`, `last`, `outside`, `down`, `won`, `lost` and `end`, and in The Hunt `warn` and `burning`;
+`__planetDemo.world.giant = 1` makes the viewer the hunter).
 
 `scripts/photo_shoot.mjs` takes pictures and short films of the game with nothing of the
 interface in them, from any height: each shot of `scripts/photo_shots.mjs` is a scene of the

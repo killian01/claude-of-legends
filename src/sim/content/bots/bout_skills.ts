@@ -83,6 +83,9 @@ export const TEAM_BOTS: BoutBots = {
 // third of its health.
 export const POINT_BOTS: BoutBots = { ...TEAM_BOTS, errand: 'points' };
 
+// The Hunt: its own errand on both sides of it (royale/bot/hunter_calls.ts).
+export const HUNT_BOTS: BoutBots = { ...TEAM_BOTS, errand: 'hunter', floor: 0.3 };
+
 // The hunt (bout_calls.ts huntCall): a lookout the seat has not seen for
 // this long is swept again; the light a lookout must hold past the walk
 // there.
@@ -116,3 +119,19 @@ export const POINT_NEAR_M = 9;
 export const POINT_THREAT_M = 15;
 export const POINT_MOST = 3;
 export const POINT_SETTLE_SHARE = 0.5;
+
+// The Hunt (royale/bot/hunter_calls.ts, fight.ts). The hunted strike once
+// PACK_LEAST of them are within PACK_M of one another or of the hunter, or
+// the hunter is under PACK_ALONE_HP of its health; until then they keep
+// PACK_CLEAR_M from it and gather. The hunter weighs each champion by the
+// others within PREY_ALONE_M of it, PREY_CROWD a head, and leaves alone a
+// group of PREY_MOST. Both sides fight at odds this much under their nerve:
+// waiting for a better moment, the round goes nowhere.
+export const PACK_LEAST = 3;
+export const PACK_M = 12;
+export const PACK_ALONE_HP = 0.4;
+export const PACK_CLEAR_M = 15;
+export const PREY_ALONE_M = 8;
+export const PREY_CROWD = 2.5;
+export const PREY_MOST = 5;
+export const HUNT_NERVE = 0.15;

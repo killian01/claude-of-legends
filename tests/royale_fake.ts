@@ -256,6 +256,7 @@ export class FakeRoyaleSim implements RoyaleSim {
         ...(this.royale.bout?.scores ? { scores: this.royale.bout.scores } : {}),
       }),
       claims: () => this.claims,
+      hunter: () => null,
       outcome: () => {
         const b = this.royale.bout;
         const first = b?.ranking?.[0];

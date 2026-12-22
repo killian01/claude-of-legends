@@ -4,6 +4,7 @@
 // again, another one, home. Pure; ui/fray_end_view.ts draws it.
 
 import type { FrayEndRow, FrayResult, FraySide } from '../net/fray_wire';
+import { boutKindOf } from '../sim/content/bouts';
 import { frayGameOf } from '../sim/content/bouts/games';
 import { placeText } from './royale_text';
 
@@ -13,7 +14,8 @@ export interface FrayEndSeat {
   championId: string;
   bot: boolean;
   self: boolean;
-  // The points over the rounds, in a game of several.
+  // The points that ranked them, where they are not the takedowns: over the
+  // rounds of a game of several, and in The Hunt.
   points: number | null;
   takedowns: number;
   falls: number;
@@ -40,14 +42,14 @@ export const END_WAYS = { again: 'Play again', other: 'Another game', menu: 'Hom
 
 export function frayEndModel(r: FrayResult): FrayEndModel {
   const game = frayGameOf(r.g);
-  const rounds = (game?.rounds ?? 1) > 1;
+  const counted = (game?.rounds ?? 1) > 1 || boutKindOf(game?.kind ?? '')?.sides === 'hunter';
   const seat = (row: FrayEndRow, i: number): FrayEndSeat => ({
     place: i + 1,
     name: row[1],
     championId: row[2],
     bot: row[3] === 1,
     self: row[0] === r.seat,
-    points: rounds ? row[5] : null,
+    points: counted ? row[5] : null,
     takedowns: row[6],
     falls: row[7],
   });

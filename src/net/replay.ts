@@ -350,9 +350,10 @@ export function buildBoutSim(
   const mode = sim.royaleMode!;
   const seats = Math.max(BOUT_SEATS, picks.length);
   const guests = royale.guestsOnly === true;
-  const skills = kind.sides
-    ? sidedSeatSkills(kind, bout.matchSeed, seats, peopleIn(record), guests)
-    : boutSeatSkills(bout.matchSeed, seats, guests);
+  const skills =
+    kind.sides === 'halves'
+      ? sidedSeatSkills(kind, bout.matchSeed, seats, peopleIn(record), guests)
+      : boutSeatSkills(bout.matchSeed, seats, guests);
   // Where everyone waits through the countdown: no system reads it.
   const waiting = yard.center;
   const unitIds: number[] = [];
@@ -534,15 +535,17 @@ export function applySimCommand(sim: Sim, team: TeamId, unitId: number, msg: Cli
   }
 }
 
-// Feed one recorded event into a replaying sim. unitTeams maps unitId to
-// team (from the picks), needed by the attack visibility check.
+// Feed one recorded event into a replaying sim. The attack visibility check
+// asks for the unit's team: the one it is on now, which moves in The Hunt
+// (src/sim/change_side.ts); unitTeams, the picks', stands in for a unit the
+// sim does not hold.
 export function applyReplayEvent(
   sim: Sim,
   unitTeams: ReadonlyMap<number, TeamId>,
   ev: ReplayEvent,
 ): void {
   if (ev.e === 'cmd') {
-    const team = unitTeams.get(ev.u);
+    const team = sim.units.get(ev.u)?.team ?? unitTeams.get(ev.u);
     if (team !== undefined && ev.c) applySimCommand(sim, team, ev.u, ev.c);
     return;
   }

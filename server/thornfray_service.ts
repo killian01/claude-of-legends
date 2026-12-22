@@ -561,8 +561,11 @@ export class ThornfrayService {
 
   private shown(entry: ThornfrayEntry): (seat: number) => SeatShown {
     return (seat) => {
-      const label = entry.match.seatLabel(entry.match.unitIds[seat] ?? -1);
-      return label ?? { name: entry.m.seats[seat]?.name ?? '', bot: true };
+      const unitId = entry.match.unitIds[seat] ?? -1;
+      const label = entry.match.seatLabel(unitId);
+      const who = label ?? { name: entry.m.seats[seat]?.name ?? '', bot: true };
+      if (entry.m.kind.sides !== 'hunter') return who;
+      return { ...who, side: entry.match.sim.units.get(unitId)?.team === 1 ? 1 : 0 };
     };
   }
 
@@ -694,6 +697,7 @@ export class ThornfrayService {
           at: this.deps.now(),
           how,
           queue: 'thornfray',
+          game: entry.m.game.id,
           replays: entry.replayIds,
           guest: client.guest,
           dropIn: false,
@@ -753,8 +757,9 @@ export class ThornfrayService {
       owner: p.owner,
       unitId: p.unitId,
       lastCommandAt: p.lastCommandAt,
-      // With sides an ally is no opponent to the points' weight.
-      ...(entry.m.kind.sides ? { team: p.team } : {}),
+      // Where a side scores together an ally is no opponent to the points'
+      // weight.
+      ...(entry.m.kind.sides === 'halves' ? { team: p.team } : {}),
     }));
     bankAwards(m.points.observe(m.sim, m.lastEvents, seats), this.deps.bank, (cid, msg) => {
       m.notePoints(cid, msg.delta);

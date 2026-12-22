@@ -35,6 +35,7 @@ describe('the end screen', () => {
     const lost = frayEndModel(result({ won: false, seat: 1 }));
     expect(lost).toMatchObject({ text: 'Defeat', line: '212 to 300' });
     expect(lost.groups[0]!.seats.map((s) => s.name)).toContain('Wren');
+    expect(m.groups[0]!.seats[0]!.points).toBeNull();
   });
 
   it('names the winner and the place where each plays alone', () => {
@@ -43,7 +44,8 @@ describe('the end screen', () => {
     expect(m).toMatchObject({ text: 'Wanderer 1479 wins', line: '3rd of 8' });
     expect(m.groups).toHaveLength(1);
     expect(m.groups[0]!.seats[2]!.self).toBe(true);
-    expect(m.groups[0]!.seats[0]!.points).toBeNull();
+    // Its points are not its takedowns: both are shown.
+    expect(m.groups[0]!.seats[0]).toMatchObject({ points: 20, takedowns: 9 });
   });
 
   it('counts the points over the rounds where there are several', () => {

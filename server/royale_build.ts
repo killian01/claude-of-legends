@@ -21,6 +21,7 @@ import { BOUT_KINDS, boutKindOf } from '../src/sim/content/bouts';
 import type { BoutKind } from '../src/sim/content/bouts/types';
 import { boutOutcome, boutRanking, boutResult } from '../src/sim/royale/bouts/end';
 import { boutClaims, boutPrimitives } from '../src/sim/royale/bouts/goals';
+import { hunterShown } from '../src/sim/royale/bouts/hunter';
 import { ROYALE_RULES_VERSION, type RoyaleState } from '../src/sim/royale/types';
 import type { Sim } from '../src/sim/sim';
 import type {
@@ -112,6 +113,7 @@ function buildBout(
     ranking: () => boutRanking(mode, sim),
     primitives: () => boutPrimitives(mode),
     claims: () => boutClaims(mode),
+    hunter: () => hunterShown(mode, sim.time),
     outcome: () => boutOutcome(mode),
     result: () => boutResult(mode, sim),
   };

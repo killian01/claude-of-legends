@@ -29,7 +29,9 @@ export const OVERTIME_S = 60;
 // 4: goals a side holds, and the house bots sharing out over them.
 // 5: the bots of a side dealt with its people counted, their skill fixed for
 // the match.
-export const BOUT_ENGINE_VERSION = 5;
+// 6: a hunter against all the others, the role passing from one champion to
+// the next, and the house bots playing both sides of it.
+export const BOUT_ENGINE_VERSION = 6;
 
 export function countdownS(index: number): number {
   return index === 0 ? FIRST_COUNTDOWN_S : COUNTDOWN_S;

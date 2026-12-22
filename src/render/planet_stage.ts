@@ -658,6 +658,7 @@ export class PlanetStage {
     // What a Thornfray's game fights over, on the planet and the globe
     // alike.
     const goals = this.frayGoals(royale);
+    this.giant = goals.find((g) => g.unitId !== null && g.coming === null)?.unitId ?? null;
     this.marks.goals.update(
       goals,
       now,
@@ -853,9 +854,13 @@ export class PlanetStage {
   // The game of a Thornfray played on it, null in a battle royale.
   setFrayGame(game: FrayGameId | null): void {
     this.frayGame = game;
+    this.giant = null;
     this.marks.pads.visible = this.minimap.pads = game === null;
     if (game === 'points') this.marks.goals.wantStones();
   }
+
+  // The champion drawn as the giant (The Hunt's hunter), null for none.
+  giant: number | null = null;
 
   get inFray(): boolean {
     return this.frayGame !== null;
@@ -865,7 +870,7 @@ export class PlanetStage {
     if (this.frayGame === null || this.picker === null) return [];
     const team = this.base.units.get(this.picker)?.team;
     const side = team === 0 || team === 1 ? team : null;
-    return frayGoals(this.frayGame, boutLineOf(royale), this.picker, side);
+    return frayGoals(this.frayGame, boutLineOf(royale), this.picker, side, this.base.time);
   }
 
   onTick(gapS = DT): void {

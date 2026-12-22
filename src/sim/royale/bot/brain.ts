@@ -22,12 +22,12 @@
 // content/bots/bout_skills.ts: the calm nerve, the pace, the cornered
 // light, the Dusk margin), picks no landing, never runs Respawn's Seedfall
 // errand, and asks the kind's own errand (bout_calls.ts) only after the
-// fight block, where the calls are asked; before it only a step into a
-// point falling beside it (point_calls.ts stepIn). In a round with sides
+// fight block, where the calls are asked; before it only what the kind asks
+// first (bout_calls.ts boutStep). In a round with sides
 // the fight block takes the enemies near the bot alone, and the errand goes
 // with the side (side_calls.ts).
 
-import { SIDE_EYE_M } from '../../content/bots/bout_skills';
+import { HUNT_NERVE, SIDE_EYE_M } from '../../content/bots/bout_skills';
 import {
   CALL_HP,
   CALM_NERVE,
@@ -56,7 +56,7 @@ import { depthInside, insideCap } from '../dusk';
 import { along, type RoyaleLayout } from '../layout';
 import { faceArrival } from './arrival';
 import { holdsEdge, quakePad, quakeToward } from './boughs';
-import { boutCall } from './bout_calls';
+import { boutCall, boutStep } from './bout_calls';
 import {
   ambushBush,
   ambushCall,
@@ -83,7 +83,6 @@ import {
   royaleOdds,
 } from './fight';
 import { graftPick } from './graft_pick';
-import { stepIn } from './point_calls';
 import { buildSense, p3, type Sense } from './sense';
 import {
   approachSeedfall,
@@ -422,11 +421,15 @@ export function corneredLightOf(sense: Sense): number {
 }
 
 // The odds a fight must show for this bot to start it: its skill's, less
-// in the last light; in One life, unless it was struck, more in the calm
-// (the first minute a loot, not a cull) and by the field's pace.
+// in the last light and in The Hunt (bout_skills.ts HUNT_NERVE); in One
+// life, unless it was struck, more in the calm (the first minute a loot,
+// not a cull) and by the field's pace.
 export function nerveOf(sense: Sense, cornered: boolean): number {
   const r = sense.r;
-  const base = sense.skill.fightOdds - (cornered ? LAST_LIGHT_NERVE : 0);
+  const base =
+    sense.skill.fightOdds -
+    (cornered ? LAST_LIGHT_NERVE : 0) -
+    (sense.hunter !== null ? HUNT_NERVE : 0);
   if (r.variant !== 'one_life' || sense.struck) return base;
   const calm = r.dusk.phase === 0 ? calmOf(sense) : 0;
   return base + calm + paceNerve(r, sense.obs.time, paceOf(sense));
@@ -617,9 +620,9 @@ export function decide(
   const sidestep = swing != null && swing > obs.time ? null : dodge(sense, rng);
   if (sidestep) return why('dodge', sidestep);
 
-  // A point of its side's being taken beside it (point_calls.ts).
-  const ground = stepIn(sense);
-  if (ground) return why(ground.why, ground.action);
+  // What the bout's kind asks first (bout_calls.ts boutStep).
+  const first = boutStep(sense, rng);
+  if (first) return why(first.why, first.action);
 
   if (inEye(sense)) {
     // Keep an isolated opponent in sight while their long Grace lasts.

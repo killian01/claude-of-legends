@@ -1455,8 +1455,18 @@ One of the two fours of a Thornfray's game that has them: the seats are dealt to
 people first, and a seat keeps its side all match. A side shares its sight, never hurts itself,
 lands and comes back on its own half of the yard, and wins or loses as one. In the sim it is the
 unit's team, 0 or 1; on the screen the viewer's own is blue and the other red.
+In The Hunt the two sides are the hunter and the hunted: they share sight and spare each other
+the same way, but each champion scores for itself, and it changes sides as the role passes.
 _Avoid_: crew (the battle royale's), squad; team in code where the seat's side is meant (game text
 says "team")
+
+**Hunter**:
+The one champion of The Hunt that the seven others, the hunted, are against: bigger, faster and far
+stronger, and seen by everyone wherever it stands. Whoever brings it down becomes it. Holding it is
+"the role" in docs and code, one champion's time in it a turn; game text says `HUNTER` over it and
+"hunter" everywhere else.
+_Avoid_: giant (the menu's own line says it, nothing else), boss, chaser, monster, king; prey for the
+hunted in game text
 
 **Yard**:
 The part of the Wanderseed a bout is played on: a cap forty meters round one region's heart, drawn

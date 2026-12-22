@@ -39,7 +39,7 @@ export const FRAY_GAMES: readonly FrayGame[] = [
     who: '1 against 7',
     kind: 'hunt',
     rounds: 1,
-    released: false,
+    released: true,
   },
   {
     id: 'points',

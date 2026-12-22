@@ -265,6 +265,10 @@ export class Minimap {
     }
 
     if (self) champions.push(self);
+    // The Hunt's hunter over everyone else, and bigger.
+    const tf = this.world.royaleView?.()?.tf;
+    const giant = tf?.g?.find((g) => g[0] === 'carrier')?.[5] ?? null;
+    if (giant !== null) champions.sort((a, b) => Number(a.id === giant) - Number(b.id === giant));
     g.font = 'bold 8px system-ui, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -291,8 +295,9 @@ export class Minimap {
       }
       const blue = teamLook(u.team, this.viewerTeam) === 0;
       g.beginPath();
-      g.arc(x, z, own ? 6.5 : 5.5, 0, Math.PI * 2);
-      g.fillStyle = own ? '#11477c' : blue ? '#153667' : '#721f2b';
+      const big = u.id === giant;
+      g.arc(x, z, (own ? 6.5 : 5.5) + (big ? 3 : 0), 0, Math.PI * 2);
+      g.fillStyle = own ? '#11477c' : blue ? '#153667' : big ? '#e8402f' : '#721f2b';
       g.fill();
       g.strokeStyle = '#080f1c';
       g.lineWidth = 3;
@@ -301,7 +306,7 @@ export class Minimap {
       g.lineWidth = 1.5;
       g.stroke();
       // In a Thornfray's game the letters are the points': a champion is a dot.
-      if (this.world.royaleView?.()?.tf) continue;
+      if (tf) continue;
       g.fillStyle = '#ffffff';
       g.fillText((u.championId?.[0] ?? '?').toUpperCase(), x, z + 0.5);
     }

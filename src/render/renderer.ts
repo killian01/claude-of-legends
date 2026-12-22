@@ -59,6 +59,7 @@ import {
 } from './ability_vfx';
 import { aspectColor, WRATH_COLOR } from './aspect_colors';
 import { bodyDress, dressBody, warmUnit } from './body_dress';
+import { BodySize } from './body_size';
 import { buildCampMesh } from './camp_shapes';
 import { ChampionPlate, type PlateBox, plateScale, separatePlates } from './champion_plate';
 import { buildChampionMesh } from './champion_shapes';
@@ -153,6 +154,7 @@ import { pickShieldHolder, type ShieldCandidate } from './shield_holder';
 import { fumbleSwirl, StealthVeils } from './status_veils';
 import { crownHeight, crownLift, flightProgress, isStill } from './structure_fire';
 import { buildSwornPennant, flutterPennant } from './sworn_pennant';
+import { retintTeam } from './team_tint';
 import type { RenderTerrain } from './terrain';
 import { CHARGE_S, nextChargeDelayS } from './tower_shot';
 import { buildUnitBar, type UnitBar } from './unit_bar';
@@ -199,6 +201,9 @@ const WARM_SLICE_MS = 4;
 // file.
 const WARM_IDLE_MS = 100;
 const TEAM_LIGHT: readonly number[] = [0x9dbcf5, 0xf5a3a3];
+// A plate moves up the screen, a height up from the ground: the play camera
+// looks down on it.
+const LIFT_TILT = 1.3;
 
 // Background and fog share the forest-skirt tone so the world edge melts
 // into haze instead of ending on a void.
@@ -247,6 +252,10 @@ interface TrackedUnit {
   // attached when its cast lands and ended when the status leaves.
   shieldFx: { holder: THREE.Object3D; vis: SpellVisual; bornAt: number } | null;
   barY: number;
+  // The side's color the body wears, and how big it is drawn (body_size.ts:
+  // 1 for everyone but the hunter of The Hunt).
+  tint: number;
+  size: BodySize;
   lastHp: number;
   stunMark: THREE.Sprite | null;
   // A fumbling champion's "?" (CONTEXT.md: Fumble), where a stun's "!" sits.
@@ -384,6 +393,8 @@ interface TrackedZone {
   x: number;
   z: number;
   bornAt: number;
+  // Drawn as an enemy's.
+  hostile: boolean;
   // A delayed zone's despawn IS its detonation (endsInBlast).
   hasDetonate: boolean;
   // Catalog-built meshes animate themselves. Only generic fills pulse.
@@ -1162,6 +1173,15 @@ export class Renderer {
     this.viewerTeam = team;
   }
 
+  // The role taken in front of the viewer (The Hunt): light on the ground
+  // and up from it as the body swells.
+  private crownGiant(x: number, z: number, color: number): void {
+    this.vfx.rings.spawn(x, z, 6, color, 700, { alpha: 0.9, width: 0.16 });
+    this.vfx.pillars.spawn(x, z, 1.6, 9, color, 900, 0.55);
+    this.vfx.lightPulse(x, z, color, 3, 600);
+    this.addShake(0.3 * this.sfxGain(x, z));
+  }
+
   private look(team: TeamId): 0 | 1 {
     return teamLook(team, this.viewerTeam);
   }
@@ -1584,7 +1604,8 @@ export class Renderer {
         : new THREE.Vector3(x, height, this.sceneZ(z));
       point.applyMatrix4(this.camera.matrixWorldInverse);
       if (point.z >= -this.camera.near || scale <= 0) continue;
-      this.plateBoxes.push(t.plate.project(point, scale, id === this.followId));
+      const giant = id === this.planet?.giant;
+      this.plateBoxes.push(t.plate.project(point, scale, id === this.followId, giant));
       this.visiblePlates.push(t.plate);
     }
     separatePlates(this.plateBoxes);
@@ -1595,7 +1616,10 @@ export class Renderer {
   // Null for a unit not drawn yet.
   overheadTop(id: number): number | null {
     const t = this.tracked.get(id);
-    return t ? t.barY + 1.8 * plateScale(this.viewHeight) : null;
+    if (!t) return null;
+    // The hunter's plate may stand off another's: its label goes with it.
+    const lift = id === this.planet?.giant ? (t.plate?.liftM ?? 0) * LIFT_TILT : 0;
+    return (t.barY + 1.8 * plateScale(this.viewHeight) + lift) * t.size.value;
   }
 
   // Move orders converge on a point. Colored flashes keep the ring.
@@ -1960,7 +1984,7 @@ export class Renderer {
         hit.amount,
         bigness > 0.65 ? '#ffb648' : '#ffe9a8',
         victim.pos.x,
-        t.barY + 1.4,
+        t.barY * t.size.value + 1.4,
         victim.pos.z,
         0.85 + bigness * 0.6,
       );
@@ -2469,6 +2493,17 @@ export class Renderer {
     return { holder, barY };
   }
 
+  // A champion on another side than its body was colored for: the colors
+  // changed in place, a charge's telegraph drawn again in the new ones.
+  private changeSide(id: number, u: Readonly<Unit>, t: TrackedUnit, tint: number): void {
+    if (t.flashMats) restoreHitFlash(t.flashMats);
+    t.flashMats = null;
+    t.tint = tint;
+    retintTeam(t.mesh, tint);
+    if (t.mesh.userData.poolKey) t.mesh.userData.poolKey = `${u.championId}|${u.skin}|${tint}`;
+    this.dropWindup(id, false);
+  }
+
   // A champion's figure off a body that left, kept for the next of its
   // kind (a few each); the rest released.
   private poolVisual(key: string, cv: ChampionVisual): void {
@@ -2543,6 +2578,7 @@ export class Renderer {
       const dress = bodyDress('champion', { authored: false, planet: this.planet !== null });
       dressBody(visual.root, dress, (body) => this.ghostBody(holder, body));
       holder.add(visual.root);
+      if (t.tint !== teamColor) retintTeam(visual.root, t.tint);
       this.championVisuals.set(unitId, visual);
     });
   }
@@ -2893,6 +2929,8 @@ export class Renderer {
               : undefined,
           embers: u.championId === 'dain' ? new Embers(holder) : undefined,
           barY,
+          tint: TEAM_TINT[this.look(u.team)],
+          size: new BodySize(),
           lastHp: u.hp,
           stunMark: null,
           fumbleMark: null,
@@ -2927,6 +2965,9 @@ export class Renderer {
         t.prev = t.curr;
         t.curr = { x: u.pos.x, z: u.pos.z };
       }
+      // It, or the viewer, changed sides (The Hunt).
+      const tint = TEAM_TINT[this.look(u.team)];
+      if (u.kind === 'champion' && t.tint !== tint) this.changeSide(id, u, t, tint);
       // Death edges: a champion falls for a beat instead of popping out,
       // and respawns without sliding across the map from its death spot.
       const nowMs = performance.now();
@@ -2994,7 +3035,14 @@ export class Renderer {
           creature.playHit();
         }
         if (id === this.followId) {
-          this.fct.spawnDamage(`s${id}`, dhp, '#ff6a5e', u.pos.x, t.barY + 1.4, u.pos.z);
+          this.fct.spawnDamage(
+            `s${id}`,
+            dhp,
+            '#ff6a5e',
+            u.pos.x,
+            t.barY * t.size.value + 1.4,
+            u.pos.z,
+          );
           playSfx(receivedDamageSound(dhp, u.maxHp));
           if (dhp >= u.maxHp * 0.05) this.addShake(0.28);
         } else if (
@@ -3515,6 +3563,14 @@ export class Renderer {
     }
 
     for (const [id, z] of this.world.zones) {
+      // Its caster, or the viewer, changed sides: drawn again as what it is
+      // to the viewer now.
+      const drawn = this.trackedZones.get(id);
+      if (drawn && drawn.hostile !== (z.team !== this.viewerTeam)) {
+        this.scene.remove(drawn.mesh);
+        disposeDeep(drawn.mesh);
+        this.trackedZones.delete(id);
+      }
       if (!this.trackedZones.has(id)) {
         const colors = spellColorsOf(z.vfx, this.world, TEAM_TINT[this.look(z.team)]);
         const vis = spellVisualOf(z.vfx, this.world);
@@ -3537,6 +3593,7 @@ export class Renderer {
         // separate _trap tag and revealing an older cloud must stay silent.
         if (
           mesh.visible &&
+          !drawn &&
           z.vfx === 'nisk_R' &&
           spec?.kind === 'trap' &&
           z.until - this.world.time >= spec.burst.duration - 0.2
@@ -3550,7 +3607,8 @@ export class Renderer {
           radius: z.radius,
           x: z.pos.x,
           z: z.pos.z,
-          bornAt: performance.now(),
+          bornAt: drawn?.bornAt ?? performance.now(),
+          hostile,
           started:
             z.vfx === 'ashvyn_R' && z.until > 0 && spec?.kind === 'zone'
               ? z.until - spec.duration
@@ -4040,7 +4098,8 @@ export class Renderer {
           playSfx('hit', 0.33 * this.sfxGain(u.pos.x, u.pos.z), {
             pan: this.sfxPan(u.pos.x, u.pos.z),
           });
-        this.fct.spawnAmbient(p.amount, u.pos.x, t.barY + 1.1, u.pos.z, p.unitId);
+        const over = t.barY * t.size.value + 1.1;
+        this.fct.spawnAmbient(p.amount, u.pos.x, over, u.pos.z, p.unitId);
       }
       this.pendingDamage.length = 0;
     }
@@ -4124,7 +4183,7 @@ export class Renderer {
         this.contacts.add(
           t.mesh.position,
           ground,
-          t.footprint,
+          t.footprint * t.size.value,
           reach,
           this.planet ? this.terrain.heightAt : undefined,
         );
@@ -4230,6 +4289,11 @@ export class Renderer {
       // Cast pulse: a brief swell of the whole body.
       let s = 1;
       if (t.pulseUntil > now) s = 1 + 0.16 * Math.sin(((t.pulseUntil - now) / 280) * Math.PI);
+      if (t.kind === 'champion' && this.planet) {
+        const giant = id === this.planet.giant;
+        s *= t.size.step(now, giant, t.wasDead, this.vfx.reducedEffects);
+        if (t.size.took && t.mesh.visible) this.crownGiant(x, z, t.tint);
+      }
       if (living) t.mesh.scale.setScalar(s);
 
       // Champion death fall: tip over and sink through the brief window the

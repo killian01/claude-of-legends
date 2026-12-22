@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { skinOf } from '../../sim/content/skins';
+import { teamTinted } from '../team_tint';
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
@@ -434,6 +435,7 @@ export function instantiateChampion(
     const mat = mesh.material as THREE.MeshLambertMaterial;
     if (def.teamMeshes?.includes(mesh.name) && mat.isMeshLambertMaterial) {
       mat.color.setHex(bodyTint);
+      if (palette.body === null) teamTinted(mat);
     }
     if (def.accentGlowMeshes?.includes(mesh.name) && mat.isMeshLambertMaterial) {
       mat.emissive.setHex(palette.accent);
@@ -497,7 +499,7 @@ export function instantiateChampion(
   if (options?.ring !== false) {
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(0.35 * def.height, 0.07, 6, 24),
-      new THREE.MeshLambertMaterial({ color: teamColor }),
+      teamTinted(new THREE.MeshLambertMaterial({ color: teamColor })),
     );
     ring.position.y = 0.12;
     ring.rotation.x = Math.PI / 2;
