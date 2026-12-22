@@ -10,6 +10,7 @@ import {
   keepRows,
   type LiveRow,
   type Place,
+  written,
 } from '../net/commons';
 import { FRAY_GAMES } from '../sim/content/bouts/games';
 import { CHAMPIONS } from '../sim/content/champions';
@@ -47,6 +48,24 @@ export function afterRead(state: CommonsState, view: CommonsView): CommonsState 
     ...(view.mutedUntil !== undefined ? { mutedUntil: view.mutedUntil } : {}),
   };
 }
+
+// How long until the page reads again: soon while people talk or the reader
+// writes, less often while nobody does, seldom while it is out of sight.
+export const TALK_MS = 4000;
+export const CALM_MS = 10_000;
+export const AWAY_MS = 30_000;
+const TALK_LASTS_MS = 5 * 60_000;
+export function readEvery(
+  state: CommonsState,
+  seen: boolean,
+  typing: boolean,
+  now: number,
+): number {
+  if (!seen) return AWAY_MS;
+  const talk = state.rows.some((r) => isTalk(r) && now - r.at < TALK_LASTS_MS);
+  return typing || talk ? TALK_MS : CALM_MS;
+}
+const isTalk = (r: ChatRow): boolean => written(r) || r.kind === 'answer';
 
 // What Join does: opens a place, for whoever presses it, or asks somebody
 // open to it for a 5v5.

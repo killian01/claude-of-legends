@@ -24,6 +24,7 @@ import {
   type Join,
   mutedWords,
   placeName,
+  readEvery,
   type ShownRow,
   shownRows,
 } from './commons_rows';
@@ -34,9 +35,6 @@ import wanderseed from './landing_preview/wanderseed.webp';
 import { el } from './menu';
 import './commons.css';
 
-// How often it reads while it can be seen, and while it cannot.
-export const READ_MS = 4000;
-export const AWAY_MS = 15_000;
 // A list this close to its end follows what is said.
 const AT_END_PX = 40;
 
@@ -457,7 +455,9 @@ export function commonsPanel(host: HTMLElement, opts: CommonsOptions) {
         if (eventLeft.textContent !== words) eventLeft.textContent = words;
         eventButton.classList.toggle('is-live', now >= event.at && now < event.at + 3_600_000);
       }
-      if (Date.now() - lastRead >= (!covered && inSight() ? READ_MS : AWAY_MS)) void read();
+      const now = Date.now();
+      const typing = document.activeElement === field;
+      if (now - lastRead >= readEvery(state, !covered && inSight(), typing, now)) void read();
     },
     update(view: Community): void {
       event = view.events[0];

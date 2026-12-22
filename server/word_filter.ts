@@ -6,6 +6,8 @@
 // that overreaches kills more good names than bad ones. Moderation depth
 // beyond this (reports, takedowns) is the gallery's job (phase 7).
 
+import { CHAT_PHRASES, CHAT_WORDS } from './chat_words';
+
 // Substring terms: blocked wherever they appear, since padding a slur
 // with letters is the oldest trick. Keep this list to terms with no
 // innocent containing word, short of the few named in INNOCENT_HOSTS; a
@@ -166,7 +168,8 @@ function wordBlocked(squeezed: string): boolean {
   const once = squeezed.replace(/(.)\1{2,}/g, '$1');
   const twice = squeezed.replace(/(.)\1{2,}/g, '$1$1');
   for (const w of new Set([squeezed, once, twice])) {
-    if (WORD_TERMS.includes(w) || LINE_INSIDE.test(w) || LINE_START.test(w)) return true;
+    if (WORD_TERMS.includes(w) || CHAT_WORDS.has(w)) return true;
+    if (LINE_INSIDE.test(w) || LINE_START.test(w)) return true;
     let read = w;
     for (const host of INNOCENT_HOSTS) read = read.split(host).join('|');
     if (SUBSTRING_TERMS.some((t) => read.includes(t))) return true;
@@ -179,7 +182,10 @@ function wordBlocked(squeezed: string): boolean {
 // inkling" would trip one), with the ways round a filter read through:
 // letters of other alphabets, accents, a letter held down, marks between
 // the letters, letters spaced out, a word cut in two, words run together.
+// The other languages' words are server/chat_words.ts's.
 export function lineBlocked(text: string): boolean {
+  const typed = text.normalize('NFKC').toLowerCase();
+  if (CHAT_PHRASES.some((p) => p.test(typed))) return true;
   const cased = [...text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '')]
     .map((ch) => {
       const twin = LOOK_ALIKE[ch.toLowerCase()];

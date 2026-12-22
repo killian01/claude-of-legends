@@ -1,0 +1,112 @@
+// What the site's chat refuses in the languages its readers write
+// (server/word_filter.ts lineBlocked): insults aimed at a person, slurs, and
+// a wish that somebody dies. Data only. A mild swear word that aims at
+// nobody is not here, nor a word another language says innocently.
+
+// Whole words, lower case, without accents.
+export const CHAT_WORDS: ReadonlySet<string> = new Set([
+  // English, beyond the names' own list.
+  'asshole',
+  'assholes',
+  'pussy',
+  'kys',
+  'gook',
+  'gooks',
+  'paki',
+  'pakis',
+  'shemale',
+  // French.
+  'pute',
+  'putes',
+  'salope',
+  'salopes',
+  'salaud',
+  'salauds',
+  'connard',
+  'connards',
+  'connasse',
+  'connasses',
+  'encule',
+  'encules',
+  'enculer',
+  'enculeur',
+  'batard',
+  'batards',
+  'nique',
+  'niquer',
+  'niquez',
+  'ntm',
+  'fdp',
+  'tapette',
+  'tapettes',
+  'tarlouze',
+  'negre',
+  'negres',
+  'bougnoule',
+  'bougnoules',
+  'bamboula',
+  'youpin',
+  'youpins',
+  // Spanish.
+  'puta',
+  'putas',
+  'puto',
+  'putos',
+  'hijueputa',
+  'hdp',
+  'maricon',
+  'maricones',
+  'pendejo',
+  'pendejos',
+  'sudaca',
+  'sudacas',
+  // Portuguese.
+  'caralho',
+  'viado',
+  'viados',
+  'buceta',
+  'arrombado',
+  // German.
+  'hurensohn',
+  'hurensohne',
+  'fotze',
+  'schlampe',
+  'wichser',
+  'arschloch',
+  'neger',
+  'kanake',
+  'kanaken',
+  'missgeburt',
+  // Italian.
+  'puttana',
+  'puttane',
+  'stronzo',
+  'stronzi',
+  'vaffanculo',
+  'frocio',
+  'froci',
+  // Polish.
+  'kurwa',
+  'kurwo',
+  'chuj',
+  'chuju',
+  'pierdol',
+  'pierdole',
+  'cwel',
+  // Turkish.
+  'orospu',
+  'siktir',
+  'amk',
+]);
+
+// Read on the line as it was typed, in lower case: words whose accent or
+// alphabet is what tells them apart, and words that hurt only together.
+export const CHAT_PHRASES: readonly RegExp[] = [
+  /(?<!\p{L})(?:péd[ée]s?|pedés?|piç)(?!\p{L})/u,
+  /(?<!\p{L})(?:сук[аи]|бля(?:ть|дь)?|на?ху[йяею]|пизд\p{L}*|пид[оа]р\p{L}*|[её]бан\p{L}*|хохл[аыо]\p{L}*)(?!\p{L})/u,
+  /\b(?:kill|hang|shoot)\s+(?:yo)?ur\s?self\b/,
+  /\b(?:go|please|hope\s+you)\s+die\b/,
+  /\b(?:va|allez?)\s+(?:te\s+|vous\s+)?(?:pendre|suicider|crever|mourir)\b/,
+  /\bsuicide\s?-?\s?toi\b/,
+  /\bm[aá]tate\b/,
+];

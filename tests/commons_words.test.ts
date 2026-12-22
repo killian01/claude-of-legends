@@ -64,6 +64,43 @@ describe('what may be written in the Commons', () => {
       expect([line, why(line)]).toEqual([line, REFUSED.words]);
   });
 
+  it("refuses other languages' insults, and a wish that somebody dies", () => {
+    for (const line of [
+      'sale pute',
+      'espèce de connard',
+      'enculé',
+      'p u t e',
+      'puuuute',
+      'fdp va',
+      'nique ta mère',
+      'gros pédé',
+      'hijo de puta',
+      'du hurensohn',
+      'kurwa',
+      'иди нахуй',
+      'сука',
+      'kys',
+      'kill yourself',
+      'go die noob',
+      'va te pendre',
+      'suicide toi',
+    ])
+      expect([line, why(line)]).toEqual([line, REFUSED.words]);
+    for (const line of [
+      'je dispute une partie, bonne réputation',
+      'quelle merde ce lag, putain',
+      'ele pede ajuda',
+      'el equipo negro gana',
+      'techniquement on peut gagner',
+      'you die too fast, go again',
+      'dying to play, hope you win',
+      'je vais mourir contre ce boss',
+      'send a pic of the map',
+      'я играю за синих',
+    ])
+      expect([line, readLine(line)]).toEqual([line, { ok: true, text: line }]);
+  });
+
   it('reads a whole word, never the middle of an innocent one', () => {
     for (const line of ['snigger', 'cucumber', 'analysis', 'grape', 'Ashkenazi', 'raccoon'])
       expect([line, lineBlocked(line)]).toEqual([line, false]);

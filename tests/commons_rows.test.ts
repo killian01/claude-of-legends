@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatRow, LiveRow } from '../src/net/commons';
 import {
+  AWAY_MS,
   afterRead,
+  CALM_MS,
   type CommonsState,
   EMPTY,
   mutedWords,
   placeName,
+  readEvery,
   shownRows,
+  TALK_MS,
 } from '../src/ui/commons_rows';
 
 const T = 1_700_000_000_000;
@@ -140,5 +144,17 @@ describe('the rows of the Commons', () => {
     const noon = new Date(2026, 11, 22, 12).getTime();
     expect(mutedWords(noon + 3_600_000, noon)).toMatch(/^You cannot write until \D*\d{1,2}.*\.$/);
     expect(mutedWords(noon + 6 * 86_400_000, noon)).toMatch(/until \p{L}+, /u);
+  });
+
+  it('reads often while people talk or the reader writes, seldom out of sight', () => {
+    const quiet = state([
+      row('Ash', {}),
+      row('Bo', { kind: 'say', text: 'hi', at: T - 6 * 60_000 }),
+    ]);
+    const talk = state([row('Bo', { kind: 'say', text: 'hi', at: T - 60_000 })]);
+    expect(readEvery(quiet, true, false, T)).toBe(CALM_MS);
+    expect(readEvery(quiet, true, true, T)).toBe(TALK_MS);
+    expect(readEvery(talk, true, false, T)).toBe(TALK_MS);
+    expect(readEvery(talk, false, false, T)).toBe(AWAY_MS);
   });
 });
