@@ -1465,8 +1465,8 @@ The one champion of The Hunt that the seven others, the hunted, are against: big
 stronger, and seen by everyone wherever it stands. Whoever brings it down becomes it. Holding it is
 "the role" in docs and code, one champion's time in it a turn; game text says `HUNTER` over it and
 "hunter" everywhere else.
-_Avoid_: giant (the menu's own line says it, nothing else), boss, chaser, monster, king; prey for the
-hunted in game text
+_Avoid_: giant (the menu's own line and the end's table say it, nothing else), boss, chaser, monster,
+king; prey for the hunted in game text (the hunter's own arrow says `PREY`, nothing else)
 
 **Yard**:
 The part of the Wanderseed a bout is played on: a cap forty meters round one region's heart, drawn

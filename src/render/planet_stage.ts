@@ -658,17 +658,9 @@ export class PlanetStage {
     // What a Thornfray's game fights over, on the planet and the globe
     // alike.
     const goals = this.frayGoals(royale);
+    this.goals = goals;
     this.giant = goals.find((g) => g.unitId !== null && g.coming === null)?.unitId ?? null;
-    this.marks.goals.update(
-      goals,
-      now,
-      drawnAt
-        ? (id) => {
-            const p = drawnAt(id);
-            return p ? this.window.toSphere(p.x, p.z) : null;
-          }
-        : undefined,
-    );
+    this.updateGoals(now);
     // An own Grace just begun (an Arrival, a Respawn return): the champion
     // has come down, and lands with the drop's dust and thud.
     const graceUntil =
@@ -864,6 +856,29 @@ export class PlanetStage {
 
   get inFray(): boolean {
     return this.frayGame !== null;
+  }
+
+  // The goals as the last frame read them.
+  private goals: readonly FrayGoal[] = [];
+
+  private updateGoals(now: number): void {
+    const drawnAt = this.drawnAt;
+    this.marks.goals.update(
+      this.goals,
+      now,
+      drawnAt
+        ? (id) => {
+            const p = drawnAt(id);
+            return p ? this.window.toSphere(p.x, p.z) : null;
+          }
+        : undefined,
+    );
+  }
+
+  // Once this frame's bodies are placed: the rings stay under the giant's
+  // feet, not where they were a frame ago.
+  seatGiant(now: number): void {
+    if (this.goals.some((g) => g.kind === 'giant')) this.updateGoals(now);
   }
 
   private frayGoals(royale: RoyaleView | null): FrayGoal[] {

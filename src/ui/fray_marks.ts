@@ -116,6 +116,9 @@ export class FrayMarks {
         const g = this.goals.find((x) => x.key === p.key);
         const n = this.nodes.get(p.key);
         if (!g || !n || (!p.stands && g.unitId === this.selfId)) continue;
+        // Prey in view is a red champion like the others: only the way to it
+        // is said.
+        if (p.stands && g.kind === 'prey') continue;
         seen.add(p.key);
         this.draw(n, p, k, self ? distanceLabel(arcDistance(self, g.at)) : '');
       }

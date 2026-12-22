@@ -81,6 +81,30 @@ function bodyHeight(u: Readonly<Unit>): number {
   return 3.0;
 }
 
+// How far a pointer is from a unit's body on screen, 0 or less on it. On a
+// giant (The Hunt's hunter, whose body the sim grew) a click on its chest or
+// its head counts too.
+function bodyGap(
+  u: Readonly<Unit>,
+  screenX: number,
+  screenY: number,
+  project: ScreenProjector,
+): number | null {
+  const low = bodyHeight(u);
+  const giant = u.kind === 'champion' && u.radius > (u.champion?.base.radius ?? u.radius) * 1.2;
+  let best: number | null = null;
+  for (const h of giant ? [low, 2.6, 4] : [low]) {
+    const c = project(u.pos.x, h, u.pos.z, u.pos.y);
+    if (!c) continue;
+    const e = edgeOf(u);
+    const edge = project(e.x, h, e.z, e.y);
+    const radiusPx = edge ? Math.hypot(edge.x - c.x, edge.y - c.y) : 0;
+    const d = Math.hypot(c.x - screenX, c.y - screenY) - radiusPx;
+    if (best === null || d < best) best = d;
+  }
+  return best;
+}
+
 // Selection picking: ANY living unit the viewer can see, allies and
 // invulnerable structures included (clicking a tower to inspect it is
 // legitimate even when it cannot be attacked yet).
@@ -96,14 +120,8 @@ export function pickUnitOnScreen(
   for (const u of world.units.values()) {
     if (u.dead) continue;
     if (u.team !== selfTeam && !world.isVisible(selfTeam, u.id)) continue;
-    const h = bodyHeight(u);
-    const c = project(u.pos.x, h, u.pos.z, u.pos.y);
-    if (!c) continue;
-    const e = edgeOf(u);
-    const edge = project(e.x, h, e.z, e.y);
-    const radiusPx = edge ? Math.hypot(edge.x - c.x, edge.y - c.y) : 0;
-    const d = Math.hypot(c.x - screenX, c.y - screenY) - radiusPx;
-    if (d > CLICK_SLOP_PX) continue;
+    const d = bodyGap(u, screenX, screenY, project);
+    if (d === null || d > CLICK_SLOP_PX) continue;
     const score = (d <= 0 ? 0 : 100000) + kindPriority(u) * 1000 + d;
     if (score < bestScore) {
       bestScore = score;
@@ -124,14 +142,8 @@ export function pickEnemyOnScreen(
   let bestScore = Number.POSITIVE_INFINITY;
   for (const u of world.units.values()) {
     if (!pickable(world, u, selfTeam)) continue;
-    const h = bodyHeight(u);
-    const c = project(u.pos.x, h, u.pos.z, u.pos.y);
-    if (!c) continue;
-    const e = edgeOf(u);
-    const edge = project(e.x, h, e.z, e.y);
-    const radiusPx = edge ? Math.hypot(edge.x - c.x, edge.y - c.y) : 0;
-    const d = Math.hypot(c.x - screenX, c.y - screenY) - radiusPx;
-    if (d > CLICK_SLOP_PX) continue;
+    const d = bodyGap(u, screenX, screenY, project);
+    if (d === null || d > CLICK_SLOP_PX) continue;
     const structure = u.kind === 'tower' || u.kind === 'sanctum' ? 1 : 0;
     const score = structure * 1e6 + (d <= 0 ? 0 : 100000) + kindPriority(u) * 1000 + d;
     if (score < bestScore) {

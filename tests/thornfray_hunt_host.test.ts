@@ -156,10 +156,13 @@ describe('a champion that changes sides on the server', () => {
     expect(theirs.units.get(unit(first).id)!.team).toBe(1);
     expect(theirs.units.get(unit(first).id)!.radius).toBeCloseTo(unit(first).radius, 9);
 
-    // Nobody hunts for a moment, then the other person: each world turns over.
+    // The other person is named, then hunts: on the server its side turns as
+    // it starts, on the page as it is named (src/net/hunter_side.ts).
     strikeDown(sim, unit(first).id, unit(other).id);
     tick();
-    expect([mine.selfTeam, theirs.selfTeam]).toEqual([0, 0]);
+    expect([unit(first).team, unit(other).team]).toEqual([0, 0]);
+    expect([mine.selfTeam, theirs.selfTeam]).toEqual([0, 1]);
+    expect(mine.units.get(unit(other).id)!.team).toBe(1);
     tick(Math.round(HUNTER.warnS / DT) + 1);
     expect([mine.selfTeam, theirs.selfTeam]).toEqual([0, 1]);
     expect(mine.units.get(unit(first).id)!.team).toBe(0);

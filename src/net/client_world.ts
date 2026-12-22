@@ -31,6 +31,7 @@ import type { Unit } from '../sim/unit';
 import type { Wall } from '../sim/walls';
 import type { Zone } from '../sim/zones';
 import type { IWorld } from '../world_api';
+import { NamedHunter } from './hunter_side';
 import type { ClientMsg, SelfSnap, ServerMsg, SnapUnit } from './protocol';
 import type {
   RallyChoice,
@@ -249,6 +250,8 @@ export class ClientWorld implements IWorld {
       expires: number;
     }
   >();
+  // The first hunter of The Hunt, on its side from the moment it is named.
+  private named = new NamedHunter();
   // The viewer's side now: match_start's, then its own champion's, which
   // moves in The Hunt.
   selfTeam: TeamId = 0;
@@ -432,6 +435,7 @@ export class ClientWorld implements IWorld {
     this.kept = {};
     this.seats.clear();
     this.watched = null;
+    this.named = new NamedHunter();
     this.flightEnds = 0;
   }
 
@@ -994,6 +998,11 @@ export class ClientWorld implements IWorld {
     if (this.predicting) this.predictor?.standWalls(this.walls.values());
 
     if (msg.royale) this.applyRoyale(msg.royale);
+    const fray = this.royaleBlock?.tf;
+    if (fray) {
+      this.named.step(fray, this.units, this.projectiles.values());
+      this.selfTeam = this.units.get(this.selfUnitId)?.team ?? this.selfTeam;
+    }
     if (this.royaleMatch) this.applyWatch(msg.royale?.wa, new Set(msg.units.map((s) => s.i)));
     // A cast event confirms the spend at the start of this tick, including
     // a recast or a sigil. An ack alone also covers refused orders. A batch

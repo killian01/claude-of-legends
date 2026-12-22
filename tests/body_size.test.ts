@@ -3,7 +3,15 @@
 
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BodySize, GIANT_SIZE, GROW_MS, SHRINK_MS } from '../src/render/body_size';
+import {
+  BodySize,
+  GIANT_HEIGHT_M,
+  GIANT_SHARE,
+  GROW_MS,
+  giantSize,
+  SHRINK_MS,
+} from '../src/render/body_size';
+import { CHAMPION_VISUALS } from '../src/render/champions/manifest';
 import { retintTeam, teamTinted } from '../src/render/team_tint';
 
 describe('the size of a body', () => {
@@ -22,26 +30,41 @@ describe('the size of a body', () => {
     const seen: number[] = [];
     for (let t = 16; t < GROW_MS; t += 16) seen.push(b.step(1000 + t, true, false));
     expect(b.took).toBe(false);
-    expect(Math.max(...seen)).toBeGreaterThan(GIANT_SIZE + 0.05);
-    expect(b.step(1000 + GROW_MS, true, false)).toBe(GIANT_SIZE);
-    expect(b.step(9000, true, false)).toBe(GIANT_SIZE);
+    expect(Math.max(...seen)).toBeGreaterThan(GIANT_SHARE + 0.05);
+    expect(b.step(1000 + GROW_MS, true, false)).toBe(GIANT_SHARE);
+    expect(b.step(9000, true, false)).toBe(GIANT_SHARE);
   });
 
   it('never swells past it with motion reduced', () => {
     const b = new BodySize();
     b.step(0, false, false);
     for (let t = 0; t <= GROW_MS; t += 16) {
-      expect(b.step(1000 + t, true, false, true)).toBeLessThanOrEqual(GIANT_SIZE);
+      expect(b.step(1000 + t, true, false, true)).toBeLessThanOrEqual(GIANT_SHARE);
+    }
+  });
+
+  it('makes a giant of every champion, the small ones too', () => {
+    for (const [id, def] of Object.entries(CHAMPION_VISUALS)) {
+      const size = giantSize(def.height);
+      expect(size, id).toBeGreaterThanOrEqual(GIANT_SHARE);
+      expect(size * def.height, id).toBeGreaterThanOrEqual(GIANT_HEIGHT_M - 1e-9);
+      // Its bar grows by the share alone, as far over its head for its size.
+      const b = new BodySize(def.height);
+      expect(b.overhead(def.barY), id).toBeCloseTo(def.barY, 9);
+      b.step(0, true, false);
+      expect(b.bar, id).toBeCloseTo(GIANT_SHARE, 9);
+      const over = (def.barY - def.height) * GIANT_SHARE;
+      expect(b.overhead(def.barY), id).toBeCloseTo(def.height * size + over, 9);
     }
   });
 
   it('falls as big as it stood, and comes back as one of the hunted', () => {
     const b = new BodySize();
     // First seen hunting: big at once.
-    expect(b.step(0, true, false)).toBe(GIANT_SIZE);
+    expect(b.step(0, true, false)).toBe(GIANT_SHARE);
     expect(b.took).toBe(false);
-    expect(b.step(100, false, true)).toBe(GIANT_SIZE);
-    expect(b.step(600, false, true)).toBe(GIANT_SIZE);
+    expect(b.step(100, false, true)).toBe(GIANT_SHARE);
+    expect(b.step(600, false, true)).toBe(GIANT_SHARE);
     expect(b.step(5100, false, false)).toBe(1);
   });
 
@@ -51,7 +74,7 @@ describe('the size of a body', () => {
     b.step(1000, false, false);
     const half = b.step(1000 + SHRINK_MS / 2, false, false);
     expect(half).toBeGreaterThan(1);
-    expect(half).toBeLessThan(GIANT_SIZE);
+    expect(half).toBeLessThan(GIANT_SHARE);
     expect(b.step(1000 + SHRINK_MS, false, false)).toBe(1);
   });
 });

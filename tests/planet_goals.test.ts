@@ -87,6 +87,8 @@ describe('the minimap', () => {
       [FRAY_INK.mine, true],
     ]);
     expect(goalDots(giant)[0]?.ring).toBe(false);
+    const prey = frayGoals('hunt', snapOf('hunt', { pr: [1, 79, 5] }), SELF + 3, 1);
+    expect(goalDots(prey)[1]).toMatchObject({ ring: false, letter: null, color: FRAY_INK.theirs });
     expect(goalDots(Array(9).fill(points[0]!))).toHaveLength(MAX_GOALS);
   });
 });

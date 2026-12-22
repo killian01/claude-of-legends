@@ -33,8 +33,8 @@ export function goalDots(goals: readonly FrayGoal[]): GoalDot[] {
     at: g.at,
     radius: g.radius,
     color: FRAY_INK[g.tone],
-    ring: g.unitId === null,
-    letter: g.unitId === null ? g.word : null,
+    ring: g.kind === 'point',
+    letter: g.kind === 'point' ? g.word : null,
   }));
 }
 
@@ -119,7 +119,8 @@ export class PlanetGoals {
   // One frame. The giant's rings stand where it is drawn, when `drawnAt`
   // knows it: the snapshot's point trails its walk.
   update(goals: readonly FrayGoal[], nowMs: number, drawnAt?: (id: number) => Vec3 | null): void {
-    const shown = goals.slice(0, MAX_GOALS);
+    // The hunter's prey has its arrow and its dot, and nothing at its feet.
+    const shown = goals.filter((g) => g.kind !== 'prey').slice(0, MAX_GOALS);
     const pulse = 0.5 + 0.5 * Math.sin((nowMs / 1000) * 2.2 * Math.PI);
     for (const [i, g] of shown.entries()) {
       const m = this.take(i);

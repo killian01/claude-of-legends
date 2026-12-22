@@ -1,5 +1,6 @@
 import { Box3, Group, Scene } from 'three';
 import { expect, it, vi } from 'vitest';
+import { BodySize } from '../src/render/body_size';
 import { type CombatNotes, Renderer } from '../src/render/renderer';
 import { CHAMPIONS } from '../src/sim/content/champions';
 import { createChampion } from '../src/sim/unit';
@@ -18,7 +19,7 @@ function attackStage() {
     mesh.position.set(u.pos.x, 0, u.pos.z);
     return [
       u.id,
-      { mesh, kind: u.kind, prev: u.pos, curr: u.pos, barY: 2, size: { value: 1 } },
+      { mesh, kind: u.kind, prev: u.pos, curr: u.pos, barY: 2, size: new BodySize() },
     ] as const;
   });
   const contact = vi.fn();

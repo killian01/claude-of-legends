@@ -1145,6 +1145,7 @@ export function startPresentation(
       )
         renderer.onCombatNotes(notes);
     }
+    if (options.fray) hud.frayTicked();
     beat?.tick(notes?.kills ?? []);
     crewCam?.tick();
     if (world.winner !== null) stopMusic();

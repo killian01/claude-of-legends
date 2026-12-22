@@ -41,6 +41,9 @@ export interface FrayPanel {
   clock: string;
   hurry: boolean;
   goal: string;
+  // The Hunt: the giant's health, whole at 1, in its color, with its name;
+  // no name on the viewer's own.
+  boss: { name: string | null; share: number; tone: 'mine' | 'theirs' } | null;
   // The small line under the numbers is silent while something large is said.
   quiet: boolean;
 }
@@ -85,10 +88,18 @@ export interface FrayOver {
 export interface FrayScreen {
   panel: FrayPanel | null;
   call: FrayCall | null;
-  line: { text: string; sub: string | null; tone: FrayTone; big: boolean } | null;
+  line: {
+    text: string;
+    sub: string | null;
+    tone: FrayTone;
+    big: boolean;
+    about: number | null;
+  } | null;
   down: FrayDown | null;
   // The screen's edge burns red: out of the ground, or a hunter burning.
   outside: boolean;
+  // The giant is after the viewer: the edge beats.
+  chased: boolean;
   over: FrayOver | null;
   goals: readonly FrayGoal[];
 }
@@ -117,6 +128,9 @@ export interface FrayMoment {
   outside: boolean;
   // The hunter, and it has caught nobody for too long: its health burns.
   burning: boolean;
+  // The Hunt's giant and its health; null while nobody is.
+  giant: { unitId: number; name: string; share: number } | null;
+  chased: boolean;
   told: FrayTold | null;
 }
 
@@ -163,6 +177,19 @@ export function secondsLeft(m: Pick<FrayMoment, 'endsAt' | 'time'>): number {
   return Math.max(0, m.endsAt - m.time);
 }
 
+// The one bar of The Hunt, there from the first picture to the last: empty
+// between two giants.
+function bossOf(m: Pick<FrayMoment, 'game' | 'giant' | 'start'>): FrayPanel['boss'] {
+  if (m.game.id !== 'hunt') return null;
+  if (!m.giant) return { name: null, share: 0, tone: 'theirs' };
+  const mine = m.giant.unitId === m.start.t[m.start.s]?.[0];
+  return {
+    name: mine ? null : m.giant.name,
+    share: Math.max(0, Math.min(1, m.giant.share)),
+    tone: mine ? 'mine' : 'theirs',
+  };
+}
+
 function panel(m: FrayMoment): FrayPanel {
   const n = frayNumbers(m);
   const left = secondsLeft(m);
@@ -183,6 +210,7 @@ function panel(m: FrayMoment): FrayPanel {
     clock: clockText(left),
     hurry: left <= HURRY_S,
     goal: goalText(m.game, m.start.b, m.scoreTo),
+    boss: bossOf(m),
     quiet: false,
   };
 }
@@ -252,11 +280,15 @@ export function over(m: Pick<FrayMoment, 'game' | 'start' | 'snap' | 'side'>): F
   return { text: `${m.start.t[o.w]?.[1] ?? 'A rival'} wins`, tone: 'theirs', note };
 }
 
-// A number won, or the viewer's own new role.
-const isBig = (t: FrayTold): boolean => t.text.startsWith('+') || (!!t.sub && t.tone === 'mine');
-
 export function frayScreen(m: FrayMoment): FrayScreen {
-  const base = { goals: m.goals, line: null, down: null, outside: false, over: null };
+  const base = {
+    goals: m.goals,
+    line: null,
+    down: null,
+    outside: false,
+    chased: false,
+    over: null,
+  };
   const done = over(m);
   // Nothing counts any more: what was fought over needs no name.
   if (done) return { ...base, panel: panel(m), call: null, over: done, goals: [] };
@@ -265,7 +297,7 @@ export function frayScreen(m: FrayMoment): FrayScreen {
   if (m.dead) return { ...base, panel: panel(m), call: null, down: down(m) };
   const left = Math.ceil(secondsLeft(m));
   const counted = left > 0 && left <= COUNT_LAST_S;
-  const plain = { sub: null, big: false };
+  const plain = { sub: null, big: false, about: null };
   const line = m.outside
     ? { ...plain, text: BACK_INSIDE, tone: 'theirs' as const }
     : m.burning
@@ -273,7 +305,13 @@ export function frayScreen(m: FrayMoment): FrayScreen {
       : counted
         ? { ...plain, text: String(left), tone: 'none' as const, big: true }
         : m.told
-          ? { text: m.told.text, sub: m.told.sub, tone: m.told.tone, big: isBig(m.told) }
+          ? {
+              text: m.told.text,
+              sub: m.told.sub,
+              tone: m.told.tone,
+              big: m.told.big,
+              about: m.told.about,
+            }
           : null;
   return {
     ...base,
@@ -281,6 +319,7 @@ export function frayScreen(m: FrayMoment): FrayScreen {
     call: null,
     line,
     outside: m.outside || m.burning,
+    chased: m.chased && !m.outside,
   };
 }
 
@@ -300,6 +339,7 @@ export function screenTexts(s: FrayScreen): string[] {
     ...(p ? [p.title, p.clock, p.left ?? ''] : []),
     ...(p && !p.quiet ? [p.goal, p.numbers?.you ?? '', p.numbers?.rival ?? ''] : []),
     ...(p?.numbers ? [p.numbers.mine, p.numbers.theirs] : []),
+    p?.boss?.name ?? '',
     s.call?.title ?? '',
     s.call?.line ?? '',
     s.call?.count ?? '',

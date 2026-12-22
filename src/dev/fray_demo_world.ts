@@ -23,6 +23,7 @@ export type FrayDemoMoment =
   | 'down'
   | 'warn'
   | 'burning'
+  | 'chased'
   | 'won'
   | 'lost';
 
@@ -42,6 +43,8 @@ export class FrayDemoWorld extends PlanetDemoWorld {
   // The giant's unit in The Hunt, for the browser to change (1 is the
   // viewer); at the 'warn' moment it is only about to be.
   giant = 3;
+  // Whom its arrow points at while the viewer is the giant.
+  prey = 5;
   private hunts: { unitId: number; at: number } | null = null;
   // A later round of a game of several (?round=1).
   round = Number(new URLSearchParams(location.search).get('round') ?? 0);
@@ -113,6 +116,9 @@ export class FrayDemoWorld extends PlanetDemoWorld {
         at: this.hunts?.at ?? this.time + 1,
         ...(this.moment === 'burning' ? { w: 1 as const } : {}),
       };
+      const prey = this.units.get(this.prey);
+      if (this.giant === this.self.id && prey?.pos.y !== undefined) out.pr = wire(prey.pos as Vec3);
+      if (this.moment === 'chased') out.ch = 1;
     }
     if (this.moment === 'won') out.o = sided ? { sd: 0 } : { w: 0 };
     if (this.moment === 'lost') out.o = sided ? { sd: 1 } : { w: 3 };

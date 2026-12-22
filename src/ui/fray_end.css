@@ -102,8 +102,14 @@
   gap: 8px;
   padding: 10px 14px 14px;
 }
-.fray-end-table.points {
+.fray-end-table[data-cols="Points Takedowns Falls"] {
   --cols: 62px 88px 60px;
+}
+.fray-end-table[data-cols="Points Takedowns"] {
+  --cols: 62px 88px;
+}
+.fray-end-table[data-cols^="Points Catches"] {
+  --cols: 62px 70px 92px;
 }
 .fray-seat {
   display: grid;
@@ -155,7 +161,7 @@
   font-size: 18px;
   color: #ffe6a8;
 }
-.fray-seat b.falls {
+.fray-end-table[data-cols$="Falls"] .fray-seat b:last-child {
   color: #9fb0c7;
 }
 .fray-seat.self {
@@ -257,8 +263,14 @@
     gap: 5px;
     padding: 6px 8px 8px;
   }
-  .fray-end-table.points {
+  .fray-end-table[data-cols="Points Takedowns Falls"] {
     --cols: 48px 72px 42px;
+  }
+  .fray-end-table[data-cols="Points Takedowns"] {
+    --cols: 48px 72px;
+  }
+  .fray-end-table[data-cols^="Points Catches"] {
+    --cols: 46px 54px 82px;
   }
   .fray-seat {
     grid-template-columns: 30px minmax(0, 1fr) var(--cols);

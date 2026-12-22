@@ -2538,6 +2538,11 @@ export class Hud {
     this.targetKey = '';
   }
 
+  // A world tick of a Thornfray's game, its deaths told.
+  frayTicked(): void {
+    this.fray?.ticked();
+  }
+
   // The renderer drew a picture (game/boot.ts frame).
   drawn(): void {
     this.fray?.drawn();

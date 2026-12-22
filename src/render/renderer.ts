@@ -1598,14 +1598,16 @@ export class Renderer {
       if (!t.plate || !t.mesh.visible || !t.overhead.visible) continue;
       const { x, y, z } = t.mesh.position;
       const scale = t.mesh.scale.y;
-      const height = y + t.barY * scale;
+      const { scale: over, lift } = t.size.over;
+      const height = y + (lift + t.barY * over) * scale;
       const point = this.planet
         ? this.planet.bentWorld(x, height, z)
         : new THREE.Vector3(x, height, this.sceneZ(z));
       point.applyMatrix4(this.camera.matrixWorldInverse);
       if (point.z >= -this.camera.near || scale <= 0) continue;
       const giant = id === this.planet?.giant;
-      this.plateBoxes.push(t.plate.project(point, scale, id === this.followId, giant));
+      const at = t.plate.project(point, scale * over, id === this.followId, giant);
+      this.plateBoxes.push(at);
       this.visiblePlates.push(t.plate);
     }
     separatePlates(this.plateBoxes);
@@ -1619,7 +1621,7 @@ export class Renderer {
     if (!t) return null;
     // The hunter's plate may stand off another's: its label goes with it.
     const lift = id === this.planet?.giant ? (t.plate?.liftM ?? 0) * LIFT_TILT : 0;
-    return (t.barY + 1.8 * plateScale(this.viewHeight) + lift) * t.size.value;
+    return t.size.overhead(t.barY + 1.8 * plateScale(this.viewHeight) + lift);
   }
 
   // Move orders converge on a point. Colored flashes keep the ring.
@@ -1984,7 +1986,7 @@ export class Renderer {
         hit.amount,
         bigness > 0.65 ? '#ffb648' : '#ffe9a8',
         victim.pos.x,
-        t.barY * t.size.value + 1.4,
+        t.size.overhead(t.barY) + 1.4,
         victim.pos.z,
         0.85 + bigness * 0.6,
       );
@@ -2930,7 +2932,7 @@ export class Renderer {
           embers: u.championId === 'dain' ? new Embers(holder) : undefined,
           barY,
           tint: TEAM_TINT[this.look(u.team)],
-          size: new BodySize(),
+          size: new BodySize(championVisualDef(u.championId)?.height ?? null),
           lastHp: u.hp,
           stunMark: null,
           fumbleMark: null,
@@ -3040,7 +3042,7 @@ export class Renderer {
             dhp,
             '#ff6a5e',
             u.pos.x,
-            t.barY * t.size.value + 1.4,
+            t.size.overhead(t.barY) + 1.4,
             u.pos.z,
           );
           playSfx(receivedDamageSound(dhp, u.maxHp));
@@ -4098,7 +4100,7 @@ export class Renderer {
           playSfx('hit', 0.33 * this.sfxGain(u.pos.x, u.pos.z), {
             pan: this.sfxPan(u.pos.x, u.pos.z),
           });
-        const over = t.barY * t.size.value + 1.1;
+        const over = t.size.overhead(t.barY) + 1.1;
         this.fct.spawnAmbient(p.amount, u.pos.x, over, u.pos.z, p.unitId);
       }
       this.pendingDamage.length = 0;
@@ -4292,6 +4294,9 @@ export class Renderer {
       if (t.kind === 'champion' && this.planet) {
         const giant = id === this.planet.giant;
         s *= t.size.step(now, giant, t.wasDead, this.vfx.reducedEffects);
+        const { scale, lift } = t.size.over;
+        t.overhead.scale.setScalar(scale);
+        t.overhead.position.y = lift;
         if (t.size.took && t.mesh.visible) this.crownGiant(x, z, t.tint);
       }
       if (living) t.mesh.scale.setScalar(s);
@@ -4340,7 +4345,10 @@ export class Renderer {
       }
     }
 
-    if (this.planet) this.planet.setFadeTargets(fadeAt, this.followId);
+    if (this.planet) {
+      this.planet.setFadeTargets(fadeAt, this.followId);
+      this.planet.seatGiant(now);
+    }
     this.placeIndicators(now, alpha);
     this.updateAimPreview();
     this.drawProjectiles(now, alpha, dtMs);

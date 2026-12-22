@@ -104,17 +104,64 @@ describe('what a game tells', () => {
   it('says what the role is worth to who has it and to the rest', () => {
     const { points } = boutKindOf('hunt')!.hunter!;
     const w = new FrayWatch();
+    // Only named yet: what to do is to get away.
+    const named = w.step(tick({ hunter: { unitId: 13, name: 'Loam', coming: 23 }, own: 1 }));
+    expect(named).toMatchObject([{ text: 'Loam is the hunter', sub: 'Run', about: 13 }]);
+    // For as long as it is on its way, and no longer.
+    const line = new FrayLines();
+    line.say(named, 20);
+    expect(line.at(22.9)?.sub).toBe('Run');
+    expect(line.at(23)).toBeNull();
     const [theirs] = w.step(tick({ hunter: { unitId: 14, name: 'Wren' }, own: 1 }));
     expect(theirs?.sub).toBe(`Bring it down: +${points.felled}`);
-    // Bringing it down: the points first, then the role they came with.
-    const both = w.step(tick({ hunter: { unitId: SELF, name: 'Me' }, own: 1 + points.felled }));
+    // Bringing it down: what it paid and the role it won, in one.
+    const own = 1 + points.felled;
+    const won = w.step(tick({ hunter: { unitId: SELF, name: 'Me' }, own }));
+    expect(won).toMatchObject([
+      { text: '+3 You are the hunter', sub: `Catch them: +${points.caught} each`, big: true },
+    ]);
+    // A catch is a plain point.
+    const me = { unitId: SELF, name: 'Me' };
+    expect(texts(w.step(tick({ hunter: me, own: own + 1 })))).toEqual(['+1']);
+  });
+
+  it('tells the seven what the giant is worth as it starts, twice a round', () => {
+    const w = new FrayWatch();
+    const at = (unitId: number, coming: boolean) =>
+      texts(w.step(tick({ hunter: { unitId, name: 'Wren', coming: coming ? 30 : null } })));
+    for (const told of [true, true, false]) {
+      at(14, true);
+      expect(at(14, false)).toEqual(told ? ['Bring it down: +3'] : []);
+      at(15, true);
+      w.step(tick({ hunter: { unitId: SELF, name: 'Me', coming: 30 } }));
+      expect(texts(w.step(tick({ hunter: { unitId: SELF, name: 'Me', coming: null } })))).toEqual(
+        [],
+      );
+    }
+  });
+
+  it('thanks who struck the hunter another brought down', () => {
+    const w = new FrayWatch();
+    w.step(tick({ hunter: { unitId: 14, name: 'Wren' }, own: 2 }));
     const lines = new FrayLines();
-    lines.say(both, 0);
-    expect(lines.at(0)?.text).toBe('+3');
-    expect(lines.at(1.2)).toMatchObject({
-      text: 'You are the hunter',
-      sub: `Catch them: +${points.caught} each`,
-    });
+    lines.say(w.step(tick({ hunter: { unitId: 15, name: 'Pine' }, own: 3 })), 0);
+    expect(lines.at(0)?.text).toBe('+1 for your help');
+    expect(lines.at(1.6)?.text).toBe('Pine is the hunter');
+    // It struck last and the role went to another: the points, plainly.
+    const struck = w.step(tick({ hunter: { unitId: 14, name: 'Wren' }, own: 6 }));
+    expect(texts(struck)).toEqual(['+3', 'Wren is the hunter']);
+  });
+
+  it('says Run each time the giant comes for the viewer, not at every waver', () => {
+    const w = new FrayWatch();
+    const at = (time: number, chased: boolean) => texts(w.step(tick({ time, chased })));
+    expect(at(20, false)).toEqual([]);
+    expect(at(21, true)).toEqual(['Run']);
+    expect(at(22, true)).toEqual([]);
+    expect(at(23, false)).toEqual([]);
+    expect(at(24, true)).toEqual([]);
+    expect(at(30, false)).toEqual([]);
+    expect(at(31, true)).toEqual(['Run']);
   });
 
   it('says thirty seconds left once, and never on a page that comes after', () => {
@@ -132,6 +179,8 @@ describe('the one line', () => {
   const line = (text: string, rank: number, holdS = 2): FrayTold => ({
     text,
     sub: null,
+    big: false,
+    about: null,
     tone: 'none',
     sfx: null,
     gain: 1,

@@ -96,6 +96,43 @@ export function standOver(
   return spots[0] ?? null;
 }
 
+// Which way the arrow of a label turns: from where the label ended up (it
+// steps aside for a bar, a button) to its goal, seen on the screen or not,
+// else along its way over the ground. `straight` is the way from the
+// screen's middle.
+export function aimFrom(
+  at: { x: number; y: number },
+  t: Pick<MarkTarget, 'feet'>,
+  view: EdgeView,
+  straight: number,
+): number {
+  const far = 1.5 * Math.max(view.width, view.height);
+  const seen = !t.feet.behind && !t.feet.hidden;
+  const to = seen
+    ? t.feet
+    : {
+        x: view.width / 2 + far * Math.cos(straight),
+        y: view.height / 2 + far * Math.sin(straight),
+      };
+  const dx = to.x - at.x;
+  const dy = to.y - at.y;
+  return Math.hypot(dx, dy) < 12 ? straight : Math.atan2(dy, dx);
+}
+
+// The two places of the one line: under the champion's feet, and high under
+// the panel. It keeps its place unless the champion it names stands in it
+// and the other is clear.
+export function lineIsHigh(
+  high: boolean,
+  low: EdgeRect,
+  up: EdgeRect,
+  body: EdgeRect | null,
+): boolean {
+  if (!body) return high;
+  const taken = crosses(high ? up : low, body);
+  return taken && !crosses(high ? low : up, body) ? !high : high;
+}
+
 export function placeMarks(
   targets: readonly MarkTarget[],
   view: EdgeView,
@@ -153,7 +190,8 @@ export function placeMarks(
   );
   for (const [i, a] of away.entries()) {
     const at = places[i] ?? a;
-    out.push({ key: a.t.key, x: at.x, y: at.y, stands: false, angle: a.angle });
+    const angle = aimFrom(at, a.t, view, a.angle);
+    out.push({ key: a.t.key, x: at.x, y: at.y, stands: false, angle });
   }
   return out;
 }

@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { FrayGameId } from '../src/sim/content/bouts/games';
+import { frayGoals } from '../src/ui/fray_goals';
 import { type FrayMoment, frayScreen, screenTexts } from '../src/ui/fray_screen';
 import { WORDS_MAX, wordsIn } from '../src/ui/fray_text';
 import { downLine, type FrayTick, FrayWatch } from '../src/ui/fray_told';
@@ -37,7 +38,10 @@ function allLines() {
     { ...base, own: 1, time: 20, theirs: 2, goals: as('mine') },
     { ...base, own: 1, time: 30, goals: as('none') },
     { ...base, own: 1, time: 40, goals: as('theirs'), hunter: { unitId: 14, name: 'Wren' } },
-    { ...base, own: 1, left: 30, hunter: { unitId: SELF, name: 'Me' } },
+    { ...base, own: 4, left: 30, hunter: { unitId: SELF, name: 'Me' } },
+    { ...base, own: 4, left: 25, hunter: { unitId: 14, name: 'Wren' } },
+    { ...base, own: 5, left: 20, hunter: { unitId: 13, name: 'Loam', coming: 90 } },
+    { ...base, own: 5, time: 60, left: 18, chased: true },
     { ...base, own: 1, left: 30, closing: true },
   ]
     .flatMap((t) => w.step(t))
@@ -48,7 +52,7 @@ function allLines() {
 // are points, a count's where somebody counts.
 function toldLines(id: FrayGameId) {
   return allLines().filter(({ text }) => {
-    if (text.endsWith('the hunter')) return id === 'hunt';
+    if (/the hunter$|help$|^Run$/.test(text)) return id === 'hunt';
     if (/ [ABC]$/.test(text)) return id === 'points';
     if (text.startsWith('The ring')) return id === 'last_standing';
     if (text.startsWith('+') || /leads?$/.test(text)) return gameOf(id).rounds === 1;
@@ -58,6 +62,26 @@ function toldLines(id: FrayGameId) {
 
 const killer = { name: 'Woadlantern', championId: 'sylra' };
 
+// The Hunt from the other side: the viewer hunts, its nearest prey pointed
+// at, and each line it can be told; and one of the seven with the giant after
+// it.
+function hunts(): [string, FrayMoment][] {
+  const snap = snapOf('hunt', { g: [['carrier', 4, 79, 2, 2, SELF]], pr: [1, 79, 5] });
+  const goals = frayGoals('hunt', snap, SELF, 1);
+  const giant = { unitId: SELF, name: NAMES[0]!, share: 0.5 };
+  const mine = (over: Partial<FrayMoment>) => momentOf('hunt', { snap, goals, giant, ...over });
+  const out: [string, FrayMoment][] = [
+    ['hunting', mine({})],
+    ['hunting, outside', mine({ outside: true })],
+    ['hunting, burning', mine({ burning: true })],
+    ['hunting, down', mine({ dead: true, backAt: 63, killer })],
+    ['chased', momentOf('hunt', { chased: true })],
+  ];
+  const own = toldLines('hunt').filter((t) => !/ is the hunter$|^Run$/.test(t.text));
+  for (const told of own) out.push([`hunting, told "${told.text}"`, mine({ told })]);
+  return out;
+}
+
 function moments(id: FrayGameId): [string, FrayMoment][] {
   const out: [string, FrayMoment][] = [
     ['counting down', momentOf(id, { time: 1, stage: 'drop' })],
@@ -66,9 +90,7 @@ function moments(id: FrayGameId): [string, FrayMoment][] {
     ['the last five seconds', momentOf(id, { time: 6 + (id === 'hunt' ? 237 : 297) })],
     ['past the clock, level', momentOf(id, { time: 310, snap: snapOf(id, { ss: [9, 9] }) })],
     ['outside', momentOf(id, { outside: true })],
-    ...(id === 'hunt'
-      ? [['the hunter burns', momentOf(id, { burning: true })] as [string, FrayMoment]]
-      : []),
+    ...(id === 'hunt' ? hunts() : []),
     ['down', momentOf(id, { dead: true, backAt: 63, killer })],
     ['down, nobody did it', momentOf(id, { dead: true, backAt: 63 })],
     ['won', momentOf(id, { snap: snapOf(id, { o: { w: 0 } }) })],
@@ -98,7 +120,9 @@ describe('the words on the screen', () => {
     expect(allLines().map((t) => t.text)).toEqual(
       expect.arrayContaining(['+1', 'We took A', 'We lost A', 'They took A', '30 seconds left']),
     );
-    expect(allLines().some((t) => t.text === 'You are the hunter')).toBe(true);
+    const texts = allLines().map((t) => t.text);
+    for (const t of ['+3 You are the hunter', '+1 for your help', 'Run'])
+      expect(texts).toContain(t);
   });
 
   for (const [screen, kept] of Object.entries(KEPT_UP)) {

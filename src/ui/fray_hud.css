@@ -116,6 +116,44 @@
 .fray-bars i + i::before {
   background: #ff5e50;
 }
+/* The Hunt: one wide bar in their place, the giant's health with its name. */
+.fray-panel.hunt .fray-bars {
+  display: none;
+}
+.fray-boss {
+  position: relative;
+  height: 20px;
+  margin: 1px 0 5px;
+  border-radius: 5px;
+  background: #3a1217;
+  box-shadow: inset 0 0 0 1px #0a0508;
+  overflow: hidden;
+}
+.fray-boss i {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--f, 0));
+  transform-origin: left;
+  background: linear-gradient(#ff7a68, #d3352b 55%, #a92420);
+  transition: transform 0.18s ease-out;
+}
+.fray-boss[data-tone="mine"] {
+  background: #14283f;
+}
+.fray-boss[data-tone="mine"] i {
+  background: linear-gradient(#8fd0ff, #3d8fe0 55%, #2a6cb4);
+}
+.fray-boss b {
+  position: absolute;
+  inset: 0;
+  font:
+    800 14px / 20px system-ui,
+    sans-serif;
+  color: #fff;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 3px #000;
+}
 .fray-foot {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -315,6 +353,10 @@
 .fray-line.big small {
   font-size: 0.5em;
 }
+/* Clear of the champion it names, when that one stands in its place. */
+.fray-line.high {
+  top: max(23%, 148px);
+}
 .fray-line.pop {
   animation: fray-pop 0.22s ease-out;
 }
@@ -338,6 +380,34 @@
 @keyframes fray-burn {
   to {
     opacity: 0.55;
+  }
+}
+
+/* The giant is after the viewer: the edge beats like a heart, two and a
+   rest. */
+.fray-chase {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  box-shadow:
+    inset 0 0 120px 30px #ff1e10a6,
+    inset 0 0 22px 7px #ff4a38e6;
+  animation: fray-chase 0.85s linear infinite;
+}
+@keyframes fray-chase {
+  0%,
+  42%,
+  100% {
+    opacity: 0.28;
+  }
+  10% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  28% {
+    opacity: 0.85;
   }
 }
 
@@ -554,6 +624,14 @@
 .hud.fray.compact .fray-bars i {
   height: 4px;
 }
+.hud.fray.compact .fray-boss {
+  height: 14px;
+  margin: 1px 0 2px;
+}
+.hud.fray.compact .fray-boss b {
+  font-size: 10.5px;
+  line-height: 14px;
+}
 .hud.fray.compact .fray-foot {
   font-size: 10.5px;
   line-height: 13px;
@@ -588,6 +666,14 @@
 }
 .hud.fray.compact .fray-line.big:has(small:not([hidden])) {
   font-size: 30px;
+}
+.hud.fray.compact .fray-line.high {
+  top: 84px;
+}
+.hud.fray.compact .fray-chase {
+  box-shadow:
+    inset 0 0 76px 18px #ff1e10a6,
+    inset 0 0 14px 4px #ff4a38e6;
 }
 .hud.fray.compact .fray-burn {
   box-shadow:
@@ -720,6 +806,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .fray-burn,
+  .fray-chase,
   .fray-call.said,
   .fray-line.pop,
   .fray-over,

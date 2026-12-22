@@ -135,7 +135,8 @@ screenshots where a script supports it. `scripts/e2e_thornfray.mjs` plays a Thor
 Guest from the menu's tile to the end screen (`GAME=points`, `SHOTS=<dir>`); a whole run takes
 several minutes on software WebGL. The Thornfray's screens alone, with no server, are the planet
 demo's: `/planet.html?fray=points&moment=play` (every game; the moments are `countdown`, `call`,
-`play`, `last`, `outside`, `down`, `won`, `lost` and `end`, and in The Hunt `warn` and `burning`;
+`play`, `last`, `outside`, `down`, `won`, `lost` and `end`, and in The Hunt `warn`,
+`chased` and `burning`;
 `__planetDemo.world.giant = 1` makes the viewer the hunter).
 
 Three things a Linux machine with a recent Chrome will meet:

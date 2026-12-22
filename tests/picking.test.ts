@@ -109,3 +109,22 @@ describe('pickEnemyOnScreen', () => {
     expect(pickEnemyOnScreen(sim, 0, 750, 750, project)?.id).toBe(near.id);
   });
 });
+
+describe('a giant on screen', () => {
+  // Heights go up the screen, 10 px a meter.
+  const tall = (x: number, y: number, z: number) => ({
+    x: x * 10,
+    y: 750 - z * 10 + (75 - y) * 10,
+  });
+
+  it('is struck by a click on its head, a champion of the common size is not', () => {
+    const sim = new Sim(3);
+    const foe = sim.addChampion(1, { x: 75, z: 75 });
+    sim.addChampion(0, { x: 72, z: 75 });
+    sim.tick();
+    const head = tall(75, 6.5, 75);
+    expect(pickEnemyOnScreen(sim, 0, head.x, head.y, tall)).toBeNull();
+    foe.radius *= 1.4;
+    expect(pickEnemyOnScreen(sim, 0, head.x, head.y, tall)?.id).toBe(foe.id);
+  });
+});
