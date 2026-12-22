@@ -48,6 +48,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => {
 // The count that ends a game's round, as its kind declares it.
 const scoreToOf = (game: FrayGame): number | null => boutKindOf(game.kind)?.scoreTo ?? null;
 
+// A lead in Hold the Points, whose numbers climb every second.
+const POINTS_LEAD = 10;
+
 class Panel {
   readonly root = el('div', 'fray-panel');
   private readonly title = el('div', 'fray-title');
@@ -106,6 +109,8 @@ export class FrayHud {
   private readonly callTitle = el('h2', '');
   private readonly callLine = el('p', '');
   private readonly callCount = el('div', 'fray-count');
+  private readonly callTable = el('ol', 'fray-standings');
+  private tableOf: FrayStart | null = null;
   private readonly line = el('div', 'fray-line');
   private readonly burn = el('div', 'fray-burn');
   private readonly shade = el('div', 'fray-shade');
@@ -143,7 +148,7 @@ export class FrayHud {
     this.game = frayGameOf(start.g) ?? FRAY_GAMES[0]!;
     this.scoreTo = scoreToOf(this.game);
     this.downFace.alt = '';
-    this.call.append(this.callTitle, this.callLine, this.callCount);
+    this.call.append(this.callTitle, this.callLine, this.callTable, this.callCount);
     this.down.append(this.downFace, this.downWho, this.downText, this.downLeave);
     this.downLeave.type = 'button';
     this.downLeave.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -265,6 +270,8 @@ export class FrayHud {
       mine: n?.mine ?? null,
       theirs: n?.theirs ?? null,
       rival: n?.rival ?? null,
+      leadBy: this.start.g === 'points' ? POINTS_LEAD : 1,
+      closing: r.dusk.p >= 1 && r.dusk.sh === 1,
       goals,
       hunter: giant === null ? null : { unitId: giant, name: this.nameOf(giant) },
       selfId,
@@ -291,11 +298,28 @@ export class FrayHud {
     if (c) {
       const said = c.title !== null;
       this.call.classList.toggle('said', said);
+      this.call.classList.toggle('tabled', c.table !== null);
       setText(this.callTitle, c.title ?? '');
       setText(this.callLine, c.line ?? '');
       setText(this.callCount, c.count ?? '');
       for (const e of [this.callTitle, this.callLine]) setHidden(e, !said);
       setHidden(this.callCount, c.count === null);
+      setHidden(this.callTable, c.table === null);
+      if (c.table && this.tableOf !== this.start) {
+        this.tableOf = this.start;
+        this.callTable.replaceChildren(
+          ...c.table.map((row) => {
+            const li = el('li', row.self ? 'self' : '');
+            li.value = row.place;
+            const [place, name, points] = [el('i', ''), el('b', ''), el('span', '')];
+            place.textContent = String(row.place);
+            name.textContent = row.name;
+            points.textContent = String(row.points);
+            li.append(place, name, points);
+            return li;
+          }),
+        );
+      }
       if (said && !this.heardCall) {
         this.heardCall = true;
         playSfx('gong', 0.7);
@@ -342,13 +366,18 @@ export class FrayHud {
       setHidden(this.overNote, s.over.note === null);
       if (!this.heardOver) {
         this.heardOver = true;
-        const last = this.start.b + 1 >= this.start.n;
         const won = s.over.tone === 'mine';
         duckMusic(2600);
-        playSfx(won ? (last ? 'victory' : 'objective_won') : last ? 'defeat' : 'objective_lost');
-        if (last) announceVoice(won ? 'victory' : 'defeat', true);
+        // A round of several is no victory yet: the end screen says it.
+        if (this.start.n > 1) playSfx(won ? 'objective_won' : 'gong');
+        else this.sayEnd(won);
       }
     }
+  }
+
+  private sayEnd(won: boolean): void {
+    playSfx(won ? 'victory' : 'defeat');
+    announceVoice(won ? 'victory' : 'defeat', true);
   }
 
   private nameOf(unitId: number): string {
@@ -401,6 +430,7 @@ export class FrayHud {
   }
 
   showResult(result: FrayResult): void {
+    if (this.start.n > 1 && !this.endEl) this.sayEnd(result.won);
     this.endEl?.remove();
     const own = this.host.world.units.get(this.host.selfId);
     this.endEl = frayEnd(result, own?.skin ?? 0, (action) => {

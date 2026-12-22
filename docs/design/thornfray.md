@@ -14,7 +14,7 @@ every seat no person takes.
 |---|---|---|---|---|
 | `team_takedowns` | Team Takedowns | First team to 30 | 4 against 4 | 30 takedowns, or 5 minutes |
 | `hunt` | The Hunt | One giant. Bring it down to become it | 1 against 7 | 15 points, or 4 minutes |
-| `points` | Hold the Points | Take A, B and C | 4 against 4 | 400 points, or 5 minutes |
+| `points` | Hold the Points | Every point you hold scores | 4 against 4 | 400 points, or 5 minutes |
 | `last_standing` | Last One Standing | One life. Outlive everyone | each alone | 3 rounds |
 
 ## Rules every game shares
@@ -80,8 +80,9 @@ word, a plain word before a name.
 3. **Labels in the world.** Whatever the game is about carries its word over it: `A`, `B`, `C`, `HUNTER`.
    The arrow at the screen's edge says the same word and the distance. Blue is yours, red theirs,
    white nobody's; a point being taken shows its progress on its ring.
-4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost, the lead
-   changing, a new hunter, 30 seconds left, the last five seconds counted. One line at a time.
+4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost ("We took A"),
+   the lead changing, a new hunter, the ring closing, 30 seconds left, the last five seconds counted.
+   One line at a time.
 5. **Outside the yard:** the screen's edge red and "Get back inside". Nothing about it before.
 6. **Down:** who did it and "Back in 3". Out for the round, "Out" with the place and "Leave", and the
    rest of the round live, over the shoulder of the champion that did it, then of whoever takes that
@@ -89,7 +90,9 @@ word, a plain word before a name.
    (`server/bout_watch.ts`). The next round takes everyone back by itself.
 7. **The end:** "Victory", "Defeat" or "Wren wins" for 3 seconds, then one screen: the result, the
    eight champions with their takedowns and falls (by side when there are sides), Play again,
-   Another game, Home.
+   Another game, Home. A round of Last One Standing ends on your own place and what it paid ("3rd",
+   "+5 points"), and the next one counts down over the first three and you, with their points.
+8. **On the map in the corner** a letter is a point's, on its ring; a champion is a dot.
 
 Not shown in these games: the Dusk's line, the ladder points as they come, the hints, the first
 steps, the loot, the experience, the bag, a chip for a table, a round's card.

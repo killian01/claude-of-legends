@@ -25,6 +25,8 @@ import type { PlanetGround } from './planet_terrain';
 export const MINIMAP_WINDOW = 110;
 const PX = 168;
 const CELLS = 56;
+// The disc a point's letter stands on.
+const LETTER_R = 8;
 const REPAINT_MS = 120;
 // A Clamor's flash on the minimap, seconds (CLAMOR_S rings it out).
 const CLAMOR_FLASH_S = 3;
@@ -123,6 +125,18 @@ export class PlanetMinimap {
       g.arc(cx, cy, goal.ring ? Math.max(6, goal.radius * k) : 6, 0, Math.PI * 2);
       if (goal.ring) g.stroke();
       else g.fill();
+      if (goal.letter === null) continue;
+      // On the ring's rim, where no champion standing in it hides it.
+      const up = cy - Math.max(6, goal.radius * k);
+      const y = up < LETTER_R ? cy + (cy - up) : up;
+      g.beginPath();
+      g.arc(cx, y, LETTER_R, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#0b1220';
+      g.font = 'bold 12px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(goal.letter, cx, y + 0.5);
     }
   }
 

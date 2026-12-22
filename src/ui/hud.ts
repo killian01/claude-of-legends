@@ -70,6 +70,7 @@ import {
   type ChipFace,
   favorChipFace,
   graceWaitChip,
+  onePerKind,
   statusChip,
   statusKey,
   wrathChipFace,
@@ -4081,8 +4082,8 @@ export class Hud {
     const seen = new Map<string, number>();
     const standing = new Map<string, number>();
     const shown: [Status, string, number][] = [];
-    for (const s of u.statuses) {
-      if (s.until <= this.world.time) continue;
+    const live = u.statuses.filter((s) => s.until > this.world.time);
+    for (const s of this.fray ? onePerKind(live) : live) {
       const n = (seen.get(s.kind) ?? 0) + 1;
       seen.set(s.kind, n);
       const key = statusKey(s, n);

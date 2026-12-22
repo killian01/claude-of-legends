@@ -508,7 +508,9 @@ describe('the game mode buttons', () => {
     for (const menu of [grid, home]) {
       const tiles = Array.from(menu.getElementsByTagName('button')).filter((b) => b.dataset.fray);
       expect(tiles.map((b) => b.dataset.fray)).toEqual(open.map((g) => g.id));
-      expect(tiles.map((b) => b.textContent)).toEqual(open.map((g) => g.title + g.line));
+      expect(tiles.map((b) => b.textContent)).toEqual(
+        open.map((g) => `${g.who}${g.title}${g.line}`),
+      );
       for (const tile of tiles) {
         expect(tile.getElementsByTagName('img')).toHaveLength(1);
         tile.click();

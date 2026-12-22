@@ -14,6 +14,8 @@ export interface FrayGame {
   title: string;
   // The goal in one line, under 40 characters.
   line: string;
+  // Who is against whom, on the menu's picture.
+  who: string;
   kind: BoutKindId;
   rounds: number;
   // On the menu or not; a game in progress stays out.
@@ -25,6 +27,7 @@ export const FRAY_GAMES: readonly FrayGame[] = [
     id: 'team_takedowns',
     title: 'Team Takedowns',
     line: 'First team to 30',
+    who: '4 against 4',
     kind: 'team_takedowns',
     rounds: 1,
     released: true,
@@ -33,6 +36,7 @@ export const FRAY_GAMES: readonly FrayGame[] = [
     id: 'hunt',
     title: 'The Hunt',
     line: 'One giant. Bring it down to become it',
+    who: '1 against 7',
     kind: 'hunt',
     rounds: 1,
     released: true,
@@ -40,7 +44,8 @@ export const FRAY_GAMES: readonly FrayGame[] = [
   {
     id: 'points',
     title: 'Hold the Points',
-    line: 'Take A, B and C',
+    line: 'Every point you hold scores',
+    who: '4 against 4',
     kind: 'points',
     rounds: 1,
     released: true,
@@ -49,6 +54,7 @@ export const FRAY_GAMES: readonly FrayGame[] = [
     id: 'last_standing',
     title: 'Last One Standing',
     line: 'One life. Outlive everyone',
+    who: 'Each alone',
     kind: 'last_standing',
     rounds: 3,
     released: true,

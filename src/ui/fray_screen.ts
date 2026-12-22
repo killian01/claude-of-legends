@@ -48,6 +48,17 @@ export interface FrayCall {
   title: string | null;
   line: string | null;
   count: string | null;
+  // Where the match stands before a later round: the first three and the
+  // viewer, over the whole countdown; null before the first.
+  table: readonly FrayStanding[] | null;
+}
+
+// A champion in a game of several rounds, by the points it holds.
+export interface FrayStanding {
+  place: number;
+  name: string;
+  points: number;
+  self: boolean;
 }
 
 export interface FrayDown {
@@ -170,6 +181,22 @@ function panel(m: FrayMoment): FrayPanel {
   };
 }
 
+export const STANDINGS_TOP = 3;
+
+// The table before a later round: the first three, and the viewer after
+// them when further down. A tie goes to the earlier seat.
+export function standings(start: Pick<FrayStart, 'b' | 's' | 't'>): FrayStanding[] | null {
+  if (start.b === 0) return null;
+  const all = start.t
+    .map((row, seat) => ({ seat, name: row[1], points: row[5] }))
+    .sort((a, b) => b.points - a.points || a.seat - b.seat)
+    .map(({ seat, name, points }, i) => {
+      const self = seat === start.s;
+      return { place: i + 1, name: self ? 'You' : name, points, self };
+    });
+  return all.filter((s, i) => i < STANDINGS_TOP || s.self);
+}
+
 // The countdown and the call at its end, null once the round is under way.
 function call(m: FrayMoment): FrayCall | null {
   const counting = m.time < m.landsAt || m.stage === 'drop';
@@ -179,9 +206,10 @@ function call(m: FrayMoment): FrayCall | null {
   if (!counting && !calling) return null;
   const seconds = Math.ceil(m.landsAt - m.time);
   const count = counting && seconds > 0 ? String(seconds) : null;
-  if (!calling) return { title: null, line: null, count };
+  const table = standings(m.start);
+  if (!calling) return { title: null, line: null, count, table };
   const line = m.start.b === 0 ? m.game.line : roundText(m.start.b, m.start.n);
-  return { title: m.game.title, line, count };
+  return { title: m.game.title, line, count, table };
 }
 
 function down(m: FrayMoment): FrayDown {
@@ -198,8 +226,17 @@ function down(m: FrayMoment): FrayDown {
 export function over(m: Pick<FrayMoment, 'game' | 'start' | 'snap' | 'side'>): FrayOver | null {
   const o = m.snap?.o;
   if (!o) return null;
-  const paid = m.game.rounds > 1 && m.snap ? m.start.t.length - m.snap.pl : null;
-  const note = paid !== null && paid >= 0 ? `+${paid} ${paid === 1 ? 'point' : 'points'}` : null;
+  // A round of several ends on the viewer's own place and what it paid: who
+  // wins is the match's to say, on the end screen.
+  if (m.game.rounds > 1 && m.snap && m.snap.pl > 0) {
+    const paid = Math.max(0, m.start.t.length - m.snap.pl);
+    return {
+      text: ordinal(m.snap.pl),
+      tone: m.snap.pl === 1 ? 'mine' : 'none',
+      note: `+${paid} ${paid === 1 ? 'point' : 'points'}`,
+    };
+  }
+  const note = null;
   if ('sd' in o) {
     return o.sd === m.side
       ? { text: 'Victory', tone: 'mine', note }
@@ -249,6 +286,7 @@ export function screenTexts(s: FrayScreen): string[] {
     s.call?.title ?? '',
     s.call?.line ?? '',
     s.call?.count ?? '',
+    ...(s.call?.table ?? []).flatMap((row) => [row.name, String(row.points)]),
     s.line?.text ?? '',
     s.down?.who ?? '',
     s.down?.text ?? '',

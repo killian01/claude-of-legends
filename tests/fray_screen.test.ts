@@ -56,8 +56,13 @@ describe('the start', () => {
     frayScreen(momentOf('points', { time, stage: time < 6 ? 'drop' : 'play', ...over }));
 
   it('counts down over the yard, then calls the game as the countdown ends', () => {
-    expect(at(1).call).toEqual({ title: null, line: null, count: '5' });
-    expect(at(3).call).toEqual({ title: 'Hold the Points', line: 'Take A, B and C', count: '3' });
+    expect(at(1).call).toEqual({ title: null, line: null, count: '5', table: null });
+    expect(at(3).call).toEqual({
+      title: 'Hold the Points',
+      line: 'Every point you hold scores',
+      count: '3',
+      table: null,
+    });
     expect(at(5.9).call?.count).toBe('1');
     expect(at(6.1).call).toBeNull();
     expect(at(6.1).panel).not.toBeNull();
@@ -77,7 +82,7 @@ describe('the start', () => {
     const s = frayScreen(
       momentOf('last_standing', { start, time: 2, landsAt: 4, stage: 'drop', seenAt: 0 }),
     );
-    expect(s.call).toEqual({ title: 'Last One Standing', line: 'Round 3 of 3', count: '2' });
+    expect(s.call).toMatchObject({ title: 'Last One Standing', line: 'Round 3 of 3', count: '2' });
   });
 });
 
@@ -140,7 +145,28 @@ describe('the middle of the screen', () => {
       tone: 'theirs',
       note: null,
     });
-    const snap = snapOf('last_standing', { o: { w: 1 }, pl: 3 });
-    expect(frayScreen(momentOf('last_standing', { snap })).over?.note).toBe('+5 points');
+  });
+
+  it('ends a round of several on the own place and what it paid', () => {
+    const over = (pl: number) => {
+      const snap = snapOf('last_standing', { o: { w: 1 }, pl });
+      return frayScreen(momentOf('last_standing', { snap })).over;
+    };
+    expect(over(3)).toEqual({ text: '3rd', tone: 'none', note: '+5 points' });
+    expect(over(1)).toEqual({ text: '1st', tone: 'mine', note: '+7 points' });
+    expect(over(7)?.note).toBe('+1 point');
+  });
+
+  it('shows where the match stands before a later round', () => {
+    const start = startOf('last_standing', { b: 1 });
+    start.t = start.t.map((row, i) => [...row.slice(0, 5), [2, 7, 5, 7, 1, 0, 3, 4][i]!] as never);
+    const at = (time: number) =>
+      frayScreen(momentOf('last_standing', { start, time, stage: 'drop' })).call;
+    const rows = at(1)?.table?.map((r) => `${r.place} ${r.name} ${r.points}`);
+    expect(rows).toEqual(['1 Wren 7', '2 Pinetinder 7', '3 Loamweaver 5', '6 You 2']);
+    expect(at(4)?.table).toHaveLength(4);
+    expect(frayScreen(momentOf('last_standing', { time: 1, stage: 'drop' })).call?.table).toBe(
+      null,
+    );
   });
 });

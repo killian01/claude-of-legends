@@ -67,6 +67,19 @@ export function statusKey(s: Status, nth: number): string {
   return `${s.kind}:${nth}`;
 }
 
+// One status of each kind, for a screen of few words: the strongest slow,
+// else the one that lasts longest. A buff is its own kind by what it gives.
+export function onePerKind(statuses: readonly Status[]): Status[] {
+  const best = new Map<string, Status>();
+  for (const s of statuses) {
+    const key = s.kind === 'buff' ? statusKey(s, 1) : s.kind;
+    const b = best.get(key);
+    const more = !b || (s.kind === 'slow' && b.kind === 'slow' ? s.pct > b.pct : s.until > b.until);
+    if (more) best.set(key, s);
+  }
+  return [...best.values()];
+}
+
 // The most each standing status has had left, frame to frame: the HUD
 // steps it with the statuses it shows, and asks whether one is an aura's.
 export class AuraWatch {
