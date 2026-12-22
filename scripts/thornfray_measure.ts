@@ -37,6 +37,8 @@ import { DT, TICK_RATE } from '../src/sim/types';
 // or less.
 export const ENGAGE_M = 8;
 export const ENGAGED_S = 3;
+// An ally this near is in reach.
+export const ALLY_M = 14;
 // A round still running this long past its clock is cut and marked.
 const ROUND_SLACK_S = 90;
 
@@ -60,6 +62,14 @@ export interface RoundRow {
   counts: number[];
   takedowns: number[];
   falls: number[];
+  // The sides' scores, and the share of a standing bot's seconds with an
+  // ally standing within ALLY_M; null and zero where each plays alone.
+  scores: [number, number] | null;
+  allyS: number;
+  standingS: number;
+  // With sides, the falls with no ally standing within ALLY_M: champions
+  // who went in alone.
+  loneFalls: number;
   // The falls the burn dealt with no taker.
   burned: number;
   // Bot-seconds with an enemy in sight within ENGAGE_M, and those spent
@@ -218,6 +228,9 @@ export function playRound(
   let tickMs = 0;
   let tickMaxMs = 0;
   let playTicks = 0;
+  let allyS = 0;
+  let standingS = 0;
+  let loneFalls = 0;
   const cap = Math.round((mode.state.endsAt + ROUND_SLACK_S) / DT);
   while (mode.state.stage !== 'over' && sim.tickCount < cap) {
     const t0 = now();
@@ -230,15 +243,34 @@ export function playRound(
     if (decidedAt !== null) continue;
     if (b.ranking) decidedAt = sim.time;
     gauge.onEvents(events, sim.time);
-    if (events.some((e) => e.type === 'death')) firstFallS ??= sim.time - mode.state.dropEndsAt;
-    if (sim.tickCount % TICK_RATE === 0) gauge.sample(sim, bots);
+    for (const e of events) {
+      if (e.type !== 'death') continue;
+      firstFallS ??= sim.time - mode.state.dropEndsAt;
+      const fell = sim.units.get(e.unitId)!;
+      const beside = unitIds.some((id) => {
+        const o = sim.units.get(id)!;
+        return id !== fell.id && !o.dead && o.team === fell.team && dist(o.pos, fell.pos) <= ALLY_M;
+      });
+      if (b.scores && !beside) loneFalls++;
+    }
+    if (sim.tickCount % TICK_RATE !== 0) continue;
+    gauge.sample(sim, bots);
+    if (!b.scores) continue;
+    const standing = unitIds.map((id) => sim.units.get(id)!).filter((u) => !u.dead);
+    for (const u of standing) {
+      if (!bots.includes(u.id)) continue;
+      standingS++;
+      if (standing.some((o) => o !== u && o.team === u.team && dist(o.pos, u.pos) <= ALLY_M)) {
+        allyS++;
+      }
+    }
   }
   const result = host.result();
   const scoreTo = build.kind.scoreTo ?? Number.POSITIVE_INFINITY;
   const at = decidedAt ?? sim.time;
   let endedBy: EndedBy = 'standing';
   if (decidedAt === null) endedBy = 'cap';
-  else if (result.counts.some((c) => c >= scoreTo)) endedBy = 'count';
+  else if ((result.scores ?? result.counts).some((c) => c >= scoreTo)) endedBy = 'count';
   else if (at + 1e-9 >= mode.state.endsAt) endedBy = 'clock';
   const total = (xs: readonly number[]): number => xs.reduce((a, x) => a + x, 0);
   const row: RoundRow = {
@@ -251,6 +283,10 @@ export function playRound(
     counts: result.counts,
     takedowns: result.takedowns,
     falls: result.falls,
+    scores: result.scores ?? null,
+    allyS,
+    standingS,
+    loneFalls,
     burned: total(result.falls) - total(result.takedowns),
     nearS: gauge.nearS,
     fightS: gauge.fightS,
@@ -308,8 +344,11 @@ export const lowerMedian = (xs: readonly number[]): number => {
 export const share = (part: number, whole: number): number =>
   whole > 0 ? part / whole : Number.NaN;
 
-// How far the first seat's count stands over the second's at the end.
+// How far the winning side's score stands over the other's at the end, or
+// the first seat's count over the second's.
 export function marginOf(m: MatchRow): number {
+  const scores = m.rounds.at(-1)?.scores;
+  if (scores) return Math.abs(scores[0] - scores[1]);
   const [first, second] = [...m.counts].sort((a, b) => b - a);
   return (first ?? 0) - (second ?? 0);
 }
@@ -326,6 +365,11 @@ export interface GameSummary {
   takedowns: number;
   burned: number;
   margin: number;
+  // With sides: the share of a bot's standing time with an ally in reach,
+  // and how often side 0 won.
+  allyShare: number;
+  loneFalls: number;
+  sideZero: number;
   // Mean place (1 the first) and wins, by who played the seat.
   places: Partial<Record<SeatKind, { place: number; wins: number; seats: number }>>;
   nearS: number;
@@ -373,6 +417,9 @@ export function gameSummary(matches: readonly MatchRow[], game: string): GameSum
     takedowns: mean(rounds.map((r) => sum(r.takedowns))),
     burned: mean(rounds.map((r) => r.burned)),
     margin: lowerMedian(of.map(marginOf)),
+    allyShare: share(sum(rounds.map((r) => r.allyS)), sum(rounds.map((r) => r.standingS))),
+    loneFalls: share(sum(rounds.map((r) => r.loneFalls)), sum(rounds.map((r) => sum(r.falls)))),
+    sideZero: rounds.filter((r) => r.scores && r.ranking[0]! % 2 === 0).length,
     places,
     nearS: sum(rounds.map((r) => r.nearS)),
     fightS: sum(rounds.map((r) => r.fightS)),
@@ -405,6 +452,7 @@ export function roundLine(r: RoundRow): string {
     `  round ${r.index + 1} in ${r.region}: ${r.endedBy} at ${clock(r.lengthS)}, ` +
     `first fall ${r.firstFallS === null ? '-' : clock(r.firstFallS)}, ` +
     `${sum(r.takedowns)} takedowns, ${r.burned} burned, ` +
+    (r.scores ? `sides ${r.scores.map((c) => num(c, 0)).join(' to ')}, ` : '') +
     `fighting ${pct(share(r.fightS, r.nearS))}, counts ${r.counts.map((c) => num(c, 0)).join(' ')}, ` +
     `tick ${num(r.tickMs, 2)} ms`
   );
@@ -434,6 +482,12 @@ export function formatSummary(dump: Dump): string {
       `  a round: first fall median ${clock(g.firstFallS)}, ${num(g.takedowns)} takedowns, ` +
         `${num(g.burned)} burned; the margin's median ${num(g.margin)}`,
     );
+    if (Number.isFinite(g.allyShare)) {
+      out.push(
+        `  with sides: an ally within ${ALLY_M} m ${pct(g.allyShare)} of a bot's standing time; ` +
+          `${pct(g.loneFalls)} of the falls with none; side 0 won ${g.sideZero} of ${g.matches}`,
+      );
+    }
     const placed = SEAT_KINDS.filter((w) => g.places[w]).map((w) => {
       const p = g.places[w]!;
       return `${w} ${num(p.place)} (${p.wins} wins of ${p.seats})`;

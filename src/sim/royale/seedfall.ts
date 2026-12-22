@@ -33,7 +33,7 @@ import {
   SEEDFALL_TIMES,
   SEEDFALL_WARN_S,
 } from '../content/royale_events';
-import { dirTo, dist2, heading, type Vec3 } from '../geo';
+import { dirTo, dist2, type Vec3 } from '../geo';
 import type { ObsRoyale, ObsSeedfall } from '../policy';
 import type { Rng } from '../rng';
 import type { Sim } from '../sim';

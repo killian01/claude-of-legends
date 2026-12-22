@@ -74,7 +74,7 @@ describe('reading a Thornfray off the wire', () => {
   it('reads the gathering, and nothing else as one', () => {
     const g = {
       t: 'thornfray_gather',
-      game: 'free_for_all',
+      game: 'team_takedowns',
       people: 2,
       of: 8,
       startsIn: 9.5,

@@ -33,22 +33,22 @@ import { buildBout, firstRound, playOut } from './thornfray_fixture';
 
 const PINNED = [
   {
+    kind: 'team_takedowns',
+    version: 1,
+    engine: 3,
+    checksum: 2013299091,
+    ticks: 5002,
+    counts: [13, 8, 1, 6, 11, 8, 5, 7],
+    ranking: [0, 4, 6, 2, 1, 5, 7, 3],
+  },
+  {
     kind: 'last_standing',
     version: 1,
-    engine: 2,
+    engine: 3,
     checksum: 802231636,
     ticks: 1902,
     counts: [5, 3, 4, 6, 0, 1, 2, 8],
     ranking: [7, 3, 0, 2, 1, 6, 5, 4],
-  },
-  {
-    kind: 'free_for_all',
-    version: 1,
-    engine: 2,
-    checksum: 2573744247,
-    ticks: 4981,
-    counts: [2, 6, 6, 8, 8, 7, 7, 4],
-    ranking: [4, 3, 5, 6, 1, 2, 7, 0],
   },
 ];
 

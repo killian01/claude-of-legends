@@ -23,6 +23,7 @@ import {
   roundPoints,
   standings,
 } from '../src/sim/royale/bouts/ledger';
+import { type Side, sideOfSeat, teamOfSeat } from '../src/sim/royale/bouts/sides';
 import { type RoyalePerson, type RoyaleSeat, royaleSeats } from './royale_seats';
 import type { RoyaleBoutArgs } from './royale_sim';
 
@@ -42,7 +43,9 @@ export interface ThornfrayMatch {
   guestsOnly: boolean;
 }
 
-// A new match of a game: its seats dealt from its seed, the people first.
+// A new match of a game: its seats dealt from its seed, the people first,
+// each on its side's team when the game has sides (bouts/sides.ts: dealt in
+// turn).
 // Throws on a game whose kind is not among `kinds`.
 export function dealThornfray(
   people: readonly RoyalePerson[],
@@ -53,7 +56,10 @@ export function dealThornfray(
 ): ThornfrayMatch {
   const kind = boutKindOf(game.kind, kinds);
   if (!kind) throw new Error(`no bout kind ${game.kind}`);
-  const seats = royaleSeats(people, matchSeed, seatCount);
+  const seats = royaleSeats(people, matchSeed, seatCount).map((s, i) => ({
+    ...s,
+    team: teamOfSeat(kind, i),
+  }));
   return {
     matchSeed,
     game,
@@ -121,6 +127,14 @@ export function matchPlaces(m: ThornfrayMatch): number[] {
   return out;
 }
 
+// The sides' scores of the round just played, and the side ahead at its
+// end; null in a game where each plays alone.
+export function sideResult(m: ThornfrayMatch): { ss: [number, number]; won: Side } | null {
+  const last = m.ledger.results.at(-1);
+  const won = last ? sideOfSeat(m.kind, last.ranking[0] ?? 0) : null;
+  return last?.scores && won !== null ? { ss: last.scores, won } : null;
+}
+
 // Who holds a seat now, as the tables show it.
 export interface SeatShown {
   name: string;
@@ -138,7 +152,14 @@ export function startRows(
   const points = roundPoints(m.ledger);
   return m.seats.map((s, seat): FraySeatRow => {
     const who = shown(seat);
-    return [unitIds[seat] ?? 0, who.name, s.championId, who.bot ? 1 : 0, null, points[seat] ?? 0];
+    return [
+      unitIds[seat] ?? 0,
+      who.name,
+      s.championId,
+      who.bot ? 1 : 0,
+      sideOfSeat(m.kind, seat),
+      points[seat] ?? 0,
+    ];
   });
 }
 
@@ -154,7 +175,7 @@ export function endRows(m: ThornfrayMatch, shown: (seat: number) => SeatShown): 
       who.name,
       m.seats[seat]?.championId ?? '',
       who.bot ? 1 : 0,
-      null,
+      sideOfSeat(m.kind, seat),
       counts[seat] ?? 0,
       takedowns[seat] ?? 0,
       falls[seat] ?? 0,

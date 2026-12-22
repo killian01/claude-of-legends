@@ -48,7 +48,8 @@ export const BYSTANDERS = 2;
 // with no target, every enemy in reach at full weight. In Crews the
 // crewmates within ODDS_RADIUS fight beside it, at full weight (ADR 0034),
 // whatever reach the enemies are read in (`within` 0, the flight from a
-// far stronger enemy, still counts the crew beside the bot).
+// far stronger enemy, still counts the crew beside the bot). In a round with
+// sides nobody in reach is a bystander: every enemy counts at full weight.
 export function royaleOdds(sense: Sense, target?: ObsUnit, within = ODDS_RADIUS): number {
   let own = strength(sense.s.hpFrac, sense.s.level, sense.s.items);
   for (const a of sense.allies) {
@@ -65,7 +66,7 @@ export function royaleOdds(sense: Sense, target?: ObsUnit, within = ODDS_RADIUS)
     }
     const d = dist(sense.me, p3(e));
     if (d > within) continue;
-    if (target === undefined || d <= sense.skill.bystanderFullM) {
+    if (target === undefined || sense.sided || d <= sense.skill.bystanderFullM) {
       enemy += strength(e.hpFrac, e.level, e.items);
       continue;
     }

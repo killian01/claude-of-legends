@@ -1,18 +1,22 @@
 // When a round ends and how it ranks (ADR 0035; docs/design/thornfray.md):
 // as soon as a seat's count reaches the kind's `scoreTo`, at its clock (its
 // landing plus the kind's playS), or in a round of One life's death as soon
-// as one champion stands, or none. Every round ranks all its seats: the
-// count first (more is better), then the kind's tie-breaks in order
-// (content/bouts/types.ts BoutTie), then the lower seat, so the ranking is
-// total. The ranking is taken once, on the round's last counting tick, and
-// stands RESULT_S seconds while the sim plays on (settleBout).
+// as one champion stands, or none. With sides it is a side's score that
+// reaches it, and never level: two sides level at the clock play on until
+// one leads, OVERTIME_S at most. Every round ranks all its seats: with
+// sides the leading side's first; then the count (more is better), then the
+// kind's tie-breaks in order (content/bouts/types.ts BoutTie), then the
+// lower seat, so the ranking is total. The ranking is taken once, on the
+// round's last counting tick, and stands RESULT_S seconds while the sim
+// plays on (settleBout).
 
-import { RESULT_S } from '../../content/bouts/match';
+import { OVERTIME_S, RESULT_S } from '../../content/bouts/match';
 import type { BoutTie } from '../../content/bouts/types';
 import type { Sim } from '../../sim';
 import type { RoyaleMode } from '../mode';
 import type { BoutState } from '../types';
 import type { BoutResult } from './ledger';
+import { type Side, sideOfSeat } from './sides';
 
 // Whether the round is decided now (asked after the deaths).
 export function boutDecided(mode: RoyaleMode, sim: Sim): boolean {
@@ -20,6 +24,13 @@ export function boutDecided(mode: RoyaleMode, sim: Sim): boolean {
   const b = s.bout;
   if (s.stage !== 'play' || !b) return false;
   const scoreTo = mode.bout?.kind.scoreTo;
+  if (b.scores) {
+    const [zero, one] = b.scores;
+    if (sim.time + 1e-9 >= s.endsAt + OVERTIME_S) return true;
+    if (zero === one) return false;
+    if (scoreTo !== undefined && Math.max(zero, one) >= scoreTo) return true;
+    return sim.time + 1e-9 >= s.endsAt;
+  }
   if (scoreTo !== undefined && b.counts.some((c) => c >= scoreTo)) return true;
   if (sim.time + 1e-9 >= s.endsAt) return true;
   if (mode.variant !== 'one_life') return false;
@@ -67,15 +78,35 @@ function tieOrder(tie: BoutTie, b: BoutState, sim: Sim, a: number, c: number): n
   }
 }
 
+// The side ahead, null for each alone: the better score, then the fewer
+// falls, then side 0.
+export function leadingSide(mode: RoyaleMode): Side | null {
+  const b = mode.state.bout;
+  const kind = mode.bout?.kind;
+  if (!b?.scores || !kind) return null;
+  const [zero, one] = b.scores;
+  if (zero !== one) return zero > one ? 0 : 1;
+  const falls: [number, number] = [0, 0];
+  b.falls.forEach((n, seat) => {
+    falls[sideOfSeat(kind, seat) ?? 0] += n;
+  });
+  return falls[1] < falls[0] ? 1 : 0;
+}
+
 // The seats best first, as the round stands now (its ranking once decided).
 export function boutRanking(mode: RoyaleMode, sim: Sim): number[] {
   const b = mode.state.bout;
   if (!b) return [];
   if (b.ranking) return [...b.ranking];
   const ties = mode.bout?.kind.ties ?? [];
+  const ahead = leadingSide(mode);
+  const behind = (seat: number): number =>
+    ahead === null || sideOfSeat(mode.bout!.kind, seat) === ahead ? 0 : 1;
   return b.seats
     .map((_, seat) => seat)
     .sort((a, c) => {
+      const bySide = behind(a) - behind(c);
+      if (bySide !== 0) return bySide;
       const byCount = b.counts[c]! - b.counts[a]!;
       if (byCount !== 0) return byCount;
       for (const tie of ties) {
@@ -87,16 +118,19 @@ export function boutRanking(mode: RoyaleMode, sim: Sim): number[] {
 }
 
 // What a round's end says while its result stands (net/fray_wire.ts FraySnap
-// `o`): the winning seat; null while it plays.
-export type BoutOutcome = { w: number };
+// `o`): the winning seat, or the winning side; null while it plays.
+export type BoutOutcome = { w: number } | { sd: Side };
 
 export function boutOutcome(mode: RoyaleMode): BoutOutcome | null {
   const first = mode.state.bout?.ranking?.[0];
-  return first === undefined ? null : { w: first };
+  if (first === undefined) return null;
+  const side = mode.bout ? sideOfSeat(mode.bout.kind, first) : null;
+  return side === null ? { w: first } : { sd: side };
 }
 
 // The round as it ended, for the ledger (ledger.ts recordBout): every seat
-// best first, and by seat its count, its takedowns and its falls.
+// best first, by seat its count, its takedowns and its falls, and the
+// sides' scores when there are any.
 export function boutResult(mode: RoyaleMode, sim: Sim): BoutResult {
   const b = mode.state.bout!;
   return {
@@ -105,5 +139,6 @@ export function boutResult(mode: RoyaleMode, sim: Sim): BoutResult {
     counts: [...b.counts],
     takedowns: [...b.takedowns],
     falls: [...b.falls],
+    ...(b.scores ? { scores: [b.scores[0], b.scores[1]] as [number, number] } : {}),
   };
 }

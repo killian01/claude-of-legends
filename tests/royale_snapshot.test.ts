@@ -298,6 +298,7 @@ describe("a Thornfray round's block", () => {
       index: 0,
       seats: unitIds,
       counts: unitIds.map(() => 0),
+      scores: null,
       takedowns: unitIds.map(() => 0),
       falls: unitIds.map(() => 0),
       reached: unitIds.map(() => 0),

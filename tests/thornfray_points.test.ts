@@ -61,6 +61,32 @@ describe('the match end', () => {
   });
 });
 
+describe('the match end of a game with sides', () => {
+  const tick = 10_000;
+  const places = [5, 1, 6, 2, 7, 3, 8, 4];
+  const person = (seat: number, side: 0 | 1) => ({
+    clientId: seat + 1,
+    owner: seat + 50,
+    seat,
+    side,
+    lastOrderAt: tick,
+  });
+
+  it('pays every person of the winning side alike, and nobody else', () => {
+    const paid = thornfrayEndAwards(places, [person(0, 0), person(3, 1), person(5, 1)], tick, 1);
+    expect(paid.map((a) => [a.owner, a.reason, a.delta])).toEqual([
+      [53, 'thornfray_first', 80],
+      [55, 'thornfray_first', 80],
+    ]);
+  });
+
+  it('weighs the people of the other side alone', () => {
+    // Two people on one side against bots: no opponent.
+    const paid = thornfrayEndAwards(places, [person(3, 1), person(5, 1)], tick, 1);
+    expect(paid.map((a) => a.delta)).toEqual([40, 40]);
+  });
+});
+
 describe('a bout', () => {
   // One champion of One life's bout, then a takedown, its place and its end.
   function world(): RoyalePointsWorld & {

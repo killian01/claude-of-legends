@@ -283,8 +283,10 @@ export interface BoutState {
   index: number;
   // The seats' unit ids, in seat order.
   seats: number[];
-  // The kind's count, written by its scorer (BoutScorer).
+  // The kind's count, written by its scorer (BoutScorer), and with sides
+  // each side's score beside it (null for each alone).
   counts: number[];
+  scores: [number, number] | null;
   // Each seat's takedowns and falls in the round, the tick each count was
   // last reached, and the health a fallen seat had on the tick before its
   // fall (One life; null while it stands).

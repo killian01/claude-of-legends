@@ -314,7 +314,7 @@ export class Sim {
       }
     }
     this.royaleMode = options.royale ? new RoyaleMode(this.rng, this.ground, options.royale) : null;
-    this.champions.soloRoyale = this.royaleMode?.crew === 1;
+    this.champions.soloRoyale = this.royaleMode?.crew === 1 && !this.royaleMode.sided;
     if (this.royaleMode) {
       // The big creatures rise on the mode's clock, counted from landing
       // (royale/risings.ts keeps it from there); never in a bout.
@@ -404,7 +404,8 @@ export class Sim {
       killers: this.killers,
       teamBuffs: this.teamBuffs,
       // Every team one champion: more than two teams, and a battle royale
-      // in Solo (a crew of Trios or Fives has allies, ADR 0034).
+      // in Solo (a crew of Trios or Fives has allies, ADR 0034; so has a
+      // Thornfray's side, one of two teams).
       freeForAll: this.teamCount > TWO_TEAMS && (this.royaleMode?.crew ?? 1) === 1,
       ...(this.royaleMode ? { neutralScale: PLANET_NEUTRAL_SCALE } : {}),
       allocId: () => this.nextId++,
@@ -637,6 +638,7 @@ export class Sim {
     // drifting. Nothing in any other match.
     const bout = this.royaleMode?.state.bout;
     if (bout) for (const c of bout.counts) mix(Math.round(c * 64));
+    if (bout?.scores) for (const c of bout.scores) mix(Math.round(c * 64));
     return h >>> 0;
   }
 

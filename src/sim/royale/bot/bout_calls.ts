@@ -16,6 +16,7 @@ import { dist, type Vec3 } from '../../geo';
 import type { Action } from '../../policy';
 import { depthInside, insideCap } from '../dusk';
 import { p3, type Sense } from './sense';
+import { sideCall } from './side_calls';
 import { duskMarginOf, holdStill, moveTo, SAFE_DEPTH_M, secondsToDarkAt, walkVia } from './travel';
 
 // Whether the light holds a point for `seconds` more, as far as the
@@ -137,6 +138,7 @@ export function claimCall(sense: Sense, bots: BoutBots): BoutErrand | null {
 // Every errand a kind may name, by its id.
 export const BOUT_CALLS: Readonly<Record<string, BoutCall>> = {
   hunt: huntCall,
+  side: (sense, bots) => sideCall(sense, bots, sweepGoal),
   claim: claimCall,
 };
 

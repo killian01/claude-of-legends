@@ -22,6 +22,7 @@ import type { FrayResult } from '../src/net/fray_wire';
 import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol';
 import type { FrayGame, FrayGameId } from '../src/sim/content/bouts/games';
 import { matchOver, recordBout } from '../src/sim/royale/bouts/ledger';
+import { sideOfSeat } from '../src/sim/royale/bouts/sides';
 import { bankAwards } from './points';
 import type { Finish } from './progress';
 import { ROYALE_VERBS } from './royale_commands';
@@ -54,9 +55,10 @@ import {
   nextBoutBuild,
   type SeatShown,
   seatOfOwner,
+  sideResult,
   type ThornfrayMatch,
 } from './thornfray_match';
-import { thornfrayEndAwards } from './thornfray_points';
+import { type ThornfrayPointsSeat, thornfrayEndAwards } from './thornfray_points';
 import {
   countersOf,
   foldStint,
@@ -751,6 +753,8 @@ export class ThornfrayService {
       owner: p.owner,
       unitId: p.unitId,
       lastCommandAt: p.lastCommandAt,
+      // With sides an ally is no opponent to the points' weight.
+      ...(entry.m.kind.sides ? { team: p.team } : {}),
     }));
     bankAwards(m.points.observe(m.sim, m.lastEvents, seats), this.deps.bank, (cid, msg) => {
       m.notePoints(cid, msg.delta);
@@ -851,13 +855,21 @@ export class ThornfrayService {
     const m = entry.m;
     const places = matchPlaces(m);
     const matchTick = entry.ticksBefore;
-    const people: { clientId: number; owner: number; seat: number; lastOrderAt: number }[] = [];
+    const sides = sideResult(m);
+    const people: ThornfrayPointsSeat[] = [];
     entry.holders.forEach((h, seat) => {
       if (h.clientId !== null) {
-        people.push({ clientId: h.clientId, owner: h.owner, seat, lastOrderAt: h.lastOrderAt });
+        people.push({
+          clientId: h.clientId,
+          owner: h.owner,
+          seat,
+          lastOrderAt: h.lastOrderAt,
+          side: sideOfSeat(m.kind, seat),
+        });
       }
     });
-    bankAwards(thornfrayEndAwards(places, people, matchTick), this.deps.bank, (cid, msg) => {
+    const awards = thornfrayEndAwards(places, people, matchTick, sides?.won ?? null);
+    bankAwards(awards, this.deps.bank, (cid, msg) => {
       const h = this.holderOf(entry, cid);
       if (h) {
         h.banked += msg.delta;
@@ -876,10 +888,11 @@ export class ThornfrayService {
       const result: FrayResult = {
         t: 'thornfray_result',
         g: m.game.id,
-        won: place === 1,
+        won: sides ? sides.won === p.side : place === 1,
         place,
         of: m.seats.length,
         seat: p.seat,
+        ...(sides ? { ss: sides.ss } : {}),
         points: h.banked,
         table,
         replays: [...entry.replayIds],

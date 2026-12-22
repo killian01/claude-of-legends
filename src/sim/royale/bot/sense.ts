@@ -47,6 +47,8 @@ export interface Sense {
   // read in place of the fifty seat tunings (content/bots/bout_skills.ts),
   // BOUT_BOTS when the policy was given none; null on the planet.
   readonly bout: BoutBots | null;
+  // In a round with sides (ObsBout.side): four against four.
+  readonly sided: boolean;
 }
 
 export function p3(u: { x: number; z: number; y?: number }): Vec3 {
@@ -89,5 +91,6 @@ export function buildSense(
     struck: s.struckAt !== null && s.struckAt !== undefined && obs.time - s.struckAt <= 2,
     burr: r.burr && r.burr.until >= obs.time ? r.burr : null,
     bout: r.bout ? (bout ?? BOUT_BOTS) : null,
+    sided: r.bout?.side !== undefined,
   };
 }

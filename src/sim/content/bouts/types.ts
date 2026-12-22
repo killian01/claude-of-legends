@@ -29,6 +29,11 @@ export interface BoutClosing {
   burn: number;
 }
 
+// How a kind splits its seats: 'halves', four against four, each side
+// landing and coming back on its own half of the yard
+// (royale/bouts/sides.ts). Absent for each alone.
+export type BoutSides = 'halves';
+
 // A yard's edge: the burn outside it from the first second, and, when it
 // closes, its closings in order (one to five, numbered from the end: the
 // last is always phase 5, the dark always 6), how fast it may move and when
@@ -84,12 +89,18 @@ export interface BoutView {
   // The round's index in the match, 0 for the first.
   readonly index: number;
   readonly yard: { center: Vec3; radius: number };
+  // With sides: the yard's axis toward side 0's end, and each side's score,
+  // which a scorer writes beside the counts; null for each alone.
+  readonly axis: Vec3 | null;
+  readonly scores: [number, number] | null;
   // The bout's stream (the bout's Sim is seeded with the bout's seed).
   readonly rng: Rng;
   // How many seats, and each seat's count, by seat index.
   readonly seatCount: number;
   readonly counts: number[];
   seatOf(unitId: number): number | null;
+  // The side a seat plays on; null for each alone.
+  sideOf(seat: number): 0 | 1 | null;
   // The seat a champion's fall counts for: its killer's, when that is an
   // enemy champion; null otherwise.
   takerOf(fallenId: number, killerId: number): number | null;
@@ -150,9 +161,10 @@ export interface BoutKind {
   base: RoyaleVariant;
   // Seconds from landing to the round's clock end.
   playS: number;
-  // The count that ends the round as soon as a seat reaches it; none when
-  // absent.
+  // The count that ends the round as soon as a seat reaches it, or a side's
+  // score with sides; none when absent.
   scoreTo?: number;
+  sides?: BoutSides;
   // Every seat's health in the bout, as a share of the planet's (the
   // planet's ROYALE_HP_SCALE and the champion's own tuning times this); the
   // planet's when absent. The burn takes a share of the maximum, so it

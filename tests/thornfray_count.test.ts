@@ -26,8 +26,9 @@ import {
   toDecision,
 } from './thornfray_fixture';
 
-// A view over plain seats: seat i is unit 100 + i, each on its own.
-function view(seats: number, hpBefore: number[] = []): BoutView {
+// A view over plain seats: seat i is unit 100 + i, each on its own or, with
+// `sides`, on side i % 2.
+function view(seats: number, hpBefore: number[] = [], sides = false): BoutView {
   const seatOf = (id: number): number | null => (id >= 100 && id < 100 + seats ? id - 100 : null);
   return {
     time: 20,
@@ -38,6 +39,9 @@ function view(seats: number, hpBefore: number[] = []): BoutView {
     rng: new Rng(1),
     seatCount: seats,
     counts: new Array<number>(seats).fill(0),
+    axis: null,
+    scores: sides ? [0, 0] : null,
+    sideOf: (seat) => (sides ? (seat % 2 === 0 ? 0 : 1) : null),
     seatOf,
     takerOf: (fallenId, killerId) => (fallenId === killerId ? null : seatOf(killerId)),
     seat: () => null,
@@ -81,6 +85,14 @@ describe('the takedown count', () => {
     const v = view(3);
     takedownScorer.onEvents([death(1, 0), death(2, 0), death(0, 2), death(1, null)], v);
     expect(v.counts).toEqual([2, 0, 1]);
+    expect(v.scores).toBeNull();
+  });
+
+  it('counts it for the taker side too', () => {
+    const v = view(4, [], true);
+    takedownScorer.onEvents([death(1, 0), death(3, 2), death(0, 1), death(2, null)], v);
+    expect(v.counts).toEqual([1, 1, 1, 0]);
+    expect(v.scores).toEqual([2, 1]);
   });
 });
 

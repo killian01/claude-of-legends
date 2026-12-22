@@ -20,14 +20,15 @@ import { REGION_IDS, type RegionId } from '../layout';
 export const BOUT_DRAW_SALT = 0x7b0a7f;
 export const BOUT_SEED_SALT = 0x3f17a1;
 
-// A round as it ended: every seat best first, and by seat its count, its
-// takedowns and its falls.
+// A round as it ended: every seat best first, by seat its count, its
+// takedowns and its falls, and the sides' scores when it had any.
 export interface BoutResult {
   kind: BoutKindId;
   ranking: number[];
   counts: number[];
   takedowns: number[];
   falls: number[];
+  scores?: [number, number];
 }
 
 export interface Ledger {

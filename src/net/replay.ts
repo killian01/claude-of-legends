@@ -18,8 +18,9 @@ import type { Ground } from '../sim/ground';
 import { NavGrid } from '../sim/navgrid';
 import type { LanePreference, PlaybookDef } from '../sim/playbook/types';
 import { boutGameMap, yardOf } from '../sim/royale/bouts/plan';
+import { boutTeams, teamOfSeat } from '../sim/royale/bouts/sides';
 import { crewCount, crewOfSeat } from '../sim/royale/crews';
-import { boutSeatSkills, royaleSeatSkills } from '../sim/royale/fill';
+import { boutSeatSkills, royaleSeatSkills, sidedSeatSkills } from '../sim/royale/fill';
 import type { RegionId } from '../sim/royale/layout';
 import { type PlanetLayoutRecord, planetGameMap, royaleLayoutOf } from '../sim/royale/planet_map';
 import { ROYALE_RULES_VERSION, type RoyaleCrew, type RoyaleVariant } from '../sim/royale/types';
@@ -300,8 +301,8 @@ export function buildRoyaleSim(
 }
 
 // The one sim construction for a Thornfray's bout (ADR 0035), live and
-// replayed alike, beside buildRoyaleSim: one team per seat (a bout is
-// Solo), the planet's map with no camp, ring nor Warden, its ground, the
+// replayed alike, beside buildRoyaleSim: one team per seat, or per side when
+// the kind has them (bouts/sides.ts), the planet's map with no camp, ring nor Warden, its ground, the
 // mode's rules under the bout's kind (its base the variant), every seat
 // seated in pick order at the flat arc, its bot skill dealt from the
 // match's seed (the same in every round), the house seats' bots attached.
@@ -326,7 +327,7 @@ export function buildBoutSim(
     // The 5v5's own systems never run here; their grid is a token.
     nav: new NavGrid(1, [], 0),
     ground: planet.ground(),
-    teamCount: picks.length,
+    teamCount: boutTeams(kind, picks.length),
     separation: ['minion', 'champion'],
     royale: {
       variant: kind.base,
@@ -336,12 +337,16 @@ export function buildBoutSim(
   });
   const mode = sim.royaleMode!;
   const seats = Math.max(BOUT_SEATS, picks.length);
-  const skills = boutSeatSkills(bout.matchSeed, seats, royale.guestsOnly === true);
+  const guests = royale.guestsOnly === true;
+  const skills = kind.sides
+    ? sidedSeatSkills(kind, bout.matchSeed, seats, guests)
+    : boutSeatSkills(bout.matchSeed, seats, guests);
   // Where everyone waits through the countdown: no system reads it.
   const waiting = yard.center;
   const unitIds: number[] = [];
   picks.forEach((p, i) => {
-    const unit = sim.addChampion(i, { ...waiting }, p.championId, p.skin ?? 0);
+    const team = teamOfSeat(kind, i);
+    const unit = sim.addChampion(team, { ...waiting }, p.championId, p.skin ?? 0);
     unit.sigils = [...p.sigils];
     mode.seat(unit, p.playbook?.kit?.build, skills[i]);
     unitIds.push(unit.id);

@@ -5,13 +5,7 @@
 
 import type { BoutKindId } from './types';
 
-export const FRAY_GAME_IDS = [
-  'team_takedowns',
-  'hunt',
-  'points',
-  'last_standing',
-  'free_for_all',
-] as const;
+export const FRAY_GAME_IDS = ['team_takedowns', 'hunt', 'points', 'last_standing'] as const;
 export type FrayGameId = (typeof FRAY_GAME_IDS)[number];
 
 export interface FrayGame {
@@ -33,7 +27,7 @@ export const FRAY_GAMES: readonly FrayGame[] = [
     line: 'First team to 30',
     kind: 'team_takedowns',
     rounds: 1,
-    released: false,
+    released: true,
   },
   {
     id: 'hunt',
@@ -57,14 +51,6 @@ export const FRAY_GAMES: readonly FrayGame[] = [
     line: 'One life. Outlive everyone',
     kind: 'last_standing',
     rounds: 3,
-    released: true,
-  },
-  {
-    id: 'free_for_all',
-    title: 'Free For All',
-    line: 'First to 10 takedowns',
-    kind: 'free_for_all',
-    rounds: 1,
     released: true,
   },
 ];

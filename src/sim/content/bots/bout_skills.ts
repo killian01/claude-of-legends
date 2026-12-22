@@ -6,6 +6,7 @@
 // planet.
 
 import type { BoutBots } from '../bouts/types';
+import { ROYALE_SKILL_RANK, type RoyaleSkillId } from './royale_skills';
 
 // The skills of a Thornfray's eight seats (royale/fill.ts boutSeatSkills),
 // dealt once for the match: four gentle, three normal, one strong. When
@@ -21,6 +22,12 @@ export const BOUT_MIX_GUESTS: Readonly<{ gentle: number; normal: number }> = {
   gentle: 4 / 8,
   normal: 4 / 8,
 };
+
+// The four skills of a side (royale/fill.ts sidedSeatSkills), the same for
+// both, the first its first seat's, which is the first a person takes; with
+// only Guests the strong seat plays normal.
+export const SIDE_MIX: readonly RoyaleSkillId[] = ['normal', 'gentle', 'gentle', 'strong'];
+export const SIDE_MIX_GUESTS: readonly RoyaleSkillId[] = ['normal', 'gentle', 'gentle', 'normal'];
 
 // What a bout's bots read when the kind gives the policy none (a script
 // that calls the brain with a bout's observation alone): no errand, the
@@ -54,10 +61,11 @@ export const LAST_STANDING_BOTS: BoutBots = {
   pace: null,
 };
 
-// Free For All: the same hunt, from a third of its health: under it the bot
-// heals where it stands before it looks for the next fight.
-export const FREE_FOR_ALL_BOTS: BoutBots = {
-  errand: 'hunt',
+// Team Takedowns: the side's errand (royale/bot/side_calls.ts sideCall),
+// from a third of its health: under it the bot heals by its allies before it
+// goes back to a fight.
+export const TEAM_BOTS: BoutBots = {
+  errand: 'side',
   floor: 0.35,
   reach: 80,
   duskMargin: 0.5,
@@ -75,3 +83,35 @@ export const HUNT_LIT_MARGIN_S = 4;
 // The claim (bout_calls.ts claimCall): a bot this near a circle's heart, as
 // a share of its radius, holds still there; farther, it walks to the heart.
 export const CLAIM_SETTLE_SHARE = 0.5;
+
+// A side's bots (royale/bot/side_calls.ts): the champions this near an enemy
+// are in the fight on it; the share of the strength there the side must
+// have, the bot counted, for it to go and join; how clear of enemies an ally
+// stands to be fallen back to; how close the bot keeps to the side's lead;
+// how near counts as together, and how many together before the lead sets
+// off.
+export const SIDE_FIGHT_M = 13;
+export const SIDE_JOIN_ODDS = 0.42;
+export const SIDE_CLEAR_M = 16;
+export const SIDE_FOLLOW_M = 6;
+export const SIDE_NEAR_M = 14;
+export const SIDE_GROUP = 3;
+// With nobody in sight both sides make for the yard's heart the first
+// SIDE_MEET_S of every SIDE_BEAT_S, and sweep the yard the rest of it.
+export const SIDE_BEAT_S = 24;
+export const SIDE_MEET_S = 14;
+// In a round with sides an enemy an ally alone sees is its side's business,
+// not the bot's own fight: past this it is left to the side's errand.
+export const SIDE_EYE_M = 16;
+
+// A side's bots play up when it is behind: as normal at least from
+// SIDE_BEHIND_NORMAL of the score that ends the round, as strong from
+// SIDE_BEHIND_STRONG, and at their own skill again once it has caught up.
+export const SIDE_BEHIND_NORMAL = 0.1;
+export const SIDE_BEHIND_STRONG = 0.2;
+export function sideSkill(id: RoyaleSkillId, behind: number, scoreTo = 0): RoyaleSkillId {
+  const share = scoreTo > 0 ? behind / scoreTo : 0;
+  const least: RoyaleSkillId =
+    share >= SIDE_BEHIND_STRONG ? 'strong' : share >= SIDE_BEHIND_NORMAL ? 'normal' : 'gentle';
+  return ROYALE_SKILL_RANK[least] > ROYALE_SKILL_RANK[id] ? least : id;
+}

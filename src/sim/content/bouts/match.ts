@@ -18,12 +18,15 @@ export const COUNTDOWN_S = 4;
 // How long a round's result stands, seconds: the sim plays on and nothing
 // counts any more.
 export const RESULT_S = 3;
+// Two sides level at the clock play on until one leads, this long at most.
+export const OVERTIME_S = 60;
 // The engine every round runs on (the seams, the ledger, the shared
 // scorers, the brain's bout branch), recorded with each round: a change to
 // any of it moves this, and a round recorded under another is refused.
 // 2: one game per match, a flat arc, no caches, Seedfalls, Grafts nor
 // picks, a yard that may stand still, a round that ends on its count.
-export const BOUT_ENGINE_VERSION = 2;
+// 3: sides, four against four, and the house bots playing as one.
+export const BOUT_ENGINE_VERSION = 3;
 
 export function countdownS(index: number): number {
   return index === 0 ? FIRST_COUNTDOWN_S : COUNTDOWN_S;

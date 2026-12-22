@@ -43,8 +43,9 @@ import { seatAtBout } from './bouts/arc';
 import { boutRanking, settleBout } from './bouts/end';
 import { startBout, stepBout } from './bouts/goals';
 import { observeBout } from './bouts/observe';
-import { roundLandings, roundReturn } from './bouts/places';
+import { type Half, roundLandings, roundReturn, sideLandings } from './bouts/places';
 import { type BoutPlan, boutPlan, type Yard } from './bouts/plan';
+import { drawAxis, type Side, sideLeads } from './bouts/sides';
 import { boutLookouts, stepSweep, unseen } from './bouts/sweep';
 import { burrTakedown, clearBurrs, observeBurr, stepBurrs } from './burr';
 import { drawCacheSpots, openingBy, stepCaches } from './caches';
@@ -116,6 +117,7 @@ import {
   CAMP_HEAL,
   CAMP_MANA,
   DROP_S,
+  type DuskCap,
   MARK_SHOWN_S,
   OUT_OF_COMBAT_HEAL,
   OUT_OF_COMBAT_MANA,
@@ -229,6 +231,9 @@ export class RoyaleMode {
   // start like the Dusk's schedule (seedfall.ts).
   readonly seedfallCalls: readonly SeedfallCall[];
   readonly seedfallSpots: readonly Vec3[];
+  // With sides, the yard's axis toward side 0's end (bouts/sides.ts), fixed
+  // at the start; null for each alone and in a battle royale.
+  readonly axis: Vec3 | null;
   // A bout's lookouts (bouts/sweep.ts), fixed at the start from its yard;
   // none in a battle royale.
   readonly lookouts: readonly Vec3[];
@@ -301,6 +306,7 @@ export class RoyaleMode {
     this.plan = this.bout ? boutPlan(this.bout.kind, this.bout.yard) : null;
     const plan = this.plan;
     const landAt = this.bout ? countdownS(this.bout.index) : DROP_S;
+    this.axis = plan && this.sided ? drawAxis(rng, plan.yard.center) : null;
     this.schedule = drawDusk(rng, this.layout, this.ground, landAt, plan?.dusk);
     this.lookouts = plan ? boutLookouts(plan.yard, this.layout, this.ground) : [];
     const drawn = plan ? { caches: [], unused: [] } : drawCacheSpots(this.layout.cacheSpots, rng);
@@ -349,6 +355,7 @@ export class RoyaleMode {
         index: b.index,
         seats: [],
         counts: [],
+        scores: this.sided ? [0, 0] : null,
         takedowns: [],
         falls: [],
         reached: [],
@@ -360,6 +367,17 @@ export class RoyaleMode {
         overAt: null,
       };
     }
+  }
+
+  // Whether this is a round with sides (BoutKind.sides).
+  get sided(): boolean {
+    return this.bout?.kind.sides !== undefined;
+  }
+
+  // The half of the yard a side lands and comes back on, null without sides.
+  private halfOf(team: number): Half | null {
+    if (!this.plan || !this.axis) return null;
+    return { heart: this.plan.yard.center, axis: this.axis, side: team === 0 ? 0 : 1 };
   }
 
   // When a Rising first rises, seconds after landing (the sim's
@@ -563,10 +581,24 @@ export class RoyaleMode {
     return this.state.caches.filter((c) => c.kind === 'plain' && c.present).map((c) => c.pos);
   }
 
-  // A bout lands everyone inside its yard (bouts/places.ts) and deals no
-  // escorts: eight seats in a cap that small find each other.
+  // A round's landing (bouts/places.ts): inside its yard, each side on its
+  // own half. No escorts: eight seats in a cap that small find each other.
+  private roundDrop(sim: Sim, seats: readonly number[], yard: DuskCap): Map<number, Vec3> {
+    if (!this.sided) return roundLandings(seats, sim.rng, yard, this.layout, this.ground);
+    const out = new Map<number, Vec3>();
+    for (const side of [0, 1] as const satisfies readonly Side[]) {
+      const own = seats.filter((id) => sim.units.get(id)!.team === side);
+      const half = this.halfOf(side)!;
+      const at = sideLandings(own.length, sim.rng, yard, half, this.layout, this.ground);
+      own.forEach((id, i) => {
+        out.set(id, at[i]!);
+      });
+    }
+    return out;
+  }
+
   private soloDrop(sim: Sim, seats: readonly number[]): Map<number, Vec3> {
-    if (this.plan) return roundLandings(seats, sim.rng, this.plan.yard, this.layout, this.ground);
+    if (this.plan) return this.roundDrop(sim, seats, this.plan.yard);
     const at = resolveLandings(
       seats,
       this.state.drops,
@@ -928,7 +960,9 @@ export class RoyaleMode {
       else if (!this.flights.has(o.id)) mates.push(o.pos as Vec3);
     }
     const cap = returnCap(this.state.dusk);
-    if (this.bout) return roundReturn(sim.rng, cap, enemies, this.layout, this.ground);
+    if (this.bout) {
+      return roundReturn(sim.rng, cap, enemies, this.layout, this.ground, this.halfOf(u.team));
+    }
     const pick = this.state.respawnPicks.get(u.id);
     this.state.respawnPicks.delete(u.id);
     const at = pick ? returnSpot(pick, cap, enemies, this.layout, this.ground) : null;
@@ -1205,7 +1239,7 @@ export class RoyaleMode {
         pads: s.pads,
         alive: this.alive(sim),
       };
-      this.obsAnchors = this.crew > 1 ? this.anchors(sim) : new Map();
+      this.obsAnchors = this.sided ? sideLeads(sim) : this.crew > 1 ? this.anchors(sim) : new Map();
     }
     const opening = openingBy(s.caches, u.id);
     const drop = (s.stage === 'drop' ? s.drops.get(u.id) : s.respawnPicks.get(u.id)) ?? null;
@@ -1239,7 +1273,7 @@ export class RoyaleMode {
       ...observeBurr(this, sim, u),
       ...observeClamors(this, sim, u),
       ...observeGrace(this, sim, u),
-      ...(this.crew > 1 ? { anchor: this.obsAnchors.get(u.team) ?? null } : {}),
+      ...(this.crew > 1 || this.sided ? { anchor: this.obsAnchors.get(u.team) ?? null } : {}),
       ...observeBout(this, sim, u),
       ...observeFevertide(this, sim),
     };

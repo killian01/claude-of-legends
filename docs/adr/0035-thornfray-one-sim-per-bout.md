@@ -202,5 +202,14 @@ record, and a battle royale no seam moves for (`tests/royale_golden.test.ts`). W
   late seat is taken once a match has started; a person who left takes their seat back by
   entering the same game, and lets it go by entering another.
 
-`BOUT_ENGINE_VERSION` is 2, so every bout replay from before is refused. The eight first kinds
-are in git's history.
+- **A kind may have two sides** (`BoutKind.sides`, `royale/bouts/sides.ts`): the seats dealt to
+  teams 0 and 1 in turn, for the whole match. It is a field of its own and not the battle royale's
+  crew size (ADR 0034), which stays 1 in a bout: a crew's landing, place and end are other rules. A
+  side's score stands beside the seats' counts; the picks of a round's record carry the side as
+  their team, which a replay checks attack orders against.
+- **A side's bots** share the side's sight, so the brain's fight block reads only the enemies in
+  its own eye (`SIDE_EYE_M`) and the rest is the side's errand (`royale/bot/side_calls.ts`). They
+  are never sharpened by their own takedowns but by how far their side is behind.
+
+`BOUT_ENGINE_VERSION` moves with each of these, so every bout replay from before is refused. The
+eight first kinds are in git's history.

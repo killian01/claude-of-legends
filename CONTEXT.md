@@ -1437,7 +1437,7 @@ _Avoid_: kill cam, death recap
 **Thornfray**:
 The mode of eight champions on the Wanderseed playing one short game, picked by its name on the
 menu and played from the match's start to its end (ADR 0035, docs/design/thornfray.md). A game
-says in plain words what to do and never has an invented name: Last One Standing, Free For All.
+says in plain words what to do and never has an invented name: Team Takedowns, Last One Standing.
 A seat keeps its champion, skin and sigils all match; house bots fill the seats people do not
 take. A person waits for others in that game's **gathering**, ten seconds at most.
 _Avoid_: rounds mode, tournament, series, cup, minigame
@@ -1449,6 +1449,14 @@ at the same level with as much of their build, and nothing is found nor learned 
 Once decided its result stands three seconds and nothing counts any more. Game text says
 "Round 2 of 3", and nothing at all in a game of one.
 _Avoid_: stage, heat (a tower's), trial; bout in game text
+
+**Side**:
+One of the two fours of a Thornfray's game that has them: the seats are dealt to the two in turn,
+people first, and a seat keeps its side all match. A side shares its sight, never hurts itself,
+lands and comes back on its own half of the yard, and wins or loses as one. In the sim it is the
+unit's team, 0 or 1; on the screen the viewer's own is blue and the other red.
+_Avoid_: crew (the battle royale's), squad; team in code where the seat's side is meant (game text
+says "team")
 
 **Yard**:
 The part of the Wanderseed a bout is played on: a cap forty meters round one region's heart, drawn

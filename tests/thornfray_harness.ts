@@ -127,6 +127,10 @@ export function thornfrayHarness(
       b.counts[seat] = n;
     });
   };
+  // The sides' scores of the round being played.
+  const scores = (zero: number, one: number): void => {
+    sim().royale.bout!.scores = [zero, one];
+  };
   return {
     service,
     fake,
@@ -147,6 +151,7 @@ export function thornfrayHarness(
     nextBout,
     land,
     counts,
+    scores,
     advance: (ms: number) => {
       now += ms;
     },

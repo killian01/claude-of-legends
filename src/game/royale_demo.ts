@@ -86,26 +86,27 @@ function boutStart(self: number, others: readonly number[]): FrayStart {
       seat === 0 ? 'Wanderer 4821' : (NAMES[seat - 1] ?? 'Seat'),
       seat === 0 ? 'ashvyn' : (ROSTER[seat - 1] ?? 'torv'),
       seat % 2 === 1 ? 1 : 0,
-      null,
+      seat % 2 === 1 ? 1 : 0,
       0,
     ],
   );
-  return { g: 'free_for_all', b: 0, n: 1, s: 0, t };
+  return { g: 'team_takedowns', b: 0, n: 1, s: 0, t };
 }
 
 function thornfrayResult(): FrayResult {
   const { t } = boutStart(1, [2, 3, 4, 5, 6, 7, 8]);
   return {
     t: 'thornfray_result',
-    g: 'free_for_all',
+    g: 'team_takedowns',
     won: false,
-    place: 2,
+    place: 5,
     of: 8,
     seat: 0,
+    ss: [24, 30],
     points: 75,
-    table: [3, 0, 1, 2, 4, 5, 6, 7].map((seat, i): FrayEndRow => {
+    table: [3, 1, 5, 7, 0, 2, 4, 6].map((seat, i): FrayEndRow => {
       const row = t[seat]!;
-      return [seat, row[1], row[2], row[3], null, 10 - i, 10 - i, 3 + i];
+      return [seat, row[1], row[2], row[3], row[4], 10 - i, 10 - i, 3 + i];
     }),
     replays: [11],
   };
@@ -336,7 +337,7 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
       end: landedAt + 105,
       dusk: { p: 0, c: [0, 80, 0], r: 40, pe: landedAt + 60, sh: 0, b: 0.04 },
       score: 2,
-      tf: { cs: [7, 9, 3, 5, 2, 6, 1, 4], pl: 2 },
+      tf: { cs: [7, 9, 3, 5, 2, 6, 1, 4], pl: 5, ss: [13, 24] },
     };
   };
   // A Thornfray's scenes run on the wall clock: a software renderer steps

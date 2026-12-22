@@ -32,6 +32,9 @@ from this data (`boutFingerprint`), so any change to a number moves it by itself
 - `base`: `'one_life'`, a fall is out for the round, or `'respawn'`, a fall costs five seconds.
 - `playS`: seconds from the landing to the clock's end. `scoreTo`: the count that ends the round
   before it, absent for none.
+- `sides`: `'halves'` for four against four (`src/sim/royale/bouts/sides.ts`): two teams, each on
+  its own half of the yard, its score beside the seats' counts (`bout.scores`), and `scoreTo` read
+  against it. Absent for each alone.
 - `health`: every seat's health as a share of the planet's, absent for the planet's.
 - `yard`: the chord radius (40 m) and the regions it may stand in, absent for all six. The Lakes'
   and the Groves' hearts are water and thicket, and the Sanctuary's and the Open ground's stand on
@@ -48,7 +51,7 @@ from this data (`boutFingerprint`), so any change to a number moves it by itself
 
 A shared scorer of `src/sim/royale/bouts/count.ts` when one fits (`survivalScorer`, the order of
 the falls; `takedownScorer`). Else `src/sim/royale/bouts/score_<id>.ts`, a `BoutScorer` whose
-`onEvents(events, bout)` the mode feeds every tick's events, pure, writing only `bout.counts`.
+`onEvents(events, bout)` the mode feeds every tick's events, pure, writing only `bout.counts` and, with sides, `bout.scores`.
 
 ### 4. The goal
 
@@ -63,7 +66,8 @@ A bot plays every rule a person plays, from the same signals, and fights on sigh
 - The numbers: one `BoutBots` in `src/sim/content/bots/bout_skills.ts`, which the kind names.
 - The errand: when the kind needs one, an entry in `BOUT_CALLS`
   (`src/sim/royale/bot/bout_calls.ts`), read off the observation alone. The brain asks it only
-  after its fight block, so it never walks a bot past a fight.
+  after its fight block, so it never walks a bot past a fight. A kind with sides starts from the
+  side's own (`side`, `side_calls.ts`): join, wait out, heal, follow, gather, press.
 
 ### 6. The tests
 
@@ -88,17 +92,21 @@ node scripts/thornfray_report.mjs --game <id> --seeds 12
 ```
 
 A match's length, what decided its rounds, its takedowns, its margin, the place of each bot skill,
-the share of the time in reach of an enemy spent fighting; `--standin` adds a seat that gives no
+the share of the time in reach of an enemy spent fighting, and with sides the share of the time an
+ally is in reach and of the falls with none; `--standin` adds a seat that gives no
 order, which should end among the last. On seeds 1 to 12 with eight house bots:
 
-| | Last One Standing | Free For All |
+| | Team Takedowns | Last One Standing |
 |---|---|---|
-| A match | 3:49 to 5:25, median 4:50 | 2:55 to 4:09, median 4:07 |
-| Decided by | one standing, 36 of 36 | its count 7, its clock 5 |
-| First fall (median) | 16 s | 11 s |
-| A round | 7 takedowns | 41.6 takedowns |
-| Fighting, an enemy in reach | 88.7 percent | 85.1 percent |
-| A seat that gives no order | place 6.0 on average | place 7.9 |
+| A match | 3:10 to 5:23, median 4:02 | 3:49 to 5:25, median 4:50 |
+| Decided by | its count 10, its clock 2 | one standing, 36 of 36 |
+| First fall (median) | 8 s | 16 s |
+| A round | 52.9 takedowns | 7 takedowns |
+| The margin (median) | 3 of 30 | 1 point |
+| An ally within 14 m | 90.9 percent of the time | |
+| Falls with no ally there | 11.0 percent | |
+| Fighting, an enemy in reach | 89.6 percent | 88.7 percent |
+| A seat that gives no order | place 7.3 on average | place 6.0 |
 
 ### 8. Release
 

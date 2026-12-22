@@ -34,7 +34,7 @@ import { loadPlanet } from './royale_planet';
 
 const factory = royaleFactory(loadPlanet);
 const STANDING = frayGameOf('last_standing')!;
-const FREE = frayGameOf('free_for_all')!;
+const TEAMS = frayGameOf('team_takedowns')!;
 
 const pick = { championId: 'dain', sigils: ['riftstep', 'mend'] as [string, string], skin: 1 };
 const person = (clientId: number, owner: number, guest = false): RoyalePerson => ({
@@ -143,7 +143,7 @@ describe('the seats', () => {
 });
 
 describe('the chain', () => {
-  for (const game of [STANDING, FREE]) {
+  for (const game of [STANDING, TEAMS]) {
     it(`plays ${game.id}: ${game.rounds} round(s), each its own sim, seed and record`, () => {
       const m = dealThornfray([], 3, game);
       const seeds: number[] = [];
@@ -191,7 +191,7 @@ describe('the tables', () => {
     expect(rows[0]!.slice(5)).toEqual([21, 3, 0]);
     expect(rows[1]).toEqual([0, 's0', 'dain', 0, null, 18, 0, 3]);
     // A game of one round shows the round's own count.
-    const one = dealThornfray([], 2, FREE);
+    const one = dealThornfray([], 2, TEAMS);
     recordBout(one.ledger, handResult(one, 6));
     expect(endRows(one, shown)[0]!.slice(5)).toEqual([9, 1, 0]);
   });

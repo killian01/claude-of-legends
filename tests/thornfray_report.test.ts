@@ -45,10 +45,10 @@ describe('the command line', () => {
 
   it('reads every option', () => {
     const a = readArgs(
-      '--seeds 2 --from 4 --game free_for_all --standin --dump x.json --quiet'.split(' '),
+      '--seeds 2 --from 4 --game team_takedowns --standin --dump x.json --quiet'.split(' '),
     );
     expect(a).toMatchObject({ seeds: 2, from: 4, standin: true, dump: 'x.json', quiet: true });
-    expect(gamesOf(a.game)).toEqual([frayGameOf('free_for_all')]);
+    expect(gamesOf(a.game)).toEqual([frayGameOf('team_takedowns')]);
     expect(readArgs(['--merge', 'a.json,b.json']).merge).toEqual(['a.json', 'b.json']);
   });
 
@@ -109,6 +109,10 @@ function row(over: Partial<RoundRow> = {}): RoundRow {
     counts: [10, 7, 6, 5, 4, 3, 2, 1],
     takedowns: [10, 7, 6, 5, 4, 3, 2, 1],
     falls: [1, 5, 5, 5, 5, 6, 6, 6],
+    scores: null,
+    allyS: 0,
+    standingS: 0,
+    loneFalls: 0,
     burned: 1,
     nearS: 100,
     fightS: 80,
@@ -123,7 +127,7 @@ function row(over: Partial<RoundRow> = {}): RoundRow {
 function match(over: Partial<MatchRow> = {}): MatchRow {
   return {
     seed: 1,
-    game: 'free_for_all',
+    game: 'team_takedowns',
     standin: null,
     seats: ['standin', 'strong', 'normal', 'normal', 'normal', 'gentle', 'gentle', 'gentle'],
     rounds: [row()],
@@ -141,7 +145,7 @@ describe("the summary's figures", () => {
       match({ lengthS: 90, rounds: [row({ lengthS: 80, endedBy: 'clock', firstFallS: 20 })] }),
       match({ game: 'last_standing', rounds: [row(), row()] }),
     ];
-    const g = gameSummary(ms, 'free_for_all')!;
+    const g = gameSummary(ms, 'team_takedowns')!;
     expect(g.matches).toBe(2);
     expect(g.matchS).toEqual({ min: 70, median: 70, max: 90 });
     expect(g.roundS).toEqual({ min: 60, median: 60, max: 80 });
@@ -156,6 +160,19 @@ describe("the summary's figures", () => {
     expect(g.decided).toEqual({ fight: 6, roam: 2 });
     expect(gameSummary(ms, 'nothing')).toBeNull();
     expect(marginOf(match({ counts: [2, 9, 9, 0, 0, 0, 0, 0] }))).toBe(0);
+    expect(g.allyShare).toBeNaN();
+  });
+
+  it('sum a game with sides: the sides margin, an ally in reach, the falls alone', () => {
+    const sided = row({ scores: [30, 24], allyS: 60, standingS: 80, loneFalls: 4 });
+    const g = gameSummary([match({ rounds: [sided] })], 'team_takedowns')!;
+    expect(g.margin).toBe(6);
+    expect(g.allyShare).toBe(0.75);
+    expect(g.loneFalls).toBeCloseTo(4 / 39, 9);
+    expect(g.sideZero).toBe(1);
+    expect(formatSummary({ matches: [match({ rounds: [sided] })] })).toContain(
+      "an ally within 14 m 75.0% of a bot's standing time",
+    );
   });
 
   it('print every figure, dumps merged', () => {
@@ -164,7 +181,7 @@ describe("the summary's figures", () => {
       { matches: [match({ game: 'last_standing', rounds: [row({ endedBy: 'standing' })] })] },
     ]);
     const text = formatSummary(dump);
-    expect(text).toContain('free_for_all: 1 matches');
+    expect(text).toContain('team_takedowns: 1 matches');
     expect(text).toContain('last_standing: 1 matches');
     expect(text).toContain('decided by its count 1, one standing 0, its clock 0');
     expect(text).toContain("the margin's median 3.0");

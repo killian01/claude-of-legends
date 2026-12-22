@@ -24,6 +24,7 @@
 // errand, and asks the kind's own errand (bout_calls.ts) only after the
 // fight block, where the calls are asked.
 
+import { SIDE_EYE_M, sideSkill } from '../../content/bots/bout_skills';
 import {
   CALL_HP,
   CALM_NERVE,
@@ -140,6 +141,14 @@ export const ROOM_STEP_M = 6;
 // reach, a fight nobody chose (one first blow in three, a probe,
 // 2026-10-03).
 export const CAMP_CLEAR_M = 12;
+
+// Whether an enemy is the bot's own to decide on: any it sees, and in a
+// round with sides one within SIDE_EYE_M, its allies' sight showing it the
+// rest of the yard (side_calls.ts).
+function inEye(sense: Sense): boolean {
+  const e = sense.enemies[0];
+  return e !== undefined && (!sense.sided || dist(sense.me, p3(e)) <= SIDE_EYE_M);
+}
 
 function enemyBeside(sense: Sense): boolean {
   const e = sense.enemies[0];
@@ -350,9 +359,14 @@ function hitNeutral(sense: Sense, n: ObsUnit, rng: Rng): Action {
 }
 
 // The sharpening: the skill a seat plays this slot, at least its own, by
-// its score and the Dusk's phase (royale_skills.ts sharpenedSkill).
+// its score and the Dusk's phase (royale_skills.ts sharpenedSkill). In a
+// round with sides by how far its side is behind instead (bout_skills.ts
+// sideSkill): its own takedowns would only pull the side ahead further.
 export function effectiveSkill(skill: RoyaleSkill, r: ObsRoyale): RoyaleSkill {
-  const id = sharpenedSkill(skill.id, r.score, r.dusk.phase);
+  const scores = r.bout?.scores;
+  const id = scores
+    ? sideSkill(skill.id, scores.other - scores.own, r.bout?.scoreTo)
+    : sharpenedSkill(skill.id, r.score, r.dusk.phase);
   return id === skill.id ? skill : ROYALE_SKILLS[id];
 }
 
@@ -601,7 +615,7 @@ export function decide(
   const sidestep = swing != null && swing > obs.time ? null : dodge(sense, rng);
   if (sidestep) return why('dodge', sidestep);
 
-  if (sense.enemies.length > 0) {
+  if (inEye(sense)) {
     // Keep an isolated opponent in sight while their long Grace lasts.
     // An errand, a fresh threat or the Dusk still takes precedence.
     const watch = errand ? null : faceArrival(sense);
@@ -690,7 +704,7 @@ export function decide(
   const follow = followLastSeen(sense);
   if (follow) return why('follow', follow);
 
-  const crew = regroup(sense);
+  const crew = sense.bout ? null : regroup(sense);
   if (crew) return why('regroup', crew);
 
   // A big body in reach comes before the calls (a Rising's call walks the

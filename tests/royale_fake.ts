@@ -16,6 +16,7 @@ import type {
   RoyaleSimEvent,
 } from '../server/royale_sim';
 import type { RoyaleVariant } from '../src/net/royale_wire';
+import { boutKindOf } from '../src/sim/content/bouts';
 import type { GoalPrimitive } from '../src/sim/content/bouts/types';
 import { CAMPS } from '../src/sim/content/camps';
 import { CHAMPIONS } from '../src/sim/content/champions';
@@ -233,7 +234,11 @@ export class FakeRoyaleSim implements RoyaleSim {
     const b = this.royale.bout;
     if (!b) return [];
     if (b.ranking) return [...b.ranking];
-    return b.seats.map((_, i) => i).sort((a, c) => b.counts[c]! - b.counts[a]! || a - c);
+    // With sides, seat i on side i % 2, the leading side's seats first.
+    const score = (seat: number): number => b.scores?.[seat % 2] ?? 0;
+    return b.seats
+      .map((_, i) => i)
+      .sort((a, c) => score(c) - score(a) || b.counts[c]! - b.counts[a]! || a - c);
   }
 
   // What the server reads of the bout.
@@ -247,10 +252,13 @@ export class FakeRoyaleSim implements RoyaleSim {
         counts: [...(this.royale.bout?.counts ?? [])],
         takedowns: [...(this.royale.bout?.takedowns ?? [])],
         falls: [...(this.royale.bout?.falls ?? [])],
+        ...(this.royale.bout?.scores ? { scores: this.royale.bout.scores } : {}),
       }),
       outcome: () => {
-        const first = this.royale.bout?.ranking?.[0];
-        return first === undefined ? null : { w: first };
+        const b = this.royale.bout;
+        const first = b?.ranking?.[0];
+        if (first === undefined) return null;
+        return b?.scores ? { sd: first % 2 === 0 ? 0 : 1 } : { w: first };
       },
     };
   }
@@ -381,6 +389,7 @@ function boutState(args: RoyaleBoutArgs, unitIds: readonly number[]) {
     index: args.index,
     seats: [...unitIds],
     counts: zeros(),
+    scores: boutKindOf(args.kind)?.sides ? ([0, 0] as [number, number]) : null,
     takedowns: zeros(),
     falls: zeros(),
     reached: zeros(),

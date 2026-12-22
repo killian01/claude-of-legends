@@ -11,6 +11,7 @@ import type { BoutView, GoalPrimitive, GoalSlot } from '../../content/bouts/type
 import type { Sim, SimEvent } from '../../sim';
 import type { RoyaleMode } from '../mode';
 import type { BoutState } from '../types';
+import { sideOfSeat } from './sides';
 
 // The view of the bout a scorer or a goal reads, over the mode and the sim.
 export function boutView(mode: RoyaleMode, sim: Sim): BoutView {
@@ -26,10 +27,13 @@ export function boutView(mode: RoyaleMode, sim: Sim): BoutView {
     landAt: mode.state.dropEndsAt,
     index: b.index,
     yard: { center: { ...yard.center }, radius: yard.radius },
+    axis: mode.axis,
+    scores: b.scores,
     rng: sim.rng,
     seatCount: b.seats.length,
     counts: b.counts,
     seatOf: (unitId) => bySeat.get(unitId) ?? null,
+    sideOf: (seat) => sideOfSeat(mode.bout!.kind, seat),
     takerOf: (fallenId, killerId) => {
       const fallen = sim.units.get(fallenId);
       const taker = bySeat.get(killerId);

@@ -9,7 +9,6 @@
 
 import { describe, expect, it } from 'vitest';
 import { buildRoyaleSim } from '../src/net/replay';
-import { FREE_FOR_ALL } from '../src/sim/content/bouts/free_for_all';
 import { LAST_STANDING } from '../src/sim/content/bouts/last_standing';
 import { dist, heading, type Vec3 } from '../src/sim/geo';
 import { buildObservation } from '../src/sim/observe';
@@ -141,7 +140,7 @@ describe("a seat's memory of where it looked", () => {
   });
 
   it("is the seat's own: its observation shows its memory and nobody else's", () => {
-    const { sim, unitIds } = buildBout({ kind: FREE_FOR_ALL, region: 'ruins', seed: 5 });
+    const { sim, unitIds } = buildBout({ kind: LAST_STANDING, region: 'ruins', seed: 5 });
     idle(sim, unitIds);
     land(sim);
     for (let i = 0; i < 40; i++) sim.tick();

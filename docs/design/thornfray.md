@@ -17,9 +17,6 @@ every seat no person takes.
 | `points` | Hold the Points | Take A, B and C | 4 against 4 | 300 points, or 5 minutes |
 | `last_standing` | Last One Standing | One life. Outlive everyone | each alone | 3 rounds |
 
-`free_for_all` (Free For All, "First to 10 takedowns", each alone, 4 minutes) stands in for Team
-Takedowns until sides exist, and goes when they do.
-
 ## Rules every game shares
 
 - **Nothing to collect and nothing to choose once it starts.** Everyone lands at the same level
@@ -40,6 +37,14 @@ Takedowns until sides exist, and goes when they do.
 - **Bots play every rule a person plays**, from the same public signals, and fight on sight.
 - Between people: with sides, people are dealt to the two sides in turn, so two people who enter
   together are never four against none.
+- **Level at the clock**, with sides: the round plays on until one side leads, a minute at most; the
+  fewer falls win past it.
+- **A side's bots** keep together, join an ally's fight they can help win and wait out one they
+  cannot, so nobody comes back into a lost fight alone. Each side has the same four skills, and its
+  bots play up while it is behind. They go with a person who is on the move and never wait on one
+  who stands idle.
+- **The ladder**: a takedown and an assist pay as in the battle royale; the end pays 40 to the first
+  and 20 to the second and third, or with sides 40 to every person of the winning side.
 
 ## What the screen says
 
@@ -79,5 +84,7 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
   (`cs`), the sides' scores (`ss`), each goal's claim (`gp`) and the result while it stands (`o`);
   `FrayResult` every seat's takedowns and falls. The clock is the mode block's (`end`), the champions
   left its `alive`. `src/net/thornfray_client.ts` reads them.
-- A side is the unit's team, 0 or 1 (in The Hunt the hunter is team 1). Hostility, sight and the
-  colors follow from it.
+- A side is the unit's team, 0 or 1 (in The Hunt the hunter is team 1): `match_start` says the
+  viewer's own (`team`) and that there are two (`teams`), and each row of `FrayStart` its seat's.
+  Hostility, sight and the colors follow from it. With sides `pl` and the end's table rank the
+  leading side's four first, and `won` is the side's.

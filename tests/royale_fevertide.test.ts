@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { buildRoyaleSim } from '../src/net/replay';
-import { FREE_FOR_ALL } from '../src/sim/content/bouts/free_for_all';
+import { TEAM_TAKEDOWNS } from '../src/sim/content/bouts/team_takedowns';
 import {
   FEVERTIDE_AT_S,
   FEVERTIDE_CALL_S,
@@ -92,7 +92,7 @@ describe('the Fevertide in a match', () => {
   it('is released in Respawn, and a Thornfray bout has none of it', () => {
     expect(FEVERTIDE_RELEASED).toBe(true);
     expect(landed('respawn').sim.royaleMode!.fevertide).toBe(true);
-    const bout = buildBout({ kind: FREE_FOR_ALL });
+    const bout = buildBout({ kind: TEAM_TAKEDOWNS });
     expect(bout.sim.royaleMode!.fevertide).toBe(false);
   });
 

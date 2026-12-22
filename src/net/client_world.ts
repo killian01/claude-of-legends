@@ -709,7 +709,9 @@ export class ClientWorld implements IWorld {
       this.royaleMatch = msg.royale ?? null;
       this.soloKey =
         msg.royale?.v === 'respawn' && !msg.royale.c && !msg.royale.tf ? msg.soloKey : undefined;
-      this.champions.soloRoyale = !!msg.royale && msg.royale.c === undefined;
+      // Alone against everyone: neither a crew nor a Thornfray's side.
+      this.champions.soloRoyale =
+        !!msg.royale && msg.royale.c === undefined && typeof msg.royale.tf?.t[0]?.[4] !== 'number';
       this.sentCasts.clear();
       this.selfDashEnd = 0;
       this.lastLiveSnap = null;

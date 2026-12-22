@@ -5,11 +5,13 @@
 // (bot/skill.ts). Each on a stream of its own, so the sim's stream and the
 // fill's never shift each other.
 
-import { BOUT_MIX, BOUT_MIX_GUESTS } from '../content/bots/bout_skills';
+import { BOUT_MIX, BOUT_MIX_GUESTS, SIDE_MIX, SIDE_MIX_GUESTS } from '../content/bots/bout_skills';
 import type { RoyaleSkillId } from '../content/bots/royale_skills';
+import type { BoutKind } from '../content/bouts/types';
 import { CHAMPION_LIST } from '../content/champions';
 import { Rng } from '../rng';
 import { skillMix } from './bot/skill';
+import { teamOfSeat } from './bouts/sides';
 import { ROYALE_SEATS } from './types';
 
 const FILL_SALT = 0x5b0a11;
@@ -45,4 +47,27 @@ export function boutSeatSkills(
 ): RoyaleSkillId[] {
   const mix = guestsOnly ? BOUT_MIX_GUESTS : BOUT_MIX;
   return skillMix(seats, new Rng((matchSeed ^ SKILL_SALT) >>> 0), guestsOnly, mix);
+}
+
+// The seats' skills in a round with sides: each side the same four, so
+// neither has the better bots; its first seat, the first a person takes,
+// always the first of them, the rest shuffled on the same stream.
+export function sidedSeatSkills(
+  kind: Pick<BoutKind, 'sides'>,
+  matchSeed: number,
+  seats: number,
+  guestsOnly = false,
+): RoyaleSkillId[] {
+  const rng = new Rng((matchSeed ^ SKILL_SALT) >>> 0);
+  const mix = guestsOnly ? SIDE_MIX_GUESTS : SIDE_MIX;
+  const left = new Map<number, RoyaleSkillId[]>();
+  return Array.from({ length: seats }, (_, seat) => {
+    const team = teamOfSeat(kind, seat);
+    const own = left.get(team);
+    if (!own || own.length === 0) {
+      left.set(team, mix.slice(1));
+      return mix[0]!;
+    }
+    return own.splice(rng.int(own.length), 1)[0]!;
+  });
 }

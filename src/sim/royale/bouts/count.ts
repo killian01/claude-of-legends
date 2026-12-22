@@ -8,7 +8,7 @@
 //   those falling on one tick placed by the health they had on the tick
 //   before (worse first), the higher seat first on a tie: One life's
 //   placing (score.ts placeFallen).
-// - takedowns: one for each takedown, to its last hit.
+// - takedowns: one for each takedown, to its last hit, and to its side.
 
 import type { BoutScorer } from '../../content/bouts/types';
 
@@ -40,7 +40,10 @@ export const takedownScorer: BoutScorer = {
     for (const e of events) {
       if (e.type !== 'death') continue;
       const taker = bout.takerOf(e.unitId, e.killerId);
-      if (taker !== null) bout.counts[taker] = bout.counts[taker]! + 1;
+      if (taker === null) continue;
+      bout.counts[taker] = bout.counts[taker]! + 1;
+      const side = bout.sideOf(taker);
+      if (side !== null && bout.scores) bout.scores[side] += 1;
     }
   },
 };

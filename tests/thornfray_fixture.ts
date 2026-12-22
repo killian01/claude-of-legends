@@ -24,6 +24,7 @@ import type {
 } from '../src/sim/content/bouts/types';
 import type { Vec3 } from '../src/sim/geo';
 import { boutSeed, drawRegions } from '../src/sim/royale/bouts/ledger';
+import { teamOfSeat } from '../src/sim/royale/bouts/sides';
 import { royaleHouseChampions } from '../src/sim/royale/fill';
 import { type RegionId, randomAround } from '../src/sim/royale/layout';
 import { ROYALE_RULES_VERSION } from '../src/sim/royale/types';
@@ -150,11 +151,12 @@ export function testKind(over: Partial<BoutKind> = {}): BoutKind {
 // The kinds a test's replays may name.
 export const TEST_KINDS: readonly BoutKind[] = [TEST_BOUT];
 
-// Eight house seats, champions dealt from the match's seed.
-export function boutPicks(matchSeed: number, seats = BOUT_SEATS): ReplayPick[] {
+// Eight house seats, champions dealt from the match's seed, each on a team
+// of its own or on its side's.
+export function boutPicks(matchSeed: number, seats = BOUT_SEATS, kind = TEST_BOUT): ReplayPick[] {
   return royaleHouseChampions(matchSeed, seats).map((championId, i) => ({
     name: `house${i}`,
-    team: i,
+    team: teamOfSeat(kind, i),
     championId,
     sigils: ['riftstep', 'mend'] as [string, string],
     bot: ROYALE_BOT_ID,
@@ -217,7 +219,7 @@ export function boutReplay(
   return {
     version: REPLAY_VERSION,
     seed: args.seed ?? 11,
-    picks: args.picks ?? boutPicks(matchSeed),
+    picks: args.picks ?? boutPicks(matchSeed, BOUT_SEATS, kind),
     royale: {
       variant: kind.base,
       rules: ROYALE_RULES_VERSION,

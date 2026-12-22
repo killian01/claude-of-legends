@@ -2,7 +2,8 @@
 // block of a round's match_start (the game, the round of how many, the
 // recipient's seat and the eight seats), sent at every round's start and
 // again on a rejoin; and the tf block of each snapshot (every seat's count,
-// the recipient's place, the goals, the result while it stands), sent when
+// the recipient's place, the sides' scores, the goals, the result while it
+// stands), sent when
 // it changes through sentOnChange, whose memory is the seat's own record: a
 // round seats everyone afresh (server/royale_match.ts), so every round
 // starts it over.
@@ -13,6 +14,9 @@ import type { BoutHost, RoyaleSim } from './royale_sim';
 import type { RoyaleViewer } from './royale_snapshot';
 import { sentOnChange } from './royale_snapshot_blocks';
 import { type SeatShown, startRows, type ThornfrayMatch } from './thornfray_match';
+
+// A count or a score as the screen reads it.
+const whole = (n: number): number => Math.floor(n + 1e-9);
 
 // The round as it stands for the recipient; undefined outside a bout, for
 // a viewer holding no seat in it, or when nothing changed since the last
@@ -36,8 +40,9 @@ export function boutSnapBlock(
   );
   const outcome = bout.outcome();
   const value: FraySnap = {
-    cs: b.counts.map((c) => Math.floor(c + 1e-9)),
+    cs: b.counts.map(whole),
     pl: bout.ranking().indexOf(seat) + 1,
+    ...(b.scores ? { ss: [whole(b.scores[0]), whole(b.scores[1])] as [number, number] } : {}),
     ...(goals.length > 0 ? { g: goals } : {}),
     ...(outcome ? { o: outcome } : {}),
   };

@@ -6,7 +6,7 @@ import { thornfrayEnd } from '../src/ui/thornfray_end';
 
 const RESULT: FrayResult = {
   t: 'thornfray_result',
-  g: 'free_for_all',
+  g: 'last_standing',
   won: false,
   place: 2,
   of: 8,
@@ -22,7 +22,7 @@ const RESULT: FrayResult = {
 describe('the end screen', () => {
   it('says who won, the points banked, and each seat takedowns and falls', () => {
     const m = thornfrayEnd(RESULT);
-    expect(m).toMatchObject({ kicker: 'Free For All', title: 'Defeat', won: false });
+    expect(m).toMatchObject({ kicker: 'Last One Standing', title: 'Defeat', won: false });
     expect(m.lines).toEqual(['Fogtinder wins', '+45 ladder points this match']);
     expect(m.rows[1]).toEqual({
       place: 2,

@@ -6,11 +6,11 @@
 // BOUT_ENGINE_VERSION.
 
 import { fingerprintOf } from '../fingerprint';
-import { FREE_FOR_ALL } from './free_for_all';
 import { LAST_STANDING } from './last_standing';
+import { TEAM_TAKEDOWNS } from './team_takedowns';
 import type { BoutKind, BoutKindId } from './types';
 
-export const BOUT_KINDS: readonly BoutKind[] = [LAST_STANDING, FREE_FOR_ALL];
+export const BOUT_KINDS: readonly BoutKind[] = [TEAM_TAKEDOWNS, LAST_STANDING];
 
 export function boutKindOf(
   id: BoutKindId,

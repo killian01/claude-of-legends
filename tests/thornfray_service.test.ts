@@ -116,19 +116,19 @@ describe('the gathering', () => {
     const a = h.connect(1, 'ash');
     const b = h.connect(2, 'birch');
     h.enter(a, 'last_standing');
-    h.enter(b, 'free_for_all');
+    h.enter(b, 'team_takedowns');
     expect(h.last(1, 'thornfray_gather')).toMatchObject({ game: 'last_standing', people: 1 });
-    expect(h.last(2, 'thornfray_gather')).toMatchObject({ game: 'free_for_all', people: 1 });
+    expect(h.last(2, 'thornfray_gather')).toMatchObject({ game: 'team_takedowns', people: 1 });
     expect(h.service.presence()).toEqual({ playing: 0, gathering: 2 });
     // Already in one: another game is asked for once out of it.
-    h.enter(a, 'free_for_all');
+    h.enter(a, 'team_takedowns');
     expect(h.last(2, 'thornfray_gather')).toMatchObject({ people: 1 });
     h.say(a, { t: 'leave' });
-    h.enter(a, 'free_for_all');
+    h.enter(a, 'team_takedowns');
     expect(h.last(2, 'thornfray_gather')).toMatchObject({ people: 2 });
     h.say(b, { t: 'thornfray_start' });
     expect(h.service.entries.size).toBe(1);
-    expect(h.last(1, 'match_start')?.royale?.tf).toMatchObject({ g: 'free_for_all', b: 0, n: 1 });
+    expect(h.last(1, 'match_start')?.royale?.tf).toMatchObject({ g: 'team_takedowns', b: 0, n: 1 });
     expect(h.last(1, 'match_start')?.royale?.v).toBe('respawn');
   });
 
@@ -190,7 +190,7 @@ describe('the rounds', () => {
     expect(FAKE_RESULT_S).toBe(RESULT_S);
     const h = thornfrayHarness();
     const a = h.connect(1, 'ash');
-    h.enter(a, 'free_for_all');
+    h.enter(a, 'team_takedowns');
     h.say(a, { t: 'thornfray_start' });
     h.land();
     const self = h.sim().units.get(h.last(1, 'match_start')!.selfUnitId)!;
@@ -199,15 +199,49 @@ describe('the rounds', () => {
     expect(h.banked.get(1)).toBe(10);
     // The round is decided at its clock; the result stands.
     while (!h.sim().royale.bout!.ranking) h.step(1);
-    expect(h.last(1, 'snap')?.royale?.tf?.o).toEqual({ w: 0 });
+    expect(h.last(1, 'snap')?.royale?.tf?.o).toEqual({ sd: 0 });
     self.kills += 1;
     h.step(2);
     expect(h.banked.get(1)).toBe(10);
     expect(h.to(1, 'thornfray_result')).toEqual([]);
     h.step(Math.round(RESULT_S / DT) + 1);
-    expect(h.last(1, 'thornfray_result')).toMatchObject({ g: 'free_for_all', place: 1 });
+    expect(h.last(1, 'thornfray_result')).toMatchObject({ g: 'team_takedowns', place: 1 });
     // The seat's own line counts what the round counted.
     expect(h.seats[0]).toMatchObject({ kills: 1 });
+  });
+
+  it('plays Team Takedowns on two sides, two people against each other', () => {
+    const h = thornfrayHarness();
+    const a = h.connect(1, 'ash');
+    const b = h.connect(2, 'birch');
+    h.enter(a, 'team_takedowns');
+    h.enter(b, 'team_takedowns');
+    h.say(a, { t: 'thornfray_start' });
+    const start = h.last(1, 'match_start')!;
+    expect(start).toMatchObject({ team: 0, teams: 2 });
+    expect(h.last(2, 'match_start')).toMatchObject({ team: 1, teams: 2 });
+    expect(start.royale?.tf?.t.map((r) => r[4])).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
+    h.land();
+    h.say(a, { t: 'stop' });
+    h.say(b, { t: 'stop' });
+    h.counts([9, 2, 5, 6, 0, 3, 1, 1]);
+    h.scores(22, 30);
+    h.step(1);
+    expect(h.last(1, 'snap')?.royale?.tf).toMatchObject({ ss: [22, 30], pl: 5 });
+    while (!h.sim().royale.bout!.ranking) h.step(1);
+    expect(h.last(1, 'snap')?.royale?.tf?.o).toEqual({ sd: 1 });
+    h.nextBout();
+    const lost = h.last(1, 'thornfray_result')!;
+    const won = h.last(2, 'thornfray_result')!;
+    expect(lost).toMatchObject({ g: 'team_takedowns', won: false, ss: [22, 30], seat: 0 });
+    expect(won).toMatchObject({ won: true, ss: [22, 30], seat: 1 });
+    // The winning side's seats first, the counts beside them.
+    expect(won.table.map((r) => r[4])).toEqual([1, 1, 1, 1, 0, 0, 0, 0]);
+    expect(won.table[0]!.slice(0, 6)).toEqual([3, expect.any(String), expect.any(String), 1, 1, 6]);
+    // The end pays the winning side's person, an opponent in the match.
+    const ends = (id: number) => h.to(id, 'points').filter((p) => p.reason === 'thornfray_first');
+    expect(ends(1)).toEqual([]);
+    expect(ends(2).map((p) => p.delta)).toEqual([80]);
   });
 
   it('takes no landing pick, no return pick and no Graft', () => {
@@ -566,8 +600,8 @@ describe('the seats over the rounds', () => {
     h.say(a, { t: 'thornfray_start' });
     const first = a.matchId;
     h.say(a, { t: 'leave' });
-    h.enter(a, 'free_for_all');
-    expect(h.last(1, 'thornfray_gather')).toMatchObject({ game: 'free_for_all', people: 1 });
+    h.enter(a, 'team_takedowns');
+    expect(h.last(1, 'thornfray_gather')).toMatchObject({ game: 'team_takedowns', people: 1 });
     // The seat is a bot's for good: entering that game again gathers anew.
     h.say(a, { t: 'leave' });
     h.enter(a);

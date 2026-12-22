@@ -20,26 +20,22 @@ import {
   CALM_NERVE,
   PACE_NERVE_MAX,
   PACE_NERVE_PER_SEAT,
-  ROYALE_SKILLS,
-  type RoyaleSkill,
 } from '../src/sim/content/bots/royale_skills';
 import { BOUT_KINDS } from '../src/sim/content/bouts';
-import { FREE_FOR_ALL } from '../src/sim/content/bouts/free_for_all';
 import { LAST_STANDING } from '../src/sim/content/bouts/last_standing';
 import { BOUT_SEATS } from '../src/sim/content/bouts/match';
-import type { BoutBots, BoutKind } from '../src/sim/content/bouts/types';
-import { dirTo, dist, type Vec3 } from '../src/sim/geo';
-import type { Action, ObsBout, Observation, ObsRoyale, ObsSweep, ObsUnit } from '../src/sim/policy';
+import type { BoutBots } from '../src/sim/content/bouts/types';
+import { dist, type Vec3 } from '../src/sim/geo';
+import type { ObsRoyale, ObsSweep } from '../src/sim/policy';
 import { Rng } from '../src/sim/rng';
 import { BOUT_CALLS, boutCall, huntCall, sweepGoal } from '../src/sim/royale/bot/bout_calls';
 import { corneredLightOf, decide, LAST_LIGHT_M, nerveOf } from '../src/sim/royale/bot/brain';
-import { buildSense } from '../src/sim/royale/bot/sense';
 import { beatDusk, duskMarginOf } from '../src/sim/royale/bot/travel';
 import { depthInside, insideCap } from '../src/sim/royale/dusk';
 import { boutSeatSkills } from '../src/sim/royale/fill';
 import { along } from '../src/sim/royale/layout';
 import type { DuskState } from '../src/sim/royale/types';
-import { fakeLayout, R, sph } from './royale_fixture';
+import { R } from './royale_fixture';
 import { loadPlanet } from './royale_planet';
 import {
   boutPicks,
@@ -49,145 +45,27 @@ import {
   land,
   toDecision,
 } from './thornfray_fixture';
-
-const layout = fakeLayout();
-const { gentle, normal, strong } = ROYALE_SKILLS;
-const SKILLS = [gentle, normal, strong];
-const here = sph(1, 0.2, 0.1);
-const east = dirTo(here, sph(0, 0, 1)) as Vec3;
-const north = dirTo(here, sph(0, 1, 0)) as Vec3;
-const south = dirTo(here, sph(0, -1, 0)) as Vec3;
-const west = dirTo(here, sph(0, 0, -1)) as Vec3;
-// The slot's time: ten seconds after the landing (dropEndsAt 10).
-const NOW = 20;
-
-// A skill whose eye never misses a slot: the tests read the decision, not
-// the attention's roll.
-const sure = (s: RoyaleSkill): RoyaleSkill => ({ ...s, attention: 1 });
-
-// A bout's calm around `center`: the yard lit, its first closing next.
-function yard(center: Vec3 = here, over: Partial<DuskState> = {}): DuskState {
-  return {
-    phase: 0,
-    now: { center, radius: 40 },
-    next: { center, radius: 26 },
-    phaseEndsAt: 70,
-    shrinking: false,
-    burn: 0.04,
-    ...over,
-  };
-}
-
-function boutOf(kind: BoutKind): ObsBout {
-  return { kind: kind.id, index: 0, count: 0, place: 1, best: 0 };
-}
-
-// The royale block of `kind`'s bout, or (inBout false) the same scene on
-// the planet in the kind's variant.
-function royale(kind: BoutKind, inBout: boolean, over: Partial<ObsRoyale> = {}): ObsRoyale {
-  return {
-    variant: kind.base,
-    stage: 'play',
-    dropEndsAt: 10,
-    endsAt: 10 + kind.playS,
-    dusk: yard(),
-    caches: [],
-    pads: [],
-    drop: null,
-    opening: null,
-    flying: false,
-    score: 0,
-    alive: 8,
-    leader: null,
-    ...(inBout ? { bout: boutOf(kind) } : {}),
-    ...over,
-  };
-}
-
-function obs(units: ObsUnit[], r: ObsRoyale, self = {}, at: Vec3 = here): Observation {
-  return {
-    tick: NOW * 20,
-    time: NOW,
-    winner: null,
-    self: {
-      id: 1,
-      team: 0,
-      x: at.x,
-      y: at.y,
-      z: at.z,
-      hp: 1000,
-      maxHp: 1000,
-      hpFrac: 1,
-      mana: 300,
-      maxMana: 300,
-      level: 7,
-      gold: 0,
-      dead: false,
-      abilityReady: { Q: false, W: false, E: false, R: false },
-      abilityRanks: { Q: 1, W: 1, E: 1, R: 0 },
-      skillPoints: 0,
-      sigils: ['riftstep', 'mend'],
-      sigilReady: [false, false],
-      items: [],
-      championId: 'sylra',
-      attackRange: 6,
-      attackReadyAt: 0,
-      lane: null,
-      struckAt: null,
-      dest: null,
-      moveSpeed: 3.7,
-      ...self,
-    },
-    units,
-    royale: r,
-  };
-}
-
-function enemy(id: number, at: Vec3, extra: Partial<ObsUnit> = {}): ObsUnit {
-  return {
-    id,
-    kind: 'champion',
-    friendly: false,
-    x: at.x,
-    y: at.y,
-    z: at.z,
-    hpFrac: 1,
-    radius: 0.65,
-    level: 7,
-    items: [],
-    championId: 'dain',
-    vx: 0,
-    vy: 0,
-    vz: 0,
-    ...extra,
-  };
-}
-
-function point(a: Action): Vec3 {
-  if (a.kind !== 'move') throw new Error(`no point in ${a.kind}`);
-  return { x: a.x, y: a.y ?? 0, z: a.z };
-}
-
-// The slot's decision and why, with the bout's numbers given to the
-// policy (null on the planet).
-function play(o: Observation, skill: RoyaleSkill, bots: BoutBots | null, seed = 1) {
-  let why = '';
-  const a = decide(
-    o,
-    new Rng(seed),
-    layout,
-    skill,
-    (w) => {
-      why = w;
-    },
-    bots,
-  );
-  return { why, a };
-}
-
-function sense(o: Observation, skill: RoyaleSkill, bots: BoutBots | null) {
-  return buildSense(o, o.royale!, layout, skill, bots);
-}
+import {
+  boutOf,
+  east,
+  enemy,
+  here,
+  layout,
+  NOW,
+  normal,
+  north,
+  obs,
+  play,
+  point,
+  royale,
+  SKILLS,
+  sense,
+  south,
+  strong,
+  sure,
+  west,
+  yard,
+} from './thornfray_obs';
 
 const FIGHTS = ['fight', 'finish', 'struck-back', 'answer', 'ambush-strike'];
 
@@ -324,11 +202,11 @@ describe('the hunt', () => {
       obs(
         [],
         inBout
-          ? { ...swept(sweep), bout: { ...boutOf(FREE_FOR_ALL), sweep } }
-          : royale(FREE_FOR_ALL, false),
+          ? { ...swept(sweep), bout: { ...boutOf(LAST_STANDING), sweep } }
+          : royale(LAST_STANDING, false),
         { hpFrac },
       );
-    const bots = FREE_FOR_ALL.bots;
+    const bots = { ...LAST_STANDING_BOTS, floor: 0.35 };
     expect(boutCall(sense(o(true, 1), normal, bots))?.why).toBe('hunt');
     expect(boutCall(sense(o(true, bots.floor - 0.05), normal, bots))).toBeNull();
     expect(boutCall(sense(o(false, 1), normal, bots))).toBeNull();
