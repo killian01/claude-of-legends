@@ -1,11 +1,12 @@
-// Points in a Thornfray (ADR 0027, ADR 0035): its bouts pay their actions
-// as the battle royale does (a takedown 10, an assist 5, a cache 1), each
-// bout's RoyalePoints with its end awards off (server/royale_match.ts); the
-// match's end pays once, after the Final, 40 to its first and 20 to its
-// second and third, to a seat still playing (an order in the last three
-// minutes of the match's time, the Lulls included), at the weight the
-// people put on it (another person in the match doubles it). Bushels are
-// never banked: they decide the match, the points are the ladder's. Pure.
+// Points in a Thornfray (ADR 0027, ADR 0035): its rounds pay their actions
+// as the battle royale does (a takedown 10, an assist 5), each round's
+// RoyalePoints with its end awards off (server/royale_match.ts); the
+// match's end pays once, after the last round, 40 to its first and 20 to
+// its second and third, to a seat still playing (an order in the last three
+// minutes of the match's time, the countdowns included), at the weight the
+// people put on it (another person in the match doubles it). What a round
+// counts is never banked: it decides the match, the points are the
+// ladder's. Pure.
 
 import { activeNearEnd, POINTS, type PointsAward, weighted } from './points';
 import { royaleWeight } from './royale_points';

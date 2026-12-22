@@ -49,8 +49,8 @@
 // its matches while losing most of her duels: two steps of damage became
 // two of health (1 and 1.4 to 1.1 and 1.3), and she wins more of her duels
 // and fewer of her free-for-alls (2026-10-24). A third step of health (1.15)
-// evens her duels and takes her to mid-field, but lengthens Lastwick's
-// bouts into its dark.
+// evens her duels and takes her to mid-field, but lengthens a
+// Thornfray's rounds of one life into their dark.
 // Dain then won the most of his duels at both stages (69% at landing and 56%
 // after the calm, seeds 1 to 30) from the middle of the Respawn field; one
 // small step of damage (0.95 to 0.92) takes him to 62% and 49% and leaves

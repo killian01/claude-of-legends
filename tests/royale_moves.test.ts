@@ -131,7 +131,7 @@ describe('the drop', () => {
     const caches = layout.cacheSpots.filter((c) => !c.golden).map((c) => c.pos);
     const picks = new Map<number, Vec3>([[1, sph(1, 0, 0)]]);
     const seats = [1, 2, 3, 4];
-    const out = resolveLandings(seats, picks, new Rng(5), layout, fakeGround, null, caches);
+    const out = resolveLandings(seats, picks, new Rng(5), layout, fakeGround, caches);
     expect(out.get(1)).toEqual(picks.get(1));
     const beside = (p: Vec3) => Math.min(...caches.map((c) => dist(c, p)));
     for (const id of [2, 3, 4]) {
@@ -148,15 +148,13 @@ describe('the drop', () => {
     ] as const) {
       expect(dist(out.get(a)!, out.get(b)!)).toBeGreaterThan(4 * (LANDING_CACHE_M + 1));
     }
-    expect(resolveLandings(seats, picks, new Rng(5), layout, fakeGround, null, caches)).toEqual(
-      out,
-    );
+    expect(resolveLandings(seats, picks, new Rng(5), layout, fakeGround, caches)).toEqual(out);
   });
 
   it('falls back to the quiet spot with no cache to land by', () => {
     expect(cacheSideSpot(new Rng(1), layout, fakeGround, [], [])).toBeNull();
     const picks = new Map<number, Vec3>([[1, sph(1, 0, 0)]]);
-    expect(resolveLandings([1, 2], picks, new Rng(4), layout, fakeGround, null, [])).toEqual(
+    expect(resolveLandings([1, 2], picks, new Rng(4), layout, fakeGround, [])).toEqual(
       resolveLandings([1, 2], picks, new Rng(4), layout, fakeGround),
     );
   });

@@ -47,7 +47,7 @@ describe('when it starts', () => {
     const g = openGathering(1, 1000);
     expect(gatheringStarts(g, 1000 + GATHER_MS - 1)).toBeNull();
     expect(gatheringStarts(g, 1000 + GATHER_MS)).toBe('timed_out');
-    expect(GATHER_MS).toBe(20_000);
+    expect(GATHER_MS).toBe(10_000);
   });
 
   it('starts on Start now, its opener alone, and hands it on when the opener leaves', () => {
@@ -76,13 +76,13 @@ describe('where it stands', () => {
     expect(gatherStatus(g, 0, 1)).toEqual({
       people: 2,
       of: BOUT_SEATS,
-      startsIn: 20,
+      startsIn: 10,
       opener: true,
     });
     expect(gatherStatus(g, 6_200, 2)).toEqual({
       people: 2,
       of: BOUT_SEATS,
-      startsIn: 14,
+      startsIn: 4,
       opener: false,
     });
     expect(gatherSecondsLeft(g, GATHER_MS + 500)).toBe(0);

@@ -21,7 +21,7 @@
 // point farthest from them all (the lower cache id, then the first heading,
 // on a tie). Every seat alike: the house brain picks nothing, so a bot's
 // return comes down beside a cache as a person's who taps nothing does. A
-// bout keeps its own return (the edge), as it keeps its own landing.
+// bout has no pick and its own return (bouts/places.ts).
 
 import { root } from '../exact';
 import { dist2, dot, heading, norm, unit, type Vec3 } from '../geo';

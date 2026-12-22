@@ -1,11 +1,11 @@
 // A bout's goals and its count, driven (ADR 0035, A bout kind is data with
 // references): the view a kind's scorer and goals read (BoutView), the
 // start at landing (the count's own start, then each goal's on the bout's
-// stream), and every tick after the deaths: what the tie-breaks read
-// (falls, Seedfall caches opened, a fallen seat's health before its fall),
-// each goal stepped, the count fed the tick's events, the tick each count
-// was last reached. Every piece of state lives on RoyaleState.bout, plain
-// data the checkpoint carries.
+// stream), and every tick after the deaths until the round is decided: the
+// takedowns and falls the end's table shows, a fallen seat's health before
+// its fall, each goal stepped, the count fed the tick's events, the tick
+// each count was last reached. Every piece of state lives on
+// RoyaleState.bout, plain data the checkpoint carries.
 
 import type { BoutView, GoalPrimitive, GoalSlot } from '../../content/bouts/types';
 import type { Sim, SimEvent } from '../../sim';
@@ -19,17 +19,23 @@ export function boutView(mode: RoyaleMode, sim: Sim): BoutView {
   b.seats.forEach((id, seat) => {
     bySeat.set(id, seat);
   });
-  const thornyard = mode.schedule.caps[0]!;
+  const yard = mode.schedule.caps[0]!;
   const view: BoutView = {
     time: sim.time,
     tick: sim.tickCount,
     landAt: mode.state.dropEndsAt,
     index: b.index,
-    thornyard: { center: { ...thornyard.center }, radius: thornyard.radius },
+    yard: { center: { ...yard.center }, radius: yard.radius },
     rng: sim.rng,
     seatCount: b.seats.length,
     counts: b.counts,
     seatOf: (unitId) => bySeat.get(unitId) ?? null,
+    takerOf: (fallenId, killerId) => {
+      const fallen = sim.units.get(fallenId);
+      const taker = bySeat.get(killerId);
+      if (fallen?.kind !== 'champion' || taker === undefined) return null;
+      return sim.units.get(killerId)?.team === fallen.team ? null : taker;
+    },
     seat: (seat) => {
       const id = b.seats[seat];
       const u = id !== undefined ? sim.units.get(id) : undefined;
@@ -48,12 +54,6 @@ export function boutView(mode: RoyaleMode, sim: Sim): BoutView {
     hpBefore: (seat) => {
       const id = b.seats[seat];
       return id !== undefined ? mode.hpBeforeTick(id) : 0;
-    },
-    cacheKind: (cacheId) => {
-      const caches = mode.state.caches;
-      const c =
-        caches[cacheId]?.id === cacheId ? caches[cacheId] : caches.find((k) => k.id === cacheId);
-      return c ? c.kind : null;
     },
     goal: (id) => slotOf(b, id),
     primitives: () => primitivesOf(b),
@@ -98,23 +98,22 @@ export function startBout(mode: RoyaleMode, sim: Sim): void {
   b.reached.fill(sim.tickCount);
 }
 
-// One tick after the deaths (see the header).
+// One tick after the deaths (see the header); nothing once the round is
+// decided.
 export function stepBout(mode: RoyaleMode, sim: Sim, events: readonly SimEvent[]): void {
   const b = mode.state.bout;
   const kind = mode.bout?.kind;
-  if (!b || !kind || !b.started) return;
+  if (!b || !kind || !b.started || b.ranking !== null) return;
   const view = boutView(mode, sim);
   for (const e of events) {
-    if (e.type === 'death') {
-      const seat = view.seatOf(e.unitId);
-      if (seat === null) continue;
-      b.falls[seat] = b.falls[seat]! + 1;
-      if (mode.variant === 'one_life' && b.fellHp[seat] === null) {
-        b.fellHp[seat] = view.hpBefore(seat);
-      }
-    } else if (e.type === 'royale_cache' && view.cacheKind(e.cacheId) === 'seedfall') {
-      const seat = view.seatOf(e.unitId);
-      if (seat !== null) b.seedfalls[seat] = b.seedfalls[seat]! + 1;
+    if (e.type !== 'death') continue;
+    const seat = view.seatOf(e.unitId);
+    if (seat === null) continue;
+    b.falls[seat] = b.falls[seat]! + 1;
+    const taker = view.takerOf(e.unitId, e.killerId);
+    if (taker !== null) b.takedowns[taker] = b.takedowns[taker]! + 1;
+    if (mode.variant === 'one_life' && b.fellHp[seat] === null) {
+      b.fellHp[seat] = view.hpBefore(seat);
     }
   }
   for (const g of kind.goals ?? []) g.step(view, events);

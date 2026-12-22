@@ -377,7 +377,8 @@ The Wanderseed also holds Thornfray: eight champions, house bots on every seat n
 in six short bouts on a Thornyard, each bout a whole battle royale `Sim` on one of the two
 variants above with a kind's rules read through `RoyaleOptions.bout`, its places paying bushels.
 It is the landing's fourth way to play and a tile on the home beside Respawn and One life.
-ADR 0035 records it; without a bout every seam reads what it read before, and both variants
+ADR 0035 records it, and its amendment of 2026-12-22 makes a match one game and not six drawn
+bouts; without a bout every seam reads what it read before, and both variants
 are unchanged, match for match (`tests/royale_golden.test.ts`).
 
 ## Amended: the waiting Grace waits fifteen seconds (2026-10-28)
@@ -401,7 +402,7 @@ to, at an Arrival's depth and at least RETURN_CLEAR_M from every enemy standing:
 headings round each such cache, the point farthest from every enemy. With none, the edge of the
 light as before. No draw from the match's stream. Every seat alike: the house brain picks
 nothing, so a bot's return comes down beside a cache too. A pick is unchanged, One life is
-unchanged, and a Thornfray bout keeps its return at the edge as it keeps its own landing. Rules 24 (`src/sim/royale/return_pick.ts` cacheReturn,
+unchanged, and a Thornfray bout keeps its own return as it keeps its own landing. Rules 24 (`src/sim/royale/return_pick.ts` cacheReturn,
 `tests/royale_return_pick.test.ts`).
 
 ## Amended: the Fevertide (2026-12-20)

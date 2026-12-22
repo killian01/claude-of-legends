@@ -40,7 +40,7 @@ export const POINTS: Readonly<Record<PointsReason, number>> = {
   top_ten: 15,
   best_score: 50,
   // A Thornfray's end (server/thornfray_points.ts, ADR 0035): its first,
-  // and its second and third. Bushels are never banked.
+  // and its second and third.
   thornfray_first: 40,
   thornfray_top_three: 20,
 };

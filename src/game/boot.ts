@@ -7,9 +7,10 @@
 // authoritative answer.
 
 import type { CombatNote, HitNote } from '../net/combat_notes';
+import type { FrayResult, FrayStart } from '../net/fray_wire';
 import type { PointsReason, ResumedPoints } from '../net/protocol';
 import type { RoyaleNote } from '../net/royale_client';
-import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
+import type { RoyaleResult } from '../net/royale_wire';
 import type { SoloCrestAward } from '../net/solo_crests';
 import { schoolColorOf } from '../render/ability_vfx';
 import { aspectColor } from '../render/aspect_colors';
@@ -17,7 +18,7 @@ import { plateHalfWidth } from '../render/champion_plate';
 import { Renderer } from '../render/renderer';
 import type { RenderTerrain } from '../render/terrain';
 import { specForRank } from '../sim/combat/casting';
-import { boutKindOf } from '../sim/content/bouts';
+import { frayGameOf } from '../sim/content/bouts/games';
 import { draughtSlot } from '../sim/content/items';
 import { copy, dirTo, dist, onSphere } from '../sim/geo';
 import type { RoyaleVariant } from '../sim/royale/types';
@@ -170,9 +171,9 @@ export interface Presentation {
   // A Thornfray's bout (ADR 0035): its rule set, read from its match_start
   // (the variant and the table), at every bout's start; the match stays on
   // screen (ui/bout_rules.ts).
-  setBout(variant: RoyaleVariant, start: BoutStart): void;
+  setBout(variant: RoyaleVariant, start: FrayStart): void;
   // A Thornfray's end screen, after the Final (ui/thornfray_end_view.ts).
-  showThornfrayResult(result: ThornfrayResult): void;
+  showThornfrayResult(result: FrayResult): void;
   // The pause menu, where Leave match lives: what the browser's Back does
   // mid-match instead of leaving (src/game/nav.ts). Back again resumes.
   toggleEscapeMenu(): void;
@@ -1225,11 +1226,9 @@ export function startPresentation(
       cancelCast();
       duel.reset();
       hud.clearCombat();
-      const kind = boutKindOf(start.k[start.b] ?? '');
-      if (!kind) return;
-      const rules = boutRules(variant, kind);
-      hud.setBout(rules.variant, kind, start);
-      renderer.setBoutKind(kind.id);
+      const rules = boutRules(variant);
+      hud.setBout(rules.variant, start);
+      renderer.setBoutKind(frayGameOf(start.g)?.kind ?? null);
       // The last bout's camera lets go: the new one starts on the champion.
       renderer.watchUnit(null);
       renderer.recenterCamera();

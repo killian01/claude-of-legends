@@ -1,30 +1,48 @@
-// When a bout ends and how it ranks (ADR 0035; docs/design/thornfray.md,
-// Bushels): at its clock (its landing plus the kind's playS), or in a bout
-// of One life's death as soon as one champion stands, or none. Every bout
-// ranks all its seats: the count first (more is better), then the kind's
-// tie-breaks in order (content/bouts/types.ts BoutTie), then the lower
-// seat, so every place is paid once. What carries to the next bout (the
-// prizes still open, the Grafts picked from a prize) is read here too.
+// When a round ends and how it ranks (ADR 0035; docs/design/thornfray.md):
+// as soon as a seat's count reaches the kind's `scoreTo`, at its clock (its
+// landing plus the kind's playS), or in a round of One life's death as soon
+// as one champion stands, or none. Every round ranks all its seats: the
+// count first (more is better), then the kind's tie-breaks in order
+// (content/bouts/types.ts BoutTie), then the lower seat, so the ranking is
+// total. The ranking is taken once, on the round's last counting tick, and
+// stands RESULT_S seconds while the sim plays on (settleBout).
 
+import { RESULT_S } from '../../content/bouts/match';
 import type { BoutTie } from '../../content/bouts/types';
 import type { Sim } from '../../sim';
-import { openPrizes } from '../grafts';
 import type { RoyaleMode } from '../mode';
 import type { BoutState } from '../types';
 import type { BoutResult } from './ledger';
 
-// Whether the bout is over now (the mode asks after the deaths).
-export function boutOver(mode: RoyaleMode, sim: Sim): boolean {
+// Whether the round is decided now (asked after the deaths).
+export function boutDecided(mode: RoyaleMode, sim: Sim): boolean {
   const s = mode.state;
-  if (s.stage !== 'play' || !s.bout) return false;
+  const b = s.bout;
+  if (s.stage !== 'play' || !b) return false;
+  const scoreTo = mode.bout?.kind.scoreTo;
+  if (scoreTo !== undefined && b.counts.some((c) => c >= scoreTo)) return true;
   if (sim.time + 1e-9 >= s.endsAt) return true;
   if (mode.variant !== 'one_life') return false;
   let standing = 0;
-  for (const id of s.bout.seats) {
+  for (const id of b.seats) {
     const u = sim.units.get(id);
     if (u && !u.dead) standing++;
   }
   return standing <= 1;
+}
+
+// One tick of the end, after the deaths and the counts: the ranking taken
+// once the round is decided, then true once its result has stood.
+export function settleBout(mode: RoyaleMode, sim: Sim): boolean {
+  const b = mode.state.bout;
+  if (!b) return false;
+  if (b.ranking === null) {
+    if (!boutDecided(mode, sim)) return false;
+    b.ranking = boutRanking(mode, sim);
+    b.overAt = sim.time + RESULT_S;
+    return false;
+  }
+  return b.overAt !== null && sim.time + 1e-9 >= b.overAt;
 }
 
 // A seat's health for the 'health' tie: before its fall when it fell (One
@@ -38,8 +56,6 @@ function healthOf(b: BoutState, sim: Sim, seat: number): number {
 
 function tieOrder(tie: BoutTie, b: BoutState, sim: Sim, a: number, c: number): number {
   switch (tie) {
-    case 'seedfalls':
-      return b.seedfalls[c]! - b.seedfalls[a]!;
     case 'falls':
       return b.falls[a]! - b.falls[c]!;
     case 'reached':
@@ -51,7 +67,7 @@ function tieOrder(tie: BoutTie, b: BoutState, sim: Sim, a: number, c: number): n
   }
 }
 
-// The seats best first, as the bout stands now (its ranking once over).
+// The seats best first, as the round stands now (its ranking once decided).
 export function boutRanking(mode: RoyaleMode, sim: Sim): number[] {
   const b = mode.state.bout;
   if (!b) return [];
@@ -70,28 +86,24 @@ export function boutRanking(mode: RoyaleMode, sim: Sim): number[] {
     });
 }
 
-// The bout as it ended, for the ledger (ledger.ts recordBout): every seat
-// best first, the counts, every prize still open (carried unpicked to the
-// next bout), and the Grafts each seat picked from a prize in it.
+// What a round's end says while its result stands (net/fray_wire.ts FraySnap
+// `o`): the winning seat; null while it plays.
+export type BoutOutcome = { w: number };
+
+export function boutOutcome(mode: RoyaleMode): BoutOutcome | null {
+  const first = mode.state.bout?.ranking?.[0];
+  return first === undefined ? null : { w: first };
+}
+
+// The round as it ended, for the ledger (ledger.ts recordBout): every seat
+// best first, and by seat its count, its takedowns and its falls.
 export function boutResult(mode: RoyaleMode, sim: Sim): BoutResult {
   const b = mode.state.bout!;
-  const carried = mode.bout?.grafts ?? [];
-  const pendingPrize: BoutResult['pendingPrize'] = [];
-  const prizeGrafts: BoutResult['prizeGrafts'] = [];
-  b.seats.forEach((id, seat) => {
-    for (const open of openPrizes(mode, id)) pendingPrize.push({ seat, cards: [...open.cards] });
-    const held = [...(mode.state.grafts.get(id) ?? [])];
-    for (const g of carried[seat] ?? []) {
-      const i = held.indexOf(g);
-      if (i >= 0) held.splice(i, 1);
-    }
-    for (const graft of held) prizeGrafts.push({ seat, graft });
-  });
   return {
     kind: b.kind,
     ranking: boutRanking(mode, sim),
     counts: [...b.counts],
-    pendingPrize,
-    prizeGrafts,
+    takedowns: [...b.takedowns],
+    falls: [...b.falls],
   };
 }

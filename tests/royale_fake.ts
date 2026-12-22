@@ -4,8 +4,8 @@
 // runs the drop, the play and the end, and helpers a test calls to make
 // things happen (a takedown, a cache, a camp, a projectile). Handed a
 // Thornfray's bout (ADR 0035), it holds the bout's state and answers what the
-// server reads of it (server/royale_sim.ts BoutHost) from counts, goals and
-// prizes a test sets.
+// server reads of it (server/royale_sim.ts BoutHost) from the counts and goals a
+// test sets, its result standing `resultS` once decided.
 
 import type {
   BoutHost,
@@ -21,7 +21,6 @@ import { CAMPS } from '../src/sim/content/camps';
 import { CHAMPIONS } from '../src/sim/content/champions';
 import type { Vec3 } from '../src/sim/geo';
 import type { Projectile } from '../src/sim/projectiles';
-import type { PendingPrize } from '../src/sim/royale/bouts/ledger';
 import {
   DROP_S,
   PLAY_S,
@@ -82,11 +81,10 @@ export class FakeRoyaleSim implements RoyaleSim {
   readonly policies = new Set<number>();
   // Events the next tick answers with.
   readonly pending: RoyaleSimEvent[] = [];
-  // A bout's goals and the prizes it leaves open and picked, as a test sets
-  // them (BoutHost reads them).
+  // A bout's goals as a test sets them (BoutHost reads them), and how long
+  // its result stands.
   goals: GoalPrimitive[] = [];
-  openPrizes: PendingPrize[] = [];
-  prizeGrafts: { seat: number; graft: string }[] = [];
+  resultS = 0;
   private nextId = 1;
 
   constructor(variant: RoyaleVariant, crew: RoyaleCrew = 1) {
@@ -247,10 +245,13 @@ export class FakeRoyaleSim implements RoyaleSim {
         kind: this.royale.bout?.kind ?? '',
         ranking: this.boutRanking(),
         counts: [...(this.royale.bout?.counts ?? [])],
-        pendingPrize: this.openPrizes.map((p) => ({ seat: p.seat, cards: [...p.cards] })),
-        prizeGrafts: [...this.prizeGrafts],
+        takedowns: [...(this.royale.bout?.takedowns ?? [])],
+        falls: [...(this.royale.bout?.falls ?? [])],
       }),
-      seedfalls: null,
+      outcome: () => {
+        const first = this.royale.bout?.ranking?.[0];
+        return first === undefined ? null : { w: first };
+      },
     };
   }
 
@@ -272,6 +273,8 @@ export class FakeRoyaleSim implements RoyaleSim {
       for (const [id, s] of r.scores) if (best === null || s > (r.scores.get(best) ?? 0)) best = id;
       if (r.bout) {
         r.bout.ranking = this.boutRanking();
+        r.bout.overAt ??= this.time + this.resultS;
+        if (this.time + 1e-9 < r.bout.overAt) return out;
         best = r.bout.seats[r.bout.ranking[0] ?? -1] ?? null;
       }
       r.stage = 'over';
@@ -376,25 +379,23 @@ function boutState(args: RoyaleBoutArgs, unitIds: readonly number[]) {
   return {
     kind: args.kind,
     index: args.index,
-    final: args.index === 5,
     seats: [...unitIds],
     counts: zeros(),
+    takedowns: zeros(),
     falls: zeros(),
-    seedfalls: zeros(),
     reached: zeros(),
     fellHp: unitIds.map(() => null),
     goals: [],
     swept: unitIds.map(() => []),
-    prizes: [],
-    prizeOffered: false,
     started: false,
     ranking: null,
+    overAt: null,
   };
 }
 
 // The factory the service takes, keeping every sim it built for the test,
 // and the bout each was handed. A bout's clock is `boutS` past its drop.
-export function fakeFactory(opts: { boutS?: number } = {}): {
+export function fakeFactory(opts: { boutS?: number; resultS?: number } = {}): {
   factory: (
     seed: number,
     variant: RoyaleVariant,
@@ -429,6 +430,7 @@ export function fakeFactory(opts: { boutS?: number } = {}): {
     if (bout) {
       sim.royale.bout = boutState(bout, unitIds);
       sim.royale.endsAt = DROP_S + (opts.boutS ?? 30);
+      sim.resultS = opts.resultS ?? 0;
     }
     sims.push(sim);
     picksSeen.push(picks);

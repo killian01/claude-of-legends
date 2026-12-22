@@ -1,17 +1,16 @@
-// Where each seat of a bout has looked (src/sim/royale/bouts/sweep.ts;
-// docs/design/thornfray.md, How a bot plays a bout), on the real Wanderseed
-// through buildBoutSim: the Thornyard's lookouts stand inside it on
+// Where each seat of a bout has looked (src/sim/royale/bouts/sweep.ts), on the real Wanderseed
+// through buildBoutSim: the yard's lookouts stand inside it on
 // walkable ground, half a step apart, every bush in it among them; a seat
 // remembers a lookout when its own sight takes it in as it would a
 // champion standing there (a bush looked into only from inside it or a
 // step away), never another seat's sight; its observation shows its own
 // memory and nobody else's; a battle royale has none; a checkpoint carries
-// it, and a Lastwick restored midway plays on alike.
+// it, and a round restored midway plays on alike.
 
 import { describe, expect, it } from 'vitest';
 import { buildRoyaleSim } from '../src/net/replay';
-import { LASTWICK } from '../src/sim/content/bouts/lastwick';
-import { STARGLEAN } from '../src/sim/content/bouts/starglean';
+import { FREE_FOR_ALL } from '../src/sim/content/bouts/free_for_all';
+import { LAST_STANDING } from '../src/sim/content/bouts/last_standing';
 import { dist, heading, type Vec3 } from '../src/sim/geo';
 import { buildObservation } from '../src/sim/observe';
 import { boutResult } from '../src/sim/royale/bouts/end';
@@ -24,16 +23,11 @@ import type { Sim } from '../src/sim/sim';
 import { brushIndexAt, seesSpot, sightBlocked } from '../src/sim/vision';
 import { picks } from './royale_contract_fixture';
 import { loadPlanet } from './royale_planet';
-import { buildBout, land, playOut } from './thornfray_fixture';
+import { buildBout, idle, land, playOut } from './thornfray_fixture';
 
 const planet = loadPlanet();
 const layout = royaleLayoutOf(planet.layout);
 const ground = royaleGround(planet.ground());
-
-// Every seat left where it landed: no bot decides.
-function idle(sim: Sim, unitIds: readonly number[]): void {
-  for (const id of unitIds) sim.policies.delete(id);
-}
 
 // Ticks on through the next tick the memory is written (its step runs
 // before the tick's clock moves on); the sim time it wrote.
@@ -47,13 +41,13 @@ function toSweepTick(sim: Sim): number {
 }
 
 describe("a bout's lookouts", () => {
-  it('stand inside the Thornyard on walkable ground, half a step apart, its bushes among them', () => {
+  it('stand inside the yard on walkable ground, half a step apart, its bushes among them', () => {
     for (const region of REGION_IDS) {
-      const { sim } = buildBout({ kind: LASTWICK, region });
+      const { sim } = buildBout({ kind: LAST_STANDING, region });
       const mode = sim.royaleMode!;
       const yard = mode.schedule.caps[0]!;
       const at = mode.lookouts;
-      // About one for every 64 square meters of a 40 m Thornyard.
+      // About one for every 64 square meters of a 40 m yard.
       expect(at.length).toBeGreaterThan(60);
       expect(at.length).toBeLessThan(140);
       for (const p of at) {
@@ -88,7 +82,7 @@ describe("a bout's lookouts", () => {
 
 describe("a seat's memory of where it looked", () => {
   it('holds what its own sight took in, as it would a champion standing there', () => {
-    const { sim, unitIds } = buildBout({ kind: LASTWICK, region: 'groves', seed: 3 });
+    const { sim, unitIds } = buildBout({ kind: LAST_STANDING, region: 'groves', seed: 3 });
     idle(sim, unitIds);
     land(sim);
     const at = toSweepTick(sim);
@@ -111,7 +105,7 @@ describe("a seat's memory of where it looked", () => {
   });
 
   it('looks into a bush only from inside it or a step away', () => {
-    const { sim, unitIds } = buildBout({ kind: LASTWICK, region: 'groves', seed: 3 });
+    const { sim, unitIds } = buildBout({ kind: LAST_STANDING, region: 'groves', seed: 3 });
     idle(sim, unitIds);
     land(sim);
     const mode = sim.royaleMode!;
@@ -147,7 +141,7 @@ describe("a seat's memory of where it looked", () => {
   });
 
   it("is the seat's own: its observation shows its memory and nobody else's", () => {
-    const { sim, unitIds } = buildBout({ kind: STARGLEAN, region: 'ruins', seed: 5 });
+    const { sim, unitIds } = buildBout({ kind: FREE_FOR_ALL, region: 'ruins', seed: 5 });
     idle(sim, unitIds);
     land(sim);
     for (let i = 0; i < 40; i++) sim.tick();
@@ -165,8 +159,8 @@ describe("a seat's memory of where it looked", () => {
     expect(shown[0]).not.toEqual(shown[1]);
   });
 
-  it('is carried by a checkpoint, and a Lastwick restored midway plays on alike', () => {
-    const { sim } = buildBout({ kind: LASTWICK, region: 'cliffs', matchSeed: 2, seed: 9 });
+  it('is carried by a checkpoint, and a round restored midway plays on alike', () => {
+    const { sim } = buildBout({ kind: LAST_STANDING, region: 'cliffs', matchSeed: 2, seed: 9 });
     land(sim);
     while (sim.time < 40) sim.tick();
     const snap = sim.snapshot();

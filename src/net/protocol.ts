@@ -17,8 +17,8 @@ import type { LanePreference } from '../sim/playbook/types';
 import type { AbilityKey, ScoreRow, TeamId, Vec2 } from '../sim/types';
 import type { StructureMeta, UnitKind } from '../sim/unit';
 import type { CombatNote, HitNote } from './combat_notes';
+import type { FrayClientMsg, FrayGather, FrayResult, FrayStart } from './fray_wire';
 import type {
-  BoutStart,
   FevertideStep,
   LastLightStep,
   MarkKind,
@@ -28,9 +28,6 @@ import type {
   RoyaleVariant,
   SnapRoyale,
   SoloRoom,
-  ThornfrayClientMsg,
-  ThornfrayGather,
-  ThornfrayResult,
   WirePoint,
 } from './royale_wire';
 import type { SoloCrestAward } from './solo_crests';
@@ -177,9 +174,9 @@ export type ClientMsg =
   // The battle royale's own (src/net/royale_wire.ts, ADR 0031): entering
   // one, and the landing point picked during the drop.
   | RoyaleClientMsg
-  // A Thornfray's own (ADR 0035): entering one, and the gathering's Start
-  // now.
-  | ThornfrayClientMsg;
+  // A Thornfray's own (net/fray_wire.ts, ADR 0035): entering one of its
+  // games, and the gathering's Start now.
+  | FrayClientMsg;
 
 // Lite fields ride every snapshot; the optional identity block only on the
 // first snapshot after the unit (re)enters this client's vision.
@@ -588,14 +585,14 @@ export type ServerMsg =
       // A battle royale on the Wanderseed (ADR 0031): its variant and how
       // many seats it holds, and in Crews the crew size (ADR 0034; absent
       // in Solo). A new one on the same socket (Respawn's next match)
-      // starts the mirror over. In a Thornfray (ADR 0035) every bout starts
-      // with one, its variant the bout's, and `tf` says which bout and the
-      // table, sent again on a rejoin.
+      // starts the mirror over. In a Thornfray (ADR 0035) every round starts
+      // with one, its variant the round's, and `tf` says which game, which
+      // round and who sits where, sent again on a rejoin.
       royale?: {
         v: RoyaleVariant;
         seats: number;
         c?: 3 | 5;
-        tf?: BoutStart;
+        tf?: FrayStart;
         // A held battle royale seat reclaimed by its owner, even without points.
         resumed?: true;
         resumedPoints?: ResumedPoints;
@@ -673,9 +670,9 @@ export type ServerMsg =
   // A battle royale's end for this person, or their elimination (One life).
   | RoyaleResult
   // A Thornfray's gathering, to the people in it, and its end, to each
-  // person still in it (ADR 0035). A bout's end sends no royale_result.
-  | ThornfrayGather
-  | ThornfrayResult
+  // person still in it (ADR 0035). A round's end sends no royale_result.
+  | FrayGather
+  | FrayResult
   | { t: 'match_end' }
   // A 5v5 seat silent long enough to be nearly swept as AFK (server/afk.ts):
   // any order within s seconds keeps it; sent to that player alone, once a

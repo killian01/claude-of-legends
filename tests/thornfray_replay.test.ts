@@ -17,7 +17,7 @@ import type { Sim } from '../src/sim/sim';
 import { loadPlanet } from './royale_planet';
 import { boutReplay, playOut, TEST_BOUT, TEST_KINDS, testKind } from './thornfray_fixture';
 
-function replay(record = boutReplay({ prize: 1, seed: 21, region: 'groves' })) {
+function replay(record = boutReplay({ seed: 21, region: 'groves' })) {
   const built = loadRoyaleReplay(loadPlanet(), record, TEST_KINDS);
   if (!built) throw new Error('refused');
   return built;
@@ -98,11 +98,8 @@ describe('a bout replay', () => {
 
   it('moves the fingerprint with any change to a kind data', () => {
     expect(boutFingerprint(testKind({ playS: 91 }))).not.toBe(boutFingerprint(TEST_BOUT));
-    expect(boutFingerprint(testKind({ caches: { count: 17, backS: 30 } }))).not.toBe(
-      boutFingerprint(TEST_BOUT),
-    );
-    // Its words too: a record names the rule it was played under.
-    expect(boutFingerprint(testKind({ rule: 'Another rule' }))).not.toBe(
+    expect(boutFingerprint(testKind({ scoreTo: 5 }))).not.toBe(boutFingerprint(TEST_BOUT));
+    expect(boutFingerprint(testKind({ edge: { burn: 0.04 } }))).not.toBe(
       boutFingerprint(TEST_BOUT),
     );
     expect(boutFingerprint(testKind({}))).toBe(boutFingerprint(TEST_BOUT));

@@ -108,8 +108,8 @@ _Avoid_: the island, the BR map, the globe (the drop view is a globe; the planet
 **Battle royale**:
 The mode of fifty champions on the Wanderseed, ten minutes under the Dusk (ADR 0031), in two
 variants, Respawn and One life, each played Solo (each for themself) or in Crews of three or
-five (ADR 0034). Every other match is the classic 5v5, or, once it ships, a Thornfray: eight
-champions in short bouts on the same planet.
+five (ADR 0034). Every other match is the classic 5v5, or a Thornfray: eight champions in one
+short game on the same planet.
 _Avoid_: BR in game text, royale alone, free-for-all as the mode's name (a free-for-all is
 how its teams are counted, ADR 0030)
 
@@ -723,8 +723,6 @@ champions for takedowns, open caches for your build, stay in the light. One life
 wins, with its own lines. The **win line** under the top line keeps it said all match, small:
 "Most takedowns wins · 4:12 left · you are 11th", "Last one standing wins · 23 left"; on a
 desktop the Dusk's pill takes its place while the champion stands in the Dusk.
-A Thornfray shows a card of the bout's own at each bout's landing, its win line saying that
-bout's rule.
 _Avoid_: objective (the Warden is the 5v5's), mission, goal (the goal across matches is the levels
 of the points' line), tutorial
 
@@ -1313,8 +1311,7 @@ _Avoid_: drop (the landing), reward, item pickup
 **Graft**:
 A lasting gift a champion chooses on the Wanderseed: one of three cards offered over the
 globe during the drop, then on events (takedowns, caches, a Seedfall cache, a big creature,
-some levels). In a Thornfray a bout won is the only offer, made over the next Lull's globe and
-held for the next bout. An offer waits until the champion picks, with no time limit. Each Graft
+some levels); a Thornfray has none. An offer waits until the champion picks, with no time limit. Each Graft
 has a grade: a **Sprout** raises a raw stat and stacks twice, a **Bough** changes a rule, a
 **Heartwood** changes the kit and shows on the champion for everyone to see.
 _Avoid_: augment, boon (the Warden's), perk, upgrade, card alone; tier (a rating's band)
@@ -1438,125 +1435,30 @@ it returns. No bot's observation reads any of it.
 _Avoid_: kill cam, death recap
 
 **Thornfray**:
-The mode of eight champions on the Wanderseed playing six short bouts in a row, each to a rule
-of its own, the bushels of every bout adding up to the match's winner (ADR 0035). A seat keeps
-its champion, skin and sigils all match; house bots fill the seats people do not take. In
-design (docs/design/thornfray.md), not yet in the game.
-_Avoid_: rounds mode, tournament, series, cup
+The mode of eight champions on the Wanderseed playing one short game, picked by its name on the
+menu and played from the match's start to its end (ADR 0035, docs/design/thornfray.md). A game
+says in plain words what to do and never has an invented name: Last One Standing, Free For All.
+A seat keeps its champion, skin and sigils all match; house bots fill the seats people do not
+take. A person waits for others in that game's **gathering**, ten seconds at most.
+_Avoid_: rounds mode, tournament, series, cup, minigame
 
 **Bout**:
-One of a Thornfray's six short contests, 90 to 120 seconds on a Thornyard, its kind drawn from a
-pool: each kind has its own rule, its own Dusk and its own count, and either One life's death
-or Respawn's. Every seat lands fresh at a bout's start, at the level and build the bout's
-number gives, with the prize Graft if it won the bout before, and leaves it with a place.
-_Avoid_: round (the Arena's hourly rounds, a jungler's round of the camps), stage, heat (a
-tower's), trial, game
+In code and docs, one round of a Thornfray's game, and its kind the game's rules: how it ends,
+what it counts, whether its yard closes, and either One life's death or Respawn's. Everyone lands
+at the same level with as much of their build, and nothing is found nor learned while it plays.
+Once decided its result stands three seconds and nothing counts any more. Game text says
+"Round 2 of 3", and nothing at all in a game of one.
+_Avoid_: stage, heat (a tower's), trial; bout in game text
 
-**Final**:
-A Thornfray's sixth and last bout, drawn like the others, where every place pays double bushels.
-_Avoid_: finale, decider, sudden death
-
-**Bushel**:
-What a seat earns for its place in a bout: five for the first, then four, three, two and one,
-none for the last three; twice as many in the Final. The most bushels after the Final wins the
-Thornfray; more bouts won, then the better place in the Final, settle a tie. Never banked:
-the ladder's points are another thing. Written lowercase in game text ("17 bushels · 2nd").
-_Avoid_: points (the ladder's), score (a bout's own count), placement (a rated subject's first
-matches), mark (the hunted's, a bot's)
-
-**Thornyard**:
-The part of the Wanderseed a bout is played on: a cap around one region's heart, drawn for each
-bout, outside which the Dusk burns from the first second. Every landing and every return comes
-down inside it.
+**Yard**:
+The part of the Wanderseed a bout is played on: a cap forty meters round one region's heart, drawn
+for each bout, outside which everything burns from the first second. Its edge stands still where
+the fallen come back, and closes in Last One Standing. Every landing and every return comes down
+inside it, and nobody picks where.
 _Avoid_: arena (the bots' competition), zone (a spell's ground effect), map, ring (the creature
-site's), field, cap alone (the Dusk's)
-
-**Lull**:
-The ten seconds over the globe before each bout: the last bout's end beat, the table of every
-seat's bushels, the next bout's rule in one line, and the landing pick inside its Thornyard; the
-last bout's winner is offered its Graft there. In the sim it is the next bout's drop.
-_Avoid_: interlude, intermission, break, calm (the battle royale's first minute and a half)
-
-**Lastwick**:
-The Thornfray bout where a fall is out for the bout and the last champion standing wins, under a
-Dusk that closes on its Thornyard in a minute and a half; the places are the order of the falls.
-_Avoid_: last standing (the battle royale's award), last man standing, survival round
-
-**Starglean**:
-The Thornfray bout where a fall costs five seconds and the most gleaned when its clock runs out
-wins: a cache opened counts one, a golden cache two, a Seedfall cache three, the Seedfalls
-coming three at once every half minute; a takedown takes one from the fallen.
-_Avoid_: seed race, loot race, collect round
-
-**Emberstray**:
-The Thornfray bout where a fall costs five seconds and the most seconds standing in the Glow
-when its clock runs out wins. Everyone inside the Glow counts, so the way to count alone is to
-clear it.
-_Avoid_: king of the hill, capture point, zone control, ember (that is what the server spends)
-
-**Glow**:
-Emberstray's goal: a ring of light twelve meters across that rests twelve seconds, then drifts at
-a walk to its next stop across the heart of the Thornyard, its route drawn at the landing and
-always inside the light. A champion standing in it counts its seconds.
-_Avoid_: the circle, the zone, the hill, the point, ember, crown
-
-**Mauldrum**:
-The Thornfray bout fought in the Cliffs around a Voidmaul risen early: a fall costs five seconds,
-and the most struck on the Voidmaul when its clock runs out wins. Each blow on it counts its damage, rounded,
-the blow that fells it 400 more, and a takedown takes a fifth of the fallen's struck.
-_Avoid_: boss race, raid, damage meter, maul (the creature's own name is the Voidmaul)
-
-**Seedwrest**:
-The Thornfray bout where a fall costs five seconds and the most seconds carrying the Sunpith
-when its clock runs out wins. Only its carrier counts, so the way to count is to take it from
-whoever holds it and live.
-_Avoid_: capture the flag, keep away, ball carrier, the Burr (Respawn's own)
-
-**Sunpith**:
-Seedwrest's goal: one glowing pith lying at the heart of the Thornyard. A champion walking over
-it takes it up and carries it at its feet; when the carrier falls it lies where they fell, and
-left alone ten seconds it goes back to the heart. Every champion sees where it is: a sun-gold
-pith in husk fronds, floating over its carrier's head, and a gold arrow at the screen's edge
-while it is off the screen.
-_Avoid_: the flag, the ball, the seed (a Seedfall's), the Burr, the orb
-
-**Cairnhold**:
-The Thornfray bout where a fall costs five seconds and the most seconds held over three Cairns
-when its clock runs out wins. A Cairn stays its holder's until another champion claims it, so
-each one held counts for its holder at once, wherever the holder stands.
-_Avoid_: capture points, domination, territory, control points, the Glow (Emberstray's)
+site's), field, cap alone (the Dusk's); the word itself in game text ("Get back inside")
 
 **Cairn**:
-One of Cairnhold's three goals: a ring of stones nine meters across standing twenty-one meters from
-the heart of the Thornyard, the three a third of a turn apart. A champion standing in it alone
-for two seconds claims it, and every second it is held counts for its holder; a second champion
-in it stops the claim, and a champion still untargetable from its return cannot claim one.
-Each is a stack of rough stones at its ring's heart, its crown stone lit in its holder's color.
-_Avoid_: the point, the flag, the base, the zone, the Glow
-
-**Wreathfall**:
-The Thornfray bout where a fall costs five seconds and the most takedowns when its clock runs out
-wins. The leader wears the Gildwreath, and taking its wearer down counts three, so the leader is
-hunted and one won fight can turn the bout.
-_Avoid_: deathmatch, kill race, bounty, king of the hill, headhunt
-
-**Gildwreath**:
-Wreathfall's goal: a wreath of gilded fronds floating over the standing champion with the most
-takedowns, once anyone has one. Nobody picks it up: it goes to the leader by itself, stays where
-it is on a tie, and is worn by nobody while its wearer is down. Taking its wearer down counts
-three takedowns. Every champion sees who wears it, and a gold arrow at the screen's edge points
-to its wearer while they are off the screen.
-_Avoid_: the crown, the bounty, a bot mark, the Burr
-
-**Sapchase**:
-The Thornfray bout where a fall costs five seconds and the most Sapwells drunk when its clock runs
-out wins. One Sapwell stands at a time; the moment it is drunk the next wells up somewhere else in
-the Thornyard, so the bout is a run of races, each ending in a fight over who stands in it alone.
-_Avoid_: capture the flag, race, checkpoints, the Glow (Emberstray's), a Cairn (Cairnhold's)
-
-**Sapwell**:
-Sapchase's goal: a pool of bright sap eight meters across welling up out of the ground inside the
-Thornyard, one at a time. A champion standing in it alone for a second and a half drinks it and
-counts one; a second champion in it stops the drink, and a champion still untargetable from its
-return cannot drink. Once drunk it runs dry, and the next wells up sixteen to thirty meters away.
-_Avoid_: a cache (what a champion opens for gold), a Seedfall, a potion, a fountain
+A circle nine meters across standing on a bout's yard, held by whoever last claimed it alone; no
+game stands one yet.
+_Avoid_: the flag, the base, the zone

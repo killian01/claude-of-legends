@@ -334,21 +334,20 @@ export interface ObsGoal {
   holder: number | null;
 }
 
-// The bout a Thornfray plays (additive v0 block, ADR 0035; present only in
-// a bout): its kind, its index (0 for the first, 5 for the Final) of how
-// many, whether its bushels count double, the seat's own count and place,
-// the best count, and the kind's goals (absent when it stands none).
-// Nothing in it is hidden from a person: the HUD reads the same numbers.
+// The round a Thornfray plays (additive v0 block, ADR 0035; present only in
+// a bout): its kind, the round's index (0 for the first), the seat's own
+// count and place, the best count, the count that ends it (absent when none
+// does), and the kind's goals (absent when it stands none). Nothing in it
+// is hidden from a person: the HUD reads the same numbers.
 export interface ObsBout {
   kind: string;
   index: number;
-  of: number;
-  double: boolean;
   count: number;
   place: number;
   best: number;
+  scoreTo?: number;
   goals?: readonly ObsGoal[];
-  // Where the seat has looked (royale/bouts/sweep.ts): the Thornyard's
+  // Where the seat has looked (royale/bouts/sweep.ts): the yard's
   // lookouts and when its own sight last took each in (additive v0 field).
   sweep?: readonly ObsSweep[];
 }

@@ -1,13 +1,11 @@
-// A bout in a seat's observation (ObsRoyale.bout, policy contract v0,
-// additive; ADR 0035): the kind, the bout's index and how many there are,
-// the Final's double, the seat's own count and its place as the bout
-// stands, the best count, and the kind's goal primitives (absent when it
-// stands none), each holder named by its unit id; and the seat's own
-// memory of where it has looked (sweep.ts). What the HUD shows a person
-// and what a person remembers, no more: a bot reads a bout's goal from
-// here alone.
+// A round in a seat's observation (ObsRoyale.bout, policy contract v0,
+// additive; ADR 0035): the kind, the round's index, the seat's own count
+// and its place as the round stands, the best count and the count that
+// ends it, and the kind's goal primitives (absent when it stands none),
+// each holder named by its unit id; and the seat's own memory of where it
+// has looked (sweep.ts). What the HUD shows a person and what a person
+// remembers, no more: a bot reads a round's goal from here alone.
 
-import { BOUTS } from '../../content/bouts/match';
 import type { ObsGoal, ObsRoyale } from '../../policy';
 import type { Sim } from '../../sim';
 import type { Unit } from '../../unit';
@@ -23,6 +21,7 @@ export function observeBout(mode: RoyaleMode, sim: Sim, u: Unit): Pick<ObsRoyale
   const ranking = boutRanking(mode, sim);
   let best = 0;
   for (const c of b.counts) best = Math.max(best, c);
+  const scoreTo = mode.bout?.kind.scoreTo;
   const goals: ObsGoal[] = boutPrimitives(mode).map((p) => ({
     shape: p.shape,
     x: p.at.x,
@@ -35,11 +34,10 @@ export function observeBout(mode: RoyaleMode, sim: Sim, u: Unit): Pick<ObsRoyale
     bout: {
       kind: b.kind,
       index: b.index,
-      of: BOUTS,
-      double: b.final,
       count: seat >= 0 ? (b.counts[seat] ?? 0) : 0,
       place: seat >= 0 ? ranking.indexOf(seat) + 1 : 0,
       best,
+      ...(scoreTo !== undefined ? { scoreTo } : {}),
       ...(goals.length > 0 ? { goals } : {}),
       ...(seat >= 0 && mode.lookouts.length > 0 ? { sweep: observeSweep(mode, seat) } : {}),
     },

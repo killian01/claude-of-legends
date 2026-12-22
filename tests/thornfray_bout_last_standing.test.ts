@@ -1,42 +1,38 @@
-// Lastwick (CONTEXT.md: Lastwick; docs/design/thornfray.md, Lastwick;
-// docs/plan-thornfray.md slice 2), on the real Wanderseed through the one
-// construction (src/net/replay.ts buildBoutSim): the Thornyard a cap of
-// 40 m around its region's heart, its three closings phases 3, 4 and 5 and
-// the light out at 104 s (phase 6); every seat at the kind's health;
-// twelve caches inside it, none back;
-// nobody landing outside it; the outside burning 3 percent a second from
-// the first tick; eight house bots ending the bout by its rule by 115 s;
-// the places the order of the falls, a same-tick pair placed by the health
-// it had the tick before; its clock a backstop that ranks those standing
-// by health; no Seedfall, Rising, camp, pad, mark, Burr or Upstart; a
-// replay that plays the bout it recorded.
+// Last One Standing's round (docs/design/thornfray.md), on the real
+// Wanderseed through the one construction (src/net/replay.ts buildBoutSim):
+// a yard of 40 m around its region's heart, its three closings phases 3, 4
+// and 5 and the light out at 104 s (phase 6); every seat at the kind's
+// health; the outside burning 3 percent a second from the first tick, past
+// a shield that comes back; eight house bots ending the round by its rule
+// by 115 s; the places the order of the falls, a same-tick pair placed by
+// the health it had the tick before; its clock a backstop that ranks those
+// standing by health; and a replay that plays the round it recorded.
 
 import { describe, expect, it } from 'vitest';
 import { loadRoyaleReplay, royaleReplayPlayable } from '../src/net/replay';
 import { BOUT_KINDS } from '../src/sim/content/bouts';
-import { LASTWICK } from '../src/sim/content/bouts/lastwick';
-import { BOUT_SEATS } from '../src/sim/content/bouts/match';
+import { LAST_STANDING } from '../src/sim/content/bouts/last_standing';
+import { BOUT_SEATS, FIRST_COUNTDOWN_S } from '../src/sim/content/bouts/match';
 import type { BoutKind } from '../src/sim/content/bouts/types';
 import { DARK_BURN } from '../src/sim/content/dusk';
 import type { Vec3 } from '../src/sim/geo';
 import { Rng } from '../src/sim/rng';
 import { boutResult } from '../src/sim/royale/bouts/end';
-import { boutSeed, drawBouts } from '../src/sim/royale/bouts/ledger';
-import { boutPlan, thornyardOf } from '../src/sim/royale/bouts/plan';
-import { boutCacheCount } from '../src/sim/royale/caches';
+import { boutPlan, yardOf } from '../src/sim/royale/bouts/plan';
 import { DARK_PHASE, drawDusk, duskAt, insideCap } from '../src/sim/royale/dusk';
-import { REGION_IDS, type RegionId } from '../src/sim/royale/layout';
+import { REGION_IDS } from '../src/sim/royale/layout';
 import { royaleGround } from '../src/sim/royale/mode';
 import { royaleLayoutOf } from '../src/sim/royale/planet_map';
-import { DROP_S } from '../src/sim/royale/types';
 import type { Sim, SimEvent } from '../src/sim/sim';
 import { DT } from '../src/sim/types';
 import { loadPlanet } from './royale_planet';
 import {
-  type BoutArgs,
   boutPicks,
   boutReplay,
   buildBout,
+  farOut,
+  firstRound,
+  idle,
   land,
   playOut,
 } from './thornfray_fixture';
@@ -44,40 +40,24 @@ import {
 const planet = loadPlanet();
 const layout = royaleLayoutOf(planet.layout);
 const ground = royaleGround(planet.ground());
+// The countdown before a first round: the landing's sim time.
+const LAND = FIRST_COUNTDOWN_S;
 
 function champions(sim: Sim) {
   return [...sim.units.values()].filter((u) => u.kind === 'champion');
 }
 
-// Bout 1 of match `seed`, as the ledger draws it from a pool of Lastwick
-// alone: its own seed and its region.
-function firstBout(seed: number): BoutArgs {
-  const region = drawBouts(seed, [LASTWICK])[0]!.region;
-  return { kind: LASTWICK, matchSeed: seed, seed: boutSeed(seed, 0), index: 0, region };
-}
-
-// A point on the ground far outside a region's Thornyard.
-function farFrom(region: RegionId): Vec3 {
-  const other = REGION_IDS.find((r) => r !== region)!;
-  return ground.nearestWalkable(thornyardOf(layout, other, 40).center)!;
-}
-
-// Every seat's unit standing nowhere a fight finds it: no bot plays it.
-function idle(sim: Sim, unitIds: readonly number[]): void {
-  for (const id of unitIds) sim.policies.delete(id);
-}
-
-describe('the Lastwick Dusk', () => {
-  it('stands its Thornyard 40 m around the heart and closes it as phases 3, 4 and 5', () => {
+describe('the edge of Last One Standing', () => {
+  it('stands its yard 40 m around the heart and closes it as phases 3, 4 and 5', () => {
     for (const region of REGION_IDS) {
-      const yard = thornyardOf(layout, region, LASTWICK.thornyard.radius);
-      const plan = boutPlan(LASTWICK, yard);
+      const yard = yardOf(layout, region, LAST_STANDING.yard.radius);
+      const plan = boutPlan(LAST_STANDING, yard);
       for (let seed = 1; seed <= 10; seed++) {
-        const s = drawDusk(new Rng(seed), layout, ground, DROP_S, plan.dusk);
+        const s = drawDusk(new Rng(seed), layout, ground, LAND, plan.dusk);
         expect(s.caps[0]).toEqual({ center: yard.center, radius: 40 });
         expect(s.caps.map((c) => c.radius)).toEqual([40, 26, 14, 5]);
-        const at = (t: number) => duskAt(s, DROP_S + t);
-        // The calm: the Thornyard lit, the outside burning 3 percent.
+        const at = (t: number) => duskAt(s, LAND + t);
+        // The calm: the yard lit, the outside burning 3 percent.
         expect(at(0)).toMatchObject({ phase: 0, burn: 0.03, now: s.caps[0] });
         expect(at(14.9).phase).toBe(0);
         // Phase 3 closes to 26 m from 15 to 30 s and holds to 45, at 7
@@ -100,23 +80,23 @@ describe('the Lastwick Dusk', () => {
   });
 
   it('puts the light out at 104 s, phase 6, burning harder every 10 s', () => {
-    const plan = boutPlan(LASTWICK, thornyardOf(layout, 'lakes', 40));
+    const plan = boutPlan(LAST_STANDING, yardOf(layout, 'lakes', 40));
     expect(plan.dusk.lightOutS).toBe(104);
-    const s = drawDusk(new Rng(4), layout, ground, DROP_S, plan.dusk);
-    const dark = duskAt(s, DROP_S + 104);
+    const s = drawDusk(new Rng(4), layout, ground, LAND, plan.dusk);
+    const dark = duskAt(s, LAND + 104);
     expect(dark.phase).toBe(DARK_PHASE);
     expect(dark.now.radius).toBe(0);
-    expect(dark.phaseEndsAt).toBe(DROP_S + 104);
+    expect(dark.phaseEndsAt).toBe(LAND + 104);
     expect(dark.burn).toBeCloseTo(DARK_BURN, 9);
-    expect(duskAt(s, DROP_S + 114).burn).toBeCloseTo(2 * DARK_BURN, 9);
+    expect(duskAt(s, LAND + 114).burn).toBeCloseTo(2 * DARK_BURN, 9);
 
     // On the bout's own clock: every phase told on its tick.
-    const { sim, unitIds } = buildBout({ kind: LASTWICK, region: 'lakes', seed: 4 });
+    const { sim, unitIds } = buildBout({ kind: LAST_STANDING, region: 'lakes', seed: 4 });
     idle(sim, unitIds);
     land(sim);
     const told: { phase: number; at: number }[] = [];
-    while (sim.time < DROP_S + 107) {
-      const at = sim.time - DROP_S;
+    while (sim.time < LAND + 107) {
+      const at = sim.time - LAND;
       // Kept alive: the light's times are the test, not the falls.
       for (const u of champions(sim)) u.hp = u.maxHp;
       for (const e of sim.tick()) if (e.type === 'royale_dusk') told.push({ phase: e.phase, at });
@@ -131,61 +111,30 @@ describe('the Lastwick Dusk', () => {
   });
 });
 
-describe('a Lastwick seat', () => {
-  it("lands at 2.1 times the planet's health, full", () => {
-    expect(LASTWICK.health).toBe(2.1);
-    const { health: _health, ...plain } = LASTWICK;
+describe('a seat of Last One Standing', () => {
+  it("lands at 1.8 times the planet's health, full", () => {
+    expect(LAST_STANDING.health).toBe(1.8);
+    const { health: _health, ...plain } = LAST_STANDING;
     const seats = (kind: BoutKind) => {
       const { sim, unitIds } = buildBout({ kind, region: 'ruins', seed: 5 });
       return unitIds.map((id) => sim.units.get(id)!);
     };
     const planetHealth = seats(plain);
-    seats(LASTWICK).forEach((u, i) => {
-      expect(u.maxHp / planetHealth[i]!.maxHp).toBeCloseTo(2.1, 9);
+    seats(LAST_STANDING).forEach((u, i) => {
+      expect(u.maxHp / planetHealth[i]!.maxHp).toBeCloseTo(1.8, 9);
       expect(u.hp).toBe(u.maxHp);
     });
   });
 });
 
-describe('the Lastwick Thornyard', () => {
-  it('stands twelve caches inside it, golden first, never back', () => {
-    for (const region of REGION_IDS) {
-      const { sim } = buildBout({ kind: LASTWICK, region });
-      const yard = sim.royaleMode!.schedule.caps[0]!;
-      const spots = layout.cacheSpots.filter((s) => insideCap(yard, s.pos));
-      // Every region has room for them: at least 16 spots within 40 m.
-      expect(spots.length).toBeGreaterThanOrEqual(16);
-      expect(boutCacheCount(layout.cacheSpots, yard, 12, 0)).toBe(12);
-      const caches = sim.royale!.caches;
-      expect(caches).toHaveLength(12);
-      for (const c of caches) expect(insideCap(yard, c.pos)).toBe(true);
-      const golden = spots.filter((s) => s.golden).length;
-      expect(caches.filter((c) => c.kind === 'golden')).toHaveLength(Math.min(golden, 12));
-      expect(sim.royaleMode!.plan!.caches.backS).toBeNull();
-    }
-  });
-
-  it('lands nobody outside it, a pick from across the planet brought in', () => {
-    REGION_IDS.forEach((region, i) => {
-      const { sim, unitIds } = buildBout({ kind: LASTWICK, region, seed: 30 + i });
-      // A person's pick on another region; the bots pick their own.
-      idle(sim, [unitIds[0]!]);
-      sim.pickDrop(unitIds[0]!, farFrom(region));
-      land(sim);
-      const yard = sim.royaleMode!.schedule.caps[0]!;
-      const seats = champions(sim);
-      expect(seats).toHaveLength(BOUT_SEATS);
-      for (const u of seats) expect(insideCap(yard, u.pos as Vec3)).toBe(true);
-    });
-  });
-
+describe('the outside of the yard', () => {
   it('burns a champion left outside it 3 percent a second from the first tick', () => {
-    const { sim, unitIds } = buildBout({ kind: LASTWICK, region: 'cliffs', seed: 6 });
+    const { sim, unitIds } = buildBout({ kind: LAST_STANDING, region: 'cliffs', seed: 6 });
     idle(sim, unitIds);
     land(sim);
     const yard = sim.royaleMode!.schedule.caps[0]!;
     const [out, inside] = [sim.units.get(unitIds[0]!)!, sim.units.get(unitIds[1]!)!];
-    out.pos = farFrom('cliffs');
+    out.pos = farOut(sim);
     out.path = [];
     expect(insideCap(yard, out.pos as Vec3)).toBe(false);
     expect(insideCap(yard, inside.pos as Vec3)).toBe(true);
@@ -210,12 +159,12 @@ describe('the Lastwick Thornyard', () => {
     // tick and the burn never reached his health.
     const picks = boutPicks(1);
     picks[0] = { ...picks[0]!, championId: 'korrath' };
-    const { sim, unitIds } = buildBout({ kind: LASTWICK, region: 'cliffs', seed: 6, picks });
+    const { sim, unitIds } = buildBout({ kind: LAST_STANDING, region: 'cliffs', seed: 6, picks });
     idle(sim, unitIds);
     land(sim);
     const korrath = sim.units.get(unitIds[0]!)!;
     expect(korrath.championId).toBe('korrath');
-    korrath.pos = farFrom('cliffs');
+    korrath.pos = farOut(sim);
     korrath.path = [];
     const full = korrath.hp;
     // Five calm seconds: his shield is up, and the burn goes past it.
@@ -224,26 +173,27 @@ describe('the Lastwick Thornyard', () => {
     expect(full - korrath.hp).toBeGreaterThan(korrath.maxHp * 0.03 * 4);
     // Left there, he falls to it as anyone would, inside the bout's first
     // minute.
-    while (!korrath.dead && sim.time < DROP_S + 60) sim.tick();
+    while (!korrath.dead && sim.time < LAND + 60) sim.tick();
     expect(korrath.dead).toBe(true);
   });
 });
 
-describe('a Lastwick bout', () => {
+describe('a round of Last One Standing', () => {
   for (const seed of [1, 2, 3]) {
     it(`ends by its rule by 115 s with eight house bots on seed ${seed}`, () => {
-      const { sim, unitIds } = buildBout(firstBout(seed));
+      const { sim, unitIds } = buildBout(firstRound(LAST_STANDING, seed));
       land(sim);
       const outs = new Map<number, number>();
-      while (sim.royale!.stage !== 'over' && sim.time < DROP_S + 200) {
+      const b = sim.royale!.bout!;
+      while (!b.ranking && sim.time < LAND + 200) {
         for (const e of sim.tick()) if (e.type === 'royale_out') outs.set(e.unitId, e.place);
       }
-      expect(sim.royale!.stage).toBe('over');
-      expect(sim.time - DROP_S).toBeLessThanOrEqual(115);
-      // Over by its rule, not its clock: one champion standing at most.
-      expect(sim.time - DROP_S).toBeLessThan(LASTWICK.playS);
+      // Decided by its rule, not its clock: one champion standing at most.
+      expect(sim.time - LAND).toBeGreaterThan(40);
+      expect(sim.time - LAND).toBeLessThanOrEqual(115);
       const standing = champions(sim).filter((u) => !u.dead);
       expect(standing.length).toBeLessThanOrEqual(1);
+      playOut(sim);
       // Every seat ranked once, the winner first, every fallen seat at the
       // place One life told it.
       const r = boutResult(sim.royaleMode!, sim);
@@ -257,15 +207,14 @@ describe('a Lastwick bout', () => {
   }
 
   it('places by the order of the falls, a same-tick pair by the health before', () => {
-    const { sim, unitIds } = buildBout(firstBout(1));
+    const { sim, unitIds } = buildBout(firstRound(LAST_STANDING, 1));
     land(sim);
     // Seats 2 and 5 left outside the light with almost nothing: the burn
     // takes both on the next tick, seat 5 with more health before it.
     const [two, five] = [sim.units.get(unitIds[2]!)!, sim.units.get(unitIds[5]!)!];
     idle(sim, [two.id, five.id]);
-    const region = firstBout(1).region!;
     for (const u of [two, five]) {
-      u.pos = farFrom(region);
+      u.pos = farOut(sim);
       u.path = [];
     }
     two.hp = 0.2;
@@ -282,7 +231,7 @@ describe('a Lastwick bout', () => {
     // The rest by the bots, every fall noted in its order, best first:
     // so far seat 5, then seat 2.
     const order: number[] = [5, 2];
-    while (sim.royale!.stage !== 'over' && sim.time < DROP_S + 200) {
+    while (!b.ranking && sim.time < LAND + 200) {
       const tick = sim.tick().filter((e) => e.type === 'death');
       const seats = tick
         .map((e) => (e.type === 'death' ? unitIds.indexOf(e.unitId) : -1))
@@ -299,7 +248,7 @@ describe('a Lastwick bout', () => {
   });
 
   it('ends at its clock as a backstop, those standing ranked by health', () => {
-    const { sim, unitIds } = buildBout({ kind: LASTWICK, region: 'ruins', seed: 8 });
+    const { sim, unitIds } = buildBout({ kind: LAST_STANDING, region: 'ruins', seed: 8 });
     idle(sim, unitIds);
     land(sim);
     // Seat 6 falls on the tenth tick, seat 1 on the twentieth, each left
@@ -308,18 +257,17 @@ describe('a Lastwick bout', () => {
       [10, sim.units.get(unitIds[6]!)!],
       [20, sim.units.get(unitIds[1]!)!],
     ]);
-    for (let ticks = 1; sim.royale!.stage !== 'over' && sim.time < DROP_S + 200; ticks++) {
+    for (let ticks = 1; !sim.royale!.bout!.ranking && sim.time < LAND + 200; ticks++) {
       for (const u of champions(sim)) if (!u.dead) u.hp = u.maxHp;
       const u = falls.get(ticks);
       if (u) {
         u.hp = 0.01;
-        u.pos = farFrom('ruins');
+        u.pos = farOut(sim);
         u.path = [];
       }
       sim.tick();
     }
-    expect(sim.royale!.stage).toBe('over');
-    expect(sim.time - DROP_S).toBeCloseTo(LASTWICK.playS + DT, 6);
+    expect(sim.time - LAND).toBeCloseTo(LAST_STANDING.playS + DT, 6);
     const r = boutResult(sim.royaleMode!, sim);
     const standing = r.ranking.slice(0, 6);
     const health = (seat: number) => sim.units.get(unitIds[seat]!)!.hp;
@@ -327,49 +275,10 @@ describe('a Lastwick bout', () => {
     expect(r.ranking.slice(6)).toEqual([1, 6]);
   });
 
-  it('runs no Seedfall, Rising, camp, pad, mark, Burr, Last light or Upstart', () => {
-    const { sim } = buildBout(firstBout(2));
-    const mode = sim.royaleMode!;
-    expect(mode.seedfallCalls).toEqual([]);
-    expect(mode.seedfallPlan).toBeNull();
-    expect(sim.map.camps).toEqual([]);
-    expect(sim.map.rings ?? []).toEqual([]);
-    expect(sim.map.wardenPits).toEqual([]);
-    expect(sim.ringStates).toHaveLength(0);
-    expect(sim.objectives.nextSpawnAt).toBe(Number.POSITIVE_INFINITY);
-    expect(sim.royale!.pads).toEqual([]);
-    for (const system of ['pads', 'burr', 'lastLight', 'marks', 'upstart', 'camps'] as const) {
-      expect(mode.runs(system)).toBe(false);
-    }
-    expect(mode.runs('clamors')).toBe(true);
-    const seen = new Set<string>();
-    while (sim.royale!.stage !== 'over' && sim.time < DROP_S + 200) {
-      for (const e of sim.tick()) seen.add(e.type);
-      for (const u of sim.units.values()) expect(u.kind).toBe('champion');
-    }
-    for (const type of [
-      'royale_seedfall',
-      'royale_rising',
-      'royale_pad',
-      'royale_mark',
-      'royale_last_light',
-    ]) {
-      expect(seen.has(type)).toBe(false);
-    }
-    const s = sim.royale!;
-    expect(s.seedfalls).toEqual([]);
-    expect(s.risings).toEqual([]);
-    expect(s.marks).toEqual([]);
-    expect(s.burrs.size).toBe(0);
-    expect(mode.tally.upstarts).toBe(0);
-    // No Graft either: no prize was owed.
-    expect([...s.grafts.values()].every((g) => g.length === 0)).toBe(true);
-  });
-
-  it('replays the bout it recorded, from the registry', () => {
-    const args = firstBout(3);
+  it('replays the round it recorded, from the registry', () => {
+    const args = firstRound(LAST_STANDING, 3);
     const record = boutReplay(args);
-    expect(BOUT_KINDS).toContain(LASTWICK);
+    expect(BOUT_KINDS).toContain(LAST_STANDING);
     expect(royaleReplayPlayable(record)).toBe(true);
     const live = buildBout(args);
     const again = loadRoyaleReplay(planet, record)!;

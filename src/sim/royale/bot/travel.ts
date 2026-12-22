@@ -108,9 +108,9 @@ export function secondsToDarkAt(sense: Sense, p: Vec3): number {
 }
 
 // The seconds of margin the bot keeps ahead of the Dusk: its skill's, and
-// in a bout the share of it the kind's bots read (BoutBots.duskMargin,
-// half in Lastwick and Starglean): a bout's caps are a few tens of meters
-// across, a short walk from anywhere in the light.
+// in a bout the share of it the kind's bots read (BoutBots.duskMargin): a
+// yard is a few tens of meters across, a short walk from anywhere in the
+// light.
 export function duskMarginOf(sense: Sense): number {
   return sense.bout ? sense.skill.duskMargin * sense.bout.duskMargin : sense.skill.duskMargin;
 }

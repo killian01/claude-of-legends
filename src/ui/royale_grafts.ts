@@ -132,13 +132,6 @@ export function graftSwap(offer: SnapGraftOffer): string | null {
   return name ? `Take ${name} again or switch.` : null;
 }
 
-// A Thornfray's prize (ADR 0035, PRIZE_LASTS): a power for the bout it
-// leads into, or for the rest of the match.
-export function prizeSubtitle(lasts: 'next' | 'all'): string {
-  return lasts === 'next'
-    ? 'A power for the next bout. Take your time.'
-    : 'A power for the rest of this match. Take your time.';
-}
 export const GRADE_HINTS: Readonly<Record<GraftGrade, string>> = {
   sprout: 'Stat boost, stacks twice',
   bough: 'Changes a rule',

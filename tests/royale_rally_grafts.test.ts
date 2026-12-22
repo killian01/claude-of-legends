@@ -92,9 +92,9 @@ describe('the Solo duel row and the Graft cards', () => {
     for (const extra of [
       { st: 'drop' },
       { cw: { n: 16, s: 0 } },
-      { tf: { c: 1, pl: 2, bc: 3 } },
+      { tf: { cs: [1, 3], pl: 2 } },
       { v: 'one_life' },
-    ] as const) {
+    ] satisfies Partial<SnapRoyale>[]) {
       cards.update({ ...solo, rally: 'asked', ...extra }, 30, null, null, 20);
       expect(cards.isOpen()).toBe(true);
     }

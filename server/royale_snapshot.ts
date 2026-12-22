@@ -54,8 +54,8 @@ export interface RoyaleSnapContext {
   // (server/royale_match.ts RoyalePlayer.window); the rank line counts
   // from there.
   windowBase?: ReadonlyMap<number, number>;
-  // A Thornfray's bout (ADR 0035): its ranking, goals and Seedfalls, for
-  // the tf block and the Seedfalls' first call.
+  // A Thornfray's bout (ADR 0035): its ranking, its goals and how it was
+  // decided, for the tf block.
   bout?: BoutHost;
 }
 

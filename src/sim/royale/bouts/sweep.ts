@@ -1,12 +1,12 @@
-// Where each seat of a bout has looked (ADR 0035; docs/design/thornfray.md,
-// How a bot plays a bout): the Thornyard's lookouts, fixed at the start
-// from its heart and its radius (every bush inside it, then rings
-// SWEEP_STEP_M apart, each point on walkable ground), and for every seat
+// Where each seat of a bout has looked (ADR 0035): the yard's lookouts,
+// fixed at the start from its heart and its radius (every bush inside it,
+// then rings SWEEP_STEP_M apart, each point on walkable ground), and for
+// every seat
 // the sim time each lookout was last in its own sight, as a champion
 // standing there would be (vision.ts seesSpot: a bush hides it past the
 // close sight, a rock past its line). What a person remembers of where
 // they have been and what they saw: the observation shows each seat its
-// own (ObsBout.sweep), and Lastwick's hunt (royale/bot/bout_calls.ts
+// own (ObsBout.sweep), and the bots' hunt (royale/bot/bout_calls.ts
 // huntCall) walks toward the light it has not seen. Plain data on
 // RoyaleState.bout, carried by the checkpoint; stepped every
 // SWEEP_EVERY_TICKS once the seats land. Draws nothing from any stream.
@@ -29,7 +29,7 @@ export const SWEEP_EVERY_TICKS = 5;
 // A lookout's memory before the seat ever saw it.
 export const NEVER_SEEN = -1;
 
-// The Thornyard's lookouts: the bushes standing inside it first, then the
+// The yard's lookouts: the bushes standing inside it first, then the
 // rings around its heart, each point snapped to walkable ground within
 // half a step and still inside, none within half a step of one kept.
 export function boutLookouts(yard: DuskCap, layout: RoyaleLayout, ground: RoyaleGround): Vec3[] {

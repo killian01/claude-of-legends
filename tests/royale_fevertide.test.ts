@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { buildRoyaleSim } from '../src/net/replay';
-import { SAPCHASE } from '../src/sim/content/bouts/sapchase';
+import { FREE_FOR_ALL } from '../src/sim/content/bouts/free_for_all';
 import {
   FEVERTIDE_AT_S,
   FEVERTIDE_CALL_S,
@@ -14,7 +14,6 @@ import {
   FEVERTIDE_MANA_BACK,
   FEVERTIDE_RELEASED,
 } from '../src/sim/content/royale_events';
-import { boutSeed, drawBouts } from '../src/sim/royale/bouts/ledger';
 import {
   fevertideOn,
   fevertideStep,
@@ -93,14 +92,7 @@ describe('the Fevertide in a match', () => {
   it('is released in Respawn, and a Thornfray bout has none of it', () => {
     expect(FEVERTIDE_RELEASED).toBe(true);
     expect(landed('respawn').sim.royaleMode!.fevertide).toBe(true);
-    const region = drawBouts(1, [SAPCHASE])[0]!.region;
-    const bout = buildBout({
-      kind: SAPCHASE,
-      matchSeed: 1,
-      seed: boutSeed(1, 0),
-      index: 0,
-      region,
-    });
+    const bout = buildBout({ kind: FREE_FOR_ALL });
     expect(bout.sim.royaleMode!.fevertide).toBe(false);
   });
 

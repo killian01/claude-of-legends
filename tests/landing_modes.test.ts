@@ -524,7 +524,7 @@ describe('the game mode buttons', () => {
       expect(buttons.map((b) => b.textContent)).toEqual([
         'RespawnBack in 5 seconds',
         'One lifeLast alive wins',
-        'Thornfray8 players · 6 rounds',
+        'Thornfray8 players · 2 games',
       ]);
       const paths = buttons.map((b) => b.getElementsByTagName('path')[0]?.getAttribute('d'));
       expect(paths).toEqual([emblems.respawn, emblems.one_life, emblems.thornfray]);

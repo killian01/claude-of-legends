@@ -12,9 +12,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MOVE_RING } from '../src/game/move_ring';
 import { thumbScale } from '../src/game/ui_scale';
-import { BOUT_KINDS } from '../src/sim/content/bouts';
-import { BOUTS } from '../src/sim/content/bouts/match';
-import { boutCardWords } from '../src/ui/bout_card';
 import { cardsCoverBox, chipBox } from '../src/ui/royale_grafts';
 import {
   announceBox,
@@ -71,20 +68,12 @@ const [PW, PH] = [844, 390];
 const BOTH = ['respawn', 'one_life'] as const;
 // Each rule set's card in Solo and in Crews (ADR 0034).
 const CARDS = BOTH.flatMap((v) => [[v, false] as const, [v, true] as const]);
-// Every card the screen shows, named: the battle royale's, and a
-// Thornfray's for every registered kind (ADR 0035, ui/bout_card.ts), in a
-// bout and in the Final, where it says what the Final pays.
+// Every card the screen shows, named: the battle royale's.
 const WORDS: readonly [string, WinCardWords][] = [
   ...CARDS.map(([v, crews]): [string, WinCardWords] => [
     `${v}${crews ? ' crews' : ''}`,
     winCardWords(v, crews),
   ]),
-  ...BOUT_KINDS.flatMap((kind) =>
-    [0, BOUTS - 1].map((b): [string, WinCardWords] => [
-      `${kind.name} bout ${b + 1}`,
-      boutCardWords(kind, b),
-    ]),
-  ),
 ];
 
 // The bar with its bars, slots and loot row at the bottom center of a

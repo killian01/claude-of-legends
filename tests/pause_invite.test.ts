@@ -99,7 +99,7 @@ describe('Solo invitation in the pause menu', () => {
       { ...solo, inviteKey: 'bad' },
       { ...solo, v: 'one_life' as const },
       { ...solo, cw: { n: 12, s: 2 } },
-      { ...solo, tf: { c: 1, pl: 1, bc: 1 } },
+      { ...solo, tf: { cs: [1], pl: 1 } },
       { ...solo, st: 'over' as const },
     ]) {
       snapshot(next);

@@ -78,6 +78,7 @@ import { voidmaulSlamsFrom } from './game/voidmaul_slam_notes';
 import { buildIdFromMeta, startBuildWatch } from './net/build_watch';
 import { ClientWorld, type PlanetWalk } from './net/client_world';
 import { type HitNote, personalCombat } from './net/combat_notes';
+import type { FrayResult, FrayStart } from './net/fray_wire';
 import { openGuest } from './net/guest';
 import { pacedSnaps, pageClock } from './net/paced_snaps';
 import { buildPracticeReport, sendPracticeReport } from './net/practice_report';
@@ -108,7 +109,7 @@ import {
   startRoyale,
 } from './net/royale_client';
 import { REDIAL_ANSWER_MS, REDIAL_DELAYS_MS, redialDelay, sayLeave } from './net/royale_redial';
-import type { BoutStart, RoyaleResult, ThornfrayResult } from './net/royale_wire';
+import type { RoyaleResult } from './net/royale_wire';
 import { type SeatRules, type SoloSession, soloSession } from './net/solo_session';
 import { SoloTransfer } from './net/solo_transfer';
 import {
@@ -2281,7 +2282,7 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
     // The unit the match on screen follows, and the bout to switch it to
     // once it opens.
     let shownSelf: number | null = null;
-    let bout: { variant: RoyaleVariant; start: BoutStart } | null = null;
+    let bout: { variant: RoyaleVariant; start: FrayStart } | null = null;
     let ends: MatchEndReporter | null = null;
     let openedAt = 0;
     const gathering = showThornfrayGathering(container, {
@@ -2292,8 +2293,8 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
     let matchEnded = false;
     let finished = false;
     let pendingPoints: Extract<ServerMsg, { t: 'points' }> | null = null;
-    let pendingResult: ThornfrayResult | null = null;
-    let shownResult: ThornfrayResult | null = null;
+    let pendingResult: FrayResult | null = null;
+    let shownResult: FrayResult | null = null;
     // The snapshots, played out at the server's tick (net/paced_snaps.ts);
     // a bout's start lets the last bout's through first.
     const paced = pacedSnaps<Extract<ServerMsg, { t: 'snap' }>>(
@@ -2382,7 +2383,7 @@ async function runThornfray(pick: RoyalePick, guest: boolean): Promise<PostMatch
     };
     ws.addEventListener('open', () => {
       opened = true;
-      for (const msg of thornfrayOpenMsgs(pick)) send(msg);
+      for (const msg of thornfrayOpenMsgs({ ...pick, game: 'last_standing' })) send(msg);
     });
     ws.addEventListener('message', (event) => {
       if (finished) return;

@@ -281,9 +281,6 @@ describe('human encounters in Solo Respawn seat reports', () => {
         index: 1,
         kind: 'fall',
         region: 'open',
-        prize: null,
-        pendingPrize: [],
-        grafts: [],
         guestsOnly: true,
       },
     });

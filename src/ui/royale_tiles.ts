@@ -1,7 +1,8 @@
 import { getSettings } from '../game/settings';
 import { soloReturnPick } from '../game/solo_return';
 import { lastSoloScore } from '../game/solo_score';
-import { BOUT_SEATS, BOUTS } from '../sim/content/bouts/match';
+import { openFrayGames } from '../sim/content/bouts/games';
+import { BOUT_SEATS } from '../sim/content/bouts/match';
 import { CHAMPIONS } from '../sim/content/champions';
 import type { RoyaleVariant } from '../sim/royale/types';
 import { THORNFRAY_TITLE } from './bout_text';
@@ -47,7 +48,7 @@ export function buildRoyaleTiles(
     button.addEventListener('click', () => onPick(id));
     return button;
   };
-  const thorn = variant('thornfray', `${BOUT_SEATS} players · ${BOUTS} rounds`);
+  const thorn = variant('thornfray', `${BOUT_SEATS} players · ${openFrayGames().length} games`);
   if (live) thorn.append(live);
   variants.append(
     variant('respawn', soloReturnLabel(opens) ?? 'Back in 5 seconds'),

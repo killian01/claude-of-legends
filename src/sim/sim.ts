@@ -317,8 +317,7 @@ export class Sim {
     this.champions.soloRoyale = this.royaleMode?.crew === 1;
     if (this.royaleMode) {
       // The big creatures rise on the mode's clock, counted from landing
-      // (royale/risings.ts keeps it from there): the planet's times, or a
-      // bout's own (ADR 0035, BoutSystems.risings).
+      // (royale/risings.ts keeps it from there); never in a bout.
       this.objectives.nextSpawnAt = DROP_S + this.royaleMode.risingAt('warden');
       for (const ring of this.ringStates) {
         ring.nextRiseAt = DROP_S + this.royaleMode.risingAt(ring.creature);

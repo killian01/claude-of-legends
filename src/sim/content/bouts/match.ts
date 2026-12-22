@@ -1,30 +1,30 @@
-// What every bout of a Thornfray shares and no kind declares (CONTEXT.md:
-// Thornfray, Bout, Final, Bushel; docs/design/thornfray.md): the seats, the
-// bouts, the bushels by place, the rising arc, the prize, and the engine's
-// version. Planet rules, out of the content fingerprint.
+// What every round of a Thornfray shares and no kind declares (CONTEXT.md:
+// Thornfray, Bout; docs/design/thornfray.md, Rules every game shares): the
+// seats, the level and the build everyone lands with, the times around a
+// round, and the engine's version. Planet rules, out of the content
+// fingerprint.
 
-import type { GraftGrade } from '../../royale/types';
-
-// Seats in a Thornfray, Solo, house bots on every seat no person takes.
+// Seats in a Thornfray, house bots on every seat no person takes.
 export const BOUT_SEATS = 8;
-// Bouts in a match: five drawn from the pool, then the Final, drawn too.
-export const BOUTS = 6;
-// The bushels a bout pays by place, first to last.
-export const BOUT_BUSHELS: readonly number[] = [5, 4, 3, 2, 1, 0, 0, 0];
-// The Final pays every place this many times over.
-export const FINAL_FACTOR = 2;
-// The rising arc: every seat lands bout k (1 to 6) at this level, its
-// points spent by the usual rule, with this many pieces of its own planet
-// build.
-export const ARC_LEVELS: readonly number[] = [6, 7, 8, 9, 10, 11];
-export const ARC_PIECES: readonly number[] = [2, 4, 6, 8, 10, 12];
-// The prize: the bout's winner is offered three cards of this grade over
-// the next Lull, and the Graft it picks lasts the next bout only ('next')
-// or the rest of the match ('all').
-export type PrizeLasts = 'next' | 'all';
-export const PRIZE_LASTS: PrizeLasts = 'next';
-export const PRIZE_GRADE: GraftGrade = 'bough';
-// The engine every bout runs on (the seams, the ledger, the shared scorers,
-// the brain's bout branch), recorded with each bout: a change to any of it
-// moves this, and a bout recorded under another is refused.
-export const BOUT_ENGINE_VERSION = 1;
+// Every seat lands every round at this level, its points spent by the usual
+// rule, with this many pieces of its own planet build, and keeps both:
+// nothing is learned nor found while a round plays.
+export const FLAT_LEVEL = 11;
+export const FLAT_PIECES = 8;
+// The countdown over the yard before a round, seconds: the first of a
+// match, and every other.
+export const FIRST_COUNTDOWN_S = 6;
+export const COUNTDOWN_S = 4;
+// How long a round's result stands, seconds: the sim plays on and nothing
+// counts any more.
+export const RESULT_S = 3;
+// The engine every round runs on (the seams, the ledger, the shared
+// scorers, the brain's bout branch), recorded with each round: a change to
+// any of it moves this, and a round recorded under another is refused.
+// 2: one game per match, a flat arc, no caches, Seedfalls, Grafts nor
+// picks, a yard that may stand still, a round that ends on its count.
+export const BOUT_ENGINE_VERSION = 2;
+
+export function countdownS(index: number): number {
+  return index === 0 ? FIRST_COUNTDOWN_S : COUNTDOWN_S;
+}

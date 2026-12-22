@@ -10,23 +10,24 @@ import type { RoyaleClient } from '../server/royale_service';
 import type { SeatReport } from '../server/seat_report';
 import { ThornfrayService } from '../server/thornfray_service';
 import type { ClientMsg, ServerMsg } from '../src/net/protocol';
-import { BOUT_KINDS } from '../src/sim/content/bouts';
-import type { BoutKind } from '../src/sim/content/bouts/types';
+import { FRAY_GAMES, type FrayGame, type FrayGameId } from '../src/sim/content/bouts/games';
 import { DROP_S } from '../src/sim/royale/types';
 import { DT } from '../src/sim/types';
 import { type FakeRoyaleSim, fakeFactory } from './royale_fake';
 
 export type Msg<T extends ServerMsg['t']> = Extract<ServerMsg, { t: T }>;
 
-// A fake bout's play, seconds from its landing to its clock: six bouts
-// with their Lulls run past the three minutes of the end's "still playing".
-export const FAKE_BOUT_S = 25;
-// Ticks from a fake bout's start to its end.
-export const FAKE_BOUT_TICKS = Math.round((DROP_S + FAKE_BOUT_S) / DT) + 1;
+// A fake round's play, seconds from its landing to its clock: three rounds
+// run past the three minutes of the end's "still playing". And how long its
+// result stands.
+export const FAKE_BOUT_S = 48;
+export const FAKE_RESULT_S = 3;
+// Ticks from a fake round's start to its end.
+export const FAKE_BOUT_TICKS = Math.round((DROP_S + FAKE_BOUT_S + FAKE_RESULT_S) / DT) + 1;
 
 export function thornfrayHarness(
   opts: {
-    pool?: readonly BoutKind[];
+    games?: readonly FrayGame[];
     capacity?: number;
     open?: boolean;
     // Whether a line holds a seat in another mode.
@@ -39,7 +40,7 @@ export function thornfrayHarness(
   const banked = new Map<number, number>();
   const replays = new Map<number, RoyaleReplay>();
   const logs: string[] = [];
-  const fake = fakeFactory({ boutS: FAKE_BOUT_S });
+  const fake = fakeFactory({ boutS: FAKE_BOUT_S, resultS: FAKE_RESULT_S });
   let now = 1_000_000;
   let nextId = 100;
   // Snapshots are many: the last few per connection are kept.
@@ -53,7 +54,7 @@ export function thornfrayHarness(
     send: keep,
     client: (id) => clients.get(id),
     factory: opts.open === false ? null : fake.factory,
-    pool: opts.pool ?? BOUT_KINDS,
+    games: opts.games ?? FRAY_GAMES.filter((g) => g.released),
     newMatchId: () => nextId++,
     newSeed: (id) => id * 7,
     capacityLeft: () => (opts.capacity ?? 50) - service.load(),
@@ -94,8 +95,11 @@ export function thornfrayHarness(
     clients.delete(c.id);
   };
   const say = (c: RoyaleClient, msg: ClientMsg): boolean => service.handle(c, msg);
-  const enter = (c: RoyaleClient, championId = 'fenn'): boolean =>
-    say(c, { t: 'thornfray', championId, sigils: ['zephyr', 'sear'], skin: 0 });
+  const enter = (
+    c: RoyaleClient,
+    game: FrayGameId = 'last_standing',
+    championId = 'fenn',
+  ): boolean => say(c, { t: 'thornfray', game, championId, sigils: ['zephyr', 'sear'], skin: 0 });
   const to = <T extends ServerMsg['t']>(id: number, t: T): Msg<T>[] =>
     sent.filter((s) => s.to === id && s.msg.t === t).map((s) => s.msg as Msg<T>);
   const last = <T extends ServerMsg['t']>(id: number, t: T): Msg<T> | undefined => to(id, t).at(-1);

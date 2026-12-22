@@ -11,15 +11,15 @@
 // squared radius (src/sim/geo.ts), no angle anywhere.
 //
 // A bout (ADR 0035) reads its own plan (DuskPlan): its closings, its first
-// cap (the Thornyard instead of the whole planet), its edge speed, the
+// cap (the yard instead of the whole planet), its edge speed, the
 // burn outside that first cap before the first closing, and when the light
 // goes out (lightOutS, in place of PLAY_S). Its closings are numbered from
 // the end, the last always phase 5 and the dark always 6, so every reader
 // of the phase number reads how near the end the light is. Its caps are
 // drawn forward from the first cap's center toward a final point drawn
-// inside it, each closing's slide within what its edge speed allows. With
-// no plan every rule reads the planet's table (PLANET_DUSK) exactly as
-// before.
+// inside it, each closing's slide within what its edge speed allows. A
+// plan with no closing holds its first cap for good. With no plan every
+// rule reads the planet's table (PLANET_DUSK) exactly as before.
 
 import {
   DARK_BURN,
@@ -49,7 +49,7 @@ import { type DuskCap, type DuskState, PLAY_S } from './types';
 export const LAST_CLOSING_PHASE = DUSK_PHASES.length;
 export const DARK_PHASE = LAST_CLOSING_PHASE + 1;
 
-// A Dusk's plan: its closings, first to last (one to LAST_CLOSING_PHASE);
+// A Dusk's plan: its closings, first to last (LAST_CLOSING_PHASE at most);
 // its first cap, null for the whole planet; its edge speed; the share of
 // maximum health burned outside the first cap before the first closing;
 // when the last light goes out, seconds from landing.
@@ -78,7 +78,7 @@ export interface DuskSchedule {
   // Where the last light stands.
   final: Vec3;
   // caps[0] the first cap (the whole planet centered on caps[1], or a
-  // bout's Thornyard), then one per closing.
+  // bout's yard), then one per closing.
   caps: DuskCap[];
   // The plan the caps were drawn for.
   plan: DuskPlan;
@@ -187,7 +187,7 @@ function drawPlannedFinal(
   return { final: { ...first.center }, dir: null, s: 0 };
 }
 
-// A bout's caps: the first cap fixed (the Thornyard), a final point drawn
+// A bout's caps: the first cap fixed (the yard), a final point drawn
 // inside it within the closings' whole slide budget, and each closing's
 // center on the way from the first cap's center to the final point, its
 // share of the way its share of the budget, jittered within what is left:
@@ -203,6 +203,10 @@ function drawPlannedDusk(
 ): DuskSchedule {
   const R = layout.radius;
   const n = plan.phases.length;
+  if (n === 0) {
+    const cap = copyCap(first);
+    return { landAt, radius: R, final: cap.center, caps: [cap], plan };
+  }
   // Each step's allowance: the closings' slides, then the final point's
   // reach from the last center (half its radius, as on the planet).
   const steps: number[] = [];
@@ -246,13 +250,14 @@ export function duskAt(s: DuskSchedule, time: number): DuskState {
   const R = s.radius;
   const plan = s.plan;
   const phases = plan.phases;
-  const first = phases[0]!;
-  if (t < first.closeFrom) {
+  const first = phases[0];
+  if (!first || t < first.closeFrom) {
+    const after = s.caps[1];
     return {
       phase: 0,
       now: copyCap(s.caps[0]!),
-      next: copyCap(s.caps[1]!),
-      phaseEndsAt: s.landAt + first.closeFrom,
+      next: after ? copyCap(after) : null,
+      phaseEndsAt: s.landAt + (first ? first.closeFrom : plan.lightOutS),
       shrinking: false,
       burn: plan.burnBefore,
     };

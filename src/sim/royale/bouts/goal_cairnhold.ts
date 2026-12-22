@@ -1,7 +1,7 @@
-// Cairnhold's goal (CONTEXT.md: Cairnhold, Cairn; docs/design/cairnhold.md):
-// three cairns, each a 'circle' primitive standing CAIRN_FROM_HEART_M from
-// the Thornyard's heart, a third of a turn apart, the first heading drawn
-// at landing on the bout's stream. A cairn's holder is the seat that last
+// Three circles to hold (no kind stands them yet): each a 'circle'
+// primitive, a cairn, standing CAIRN_FROM_HEART_M from the yard's heart, a
+// third of a turn apart, the first heading drawn at landing on the bout's
+// stream. A cairn's holder is the seat that last
 // claimed it, and it stays that seat's while it stands elsewhere, falls or
 // returns: a claim is kept until another seat takes it. A seat claims a
 // cairn by standing in it CAIRN_CLAIM_S without a break with no other
@@ -37,7 +37,7 @@ export function cairnPoints(nums: readonly number[]): Vec3[] {
 }
 
 // The cairns drawn at landing: CAIRN_COUNT points CAIRN_FROM_HEART_M from
-// the Thornyard's heart, a third of a turn apart, from one drawn heading.
+// the yard's heart, a third of a turn apart, from one drawn heading.
 export function drawCairns(heart: Vec3, turn: number): Vec3[] {
   const R = dist(heart, { x: 0, y: 0, z: 0 });
   const out: Vec3[] = [];
@@ -93,7 +93,7 @@ export const cairnGoal: BoutGoal = {
     const slot = bout.goal(CAIRN_GOAL_ID);
     slot.nums = [];
     slot.prims = [];
-    for (const at of drawCairns(bout.thornyard.center, rng.next())) {
+    for (const at of drawCairns(bout.yard.center, rng.next())) {
       slot.nums.push(at.x, at.y, at.z, -1, 0);
       const prim: GoalPrimitive = { shape: 'circle', at, radius: CAIRN_RADIUS_M, holder: null };
       slot.prims.push(prim);

@@ -6,7 +6,7 @@
 // battle royale's joining card does. The words are ui/bout_text.ts's; the
 // server's thornfray_gather tells the numbers, each second and on a change.
 
-import type { ThornfrayGather } from '../net/royale_wire';
+import type { FrayGather } from '../net/fray_wire';
 import { GATHER_FILL, gatherLine, THORNFRAY_TITLE } from './bout_text';
 import { el, screen } from './menu';
 import { planetEmblem } from './planet_emblem';
@@ -32,7 +32,7 @@ let cssInstalled = false;
 
 export interface GatherController {
   // What the server told of the gathering.
-  update(g: ThornfrayGather): void;
+  update(g: FrayGather): void;
   // The match is built under the card: it rises over the match until it
   // is removed.
   overMatch(): void;

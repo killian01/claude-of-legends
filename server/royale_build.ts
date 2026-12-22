@@ -19,7 +19,7 @@ import {
 import { attachRoyaleBot, ROYALE_BOT_ID } from '../src/sim/content/bots/royale';
 import { BOUT_KINDS, boutKindOf } from '../src/sim/content/bouts';
 import type { BoutKind } from '../src/sim/content/bouts/types';
-import { boutRanking, boutResult } from '../src/sim/royale/bouts/end';
+import { boutOutcome, boutRanking, boutResult } from '../src/sim/royale/bouts/end';
 import { boutPrimitives } from '../src/sim/royale/bouts/goals';
 import { ROYALE_RULES_VERSION, type RoyaleState } from '../src/sim/royale/types';
 import type { Sim } from '../src/sim/sim';
@@ -103,12 +103,7 @@ function buildBout(
     bout: boutRecord(kind, {
       matchSeed: bout.matchSeed,
       index: bout.index,
-      thornyard: bout.region,
-      ...(bout.prize !== null ? { prize: bout.prize } : {}),
-      ...(bout.pendingPrize.length > 0
-        ? { pendingPrize: bout.pendingPrize.map((p) => ({ seat: p.seat, cards: [...p.cards] })) }
-        : {}),
-      ...(bout.grafts.some((g) => g.length > 0) ? { grafts: bout.grafts.map((g) => [...g]) } : {}),
+      region: bout.region,
     }),
   };
   const { sim, unitIds } = buildBoutSim(planet, { seed, picks: [...picks], royale }, kinds);
@@ -116,8 +111,8 @@ function buildBout(
   const host: BoutHost = {
     ranking: () => boutRanking(mode, sim),
     primitives: () => boutPrimitives(mode),
+    outcome: () => boutOutcome(mode),
     result: () => boutResult(mode, sim),
-    seedfalls: kind.seedfalls ?? null,
   };
   return {
     sim: royaleSimOf(sim),

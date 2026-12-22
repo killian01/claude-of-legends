@@ -21,7 +21,6 @@ import {
   SUNPITH_MODEL_URL,
   standingModelFor,
 } from '../src/render/sunpith';
-import { BOUT_KINDS } from '../src/sim/content/bouts';
 import { goalTarget } from '../src/ui/bout_goal_arrow';
 
 const publicPath = (url: string): string =>
@@ -43,11 +42,9 @@ describe('the carried bodies', () => {
     expect(carriedModelFor('toString')).toBeNull();
   });
 
-  it('name real bout kinds and ship light, credited files under a megabyte', () => {
-    const ids = new Set(BOUT_KINDS.map((k) => k.id));
+  it('ship light, credited files under a megabyte', () => {
     const credits = readFileSync(fileURLToPath(new URL('../CREDITS.md', import.meta.url)), 'utf8');
-    for (const [kind, url] of Object.entries(CARRIED_MODELS)) {
-      expect(ids.has(kind)).toBe(true);
+    for (const url of Object.values(CARRIED_MODELS)) {
       expect(statSync(publicPath(url)).size).toBeLessThan(1024 * 1024);
       const file = url.split('/').at(-1)!;
       expect(credits).toContain(`\`${file}\``);
@@ -62,10 +59,8 @@ describe('the carried bodies', () => {
     expect(standingModelFor('cairnhold')).toBe(CAIRN_MODEL_URL);
     expect(standingModelFor('emberstray')).toBeNull();
     expect(standingModelFor(null)).toBeNull();
-    const ids = new Set(BOUT_KINDS.map((k) => k.id));
     const credits = readFileSync(fileURLToPath(new URL('../CREDITS.md', import.meta.url)), 'utf8');
-    for (const [kind, url] of Object.entries(STANDING_MODELS)) {
-      expect(ids.has(kind)).toBe(true);
+    for (const url of Object.values(STANDING_MODELS)) {
       expect(statSync(publicPath(url)).size).toBeLessThan(1024 * 1024);
       expect(credits).toContain(`\`${url.split('/').at(-1)!}\``);
       const names = (gltfJson(url).materials ?? []).map((m) => m.name ?? '');
@@ -100,7 +95,7 @@ describe('the carried bodies', () => {
 
 const AT = { x: 3, y: 79, z: -4 };
 function view(goals: unknown[], st: SnapRoyale['st'] = 'play') {
-  return { st, tf: { c: 0, pl: 1, bc: 0, g: goals } } as unknown as SnapRoyale;
+  return { st, tf: { cs: [0], pl: 1, g: goals } } as unknown as SnapRoyale;
 }
 const carrier = (holder: number | null) => ['carrier', AT.x, AT.y, AT.z, 2.5, holder];
 

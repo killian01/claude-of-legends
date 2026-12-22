@@ -20,9 +20,9 @@
 // nerve. In a Thornfray's bout (ObsRoyale.bout) the same brain reads the
 // kind's numbers in place of the fifty seat tunings (BoutBots,
 // content/bots/bout_skills.ts: the calm nerve, the pace, the cornered
-// light, the Dusk margin), lands inside the Thornyard, never runs
-// Respawn's Seedfall errand, and asks the kind's own errand
-// (bout_calls.ts) only after the fight block, where the calls are asked.
+// light, the Dusk margin), picks no landing, never runs Respawn's Seedfall
+// errand, and asks the kind's own errand (bout_calls.ts) only after the
+// fight block, where the calls are asked.
 
 import {
   CALL_HP,
@@ -52,7 +52,7 @@ import { depthInside, insideCap } from '../dusk';
 import { along, type RoyaleLayout } from '../layout';
 import { faceArrival } from './arrival';
 import { holdsEdge, quakePad, quakeToward } from './boughs';
-import { beginHeldOpening, boutCall } from './bout_calls';
+import { boutCall } from './bout_calls';
 import {
   ambushBush,
   ambushCall,
@@ -385,23 +385,22 @@ export function paceNerve(
 }
 
 // The pace a seat's bot holds to: the planet's fifty, or the bout's own
-// (BoutBots.pace, none in Lastwick: held against eight seats the fifty's
-// curve would ask odds no fight shows).
+// (BoutBots.pace: held against eight seats the fifty's curve would ask odds
+// no fight shows).
 export function paceOf(sense: Sense): readonly number[] | null {
   return sense.bout ? sense.bout.pace : ONE_LIFE_PACE;
 }
 
 // The nerve One life's calm adds: CALM_NERVE on the planet, the bout's own
-// (BoutBots.calm, none in Lastwick and Starglean: a bout is fought from its
-// landing, never looted first).
+// (BoutBots.calm: a bout is fought from its landing, never looted first).
 export function calmOf(sense: Sense): number {
   return sense.bout ? sense.bout.calm : CALM_NERVE;
 }
 
 // The light under which a bot is cornered (stops fleeing, answers every
 // hit, its nerve lowered): LAST_LIGHT_M on the planet, the bout's own
-// (BoutBots.cornered, 8 m in Lastwick and Starglean: under the planet's
-// 20 m it would hold from a bout's second closing, half the bout).
+// (BoutBots.cornered: under the planet's 20 m it would hold from a yard's
+// second closing, half the round).
 export function corneredLightOf(sense: Sense): number {
   return sense.bout ? sense.bout.cornered : LAST_LIGHT_M;
 }
@@ -568,9 +567,9 @@ export function decide(
   const graft = wait ? null : graftPick(obs);
   if (graft) return why('graft', graft);
   if (r.stage === 'drop') {
-    if (r.drop) return NOOP;
-    // In a bout, inside the Thornyard: the Dusk's phase 0 cap.
-    const p = pickDropPoint(layout, rng, r.bout ? r.dusk.now : null);
+    // In a bout nobody picks.
+    if (r.drop || r.bout) return NOOP;
+    const p = pickDropPoint(layout, rng);
     return { kind: 'drop', x: p.x, y: p.y, z: p.z };
   }
   if (obs.self.dead) return NOOP;
@@ -591,9 +590,6 @@ export function decide(
   // A held opening keeps to its reach: no sidestep out of it.
   const held = heldOpening(sense);
   if (held) return why('opening-held', held);
-  // In a bout, a held opening underfoot is begun (bout_calls.ts).
-  const begin = beginHeldOpening(sense);
-  if (begin) return why(begin.why, begin.action);
   // Respawn's Seedfall errand, never in a bout.
   const errand = sense.bout ? null : seedfallErrand(sense);
 

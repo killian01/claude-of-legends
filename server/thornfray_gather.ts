@@ -1,15 +1,15 @@
 // A Thornfray's gathering (CONTEXT.md: Thornfray; ADR 0035): the wait before
-// its seats are dealt. The first person to enter opens one; whoever enters
-// while it gathers joins it. It starts when its seats are full, when its
+// its seats are dealt, one for each game. The first person to enter a game
+// opens its gathering; whoever enters that game while it gathers joins it. It starts when its seats are full, when its
 // time runs out, or when its opener presses Start now; an opener who leaves
 // hands Start now to the next person in it. Pure: the service
-// (server/thornfray_service.ts) holds one and tells its people where it
-// stands.
+// (server/thornfray_service.ts) holds one a game and tells its people where
+// it stands.
 
 import { BOUT_SEATS } from '../src/sim/content/bouts/match';
 
 // How long a gathering waits for people, in milliseconds.
-export const GATHER_MS = 20_000;
+export const GATHER_MS = 10_000;
 
 export interface Gathering {
   openedAt: number;

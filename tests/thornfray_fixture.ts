@@ -22,10 +22,11 @@ import type {
   BoutView,
   GoalPrimitive,
 } from '../src/sim/content/bouts/types';
-import type { PendingPrize } from '../src/sim/royale/bouts/ledger';
+import type { Vec3 } from '../src/sim/geo';
+import { boutSeed, drawRegions } from '../src/sim/royale/bouts/ledger';
 import { royaleHouseChampions } from '../src/sim/royale/fill';
 import { type RegionId, randomAround } from '../src/sim/royale/layout';
-import { DROP_S, ROYALE_RULES_VERSION } from '../src/sim/royale/types';
+import { ROYALE_RULES_VERSION } from '../src/sim/royale/types';
 import type { Sim } from '../src/sim/sim';
 import { DT } from '../src/sim/types';
 import { loadPlanet } from './royale_planet';
@@ -36,7 +37,7 @@ export const circleGoal: BoutGoal = {
   id: 'test_circle',
   start(bout) {
     const slot = bout.goal('test_circle');
-    slot.prims = [{ shape: 'circle', at: { ...bout.thornyard.center }, radius: 6, holder: null }];
+    slot.prims = [{ shape: 'circle', at: { ...bout.yard.center }, radius: 6, holder: null }];
   },
   step(bout) {
     const p = bout.goal('test_circle').prims[0]!;
@@ -62,7 +63,7 @@ export const carrierGoal: BoutGoal = {
   id: 'test_carrier',
   start(bout) {
     const slot = bout.goal('test_carrier');
-    slot.prims = [{ shape: 'carrier', at: { ...bout.thornyard.center }, radius: 2, holder: null }];
+    slot.prims = [{ shape: 'carrier', at: { ...bout.yard.center }, radius: 2, holder: null }];
   },
   step(bout, events) {
     const p = bout.goal('test_carrier').prims[0]!;
@@ -99,9 +100,9 @@ export const targetGoal: BoutGoal = {
 };
 
 function drawTarget(bout: BoutView, share: number): GoalPrimitive['at'] {
-  const c = bout.thornyard.center;
+  const c = bout.yard.center;
   const R = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
-  return randomAround(bout.rng, c, share * 0.5 * bout.thornyard.radius, R);
+  return randomAround(bout.rng, c, share * 0.5 * bout.yard.radius, R);
 }
 
 // The test kind's own count: the damage each seat dealt to another seat's
@@ -119,33 +120,26 @@ export const damageScorer: BoutScorer = {
   },
 };
 
-// The test kind: Respawn's death, a 90 s clock, one closing, caches that
-// come back, two bursts of three Seedfalls, the three goals, the damage
-// count.
+// The test kind: Respawn's death, a 90 s clock, one closing, the three
+// goals, the damage count.
 export const TEST_BOUT: BoutKind = {
   id: 'testbout',
-  name: 'Testbout',
-  rule: 'Most damage dealt wins',
-  card: ['Most damage dealt wins', 'A test of the bout engine'],
   version: 1,
-  released: false,
   base: 'respawn',
   playS: 90,
-  thornyard: { radius: 40 },
-  dusk: {
-    closings: [{ radius: 26, closeFrom: 45, closeTo: 60, holdTo: 90, burn: 0.06 }],
-    edgeSpeed: 1.1,
-    burnBefore: 0.04,
-    lightOutS: 90,
+  yard: { radius: 40 },
+  edge: {
+    burn: 0.04,
+    closing: {
+      closings: [{ radius: 26, closeFrom: 45, closeTo: 60, holdTo: 90, burn: 0.06 }],
+      edgeSpeed: 1.1,
+      lightOutS: 90,
+    },
   },
-  systems: {},
-  caches: { count: 18, backS: 30 },
-  seedfalls: { at: [30, 60], seeds: 3, warnS: 12, forecastS: 15, apartM: 18, depthM: 8 },
   goals: [circleGoal, carrierGoal, targetGoal],
   count: damageScorer,
   ties: ['falls', 'reached', 'seat'],
   bots: { errand: null, floor: 0.4, reach: 40, duskMargin: 0.5, cornered: 8, calm: 0, pace: null },
-  hud: { word: 'dealt', place: false },
 };
 
 // A kind built from the test kind for one test's need.
@@ -173,10 +167,45 @@ export interface BoutArgs {
   seed?: number;
   index?: number;
   region?: RegionId;
-  prize?: number;
-  pendingPrize?: PendingPrize[];
-  grafts?: string[][];
   picks?: ReplayPick[];
+}
+
+// The first round of match `seed` on a kind, as the ledger draws it.
+export function firstRound(kind: BoutKind, seed: number): BoutArgs {
+  const region = drawRegions(seed, kind, 1)[0]!;
+  return { kind, matchSeed: seed, seed: boutSeed(seed, 0), index: 0, region };
+}
+
+// Every seat left where it stands: no bot decides.
+export function idle(sim: Sim, unitIds: readonly number[]): void {
+  for (const id of unitIds) sim.policies.delete(id);
+}
+
+// A point of the planet's ground far outside the round's yard.
+export function farOut(sim: Sim): Vec3 {
+  const c = sim.royaleMode!.schedule.caps[0]!.center;
+  return sim.royaleMode!.ground.nearestWalkable({ x: -c.x, y: -c.y, z: -c.z })!;
+}
+
+// A champion left outside the yard with almost nothing: the burn takes it
+// on the next tick, its fall `killer`'s when one is named (the last enemy
+// to have struck it).
+export function strikeDown(sim: Sim, victim: number, killer: number | null = null): void {
+  const u = sim.units.get(victim)!;
+  u.statuses = [];
+  u.pos = { ...farOut(sim) };
+  u.path = [];
+  u.hp = 0.01;
+  u.lastHitByChampion = killer ?? 0;
+  u.lastHitAt = killer === null ? -999 : sim.time;
+}
+
+// Ticks until the round is decided (its result then stands), or the cap;
+// the seconds from the landing to that tick.
+export function toDecision(sim: Sim, capS = 400): number {
+  const s = sim.royale!;
+  while (!s.bout!.ranking && sim.time < s.dropEndsAt + capS) sim.tick();
+  return sim.time - s.dropEndsAt;
 }
 
 // A bout's record, stamped with its kind's versions.
@@ -195,10 +224,7 @@ export function boutReplay(
       bout: boutRecord(kind, {
         matchSeed,
         index: args.index ?? 0,
-        thornyard: args.region ?? 'ruins',
-        ...(args.prize !== undefined ? { prize: args.prize } : {}),
-        ...(args.pendingPrize ? { pendingPrize: args.pendingPrize } : {}),
-        ...(args.grafts ? { grafts: args.grafts } : {}),
+        region: args.region ?? 'ruins',
       }),
     },
   };
@@ -207,7 +233,7 @@ export function boutReplay(
 // A bout built from its args, its kind among the test's.
 export function buildBout(args: BoutArgs = {}): { sim: Sim; unitIds: number[] } {
   const kind = args.kind ?? TEST_BOUT;
-  const kinds = kind === TEST_BOUT ? TEST_KINDS : [kind, TEST_BOUT];
+  const kinds = kind === TEST_BOUT ? TEST_KINDS : [kind];
   return buildBoutSim(loadPlanet(), boutReplay(args), kinds);
 }
 
@@ -220,7 +246,7 @@ export function land(sim: Sim): void {
 // ten seconds.
 export function playOut(sim: Sim, capS = 200): { checks: number[]; ticks: number } {
   const checks: number[] = [];
-  const cap = Math.round((DROP_S + capS) / DT);
+  const cap = Math.round((sim.royale!.dropEndsAt + capS) / DT);
   while (sim.royale!.stage !== 'over' && sim.tickCount < cap) {
     sim.tick();
     if (sim.tickCount % 200 === 0) checks.push(sim.checksum());

@@ -16,24 +16,18 @@
 // landing in Respawn and in One life: the win card and the win line),
 // and end-teams: the 5v5's end screen over the same match played as two
 // teams of five, every build full. A Thornfray's (ADR 0035): bout (a
-// Starglean bout landing then playing, its card, its top line and its
-// chip), lull (the third Lull: the last bout's end beat, then the card),
-// lull-prize (the viewer took the last bout: the Graft cards open over the
-// globe, the card folded), lull-final (the sixth Lull), and thornfray_end.
+// countdown, then the round playing) and thornfray_end.
 
+import type { FrayEndRow, FrayResult, FraySeatRow, FrayStart } from '../net/fray_wire';
 import { missionsAt } from '../net/missions';
 import { orchardSim } from '../net/replay';
 import type { RoyaleNote } from '../net/royale_client';
 import type {
-  BoutStart,
-  BoutTableRow,
   RoyaleResult,
   SnapClamor,
   SnapGraftOffer,
   SnapRoyale,
   SnapSeedfall,
-  ThornfrayEndRow,
-  ThornfrayResult,
 } from '../net/royale_wire';
 import { whenChampionModelsReady } from '../render/champions';
 import { setRoyaleProjector } from '../render/royale_cues';
@@ -82,62 +76,38 @@ const ROSTER = [
   'ysmer',
 ];
 
-// A Thornfray's table for the mock seats: the viewer on seat 0 (unit id
-// `self`), the others on 1 to 7 (`others`), at bout `b`, its kinds
-// alternating, the prize to `prize` when one is offered.
-function boutStart(
-  b: number,
-  self: number,
-  others: readonly number[],
-  prize: number | null,
-): BoutStart {
-  const bushels = [9, 14, 6, 11, 3, 17, 0, 5];
-  const last = [4, 5, 1, 3, 0, 2, 0, 0];
-  const seats = bushels.map((n, seat) => ({ seat, n }));
-  seats.sort((a, c) => c.n - a.n || a.seat - c.seat);
-  const t: BoutTableRow[] = seats.map(({ seat, n }) => [
-    seat,
-    seat === 0 ? self : (others[seat - 1] ?? seat),
-    seat === 0 ? 'Wanderer 4821' : (NAMES[seat - 1] ?? 'Seat'),
-    seat === 0 ? 'ashvyn' : (ROSTER[seat - 1] ?? 'torv'),
-    seat !== 0 && seat % 2 === 1 ? 1 : 0,
-    b === 0 ? 0 : n,
-    b === 0 ? 0 : (last[seat] ?? 0),
-    b === 0 ? 0 : Math.floor(n / 9),
-  ]);
-  return {
-    b,
-    k: ['lastwick', 'starglean', 'lastwick', 'starglean', 'lastwick', 'starglean'],
-    s: 0,
-    t,
-    ...(prize !== null && b > 0 ? { p: prize } : {}),
-  };
+// A Thornfray's seats for the mock: the viewer on seat 0 (unit id `self`),
+// the others on 1 to 7 (`others`).
+function boutStart(self: number, others: readonly number[]): FrayStart {
+  const t = Array.from(
+    { length: 8 },
+    (_, seat): FraySeatRow => [
+      seat === 0 ? self : (others[seat - 1] ?? seat),
+      seat === 0 ? 'Wanderer 4821' : (NAMES[seat - 1] ?? 'Seat'),
+      seat === 0 ? 'ashvyn' : (ROSTER[seat - 1] ?? 'torv'),
+      seat % 2 === 1 ? 1 : 0,
+      null,
+      0,
+    ],
+  );
+  return { g: 'free_for_all', b: 0, n: 1, s: 0, t };
 }
 
-function thornfrayResult(): ThornfrayResult {
-  const start = boutStart(5, 1, [2, 3, 4, 5, 6, 7, 8], null);
-  const table = start.t.map(
-    (row, i): ThornfrayEndRow => [row[0], row[2], row[3], row[4], row[5] + (8 - i), row[7]],
-  );
-  const place = table.findIndex((row) => row[0] === 0) + 1;
+function thornfrayResult(): FrayResult {
+  const { t } = boutStart(1, [2, 3, 4, 5, 6, 7, 8]);
   return {
     t: 'thornfray_result',
-    place,
+    g: 'free_for_all',
+    won: false,
+    place: 2,
     of: 8,
     seat: 0,
-    bushels: table[place - 1]?.[4] ?? 0,
-    won: table[place - 1]?.[5] ?? 0,
     points: 75,
-    table,
-    bouts: [
-      { k: 'lastwick', pl: 1, paid: 5 },
-      { k: 'starglean', pl: 4, paid: 2 },
-      { k: 'lastwick', pl: 6, paid: 0 },
-      { k: 'starglean', pl: 2, paid: 4 },
-      { k: 'lastwick', pl: 5, paid: 1 },
-      { k: 'starglean', pl: 3, paid: 6 },
-    ],
-    replays: [11, 12, 13, 14, 15, 16],
+    table: [3, 0, 1, 2, 4, 5, 6, 7].map((seat, i): FrayEndRow => {
+      const row = t[seat]!;
+      return [seat, row[1], row[2], row[3], null, 10 - i, 10 - i, 3 + i];
+    }),
+    replays: [11],
   };
 }
 
@@ -236,18 +206,9 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
   }
 
   // A Thornfray's scenes: the bout shown, its kind's rule set.
-  const tfBout: Record<string, number> = {
-    bout: 3,
-    lull: 2,
-    'lull-prize': 3,
-    'lull-final': 5,
-    thornfray_end: 5,
-  };
-  const tf = tfBout[scene] !== undefined;
+  const tf = scene === 'bout' || scene === 'thornfray_end';
   const variant: RoyaleVariant = tf
-    ? scene === 'lull'
-      ? 'one_life'
-      : 'respawn'
+    ? 'respawn'
     : scene === 'closing' ||
         scene === 'out' ||
         scene === 'end-one' ||
@@ -355,8 +316,7 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
       place: scene === 'out' ? 37 : undefined,
     };
   };
-  // A Thornfray's mode block: the Lull (the drop held open, a Graft offer
-  // for the viewer in lull-prize), or the bout landing then playing.
+  // A Thornfray's mode block: the countdown, then the round playing.
   const boutState = (t: number): SnapRoyale & { caches: [] } => {
     const base = { v: variant, end: 999, alive: 8, people: 1, caches: [] as [] };
     const left = landing && landedAt === null ? dropLeft() : 0;
@@ -367,9 +327,6 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
         st: 'drop',
         de: scene === 'bout' ? t + left : t + 7,
         dusk: { p: 0, c: [0, 80, 0], r: 40, pe: t + 27, sh: 0, b: 0.03 },
-        ...(scene === 'lull-prize'
-          ? { offer: { g: 'bough', c: ['second_breath', 'stoneblood', 'thornhide'], u: 0 } }
-          : {}),
       };
     }
     return {
@@ -379,11 +336,11 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
       end: landedAt + 105,
       dusk: { p: 0, c: [0, 80, 0], r: 40, pe: landedAt + 60, sh: 0, b: 0.04 },
       score: 2,
-      tf: { c: 7, pl: 2, bc: 9 },
+      tf: { cs: [7, 9, 3, 5, 2, 6, 1, 4], pl: 2 },
     };
   };
   // A Thornfray's scenes run on the wall clock: a software renderer steps
-  // the sim far slower than real time, and the Lull's beats are seconds.
+  // the sim far slower than real time.
   const opened = performance.now();
   const world = new Proxy(sim, {
     get(target, key) {
@@ -452,15 +409,11 @@ export async function runRoyaleDemo(container: HTMLElement): Promise<void> {
   );
   (window as unknown as { __royaleDemo?: unknown }).__royaleDemo = { pres, sim, self };
   if (tf) {
-    const b = tfBout[scene] ?? 0;
-    const prize = scene === 'lull-prize' ? 0 : 5;
     pres.setBout(
       variant,
       boutStart(
-        b,
         self.id,
         others.map((u) => u.id),
-        prize,
       ),
     );
     if (scene === 'thornfray_end') {

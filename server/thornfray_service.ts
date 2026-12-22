@@ -1,25 +1,27 @@
-// A Thornfray on the server (CONTEXT.md: Thornfray, Bout, Lull, Bushel; ADR
-// 0035), hosted beside the battle royale and not inside it. A person who
-// enters joins the gathering open (server/thornfray_gather.ts), else takes
-// the fewest-bushels bot seat of a Thornfray in its second Lull, else opens
-// a gathering. A gathering starts full, at its clock or on its opener's
-// Start now: the eight seats are dealt once for the match
-// (server/thornfray_match.ts), and each bout is a RoyaleMatch of those seats
-// built by the factory with the bout (src/net/replay.ts buildBoutSim), its
-// drop the Lull. The first tick a bout ends its result goes to the ledger,
-// its replay is saved under its own numeric id, and the next bout is built
-// at once; every person is moved onto its unit ids with a match_start that
-// carries the table, their connection's matchId kept on the Thornfray's id
-// through the Lull. The Final's end pays the match's places
-// (server/thornfray_points.ts) and tells each person their thornfray_result;
-// no bout sends a royale_result. A person who leaves keeps their seat for
-// the match, played by its bot until they come back. Transport-agnostic:
-// main.ts hands it the socket's messages first and its deps.
+// A Thornfray on the server (CONTEXT.md: Thornfray, Bout; ADR 0035;
+// docs/design/thornfray.md), hosted beside the battle royale and not inside
+// it. A person enters one game by its id and joins that game's gathering,
+// or opens it (server/thornfray_gather.ts). A gathering starts full, at its
+// clock or on its opener's Start now: the eight seats are dealt once for
+// the match (server/thornfray_match.ts), and each round of its game is a
+// RoyaleMatch of those seats built by the factory with the bout
+// (src/net/replay.ts buildBoutSim), its drop the countdown. Once a round is
+// decided its result stands a few seconds on its sim, nothing counting any
+// more: no points are banked from there. Its sim over, its result goes to
+// the ledger, its replay is saved under its own numeric id, and the next
+// round is built at once; every person is moved onto its unit ids with a
+// match_start that carries the seats, their connection's matchId kept on
+// the Thornfray's id. The last round's end pays the match's places
+// (server/thornfray_points.ts) and tells each person their
+// thornfray_result; no round sends a royale_result. A person who leaves
+// keeps their seat for the match, played by its bot until they come back.
+// Transport-agnostic: main.ts hands it the socket's messages first and its
+// deps.
 
+import type { FrayResult } from '../src/net/fray_wire';
 import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol';
-import type { ThornfrayResult } from '../src/net/royale_wire';
-import type { BoutKind } from '../src/sim/content/bouts/types';
-import { boutsWon, recordBout, totals } from '../src/sim/royale/bouts/ledger';
+import type { FrayGame, FrayGameId } from '../src/sim/content/bouts/games';
+import { matchOver, recordBout } from '../src/sim/royale/bouts/ledger';
 import { bankAwards } from './points';
 import type { Finish } from './progress';
 import { ROYALE_VERBS } from './royale_commands';
@@ -48,14 +50,11 @@ import {
 import {
   dealThornfray,
   endRows,
-  lateSeat,
   matchPlaces,
   nextBoutBuild,
   type SeatShown,
-  seatBouts,
   seatOfOwner,
   type ThornfrayMatch,
-  takeSeat,
 } from './thornfray_match';
 import { thornfrayEndAwards } from './thornfray_points';
 import {
@@ -91,9 +90,9 @@ export interface ThornfrayDeps {
   // The bouts' sim builder (the battle royale's factory, handed the bout);
   // null while the mode is not open.
   factory: RoyaleSimFactory | null;
-  // The kinds a Thornfray draws its bouts from (the released pool): none,
-  // and the mode is not open.
-  pool: readonly BoutKind[];
+  // The games a person may enter (server/thornfray_pool.ts): none, and the
+  // mode is not open.
+  games: readonly FrayGame[];
   newMatchId(): number;
   newSeed(matchId: number): number;
   // How many 5v5 matches' worth the server still takes.
@@ -127,8 +126,6 @@ interface SeatHolder {
   newcomer: boolean;
   // The connection in the seat now; null while away, the seat's bot playing.
   clientId: number | null;
-  // Took a bot's seat at the second Lull.
-  dropIn: boolean;
   // The match's tick of the last order given (the end's "still playing").
   lastOrderAt: number;
   // The ladder points banked over the match.
@@ -138,21 +135,22 @@ interface SeatHolder {
   stintFrom: UnitCounters | null;
 }
 
-// A bout built: its match, its index, and the seat offered a prize in it.
+// A round built: its match and its index.
 interface BuiltBout {
   match: RoyaleMatch;
   index: number;
-  prize: number | null;
 }
 
 interface ThornfrayEntry {
   id: number;
   m: ThornfrayMatch;
-  // The bout being played: its Lull (the drop), then its play.
+  // The round being played: its countdown (the drop), its play, then its
+  // result.
   match: RoyaleMatch;
   index: number;
-  // The seat offered a prize this bout, null in the first.
-  prize: number | null;
+  // Every champion's counters as the round was decided, by unit id: what a
+  // seat's stint is read from past it. Null while the round plays.
+  settled: Map<number, UnitCounters> | null;
   // The replays kept so far, one per bout, in order.
   replayIds: number[];
   // The ticks of the bouts before this one: the match's clock.
@@ -171,9 +169,8 @@ interface ThornfrayEntry {
 
 export class ThornfrayService {
   readonly entries = new Map<number, ThornfrayEntry>();
-  private gathering: Gathering | null = null;
-  // The gathering's seconds left as last told.
-  private gatherTold = -1;
+  // One gathering a game, and its seconds left as last told.
+  private readonly gatherings = new Map<FrayGameId, { g: Gathering; told: number }>();
   // The last pick each client entered with.
   private readonly picks = new Map<number, RoyalePick>();
   // The Thornfray each seated client is in, by connection.
@@ -186,17 +183,24 @@ export class ThornfrayService {
     return this.seated.has(clientId);
   }
 
-  // Whether this client waits in the gathering.
-  gathers(clientId: number): boolean {
-    return this.gathering?.people.includes(clientId) ?? false;
+  // The game whose gathering this client waits in, null for none.
+  private gatheringOf(clientId: number): FrayGameId | null {
+    for (const [id, { g }] of this.gatherings) if (g.people.includes(clientId)) return id;
+    return null;
   }
 
-  // Whether a line waits in the gathering or plays a seat in a Thornfray,
+  // Whether this client waits in a gathering.
+  gathers(clientId: number): boolean {
+    return this.gatheringOf(clientId) !== null;
+  }
+
+  // Whether a line waits in a gathering or plays a seat in a Thornfray,
   // from any of its tabs. A seat left to its bot does not count: its owner
   // may play elsewhere and come back to it later.
   holds(owner: number): boolean {
-    const g = this.gathering;
-    if (g?.people.some((id) => this.deps.client(id)?.accountId === owner)) return true;
+    for (const { g } of this.gatherings.values()) {
+      if (g.people.some((id) => this.deps.client(id)?.accountId === owner)) return true;
+    }
     for (const e of this.entries.values()) {
       for (const h of e.holders.values()) if (h.owner === owner && h.clientId !== null) return true;
     }
@@ -208,13 +212,15 @@ export class ThornfrayService {
     return this.entries.size * THORNFRAY_MATCH_WEIGHT;
   }
 
-  // People in a Thornfray and in the gathering, for the landing's line.
+  // People in a Thornfray and in a gathering, for the landing's line.
   presence(): { playing: number; gathering: number } {
     let playing = 0;
     for (const e of this.entries.values()) {
       for (const h of e.holders.values()) if (h.clientId !== null) playing += 1;
     }
-    return { playing, gathering: this.gathering?.people.length ?? 0 };
+    let gathering = 0;
+    for (const { g } of this.gatherings.values()) gathering += g.people.length;
+    return { playing, gathering };
   }
 
   // The replays of the Thornfrays still running: held from the prune.
@@ -231,11 +237,13 @@ export class ThornfrayService {
       this.enter(client, msg);
       return true;
     }
+    const waiting = this.gatheringOf(client.id);
     if (msg.t === 'thornfray_start') {
-      if (this.gathering && pressStartNow(this.gathering, client.id)) this.startGathered();
+      const g = waiting === null ? undefined : this.gatherings.get(waiting)?.g;
+      if (g && waiting !== null && pressStartNow(g, client.id)) this.startGathered(waiting);
       return true;
     }
-    if (this.gathers(client.id)) {
+    if (waiting !== null) {
       if (msg.t === 'leave') {
         this.leaveGathering(client.id);
         return true;
@@ -247,9 +255,9 @@ export class ThornfrayService {
     if (!entry) return false;
     const m = entry.match;
     switch (msg.t) {
+      // Nobody picks where to land nor where to come back, nor a Graft.
       case 'drop':
-        m.pickDrop(client.id, msg.x, msg.y, msg.z);
-        this.noteOrder(entry, client.id);
+      case 'graft':
         return true;
       case 'leave':
         this.leaveSeat(client, entry, 'menu');
@@ -308,7 +316,7 @@ export class ThornfrayService {
     };
   }
 
-  private holder(person: RoyalePerson, dropIn: boolean, at: number): SeatHolder {
+  private holder(person: RoyalePerson): SeatHolder {
     return {
       owner: person.owner,
       name: person.name,
@@ -316,20 +324,21 @@ export class ThornfrayService {
       pick: person.pick,
       newcomer: person.newcomer === true,
       clientId: person.clientId,
-      dropIn,
-      lastOrderAt: at,
+      lastOrderAt: 0,
       banked: 0,
       tally: newTally(),
       stintFrom: null,
     };
   }
 
-  // Entering (the 'thornfray' message): back into a held seat, else the
-  // gathering, else a late seat at a second Lull, else a new gathering.
+  // Entering a game (the 'thornfray' message): back into a seat held in a
+  // match of it, else its gathering, joined or opened. A seat held in
+  // another game's match is let go: its bot plays it to the end.
   enter(client: RoyaleClient, msg: Extract<ClientMsg, { t: 'thornfray' }>): void {
     const { send } = this.deps;
-    if (!this.deps.factory || this.deps.pool.length === 0) {
-      send(client.id, { t: 'error', message: 'Thornfray is not open yet.' });
+    const game = this.deps.games.find((g) => g.id === msg.game);
+    if (!this.deps.factory || !game) {
+      send(client.id, { t: 'error', message: 'This game is not open.' });
       return;
     }
     if (this.owns(client.id) || this.gathers(client.id) || client.matchId !== null) return;
@@ -341,6 +350,7 @@ export class ThornfrayService {
     }
     this.picks.set(client.id, royalePick(msg, THORNFRAY_ROSTER));
     this.deps.leaveQueues(client.id);
+    this.releaseOthers(client.accountId, game.id);
     if (this.rejoin(client)) return;
     // One Thornfray per line: a seat this account holds from another tab
     // keeps it out of every other match until that tab leaves.
@@ -349,50 +359,50 @@ export class ThornfrayService {
       send(client.id, { t: 'error', message: 'You are already in a Thornfray.' });
       return;
     }
-    const g = this.gathering;
-    if (g) {
-      // One seat per line: the same account in two tabs gathers once.
-      const same = g.people.some((id) => this.deps.client(id)?.accountId === client.accountId);
-      if (same) return;
-      if (joinGathering(g, client.id)) {
-        this.tellGathering();
-        if (gatheringStarts(g, this.deps.now()) === 'full') this.startGathered();
-        return;
-      }
+    // One seat per line: the same account in two tabs gathers once.
+    for (const { g } of this.gatherings.values()) {
+      if (g.people.some((id) => this.deps.client(id)?.accountId === client.accountId)) return;
     }
-    if (this.takeLate(client)) return;
+    const open = this.gatherings.get(game.id)?.g;
+    if (open && joinGathering(open, client.id)) {
+      this.tellGathering(game.id);
+      if (gatheringStarts(open, this.deps.now()) === 'full') this.startGathered(game.id);
+      return;
+    }
     if (this.deps.capacityLeft() < THORNFRAY_MATCH_WEIGHT) {
       send(client.id, { t: 'error', message: 'The server is at capacity, try again in a bit.' });
       return;
     }
-    if (this.gathering) this.startGathered();
-    this.gathering = openGathering(client.id, this.deps.now());
-    this.tellGathering();
+    if (open) this.startGathered(game.id);
+    this.gatherings.set(game.id, { g: openGathering(client.id, this.deps.now()), told: -1 });
+    this.tellGathering(game.id);
   }
 
-  // Where the gathering stands, to everyone in it.
-  private tellGathering(): void {
-    const g = this.gathering;
-    if (!g) return;
+  // Where a game's gathering stands, to everyone in it.
+  private tellGathering(game: FrayGameId): void {
+    const open = this.gatherings.get(game);
+    if (!open) return;
     const now = this.deps.now();
-    this.gatherTold = gatherSecondsLeft(g, now);
-    for (const id of g.people) {
-      this.deps.send(id, { t: 'thornfray_gather', ...gatherStatus(g, now, id) });
+    open.told = gatherSecondsLeft(open.g, now);
+    for (const id of open.g.people) {
+      this.deps.send(id, { t: 'thornfray_gather', game, ...gatherStatus(open.g, now, id) });
     }
   }
 
   private leaveGathering(clientId: number): void {
-    const g = this.gathering;
-    if (!g || !leaveGathering(g, clientId)) return;
-    if (g.people.length === 0) this.gathering = null;
-    else this.tellGathering();
+    const game = this.gatheringOf(clientId);
+    const g = game === null ? undefined : this.gatherings.get(game)?.g;
+    if (!g || game === null || !leaveGathering(g, clientId)) return;
+    if (g.people.length === 0) this.gatherings.delete(game);
+    else this.tellGathering(game);
   }
 
-  // The gathering starts: its people's seats dealt, the first bout built.
-  private startGathered(): void {
-    const g = this.gathering;
-    if (!g) return;
-    this.gathering = null;
+  // A gathering starts: its people's seats dealt, the first round built.
+  private startGathered(gameId: FrayGameId): void {
+    const g = this.gatherings.get(gameId)?.g;
+    const game = this.deps.games.find((x) => x.id === gameId);
+    this.gatherings.delete(gameId);
+    if (!g || !game) return;
     const clients: RoyaleClient[] = [];
     for (const id of g.people) {
       const c = this.deps.client(id);
@@ -413,11 +423,11 @@ export class ThornfrayService {
     const people = clients.map((c) => this.person(c, this.pickOf(c)));
     let entry: ThornfrayEntry;
     try {
-      const m = dealThornfray(people, seed, this.deps.pool);
+      const m = dealThornfray(people, seed, game);
       const holders = new Map<number, SeatHolder>();
       m.owners.forEach((owner, seat) => {
         const p = people.find((q) => q.owner === owner);
-        if (owner !== null && p) holders.set(seat, this.holder(p, false, 0));
+        if (owner !== null && p) holders.set(seat, this.holder(p));
       });
       const built = this.buildBout(m, holders, this.deps.newMatchId());
       entry = {
@@ -425,7 +435,7 @@ export class ThornfrayService {
         m,
         match: built.match,
         index: built.index,
-        prize: built.prize,
+        settled: null,
         replayIds: [],
         ticksBefore: 0,
         ending: false,
@@ -443,8 +453,7 @@ export class ThornfrayService {
     this.entries.set(id, entry);
     for (const c of clients) this.seatClient(c, entry);
     this.startStints(entry);
-    const kinds = entry.m.ledger.draws.map((d) => d.kind).join(', ');
-    this.deps.log(`thornfray ${id} started with ${clients.length} person(s): ${kinds}`);
+    this.deps.log(`thornfray ${id} (${game.id}) started with ${clients.length} person(s)`);
   }
 
   // The next bout of a match, built over its seats as they stand: every
@@ -489,7 +498,7 @@ export class ThornfrayService {
       const unitId = match.unitIds[seat];
       if (h.clientId === null && unitId !== undefined) match.reserve(unitId, h.owner);
     });
-    return { match, index: build.index, prize: build.bout.prize };
+    return { match, index: build.index };
   }
 
   private seatClient(client: RoyaleClient, entry: ThornfrayEntry): void {
@@ -533,15 +542,17 @@ export class ThornfrayService {
 
   private beginStint(entry: ThornfrayEntry, h: SeatHolder): void {
     const p = h.clientId !== null ? entry.match.players.get(h.clientId) : undefined;
-    h.stintFrom = p ? countersOf(entry.match.sim.units.get(p.unitId)) : null;
+    h.stintFrom = p
+      ? (entry.settled?.get(p.unitId) ?? countersOf(entry.match.sim.units.get(p.unitId)))
+      : null;
   }
 
-  // A stint ends (the bout's end, a leave, a rebuilt Lull): folded into the
-  // seat's tally.
+  // A stint ends (the round's end, a leave): folded into the seat's tally,
+  // nothing past the round's decision counted.
   private foldPlayer(entry: ThornfrayEntry, p: RoyalePlayer): void {
     const h = this.holderOf(entry, p.clientId);
     if (!h) return;
-    const unit = countersOf(entry.match.sim.units.get(p.unitId));
+    const unit = entry.settled?.get(p.unitId) ?? countersOf(entry.match.sim.units.get(p.unitId));
     foldStint(h.tally, p.stats, entry.ticksBefore, h.stintFrom ?? unit, unit);
     h.stintFrom = null;
   }
@@ -553,8 +564,8 @@ export class ThornfrayService {
     };
   }
 
-  // The bout's start to one person: their champion, the bout's variant and
-  // the table (also what a rejoin is told).
+  // The round's start to one person: their champion, the round's variant and
+  // the seats (also what a rejoin is told).
   private sendStart(entry: ThornfrayEntry, clientId: number): void {
     const m = entry.match;
     const p = m.players.get(clientId);
@@ -568,53 +579,23 @@ export class ThornfrayService {
       royale: {
         v: m.variant,
         seats: m.seatCount,
-        tf: boutStartBlock(entry.m, entry.index, m.unitIds, seat, this.shown(entry), entry.prize),
+        tf: boutStartBlock(entry.m, entry.index, m.unitIds, seat, this.shown(entry)),
       },
     });
   }
 
-  // A late person takes the fewest-bushels bot seat of a Thornfray in its
-  // second Lull: the Lull is built again with their champion on the seat
-  // and played up to where it stood (RoyaleMatch.replayFrom), every person
-  // in it told the new table.
-  private takeLate(client: RoyaleClient): boolean {
+  // A person who enters another game gives up the seats they left in the
+  // matches of the others.
+  private releaseOthers(owner: number, game: FrayGameId): void {
     for (const entry of this.entries.values()) {
-      if (entry.match.stage !== 'drop') continue;
-      // A line holds one seat in a match.
-      if (seatOfOwner(entry.m, client.accountId) !== null) continue;
-      const seat = lateSeat(entry.m);
-      if (seat === null) continue;
-      const person = this.person(client, this.pickOf(client));
-      const was = { seat: entry.m.seats[seat]!, owner: entry.m.owners[seat] ?? null };
-      takeSeat(entry.m, seat, person);
-      const h = this.holder(person, true, this.matchTick(entry));
-      entry.holders.set(seat, h);
-      const old = entry.match;
-      let built: BuiltBout;
-      try {
-        built = this.buildBout(entry.m, entry.holders, old.id);
-      } catch (err) {
-        entry.m.seats[seat] = was.seat;
-        entry.m.owners[seat] = was.owner;
-        entry.holders.delete(seat);
-        this.deps.log(`thornfray ${entry.id}: a late seat failed: ${String(err)}`);
-        continue;
-      }
-      for (const p of [...old.players.values()]) this.foldPlayer(entry, p);
-      const match = built.match;
-      const same =
-        match.unitIds.length === old.unitIds.length &&
-        match.unitIds.every((u, i) => u === old.unitIds[i]);
-      if (same) match.replayFrom(old.replayEvents, old.sim.tickCount);
-      entry.match = match;
-      this.seatClient(client, entry);
-      this.startStints(entry);
-      const p = match.players.get(client.id);
-      if (p) this.tellSeat(entry, 'joined', p, client.id);
-      this.deps.log(`thornfray ${entry.id}: ${client.name} took seat ${seat} at the second Lull`);
-      return true;
+      if (entry.m.game.id === game) continue;
+      const seat = seatOfOwner(entry.m, owner);
+      if (seat === null || entry.holders.get(seat)?.clientId !== null) continue;
+      entry.holders.delete(seat);
+      entry.m.owners[seat] = null;
+      const unitId = entry.match.unitIds[seat];
+      if (unitId !== undefined) entry.match.release(unitId);
     }
-    return false;
   }
 
   // A person entering again takes back the seat they own in a running
@@ -713,7 +694,7 @@ export class ThornfrayService {
           queue: 'thornfray',
           replays: entry.replayIds,
           guest: client.guest,
-          dropIn: h.dropIn,
+          dropIn: false,
           mobile: client.mobile,
           browser: client.browser,
           system: client.system,
@@ -733,13 +714,13 @@ export class ThornfrayService {
     this.deps.seatOver?.(client.id);
   }
 
-  // One step of the gathering and of every Thornfray, at the server's 20 Hz.
+  // One step of the gatherings and of every Thornfray, at the server's
+  // 20 Hz.
   tick(): void {
     const now = this.deps.now();
-    const g = this.gathering;
-    if (g) {
-      if (gatheringStarts(g, now) !== null) this.startGathered();
-      else if (gatherSecondsLeft(g, now) !== this.gatherTold) this.tellGathering();
+    for (const [game, { g, told }] of [...this.gatherings]) {
+      if (gatheringStarts(g, now) !== null) this.startGathered(game);
+      else if (gatherSecondsLeft(g, now) !== told) this.tellGathering(game);
     }
     for (const entry of [...this.entries.values()]) {
       try {
@@ -762,10 +743,9 @@ export class ThornfrayService {
     }
   }
 
-  private tickOne(entry: ThornfrayEntry): void {
-    const { send } = this.deps;
+  // The round's actions paid as they come, up to the tick that decides it.
+  private bankRound(entry: ThornfrayEntry): void {
     const m = entry.match;
-    m.tick();
     const seats = [...m.players.values()].map((p) => ({
       clientId: p.clientId,
       owner: p.owner,
@@ -776,8 +756,17 @@ export class ThornfrayService {
       m.notePoints(cid, msg.delta);
       const h = this.holderOf(entry, cid);
       if (h) h.banked += msg.delta;
-      send(cid, msg);
+      this.deps.send(cid, msg);
     });
+    if (!m.bout?.outcome()) return;
+    entry.settled = new Map(m.unitIds.map((id) => [id, countersOf(m.sim.units.get(id))]));
+  }
+
+  private tickOne(entry: ThornfrayEntry): void {
+    const { send } = this.deps;
+    const m = entry.match;
+    m.tick();
+    if (entry.settled === null) this.bankRound(entry);
     const toAll = m.sim.tickCount % ROYALE_SCORE_EVERY_TICKS === 0 || entry.seatChanged;
     entry.seatChanged = false;
     let score = toAll ? m.buildScore() : null;
@@ -794,8 +783,8 @@ export class ThornfrayService {
     if (m.over) this.endBout(entry);
   }
 
-  // The bout's first tick over: its result to the ledger, its replay kept,
-  // then the next bout at once, or the match's end after the Final. A bout
+  // The round's first tick over: its result to the ledger, its replay kept,
+  // then the next round at once, or the match's end after the last. A round
   // is kept once: an end that failed after its result went to the ledger
   // goes on from there on the next tick instead of keeping it again, and a
   // match's end that failed closes the match rather than paying it twice.
@@ -825,9 +814,11 @@ export class ThornfrayService {
         this.deps.log(`thornfray ${entry.id} bout ${m.id} replay save failed: ${String(err)}`);
       }
       const winner = entry.m.seats[result.ranking[0] ?? -1]?.name ?? '';
-      this.deps.log(`thornfray ${entry.id}: bout ${entry.index + 1} (${result.kind}) to ${winner}`);
+      this.deps.log(
+        `thornfray ${entry.id}: round ${entry.index + 1} (${result.kind}) to ${winner}`,
+      );
     }
-    if (entry.m.ledger.results.length >= entry.m.ledger.draws.length) {
+    if (matchOver(entry.m.ledger)) {
       if (entry.ending) {
         this.close(entry, true);
         return;
@@ -840,9 +831,9 @@ export class ThornfrayService {
       const built = this.buildBout(entry.m, entry.holders, this.deps.newMatchId());
       entry.match = built.match;
       entry.index = built.index;
-      entry.prize = built.prize;
+      entry.settled = null;
     } catch (err) {
-      this.deps.log(`thornfray ${entry.id} could not build its next bout: ${String(err)}`);
+      this.deps.log(`thornfray ${entry.id} could not build its next round: ${String(err)}`);
       for (const h of entry.holders.values()) {
         if (h.clientId === null) continue;
         this.deps.send(h.clientId, { t: 'error', message: 'The Thornfray could not go on.' });
@@ -854,13 +845,11 @@ export class ThornfrayService {
     this.startStints(entry);
   }
 
-  // After the Final: the match's places paid to the ladder, each person
-  // still in told their result, then let go.
+  // After the last round: the match's places paid to the ladder, each
+  // person still in told their result, then let go.
   private endMatch(entry: ThornfrayEntry): void {
     const m = entry.m;
     const places = matchPlaces(m);
-    const bushels = totals(m.ledger);
-    const won = boutsWon(m.ledger);
     const matchTick = entry.ticksBefore;
     const people: { clientId: number; owner: number; seat: number; lastOrderAt: number }[] = [];
     entry.holders.forEach((h, seat) => {
@@ -883,16 +872,16 @@ export class ThornfrayService {
     const table = endRows(m, shown);
     for (const p of people) {
       const h = entry.holders.get(p.seat)!;
-      const result: ThornfrayResult = {
+      const place = places[p.seat] ?? m.seats.length;
+      const result: FrayResult = {
         t: 'thornfray_result',
-        place: places[p.seat] ?? m.seats.length,
+        g: m.game.id,
+        won: place === 1,
+        place,
         of: m.seats.length,
         seat: p.seat,
-        bushels: bushels[p.seat] ?? 0,
-        won: won[p.seat] ?? 0,
         points: h.banked,
         table,
-        bouts: seatBouts(m, p.seat),
         replays: [...entry.replayIds],
       };
       this.deps.send(p.clientId, result);
@@ -900,7 +889,7 @@ export class ThornfrayService {
         this.deps.finishProgress?.(p.owner, {
           mode: 'thornfray',
           champion: h.pick.championId,
-          won: result.place === 1,
+          won: result.won,
           kills: h.tally.unit.kills,
           assists: h.tally.unit.assists,
           takedowns: h.tally.unit.kills + h.tally.unit.assists,

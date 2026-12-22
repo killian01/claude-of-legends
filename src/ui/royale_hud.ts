@@ -12,17 +12,10 @@
 import type { PostMatchAction } from '../game/flow';
 import { requestGameFullscreen } from '../game/fullscreen';
 import type { HitNote } from '../net/combat_notes';
+import type { FrayResult, FrayStart } from '../net/fray_wire';
 import type { RoyaleNote } from '../net/royale_client';
-import type {
-  BoutStart,
-  RoyaleResult,
-  SnapDusk,
-  SnapRoyale,
-  ThornfrayResult,
-} from '../net/royale_wire';
+import type { RoyaleResult, SnapDusk, SnapRoyale } from '../net/royale_wire';
 import type { SoloCrestAward } from '../net/solo_crests';
-import { PRIZE_LASTS } from '../sim/content/bouts/match';
-import type { BoutKind } from '../sim/content/bouts/types';
 import { CAMPS } from '../sim/content/camps';
 import { CHAMPIONS } from '../sim/content/champions';
 import { CREATURES } from '../sim/content/rings';
@@ -31,14 +24,13 @@ import { effectiveRank } from '../sim/stats';
 import type { TeamId } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { IWorld } from '../world_api';
-import { boutCardWords } from './bout_card';
+import { frayTitle } from './bout_text';
 import { setPortrait } from './champion_art';
 import { setClassName, setData, setHidden } from './dom_write';
 import { fillEndScreen } from './end_screen';
 import { availableFoe, type DuelInput, OPENING_S, OpeningDuel } from './opening_duel';
 import { resultHero } from './result_hero';
 import { goalBar } from './royale_goal_bar';
-import { prizeSubtitle } from './royale_grafts';
 import { RoyaleHudBout } from './royale_hud_bout';
 import { RoyaleHudGrafts } from './royale_hud_grafts';
 import { type MomentDeath, RoyaleHudMoments } from './royale_hud_moments';
@@ -366,10 +358,10 @@ export interface RoyaleHudHost {
   previousScore?: number | null;
   learnedCombo?: boolean;
   onExit: (action: PostMatchAction) => void;
-  // A Thornfray's bout (ADR 0035): its kind and the table it started with
-  // (match_start's royale.tf). The layer is built afresh at each bout
-  // (ui/hud.ts setBout), its variant the bout's.
-  bout?: { kind: BoutKind; start: BoutStart };
+  // A Thornfray's round (ADR 0035), as match_start's royale.tf told it.
+  // The layer is built afresh at each round (ui/hud.ts setBout), its
+  // variant the round's.
+  bout?: FrayStart;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -450,8 +442,8 @@ export class RoyaleHud {
   get duelOffers() {
     return this.win.rally;
   }
-  // A Thornfray's bout: its words, its chips, the Lull's card
-  // (ui/royale_hud_bout.ts); null in a battle royale.
+  // A Thornfray's round: its words (ui/royale_hud_bout.ts); null in a
+  // battle royale.
   private readonly bout: RoyaleHudBout | null;
 
   constructor(host: RoyaleHudHost) {
@@ -501,18 +493,7 @@ export class RoyaleHud {
     this.notes = el('div', 'br-notes');
     this.layer.append(this.feverGlow, top, this.dropEl, this.feed, this.openEl, this.notes);
     host.root.appendChild(this.layer);
-    const bout = host.bout
-      ? new RoyaleHudBout({
-          root: host.root,
-          layer: this.layer,
-          head,
-          sub,
-          touch: host.touch,
-          kind: host.bout.kind,
-          start: host.bout.start,
-          play: (calls) => this.play(calls),
-        })
-      : null;
+    const bout = host.bout ? new RoyaleHudBout(host.bout) : null;
     this.bout = bout;
     this.win = new RoyaleWinView({
       layer: this.layer,
@@ -552,8 +533,8 @@ export class RoyaleHud {
       ...(bout
         ? {
             bout: {
-              words: boutCardWords(bout.kind, bout.start.b),
-              line: (r, time, compact) => bout.winLine(r, time, compact),
+              words: { title: frayTitle(bout.start), lines: [] },
+              line: (r) => bout.winLine(r),
             },
           }
         : {}),
@@ -596,7 +577,6 @@ export class RoyaleHud {
       layer: this.layer,
       root: host.root,
       offersHidden: () => this.win.rally?.offersHidden ?? false,
-      ...(host.bout ? { subtitle: prizeSubtitle(PRIZE_LASTS) } : {}),
       pick: (card, offer) => host.world.pickGraft?.(host.selfId, card, offer),
       notice: (text) => this.notice(text, null, 'graft'),
     });
@@ -701,8 +681,7 @@ export class RoyaleHud {
     if (this.arrival.textContent !== (arrival ?? '')) this.arrival.textContent = arrival ?? '';
     setHidden(this.countText, arrival !== null);
     if (this.countText.textContent !== count) this.countText.textContent = count;
-    // In a Thornfray the x2 is the Final's, the Last light never running.
-    const double = bout ? bout.badge(r) : doubleBadge(r, time);
+    const double = bout ? null : doubleBadge(r, time);
     setHidden(this.doubleEl, double === null);
     if (double !== null && this.doubleEl.textContent !== double) this.doubleEl.textContent = double;
     const fever = bout ? null : fevertideBadge(r, time);
@@ -735,7 +714,6 @@ export class RoyaleHud {
       const pill = duskPill(r.dusk.b);
       if (this.burnEl.textContent !== pill) this.burnEl.textContent = pill;
     }
-    bout?.update(r, time, badge !== null, outside === true);
     // The win card's clock and the win line, which steps aside for the pill
     // on a desktop (ui/royale_win_line.ts winLineAside).
     this.win.update(
@@ -962,7 +940,7 @@ export class RoyaleHud {
   // `first`: the seat's first fall, told what a return keeps.
   deathWords(u: Readonly<Unit>, first = false): { title: string; sub: string } {
     const r = this.state();
-    // A Thornfray's One life bout: out until the next, its place of eight.
+    // A Thornfray's round of One life: out, its place of eight.
     if (this.host.variant === 'one_life' && this.bout) {
       return { title: 'OUT', sub: this.bout.outLine(r?.place) };
     }
@@ -1026,8 +1004,8 @@ export class RoyaleHud {
   }
 
   // A Thornfray's end screen (ui/thornfray_end_view.ts), from the result the
-  // server sends after the Final; `extras` as the battle royale's.
-  showThornfrayResult(result: ThornfrayResult, extras: readonly HTMLElement[] = []): void {
+  // server sends after the last round; `extras` as the battle royale's.
+  showThornfrayResult(result: FrayResult, extras: readonly HTMLElement[] = []): void {
     this.endEl?.remove();
     const end = el('div', 'br-end');
     fillEndScreen(end, 'royale', {
@@ -1132,7 +1110,6 @@ export class RoyaleHud {
   }
 
   dispose(): void {
-    this.bout?.dispose();
     this.win.dispose();
     this.grafts.dispose();
     this.moments.dispose();

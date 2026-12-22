@@ -19,16 +19,16 @@ import { playSfx } from '../game/sfx';
 import type { CastTouch } from '../game/touch';
 import { followThumbScale, followUiScale, SETTINGS_EVENT } from '../game/ui_scale';
 import type { HitNote } from '../net/combat_notes';
+import type { FrayResult, FrayStart } from '../net/fray_wire';
 import type { PointsReason, ResumedPoints } from '../net/protocol';
 import { ownGraceFloor, type RoyaleNote } from '../net/royale_client';
-import type { BoutStart, RoyaleResult, ThornfrayResult } from '../net/royale_wire';
+import type { RoyaleResult } from '../net/royale_wire';
 import { QUICK_CHAT } from '../net/social';
 import type { SoloCrestAward } from '../net/solo_crests';
 import { trackAgain } from '../net/stats';
 import { aspectColor, WRATH_COLOR } from '../render/aspect_colors';
 import { championPortraitUrl } from '../render/portraits';
 import type { Status } from '../sim/combat/status';
-import type { BoutKind } from '../sim/content/bouts/types';
 import { CAMPS } from '../sim/content/camps';
 import { CHAMPIONS } from '../sim/content/champions';
 import {
@@ -2518,10 +2518,10 @@ export class Hud {
   }
 
   // A Thornfray's next bout (ADR 0035; ui/bout_rules.ts): the battle
-  // royale's layer built afresh on the bout's variant and kind, with the
-  // table it starts with, and the wash's memory of the last bout let go.
+  // royale's layer built afresh on the round's variant and its start, and
+  // the wash's memory of the last round let go.
   // The match's layer, the bar and the rest of the HUD stay.
-  setBout(variant: RoyaleVariant, kind: BoutKind, start: BoutStart): void {
+  setBout(variant: RoyaleVariant, start: FrayStart): void {
     const host = this.royaleHost;
     if (!host) return;
     this.royale?.dispose();
@@ -2533,7 +2533,7 @@ export class Hud {
     this.royaleLife = new RoyaleLife();
     this.royaleSeen = new SeenChampions();
     this.deathRecap = '';
-    this.royale = new RoyaleHud({ ...host, variant, bout: { kind, start } });
+    this.royale = new RoyaleHud({ ...host, variant, bout: start });
     this.royale.setAnnounce((text, color, holdMs, keep) =>
       this.announce(text, color, holdMs, keep),
     );
@@ -2681,7 +2681,7 @@ export class Hud {
 
   // A Thornfray's end screen, after the Final (ui/thornfray_end_view.ts):
   // the ladder box and the feedback box under it, as the battle royale's.
-  showThornfrayResult(result: ThornfrayResult): void {
+  showThornfrayResult(result: FrayResult): void {
     if (!this.royale) return;
     if (this.escapeOverlay.classList.contains('open')) this.toggleEscapeMenu();
     const extras: HTMLElement[] = [];

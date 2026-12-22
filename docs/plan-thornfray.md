@@ -1,5 +1,9 @@
 # The Thornfray plan
 
+> The plan of the first Thornfray, six drawn bouts and their bushels, kept as the record of how
+> it was built. Since 2026-12-22 a match is one game (`docs/design/thornfray.md`; ADR 0035,
+> amended), and nothing below describes the present.
+
 Thornfray on the Wanderseed (ADR 0035), its design (`docs/design/thornfray.md`) and its words
 (`CONTEXT.md`: Thornfray, Bout, Final, Bushel, Thornyard, Lull, Lastwick, Starglean). This file
 keeps the choices in one place and tracks the build, slice by slice. Every slice lands on `main`

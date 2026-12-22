@@ -1,5 +1,8 @@
 # Thornfray: one sim per bout, a ledger above them
 
+> Amended 2026-12-22: a match is one game, not six drawn bouts (the last section). Where the
+> two disagree, the amendment stands.
+
 > Proposed 2026-10-20. Builds on ADR 0031 (the Wanderseed and its two variants), ADR 0032
 > (Grafts) and ADR 0030 (teams). The design is `docs/design/thornfray.md`, the build
 > `docs/plan-thornfray.md`, the words `CONTEXT.md` (Thornfray, Bout, Final, Bushel, Thornyard,
@@ -169,3 +172,35 @@ rests on.
   entry and a test: the creator loop's one night, with no shared version to move. A bout that
   needs a new primitive, a new system on the planet or a combat change (a Strikepost gallery,
   duels) is engine work: `BOUT_ENGINE_VERSION`, the golden test, the maintainer's review.
+
+## Amended: one game per match (2026-12-22)
+
+A match now plays one game, picked by its name on the menu, from its start to its end
+(`src/sim/content/bouts/games.ts`; the rules every game shares are `docs/design/thornfray.md`).
+What stands of the record: one Sim per round, a bout kind as data with references over a closed
+engine, the count beside the takedown score, the ledger in the sim and the chain in the host, the
+server's service beside the battle royale's, one replay per round, the three versions on its
+record, and a battle royale no seam moves for (`tests/royale_golden.test.ts`). What changed:
+
+- **No draw, no bushels, no Final, no prize.** The ledger keeps one kind for the game's number of
+  rounds, draws only the yards, and adds up one point for each champion outlived
+  (`ledger.ts` roundPoints). No table is shown between rounds and nothing is carried from one to
+  the next.
+- **A round ends on its count** (`BoutKind.scoreTo`), at its clock, or with one standing, and its
+  result stands `RESULT_S` seconds while the sim plays on and nothing counts (`end.ts`
+  settleBout). The ranking is taken once, on the tick that decides it.
+- **A flat arc.** Every seat lands every round at level 11 with eight pieces and keeps both: no
+  experience, no pieces, no Grafts, no caches, no Seedfalls, no creatures. The kinds' fields for
+  them (`systems`, `caches`, `seedfalls`) are gone with the engine's branches that read them.
+- **Nobody picks.** The landing and the return are the round's (`places.ts`); the countdown is
+  6 s before the first round and 4 s before the others (`match.ts` countdownS).
+- **A yard may stand still**: a kind with no closing holds its first cap for good, burning
+  outside.
+- **The wire** is `src/net/fray_wire.ts`: the entering message names the game, each game gathers
+  apart (10 s), the round's start carries the eight seats in seat order, the snapshot every
+  seat's count and the result while it stands, and the end every seat's takedowns and falls. No
+  late seat is taken once a match has started; a person who left takes their seat back by
+  entering the same game, and lets it go by entering another.
+
+`BOUT_ENGINE_VERSION` is 2, so every bout replay from before is refused. The eight first kinds
+are in git's history.

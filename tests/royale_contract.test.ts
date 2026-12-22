@@ -158,7 +158,7 @@ describe('the wire', () => {
         ri: [['warden', 0, 80, 0, 280, 0, 1]],
         mk: [[2, 'lodestar', 0, 80, 0, 50]],
         cl: [[0, 80, 0, 51]],
-        tf: { c: 1, pl: 3, bc: 2 },
+        tf: { cs: [1, 2, 2], pl: 3 },
       }),
     );
     world.applyServer(snap(base));
@@ -167,7 +167,7 @@ describe('the wire', () => {
     expect(r.ri).toHaveLength(1);
     expect(r.mk).toHaveLength(1);
     expect(r.cl).toHaveLength(1);
-    expect(r.tf).toEqual({ c: 1, pl: 3, bc: 2 });
+    expect(r.tf).toEqual({ cs: [1, 2, 2], pl: 3 });
     world.applyServer({
       t: 'match_start',
       selfUnitId: 1,
@@ -287,11 +287,9 @@ describe('the bout block', () => {
       expect(Object.keys(bout).sort()).toEqual([
         'best',
         'count',
-        'double',
         'goals',
         'index',
         'kind',
-        'of',
         'place',
         'sweep',
       ]);
@@ -303,7 +301,7 @@ describe('the bout block', () => {
   });
 
   it('records a bout beside the royale record, its versions with it', () => {
-    const royale = boutReplay({ prize: 2 }).royale!;
+    const royale = boutReplay().royale!;
     expect(Object.keys(royale).sort()).toEqual(['bout', 'rules', 'variant']);
     expect(Object.keys(royale.bout!).sort()).toEqual([
       'engine',
@@ -311,8 +309,7 @@ describe('the bout block', () => {
       'index',
       'kind',
       'matchSeed',
-      'prize',
-      'thornyard',
+      'region',
       'version',
     ]);
   });

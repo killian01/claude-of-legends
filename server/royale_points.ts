@@ -13,7 +13,7 @@
 // crew is paid its end; a One life champion fallen while its crew stands
 // counts as still playing when it was at its fall, since it can only
 // watch from there. A Thornfray's bout (ADR 0035) pays its actions alike
-// and no end of its own: the match's end is paid once, after the Final
+// and no end of its own: the match's end is paid once, after the last round
 // (server/thornfray_points.ts). Pure over what the sim counts and the
 // mode's events.
 

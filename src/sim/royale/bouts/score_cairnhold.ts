@@ -1,7 +1,6 @@
-// Cairnhold's count (CONTEXT.md: Cairnhold, Cairn; docs/design/cairnhold.md):
-// the seconds held. Every tick each cairn counts its holder one tick
-// (goal_cairnhold.ts), wherever the holder stands and whether it stands at
-// all, so a seat that holds two cairns counts twice as fast as one that
+// The seconds held over the cairns: every tick each cairn counts its holder
+// one tick (goal_cairnhold.ts), wherever the holder stands and whether it
+// stands at all, so a seat that holds two cairns counts twice as fast as one that
 // holds one. The goal steps first, so a cairn claimed this tick counts for
 // its new holder.
 

@@ -32,6 +32,8 @@ Takedowns until sides exist, and goes when they do.
 - **Time.** Gathering at most 10 s (Start now for its opener), 6 s of countdown over the yard before
   the first round (4 s before the others), the round, 3 s with the result on the screen while the
   world plays on and nothing counts, then the next round or the end screen.
+- **Leaving.** A seat left is played by its bot and stays its person's: entering the same game
+  again takes it back, entering another lets it go. Nobody takes a seat once a match has started.
 - **Points over rounds** (Last One Standing only): a champion scores one point for each champion it
   outlived, 7 for the first to 0 for the last. The most points after three rounds wins; a tie goes
   to the better place in the last round.
@@ -70,9 +72,12 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
   how many rounds, released or not. The menu, the pick, the gathering and the server read it.
 - `src/sim/content/bouts/<kind>.ts`: a bout kind, as before (ADR 0035), with `scoreTo` (the count that
   ends it), `sides` (absent for each alone, `'halves'` for four against four, `'hunter'` for one
-  against the rest) and a flat arc.
-- The wire (`src/net/royale_wire.ts`): the entering message names the game (`game`); `BoutStart`
-  carries the game, the round, how many, and each seat's side; `SnapBout` carries every seat's count
-  (`cs`), the sides' scores (`ss`) and each goal's claim (`gp`).
+  against the rest) and `edge` (the burn outside, and the closings of a yard that closes). The level
+  and the build everyone lands with, and the times around a round, are `match.ts`'s.
+- The wire (`src/net/fray_wire.ts`): the entering message names the game (`game`); `FrayStart`
+  carries the game, the round, how many, and each seat's side; `FraySnap` carries every seat's count
+  (`cs`), the sides' scores (`ss`), each goal's claim (`gp`) and the result while it stands (`o`);
+  `FrayResult` every seat's takedowns and falls. The clock is the mode block's (`end`), the champions
+  left its `alive`. `src/net/thornfray_client.ts` reads them.
 - A side is the unit's team, 0 or 1 (in The Hunt the hunter is team 1). Hostility, sight and the
   colors follow from it.

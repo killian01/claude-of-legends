@@ -1,26 +1,26 @@
-// The bout contract (CONTEXT.md: Bout; ADR 0035; docs/design/thornfray.md,
-// The bout contract): everything one kind of bout declares, as data with
-// references. A kind is one file beside this one, registered in one line
-// of index.ts; what it brings of its own (a scorer, a goal) is a reference
-// on it, never a case in a shared switch. The engine that reads every
-// field lives under src/sim/royale/ (the seams) and src/sim/royale/bouts/
-// (the plan, the ledger, the arc, the counts, the goals, the end, the
-// observation). Planet rules: out of the content fingerprint, like
-// content/royale_tuning.ts; a kind's own data is fingerprinted on its own
-// (index.ts boutFingerprint).
+// The bout contract (CONTEXT.md: Bout; ADR 0035; docs/design/thornfray.md):
+// everything one kind of bout declares, as data with references. A bout is
+// one round of a Thornfray's game, and a kind its rules. A kind is one file
+// beside this one, registered in one line of index.ts; what it brings of
+// its own (a scorer, a goal) is a reference on it, never a case in a shared
+// switch. The engine that reads every field lives under src/sim/royale/
+// (the seams) and src/sim/royale/bouts/ (the plan, the ledger, the arc, the
+// counts, the goals, the end, the places, the observation). Planet rules:
+// out of the content fingerprint, like content/royale_tuning.ts; a kind's
+// own data is fingerprinted on its own (index.ts boutFingerprint).
 
 import type { Vec3 } from '../../geo';
 import type { Rng } from '../../rng';
 import type { RegionId } from '../../royale/layout';
-import type { CacheKind, RoyaleVariant } from '../../royale/types';
+import type { RoyaleVariant } from '../../royale/types';
 import type { SimEvent } from '../../sim';
 
-// A kind's id: the record's and the wire's ('lastwick').
+// A kind's id: the record's and the wire's ('last_standing').
 export type BoutKindId = string;
 
-// One closing of a bout's Dusk inside its Thornyard, seconds from landing:
-// the chord radius it closes to, when it closes and holds, and the share
-// of maximum health burned each second outside the light meanwhile.
+// One closing of a yard's edge, seconds from landing: the chord radius it
+// closes to, when it closes and holds, and the share of maximum health
+// burned each second outside meanwhile.
 export interface BoutClosing {
   radius: number;
   closeFrom: number;
@@ -29,57 +29,18 @@ export interface BoutClosing {
   burn: number;
 }
 
-// A bout's Dusk (ADR 0035, The Dusk's phase numbers keep their meaning):
-// its closings in order, one to five, numbered from the end (the last is
-// always phase 5, the dark always 6); how fast its edge may move; the burn
-// outside the Thornyard from the first second until the first closing;
-// when the last light goes out.
-export interface BoutDusk {
-  closings: readonly BoutClosing[];
-  edgeSpeed: number;
-  burnBefore: number;
-  lightOutS: number;
-}
-
-// The planet's systems a bout runs, each off unless named; the caches run
-// when the kind stands any (BoutCaches.count) and the Seedfalls when it
-// declares them (BoutKind.seedfalls). The Risings rise at their own times,
-// seconds from landing, and only those named; a camp, a ring or the Warden
-// a bout leaves out never stands on its map (src/net/replay.ts
-// buildBoutSim).
-export interface BoutSystems {
-  pads?: boolean;
-  burr?: boolean;
-  lastLight?: boolean;
-  marks?: boolean;
-  clamors?: boolean;
-  upstart?: boolean;
-  camps?: boolean;
-  risings?: { pyrefang?: number; voidmaul?: number; warden?: number };
-}
-
-// The systems a bout may switch on by name.
-export type BoutSystem = Exclude<keyof BoutSystems, 'risings'>;
-
-// How many caches stand at landing inside the Thornyard (its golden spots
-// first), never more than its spots allow less two per Seedfall seed, and
-// when an opened one comes back: never (null) or after these seconds.
-export interface BoutCaches {
-  count: number;
-  backS: number | null;
-}
-
-// A bout's Seedfalls: when each burst lands (seconds from landing), how
-// many seeds at once, how far ahead each is called, how far past the
-// impact the light is read for placing them, how far every seed of a burst
-// stands from every other, and how deep inside that light.
-export interface BoutSeedfalls {
-  at: readonly number[];
-  seeds: number;
-  warnS: number;
-  forecastS: number;
-  apartM: number;
-  depthM: number;
+// A yard's edge: the burn outside it from the first second, and, when it
+// closes, its closings in order (one to five, numbered from the end: the
+// last is always phase 5, the dark always 6), how fast it may move and when
+// the last light goes out. With no closings the edge never moves and the
+// light never goes out.
+export interface BoutEdge {
+  burn: number;
+  closing?: {
+    closings: readonly BoutClosing[];
+    edgeSpeed: number;
+    lightOutS: number;
+  };
 }
 
 // The closed set of goal primitives (ADR 0035): observed
@@ -120,19 +81,21 @@ export interface BoutView {
   readonly time: number;
   readonly tick: number;
   readonly landAt: number;
-  // The bout's index in the match, 0 for the first, 5 for the Final.
+  // The round's index in the match, 0 for the first.
   readonly index: number;
-  readonly thornyard: { center: Vec3; radius: number };
+  readonly yard: { center: Vec3; radius: number };
   // The bout's stream (the bout's Sim is seeded with the bout's seed).
   readonly rng: Rng;
   // How many seats, and each seat's count, by seat index.
   readonly seatCount: number;
   readonly counts: number[];
   seatOf(unitId: number): number | null;
+  // The seat a champion's fall counts for: its killer's, when that is an
+  // enemy champion; null otherwise.
+  takerOf(fallenId: number, killerId: number): number | null;
   seat(seat: number): BoutSeatView | null;
   // A seat's health on the tick before this one (One life's placing).
   hpBefore(seat: number): number;
-  cacheKind(cacheId: number): CacheKind | null;
   goal(id: string): GoalSlot;
   // Every goal's primitives as they stand, in the kind's order.
   primitives(): readonly GoalPrimitive[];
@@ -155,10 +118,10 @@ export interface BoutScorer {
 }
 
 // The tie-breaks after the count, in order (src/sim/royale/bouts/end.ts):
-// more Seedfall caches opened, fewer falls, the earlier tick the count was
-// reached, more health (before the fall for a fallen seat, now for one
-// standing), the lower seat. Every list ends on 'seat'.
-export type BoutTie = 'seedfalls' | 'falls' | 'reached' | 'health' | 'seat';
+// fewer falls, the earlier tick the count was reached, more health (before
+// the fall for a fallen seat, now for one standing), the lower seat. Every
+// list ends on 'seat'.
+export type BoutTie = 'falls' | 'reached' | 'health' | 'seat';
 
 // What a kind's bots read in place of the fifty seat tunings (its numbers
 // in src/sim/content/bots/bout_skills.ts, read by the brain's bout branch
@@ -179,42 +142,28 @@ export interface BoutBots {
   pace: readonly number[] | null;
 }
 
-// The count's word on the top line ('gleaned', 'left'), and whether the
-// count reads as a place rather than a number.
-export interface BoutHud {
-  word: string;
-  place: boolean;
-}
-
 export interface BoutKind {
   id: BoutKindId;
-  name: string;
-  // The rule in one line, under 40 characters: the Lull's head, the win line.
-  rule: string;
-  // Two or three short lines for the bout's card at the landing.
-  card: readonly string[];
   // The version of the kind's own modules (its scorer, its goals).
   version: number;
-  // In the pool or not; a kind in progress stays out.
-  released: boolean;
-  // The death rule: out for the bout, or back in five seconds.
+  // The death rule: out for the round, or back in five seconds.
   base: RoyaleVariant;
-  // Seconds from landing to the bout's clock end, 90 to 120.
+  // Seconds from landing to the round's clock end.
   playS: number;
+  // The count that ends the round as soon as a seat reaches it; none when
+  // absent.
+  scoreTo?: number;
   // Every seat's health in the bout, as a share of the planet's (the
   // planet's ROYALE_HP_SCALE and the champion's own tuning times this); the
-  // planet's when absent. The Dusk burns a share of the maximum, so it
-  // lengthens the fights and leaves the light's times alone.
+  // planet's when absent. The burn takes a share of the maximum, so it
+  // lengthens the fights and leaves the edge's times alone.
   health?: number;
-  // Its chord radius and the regions it may stand in (all six when absent).
-  thornyard: { radius: number; regions?: readonly RegionId[] };
-  dusk: BoutDusk;
-  systems: BoutSystems;
-  caches: BoutCaches;
-  seedfalls?: BoutSeedfalls;
+  // The yard: its chord radius and the regions whose heart it may stand
+  // around (all six when absent).
+  yard: { radius: number; regions?: readonly RegionId[] };
+  edge: BoutEdge;
   goals?: readonly BoutGoal[];
   count: BoutScorer;
   ties: readonly BoutTie[];
   bots: BoutBots;
-  hud: BoutHud;
 }

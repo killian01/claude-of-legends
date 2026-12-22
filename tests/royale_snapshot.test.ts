@@ -287,28 +287,26 @@ describe('the bandwidth with fifty champions', () => {
   });
 });
 
-describe("a Thornfray bout's line", () => {
-  // A bout of eight seats on the fake: its counts, and what the server reads
+describe("a Thornfray round's block", () => {
+  // A round of eight seats on the fake: its counts, and what the server reads
   // of it (server/royale_sim.ts BoutHost).
   function bout() {
     const s = setup(8, 'one_life');
     const unitIds = s.champions.map((u) => u.id);
     s.sim.royale.bout = {
-      kind: 'lastwick',
+      kind: 'last_standing',
       index: 0,
-      final: false,
       seats: unitIds,
       counts: unitIds.map(() => 0),
+      takedowns: unitIds.map(() => 0),
       falls: unitIds.map(() => 0),
-      seedfalls: unitIds.map(() => 0),
       reached: unitIds.map(() => 0),
       fellHp: unitIds.map(() => null),
       goals: [],
       swept: unitIds.map(() => []),
-      prizes: [],
-      prizeOffered: false,
       started: false,
       ranking: null,
+      overAt: null,
     };
     const ctx = (): RoyaleSnapContext => ({
       seat: (id) => s.labels.get(id),
@@ -322,19 +320,29 @@ describe("a Thornfray bout's line", () => {
     return { ...s, tf, ctx };
   }
 
-  it('is sent when it changes, and starts over with each seat record (each bout)', () => {
+  it('is sent when it changes, and starts over with each seat record (each round)', () => {
     const { sim, viewer, tf } = bout();
-    expect(tf(viewer)).toEqual({ c: 0, pl: 1, bc: 0 });
+    expect(tf(viewer)).toEqual({ cs: [0, 0, 0, 0, 0, 0, 0, 0], pl: 1 });
     expect(tf(viewer)).toBeUndefined();
     sim.royale.bout!.counts[3] = 2;
-    expect(tf(viewer)).toEqual({ c: 0, pl: 2, bc: 2 });
+    const scored = { cs: [0, 0, 0, 2, 0, 0, 0, 0], pl: 2 };
+    expect(tf(viewer)).toEqual(scored);
     expect(tf(viewer)).toBeUndefined();
-    // A bout seats everyone afresh: a new seat record, the line again.
+    // A round seats everyone afresh: a new seat record, the block again.
     const next: RoyaleViewer = { ...viewer, seat: { ack: 0, ackAt: 0 } };
-    expect(tf(next)).toEqual({ c: 0, pl: 2, bc: 2 });
+    expect(tf(next)).toEqual(scored);
+    // Decided: the winning seat beside the counts while the result stands.
+    sim.royale.bout!.ranking = [3, 0, 1, 2, 4, 5, 6, 7];
+    expect(tf(next)).toEqual({ ...scored, o: { w: 3 } });
   });
 
-  it('calls no Seedfall in a bout that has none, whatever the planet does', () => {
+  it('tells whole counts', () => {
+    const { sim, viewer, tf } = bout();
+    sim.royale.bout!.counts[0] = 12.95;
+    expect(tf(viewer)!.cs[0]).toBe(12);
+  });
+
+  it('calls no Seedfall in a bout, whatever the planet does', () => {
     const { sim, viewer, ctx } = bout();
     sim.royale.stage = 'play';
     sim.time = 200;

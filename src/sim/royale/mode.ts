@@ -13,17 +13,19 @@
 // (snapshot, restore); the schedule and the layout are fixed at the start.
 //
 // A Thornfray's bout (ADR 0035) is this mode with RoyaleOptions.bout set:
-// its kind's plan read by every seam (the Dusk, the caches, the Seedfalls,
-// the Grafts, the landing, the systems it runs), its seats at the rising
-// arc, its count and goals fed every tick's events after the deaths, its
-// end and ranking (bouts/end.ts). Without it every seam reads exactly
-// what it reads for the battle royale.
+// its kind's plan read by the Dusk, its seats at the flat arc, nobody
+// picking a landing nor a return (bouts/places.ts), none of the planet's
+// systems (caches, pads, Seedfalls, Risings, marks, Burrs, Clamors, Grafts,
+// experience), its count and goals fed every tick's events after the
+// deaths, its end and ranking (bouts/end.ts). Without it every seam reads
+// exactly what it reads for the battle royale.
 
 import { POLICY_PERIOD_TICKS } from '../bot_driver';
 import { dealDamage } from '../combat/damage';
 import { addStatus, cancelRecall } from '../combat/status';
 import { ROYALE_SKILL_RANK, type RoyaleSkillId } from '../content/bots/royale_skills';
-import type { BoutKind, BoutSeedfalls, BoutSystem } from '../content/bouts/types';
+import { countdownS } from '../content/bouts/match';
+import type { BoutKind } from '../content/bouts/types';
 import { duskBurnOf, quakestepLanding, recoveryOf, takedownHealOf } from '../content/grafts';
 import { FEVERTIDE_RELEASED, RING_RISE_AT_S, WARDEN_RISE_AT_S } from '../content/royale_events';
 import { planetTuning } from '../content/royale_tuning';
@@ -38,14 +40,14 @@ import { DT } from '../types';
 import type { Unit } from '../unit';
 import { payAssists } from './assists';
 import { seatAtBout } from './bouts/arc';
-import { boutOver, boutRanking } from './bouts/end';
+import { boutRanking, settleBout } from './bouts/end';
 import { startBout, stepBout } from './bouts/goals';
-import type { PendingPrize } from './bouts/ledger';
 import { observeBout } from './bouts/observe';
-import { type BoutPlan, boutPlan, type Thornyard } from './bouts/plan';
+import { roundLandings, roundReturn } from './bouts/places';
+import { type BoutPlan, boutPlan, type Yard } from './bouts/plan';
 import { boutLookouts, stepSweep, unseen } from './bouts/sweep';
 import { burrTakedown, clearBurrs, observeBurr, stepBurrs } from './burr';
-import { boutCacheCount, drawCacheSpots, openingBy, stepCaches } from './caches';
+import { drawCacheSpots, openingBy, stepCaches } from './caches';
 import { noteClamor, observeClamors, stepClamors } from './clamors';
 import {
   besideCrew,
@@ -70,7 +72,6 @@ import {
   offerDrop,
   offerOnLevels,
   offerOnTrigger,
-  offerPrize,
   pickGraft,
   stepGrafts,
   tallyOf,
@@ -146,18 +147,12 @@ export interface RoyaleOptions {
 }
 
 // What a bout's Sim is built with (src/net/replay.ts buildBoutSim): its
-// kind, its index in the match (5 the Final), its Thornyard, the seat
-// offered fresh prize cards (the last bout's winner) and the prizes
-// carried unpicked from the bout before, the Grafts each seat carries in.
-// Seats are seat indices: the order the builder seats them in.
+// kind, its round's index in the match (0 the first) and its yard. Seats
+// are seat indices: the order the builder seats them in.
 export interface BoutOptions {
   kind: BoutKind;
   index: number;
-  final: boolean;
-  thornyard: Thornyard;
-  prize?: number | null;
-  pendingPrize?: readonly PendingPrize[];
-  grafts?: readonly (readonly string[])[];
+  yard: Yard;
 }
 
 // What a match measured of itself: the numbers a test reads to tell a fun
@@ -225,9 +220,6 @@ export class RoyaleMode {
   // release switch unless the options say.
   readonly fevertide: boolean;
   readonly plan: BoutPlan | null;
-  // The bout's Seedfalls, null in a battle royale (the variant's) and in a
-  // bout with none.
-  readonly seedfallPlan: BoutSeedfalls | null;
   // The crew size (crews.ts): 1 for Solo, each champion its own team.
   readonly crew: RoyaleCrew;
   readonly layout: RoyaleLayout;
@@ -237,13 +229,9 @@ export class RoyaleMode {
   // start like the Dusk's schedule (seedfall.ts).
   readonly seedfallCalls: readonly SeedfallCall[];
   readonly seedfallSpots: readonly Vec3[];
-  // A bout's lookouts (bouts/sweep.ts), fixed at the start from its
-  // Thornyard; none in a battle royale.
+  // A bout's lookouts (bouts/sweep.ts), fixed at the start from its yard;
+  // none in a battle royale.
   readonly lookouts: readonly Vec3[];
-  // The Sim's own seed, the stream's state before the mode's first draw:
-  // what a bout's prize cards are drawn from (grafts.ts offerPrize), on a
-  // stream of their own, so no seat's decision moves them.
-  readonly seed: number;
   state: RoyaleState;
   // Moving parts beside the public state.
   flights = new Map<number, PadFlight>();
@@ -304,33 +292,19 @@ export class RoyaleMode {
   private obsAnchors = new Map<number, number>();
 
   constructor(rng: Rng, ground: Ground, options: RoyaleOptions) {
-    this.seed = rng.state;
     this.bout = options.bout ?? null;
     this.fevertide = this.bout === null && (options.fevertide ?? FEVERTIDE_RELEASED);
     this.variant = this.bout ? this.bout.kind.base : options.variant;
     this.crew = this.bout ? 1 : (options.crew ?? 1);
     this.layout = options.layout;
     this.ground = royaleGround(ground);
-    this.plan = this.bout ? boutPlan(this.bout.kind, this.bout.thornyard) : null;
-    this.seedfallPlan = this.plan?.seedfalls ?? null;
+    this.plan = this.bout ? boutPlan(this.bout.kind, this.bout.yard) : null;
     const plan = this.plan;
-    const landAt = DROP_S;
+    const landAt = this.bout ? countdownS(this.bout.index) : DROP_S;
     this.schedule = drawDusk(rng, this.layout, this.ground, landAt, plan?.dusk);
-    this.lookouts = plan ? boutLookouts(plan.thornyard, this.layout, this.ground) : [];
-    const drawn = plan
-      ? drawCacheSpots(
-          this.layout.cacheSpots,
-          rng,
-          boutCacheCount(
-            this.layout.cacheSpots,
-            plan.thornyard,
-            plan.caches.count,
-            plan.seedfalls?.seeds ?? 0,
-          ),
-          plan.thornyard,
-        )
-      : drawCacheSpots(this.layout.cacheSpots, rng);
-    this.seedfallCalls = seedfallSchedule(this.variant, landAt, plan ? plan.seedfalls : undefined);
+    this.lookouts = plan ? boutLookouts(plan.yard, this.layout, this.ground) : [];
+    const drawn = plan ? { caches: [], unused: [] } : drawCacheSpots(this.layout.cacheSpots, rng);
+    this.seedfallCalls = plan ? [] : seedfallSchedule(this.variant, landAt);
     this.seedfallSpots = seedfallSpots(
       this.layout.cacheSpots,
       drawn.unused,
@@ -345,7 +319,7 @@ export class RoyaleMode {
       endsAt: landAt + (plan ? plan.playS : PLAY_S),
       dusk: duskAt(this.schedule, 0),
       caches: drawn.caches,
-      pads: this.runs('pads') ? padSites(this.layout.pads) : [],
+      pads: plan ? [] : padSites(this.layout.pads),
       drops: new Map(),
       scores: new Map(),
       eliminated: [],
@@ -373,40 +347,26 @@ export class RoyaleMode {
       this.state.bout = {
         kind: b.kind.id,
         index: b.index,
-        final: b.final,
         seats: [],
         counts: [],
+        takedowns: [],
         falls: [],
-        seedfalls: [],
         reached: [],
         fellHp: [],
         goals: [],
         swept: [],
-        prizes: [
-          ...(b.pendingPrize ?? []).map((p) => ({ seat: p.seat, cards: [...p.cards] })),
-          ...(b.prize !== undefined && b.prize !== null ? [{ seat: b.prize, cards: null }] : []),
-        ],
-        prizeOffered: false,
         started: false,
         ranking: null,
+        overAt: null,
       };
     }
   }
 
-  // Whether one of the planet's systems runs: always in a battle royale, in
-  // a bout only when its kind names it (content/bouts/types.ts BoutSystems).
-  runs(system: BoutSystem): boolean {
-    return this.bout === null || this.bout.kind.systems[system] === true;
-  }
-
   // When a Rising first rises, seconds after landing (the sim's
-  // constructor sets the clocks from it): the planet's times in a battle
-  // royale, a bout's own from its kind, never when it names none.
+  // constructor sets the clocks from it); never in a bout.
   risingAt(kind: RisingKind): number {
-    if (!this.bout) {
-      return kind === 'warden' ? WARDEN_RISE_AT_S[this.variant] : RING_RISE_AT_S[this.variant];
-    }
-    return this.bout.kind.systems.risings?.[kind] ?? Number.POSITIVE_INFINITY;
+    if (this.bout) return Number.POSITIVE_INFINITY;
+    return kind === 'warden' ? WARDEN_RISE_AT_S[this.variant] : RING_RISE_AT_S[this.variant];
   }
 
   // A champion's health on the tick before this one (One life's placing; a
@@ -434,18 +394,15 @@ export class RoyaleMode {
     this.state.scores.set(u.id, 0);
     const b = this.state.bout;
     if (this.bout && b) {
-      // A bout's seat (bouts/arc.ts): the arc's level and pieces, and the
-      // Grafts it carries in.
-      const seat = b.seats.length;
+      // A bout's seat (bouts/arc.ts): the flat arc's level and pieces.
       b.seats.push(u.id);
       b.counts.push(0);
+      b.takedowns.push(0);
       b.falls.push(0);
-      b.seedfalls.push(0);
       b.reached.push(0);
       b.fellHp.push(null);
       b.swept.push(unseen(this));
-      const carried = this.bout.grafts?.[seat] ?? [];
-      seatAtBout(this, u, this.builds.get(u.id)!, this.bout.index, carried);
+      seatAtBout(u, this.builds.get(u.id)!);
     }
   }
 
@@ -472,9 +429,10 @@ export class RoyaleMode {
 
   // A landing pick during the drop, or in Respawn's play a dead seat's
   // pick of where it comes back (return_pick.ts; the last pick wins); false
-  // otherwise or for a bad point.
+  // otherwise, for a bad point, and in a bout, where nobody picks.
   pickDrop(unitId: number, p: Vec3, time: number, dead = false): boolean {
     const s = this.state;
+    if (this.bout) return false;
     if (s.stage === 'play') {
       if (!takesReturnPick(this.variant, s.stage, dead)) return false;
       const back = normalizePick(p, this.layout.radius);
@@ -527,8 +485,9 @@ export class RoyaleMode {
   // person makes on the globe through the wait; the house brain picks
   // nothing, bot/brain.ts): once a wait, not every slot of it, since every
   // slot cost an observation per dead seat (some 3 percent of a match's
-  // time). Never in the 5v5.
+  // time). Never in the 5v5 nor in a bout.
   wantsDeadDecision(u: Pick<Unit, 'id' | 'respawnAt'>, time: number): boolean {
+    if (this.bout) return false;
     if (hasOpenOffer(this, u.id)) return true;
     if (!takesReturnPick(this.variant, this.state.stage, true)) return false;
     if (this.state.respawnPicks.has(u.id)) return false;
@@ -579,8 +538,6 @@ export class RoyaleMode {
   // around its leader's pick and a crew of house bots beside each crew
   // with a person in it (crewDrop).
   stepDrop(sim: Sim): void {
-    // A bout's prize (grafts.ts offerPrize), on the drop's first tick.
-    if (this.bout) offerPrize(this, sim);
     // The drop's Graft offer (grafts.ts): the tick after a seat's landing
     // pick, in seat order, then at the drop's end for any that made none.
     for (const id of [...this.state.drops.keys()].sort((a, b) => a - b)) offerDrop(this, sim, id);
@@ -606,20 +563,16 @@ export class RoyaleMode {
     return this.state.caches.filter((c) => c.kind === 'plain' && c.present).map((c) => c.pos);
   }
 
-  // A bout lands everyone inside its Thornyard, the Dusk's first cap, and
-  // deals no escorts: eight seats in a cap that small find each other.
+  // A bout lands everyone inside its yard (bouts/places.ts) and deals no
+  // escorts: eight seats in a cap that small find each other.
   private soloDrop(sim: Sim, seats: readonly number[]): Map<number, Vec3> {
-    if (this.bout) {
-      const within = this.schedule.caps[0]!;
-      return resolveLandings(seats, this.state.drops, sim.rng, this.layout, this.ground, within);
-    }
+    if (this.plan) return roundLandings(seats, sim.rng, this.plan.yard, this.layout, this.ground);
     const at = resolveLandings(
       seats,
       this.state.drops,
       sim.rng,
       this.layout,
       this.ground,
-      null,
       this.plainCaches(),
     );
     const people = seats.filter((id) => !sim.policies.has(id));
@@ -651,7 +604,6 @@ export class RoyaleMode {
       sim.rng,
       this.layout,
       this.ground,
-      null,
       this.plainCaches(),
     );
     crewLandings(crewSeats, leaders, at, sim.rng, this.layout, this.ground);
@@ -790,7 +742,7 @@ export class RoyaleMode {
   // In a bout it reaches health past every shield: leaving the clock alone,
   // it let a shield that comes back after a calm (Korrath's Shieldskin)
   // return every tick and hold the burn off for good, and a Korrath who
-  // stood in the dark won Lastwick.
+  // stood in the dark outlived the light.
   stepDusk(ctx: CombatCtx, sim: Sim): void {
     const before = this.state.dusk.phase;
     const d = duskAt(this.schedule, ctx.time);
@@ -839,7 +791,7 @@ export class RoyaleMode {
         this.tally.takedowns++;
         if (this.tally.firstTakedownAt === null) this.tally.firstTakedownAt = sim.time;
         const from = taker.level;
-        grantXp(taker, takedownXp(this.variant, victim.level, taker.level));
+        this.learn(taker, takedownXp(this.variant, victim.level, taker.level));
         // A mark taken down pays more (marks.ts): the Lodestar, an Ablaze.
         const marks = this.state.marks;
         const lodestar = markOf(marks, victim.id, 'lodestar') !== null;
@@ -880,8 +832,8 @@ export class RoyaleMode {
         if (t.takedowns === 1) offerOnTrigger(this, sim, taker.id, 'first_takedown', 'takedown');
         if (t.takedowns === 3) offerOnTrigger(this, sim, taker.id, 'third_takedown', 'takedown');
         offerOnLevels(this, sim, taker, from);
-        // Respawn's assists, a share each (assists.ts).
-        payAssists(this, sim, victim, taker);
+        // Respawn's assists, a share each (assists.ts); none in a bout.
+        if (!this.bout) payAssists(this, sim, victim, taker);
       }
       if (this.variant === 'one_life') {
         this.fallen.push({ id: victim.id, hpBefore: this.hpBefore.get(victim.id) ?? 0 });
@@ -928,9 +880,15 @@ export class RoyaleMode {
     return time + CAMP_BACK_S;
   }
 
+  // A takedown's experience; none in a bout, whose level never moves.
+  private learn(u: Unit, xp: number): void {
+    if (!this.bout) grantXp(u, xp);
+  }
+
   // The next pieces of a seat's build, told (also what a Graft offer whose
-  // draw came short pays instead, grafts.ts).
+  // draw came short pays instead, grafts.ts); none in a bout.
   lootPieces(sim: Sim, u: Unit, count: number, source: 'cache' | 'camp' | 'takedown'): void {
+    if (this.bout) return;
     const build = this.builds.get(u.id) ?? seatBuild(u.championId);
     for (const itemId of grantPieces(u, build, count)) {
       this.emit(sim, { type: 'royale_loot', unitId: u.id, itemId, source });
@@ -955,8 +913,9 @@ export class RoyaleMode {
   // In Crews a return with no pick that would do comes back beside a
   // crewmate standing clear of any fight (crews.ts besideCrew). Else it
   // comes back beside a plain cache standing in the light, clear of every
-  // enemy (return_pick.ts cacheReturn), outside a bout, else at the edge; the clearance and
-  // the edge read the other crews only, in Solo every other champion.
+  // enemy (return_pick.ts cacheReturn), else at the edge; the clearance and
+  // the edge read the other crews only, in Solo every other champion. In a
+  // bout it comes back where the round sets it down (bouts/places.ts).
   respawnPoint(u: Unit, sim: Sim): Vec3 | null {
     if (this.variant !== 'respawn' || this.state.stage !== 'play') return null;
     const enemies: Vec3[] = [];
@@ -969,6 +928,7 @@ export class RoyaleMode {
       else if (!this.flights.has(o.id)) mates.push(o.pos as Vec3);
     }
     const cap = returnCap(this.state.dusk);
+    if (this.bout) return roundReturn(sim.rng, cap, enemies, this.layout, this.ground);
     const pick = this.state.respawnPicks.get(u.id);
     this.state.respawnPicks.delete(u.id);
     const at = pick ? returnSpot(pick, cap, enemies, this.layout, this.ground) : null;
@@ -980,9 +940,7 @@ export class RoyaleMode {
       const beside = besideCrew(sim.rng, cap, mates, enemies, this.layout, this.ground);
       if (beside) return beside;
     }
-    const byCache = this.bout
-      ? null
-      : cacheReturn(this.plainCaches(), cap, enemies, this.layout, this.ground);
+    const byCache = cacheReturn(this.plainCaches(), cap, enemies, this.layout, this.ground);
     if (byCache) {
       this.tally.returnsByCache++;
       return byCache;
@@ -1008,6 +966,10 @@ export class RoyaleMode {
         this.emit(sim, { type: 'royale_out', unitId: id, killerId, place });
       }
     }
+    if (this.bout) {
+      this.stepRound(sim);
+      return;
+    }
     // Caches.
     const seekers = [];
     for (const u of sim.units.values()) {
@@ -1023,8 +985,7 @@ export class RoyaleMode {
         ),
       });
     }
-    const backS = this.plan ? this.plan.caches.backS : undefined;
-    for (const o of stepCaches(s.caches, seekers, time, this.variant, DT, backS)) {
+    for (const o of stepCaches(s.caches, seekers, time, this.variant, DT)) {
       const u = sim.units.get(o.unitId);
       if (!u) continue;
       this.tally.cachesOpened++;
@@ -1057,13 +1018,6 @@ export class RoyaleMode {
     stepGrafts(this, sim);
     stepLastLight(this, sim);
     stepFevertide(this, sim);
-    // A bout: its count and goals fed the tick's events, then its own end.
-    if (this.bout) {
-      stepSweep(this, sim);
-      stepBout(this, sim, sim.tickEvents());
-      if (s.stage === 'play' && boutOver(this, sim)) this.endBout(sim);
-      return;
-    }
     // The end.
     if (s.stage !== 'play') return;
     if (this.variant === 'one_life' && this.crew > 1) {
@@ -1124,12 +1078,15 @@ export class RoyaleMode {
     return [...out].sort((a, b) => a - b);
   }
 
-  // A bout's end (bouts/end.ts): its ranking kept, its first the winner.
-  private endBout(sim: Sim): void {
+  // A bout after the deaths: its count and goals fed the tick's events,
+  // then its end once its result has stood (bouts/end.ts), the first of its
+  // ranking the winner.
+  private stepRound(sim: Sim): void {
+    stepSweep(this, sim);
+    stepBout(this, sim, sim.tickEvents());
+    if (this.state.stage !== 'play' || !settleBout(this, sim)) return;
     const b = this.state.bout!;
-    const ranking = boutRanking(this, sim);
-    b.ranking = ranking;
-    this.state.winnerId = b.seats[ranking[0]!] ?? null;
+    this.state.winnerId = b.seats[b.ranking![0]!] ?? null;
     this.finish(sim);
   }
 

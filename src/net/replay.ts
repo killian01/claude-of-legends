@@ -9,7 +9,7 @@ import { parseCoachOrder } from '../sim/coach';
 import { attachBot, botPolicy } from '../sim/content/bots';
 import { attachRoyaleBot, royaleBotPolicy } from '../sim/content/bots/royale';
 import { BOUT_KINDS, boutFingerprint, boutKindOf } from '../sim/content/bouts';
-import { BOUT_ENGINE_VERSION, BOUT_SEATS, BOUTS } from '../sim/content/bouts/match';
+import { BOUT_ENGINE_VERSION, BOUT_SEATS } from '../sim/content/bouts/match';
 import type { BoutKind } from '../sim/content/bouts/types';
 import { contentMatches } from '../sim/content/fingerprint';
 import type { StarOrchard } from '../sim/content/star_orchard';
@@ -17,8 +17,7 @@ import type { ForgedChampionDef } from '../sim/forge/forged_def';
 import type { Ground } from '../sim/ground';
 import { NavGrid } from '../sim/navgrid';
 import type { LanePreference, PlaybookDef } from '../sim/playbook/types';
-import type { PendingPrize } from '../sim/royale/bouts/ledger';
-import { boutGameMap, thornyardOf } from '../sim/royale/bouts/plan';
+import { boutGameMap, yardOf } from '../sim/royale/bouts/plan';
 import { crewCount, crewOfSeat } from '../sim/royale/crews';
 import { boutSeatSkills, royaleSeatSkills } from '../sim/royale/fill';
 import type { RegionId } from '../sim/royale/layout';
@@ -231,19 +230,14 @@ export interface RoyaleRecord {
 }
 
 // A bout's own part of its record: the match's seed (the seats' skills are
-// dealt from it, never from the bout's), the bout's index, kind and
-// Thornyard, the seat offered fresh prize cards (the last bout's winner)
-// and the prizes carried unpicked, the Grafts each seat carries in, and the
-// three versions it ran under: its kind's own, its kind's data
-// fingerprint, the engine's.
+// dealt from it, never from the bout's), the round's index, its kind and
+// its yard's region, and the three versions it ran under: its kind's own,
+// its kind's data fingerprint, the engine's.
 export interface BoutRecord {
   matchSeed: number;
   index: number;
   kind: string;
-  thornyard: RegionId;
-  prize?: number;
-  pendingPrize?: PendingPrize[];
-  grafts?: string[][];
+  region: RegionId;
   version: number;
   fingerprint: string;
   engine: number;
@@ -307,11 +301,11 @@ export function buildRoyaleSim(
 
 // The one sim construction for a Thornfray's bout (ADR 0035), live and
 // replayed alike, beside buildRoyaleSim: one team per seat (a bout is
-// Solo), the planet's map with only the camps, the rings and the Warden
-// its kind runs, its ground, the mode's rules under the bout's kind (its
-// base the variant), every seat seated in pick order at the bout's rising
-// arc with the Grafts it carries in, its bot skill dealt from the match's
-// seed (the same in every bout), the house seats' bots attached. The Sim's
+// Solo), the planet's map with no camp, ring nor Warden, its ground, the
+// mode's rules under the bout's kind (its base the variant), every seat
+// seated in pick order at the flat arc, its bot skill dealt from the
+// match's seed (the same in every round), the house seats' bots attached.
+// The Sim's
 // own seed is the bout's (bouts/ledger.ts boutSeed). Throws on a kind this
 // build does not know.
 export function buildBoutSim(
@@ -325,10 +319,10 @@ export function buildBoutSim(
   const kind = boutKindOf(bout.kind, kinds);
   if (!kind) throw new Error(`no bout kind ${bout.kind}`);
   const layout = royaleLayoutOf(planet.layout);
-  const thornyard = thornyardOf(layout, bout.thornyard, kind.thornyard.radius);
+  const yard = yardOf(layout, bout.region, kind.yard.radius);
   const picks = record.picks;
   const sim = new Sim(record.seed, {
-    map: boutGameMap(planetGameMap(planet.layout), kind.systems),
+    map: boutGameMap(planetGameMap(planet.layout)),
     // The 5v5's own systems never run here; their grid is a token.
     nav: new NavGrid(1, [], 0),
     ground: planet.ground(),
@@ -337,22 +331,14 @@ export function buildBoutSim(
     royale: {
       variant: kind.base,
       layout,
-      bout: {
-        kind,
-        index: bout.index,
-        final: bout.index === BOUTS - 1,
-        thornyard,
-        ...(bout.prize !== undefined ? { prize: bout.prize } : {}),
-        ...(bout.pendingPrize ? { pendingPrize: bout.pendingPrize } : {}),
-        ...(bout.grafts ? { grafts: bout.grafts } : {}),
-      },
+      bout: { kind, index: bout.index, yard },
     },
   });
   const mode = sim.royaleMode!;
   const seats = Math.max(BOUT_SEATS, picks.length);
   const skills = boutSeatSkills(bout.matchSeed, seats, royale.guestsOnly === true);
-  // Where everyone waits while the drop runs (the Lull): no system reads it.
-  const waiting = thornyard.center;
+  // Where everyone waits through the countdown: no system reads it.
+  const waiting = yard.center;
   const unitIds: number[] = [];
   picks.forEach((p, i) => {
     const unit = sim.addChampion(i, { ...waiting }, p.championId, p.skin ?? 0);

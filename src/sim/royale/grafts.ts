@@ -21,18 +21,8 @@
 // equals. A pick opens the next head. One life's elimination clears the
 // seat's queue.
 //
-// A bout (ADR 0035) offers no Graft but its prize: no drop Bough, no
-// trigger, no level. The last bout's winner is offered three cards of
-// PRIZE_GRADE at the drop (its Lull), and a prize left unpicked when its
-// bout ended is offered again with its very cards (pendingPrize); a prize
-// offer is exempt from clearOffers, so a winner who falls before picking
-// keeps it open. The prize's cards come from a stream of their own, seeded
-// from the bout's seed (PRIZE_SALT), never the match's: drawn after the
-// seats' first decisions, on the match's stream they moved with every seat
-// a bot or a person plays, and a Lull built again for a late person dealt
-// the winner other cards under the pick it had made.
+// A bout (ADR 0035) offers no Graft at all.
 
-import { PRIZE_GRADE } from '../content/bouts/match';
 import {
   GRADE_ORDER,
   GRAFT_LEVELS,
@@ -48,7 +38,7 @@ import {
   SPROUT_STACKS,
 } from '../content/grafts';
 import type { ObsGraftOffer, ObsRoyale } from '../policy';
-import { Rng } from '../rng';
+import type { Rng } from '../rng';
 import type { Sim } from '../sim';
 import { recalcChampion } from '../stats';
 import type { Unit } from '../unit';
@@ -355,53 +345,9 @@ export function pickGraft(mode: RoyaleMode, sim: Sim, unitId: number, pick: numb
   return true;
 }
 
-// The prize's own stream (offerPrize): the bout's seed on a salt of its own.
-const PRIZE_SALT = 0x9b12e5;
-
-// A bout's prizes (see the header), once, at the drop, in the bout's
-// order: to each seat it names, the cards it left unpicked when there are
-// some, else three drawn now from the prize's own stream (one piece of
-// loot instead when the draw comes short). How many were offered.
-export function offerPrize(mode: RoyaleMode, sim: Sim): number {
-  const b = mode.state.bout;
-  if (!b || b.prizeOffered) return 0;
-  b.prizeOffered = true;
-  const rng = new Rng((mode.seed ^ PRIZE_SALT) >>> 0);
-  let offered = 0;
-  for (const prize of b.prizes) {
-    const unitId = b.seats[prize.seat];
-    const u = unitId !== undefined ? sim.units.get(unitId) : undefined;
-    if (u?.kind !== 'champion') continue;
-    const queue = mode.state.offers.get(u.id) ?? [];
-    const held = mode.state.grafts.get(u.id) ?? [];
-    const cards =
-      prize.cards !== null
-        ? [...prize.cards]
-        : drawCards(rng, u.championId, PRIZE_GRADE, held, queue, offerCtx(mode, sim));
-    if (cards.length < 3) {
-      mode.lootPieces(sim, u, 1, 'cache');
-      continue;
-    }
-    queue.push({ grade: PRIZE_GRADE, cards, offeredAt: sim.time, prize: true });
-    trimQueue(queue);
-    mode.state.offers.set(u.id, queue);
-    offered++;
-  }
-  return offered;
-}
-
-// One life's elimination: the seat's queue goes, a bout's prize aside.
+// One life's elimination: the seat's queue goes.
 export function clearOffers(mode: RoyaleMode, unitId: number): void {
-  const queue = mode.state.offers.get(unitId);
-  const prize = mode.bout ? queue?.filter((o) => o.prize === true) : undefined;
-  if (prize && prize.length > 0) mode.state.offers.set(unitId, prize);
-  else mode.state.offers.delete(unitId);
-}
-
-// The prize offers a seat still has open: what a bout that ends carries to
-// the next (pendingPrize).
-export function openPrizes(mode: RoyaleMode, unitId: number): GraftOffer[] {
-  return (mode.state.offers.get(unitId) ?? []).filter((o) => o.prize === true);
+  mode.state.offers.delete(unitId);
 }
 
 // Whether a seat has an offer open (the bot driver asks a dead seat).

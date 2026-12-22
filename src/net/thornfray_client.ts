@@ -1,40 +1,42 @@
-// The client's side of a Thornfray on the wire (ADR 0035): entering one over
-// the session's socket with the quick pick, the gathering's Start now, and
-// reading back what the server sends for it: the gathering's card, each
-// bout's start (match_start's royale.tf: which bout, the six kinds, the
-// person's seat, the table and the prize's seat), the snapshot's line of
-// the bout (its count, place, best count and goal primitives) and the
-// result after the Final. The message shapes are net/royale_wire.ts; the
-// reading is tolerant, on the pattern of net/royale_client.ts: a message
-// that is not one comes back null or false, and a row that cannot be read
-// is left out.
+// The client's side of a Thornfray on the wire (net/fray_wire.ts, ADR
+// 0035): entering a game over the session's socket with the pick, the
+// gathering's Start now, and reading back what the server sends for it: the
+// gathering's card, each round's start (match_start's royale.tf), the
+// snapshot's block of the round and the result after the last. The reading
+// is tolerant, on the pattern of net/royale_client.ts: a message that is
+// not one comes back null or false.
 
-import { BOUT_SEATS, BOUTS } from '../sim/content/bouts/match';
-import { goalOffWire, type WireGoal } from './goal_wire';
+import { type FrayGameId, frayGameOf } from '../sim/content/bouts/games';
+import { BOUT_SEATS } from '../sim/content/bouts/match';
 import type {
-  BoutStart,
-  BoutTableRow,
-  SnapBout,
-  ThornfrayClientMsg,
-  ThornfrayEndRow,
-  ThornfrayGather,
-  ThornfrayResult,
-} from './royale_wire';
+  FrayClientMsg,
+  FrayEndRow,
+  FrayGather,
+  FrayResult,
+  FraySeatRow,
+  FraySide,
+  FraySnap,
+  FrayStart,
+  SnapClaim,
+} from './fray_wire';
+import { goalOffWire, type WireGoal } from './goal_wire';
 
 export interface ThornfrayEntry {
+  game: FrayGameId;
   championId: string;
   sigils: [string, string];
   skin: number;
 }
 
-// Enter a Thornfray: a seat held for the person, the gathering open, a
-// late seat at a second Lull, or a new gathering. The server answers with
-// the gathering's card, then each bout's match_start.
+// Enter a game: a seat held for the person in a match of it, or its
+// gathering. The server answers with the gathering's card, then each
+// round's match_start.
 export function thornfrayEnterMsg(
   pick: ThornfrayEntry,
-): Extract<ThornfrayClientMsg, { t: 'thornfray' }> {
+): Extract<FrayClientMsg, { t: 'thornfray' }> {
   return {
     t: 'thornfray',
+    game: pick.game,
     championId: pick.championId,
     sigils: [pick.sigils[0], pick.sigils[1]],
     skin: pick.skin,
@@ -47,107 +49,138 @@ export function thornfrayEnterMsg(
 // the account holds (a 5v5's, a battle royale's), whose match would then
 // play on the Thornfray's screen while the entry, from a client already in
 // a match, was ignored.
-export function thornfrayOpenMsgs(pick: ThornfrayEntry): ThornfrayClientMsg[] {
+export function thornfrayOpenMsgs(pick: ThornfrayEntry): FrayClientMsg[] {
   return [thornfrayEnterMsg(pick)];
 }
 
 // The gathering's Start now, its opener's.
-export function thornfrayStartMsg(): Extract<ThornfrayClientMsg, { t: 'thornfray_start' }> {
+export function thornfrayStartMsg(): Extract<FrayClientMsg, { t: 'thornfray_start' }> {
   return { t: 'thornfray_start' };
 }
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const int = (v: unknown): v is number => num(v) && Number.isInteger(v);
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const side = (v: unknown): v is FraySide => v === 0 || v === 1;
+const sideOrNone = (v: unknown): v is FraySide | null => v === null || side(v);
 
-export function isThornfrayGather(msg: unknown): msg is ThornfrayGather {
-  if (!obj(msg) || msg.t !== 'thornfray_gather') return false;
+function gameId(v: unknown): FrayGameId | null {
+  return frayGameOf(v)?.id ?? null;
+}
+
+function scores(v: unknown): [number, number] | null {
+  return Array.isArray(v) && v.length === 2 && num(v[0]) && num(v[1]) ? [v[0], v[1]] : null;
+}
+
+// Every row of a list read by `read`, or null when one of them is not one.
+function rows<T>(v: unknown, read: (row: unknown) => T | null): T[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: T[] = [];
+  for (const raw of v) {
+    const row = read(raw);
+    if (row === null) return null;
+    out.push(row);
+  }
+  return out;
+}
+
+export function isThornfrayGather(msg: unknown): msg is FrayGather {
+  if (!obj(msg) || msg.t !== 'thornfray_gather' || gameId(msg.game) === null) return false;
   return int(msg.people) && int(msg.of) && num(msg.startsIn) && typeof msg.opener === 'boolean';
 }
 
-function tableRow(v: unknown): BoutTableRow | null {
-  if (!Array.isArray(v) || v.length !== 8) return null;
-  const [seat, unit, name, champion, bot, bushels, last, won] = v as unknown[];
-  if (!int(seat) || !int(unit) || typeof name !== 'string' || typeof champion !== 'string') {
-    return null;
-  }
-  if (!num(bushels) || !num(last) || !int(won)) return null;
-  return [seat, unit, name, champion, bot === 1 ? 1 : 0, bushels, last, won];
+function seatRow(v: unknown): FraySeatRow | null {
+  if (!Array.isArray(v) || v.length !== 6) return null;
+  const [unit, name, champion, bot, of, points] = v as unknown[];
+  if (!int(unit) || typeof name !== 'string' || typeof champion !== 'string') return null;
+  if (!sideOrNone(of) || !num(points)) return null;
+  return [unit, name, champion, bot === 1 ? 1 : 0, of, points];
 }
 
-// A bout's start as match_start's royale block carries it, or null for a
-// battle royale's (no tf) or one that cannot be read.
-export function boutStartOf(royale: unknown): BoutStart | null {
+// A round's start as match_start's royale block carries it, or null for a
+// battle royale's (no tf) or one that cannot be read. The rows are in seat
+// order, so one unreadable row refuses the whole.
+export function boutStartOf(royale: unknown): FrayStart | null {
   if (!obj(royale) || !obj(royale.tf)) return null;
-  const tf = royale.tf;
-  if (!int(tf.b) || tf.b < 0 || tf.b >= BOUTS || !int(tf.s)) return null;
-  if (!Array.isArray(tf.k) || !tf.k.every((k) => typeof k === 'string')) return null;
-  if (tf.k[tf.b] === undefined || !Array.isArray(tf.t)) return null;
-  const t: BoutTableRow[] = [];
-  for (const raw of tf.t) {
-    const row = tableRow(raw);
-    if (row) t.push(row);
-  }
-  if (t.length === 0 || t.length > BOUT_SEATS * 2) return null;
+  const { b, n, s } = royale.tf;
+  const g = gameId(royale.tf.g);
+  const t = rows(royale.tf.t, seatRow);
+  if (g === null || !int(b) || !int(n) || b < 0 || b >= n || !int(s)) return null;
+  if (!t || t.length === 0 || t.length > BOUT_SEATS || s < 0 || s >= t.length) return null;
+  return { g, b, n, s, t };
+}
+
+// The snapshot's block of the round as the mirror keeps it (the mode
+// block's tf), its goals read back.
+export interface BoutLine {
+  cs: number[];
+  pl: number;
+  ss: [number, number] | null;
+  goals: WireGoal[];
+  // Each goal's claim, in the goals' order; empty when none is told.
+  claims: SnapClaim[];
+  o: FraySnap['o'] | null;
+}
+
+function claimOf(v: unknown): SnapClaim | null {
+  if (!Array.isArray(v) || v.length !== 4) return null;
+  const [held, taking, share, contested] = v as unknown[];
+  if (!sideOrNone(held) || !sideOrNone(taking) || !num(share)) return null;
+  return [held, taking, share, contested === 1 ? 1 : 0];
+}
+
+function outcomeOf(v: unknown): FraySnap['o'] | null {
+  if (!obj(v)) return null;
+  if (int(v.w)) return { w: v.w };
+  return side(v.sd) ? { sd: v.sd } : null;
+}
+
+// Null outside a bout.
+export function boutLineOf(view: { tf?: unknown } | null | undefined): BoutLine | null {
+  const tf = view?.tf;
+  if (!obj(tf) || !int(tf.pl)) return null;
+  const cs = rows(tf.cs, (c) => (num(c) ? c : null));
+  if (!cs) return null;
+  const goals = rows(tf.g ?? [], goalOffWire) ?? [];
+  const claims = rows(tf.gp ?? [], claimOf) ?? [];
   return {
-    b: tf.b,
-    k: [...(tf.k as string[])],
-    s: tf.s,
-    t,
-    ...(int(tf.p) ? { p: tf.p } : {}),
+    cs,
+    pl: tf.pl,
+    ss: scores(tf.ss),
+    goals,
+    claims: claims.length === goals.length ? claims : [],
+    o: outcomeOf(tf.o),
   };
 }
 
-// The snapshot's line of the bout as the mirror keeps it (the mode
-// block's tf), its goals read back; null outside a bout.
-export interface BoutLine {
-  c: number;
-  pl: number;
-  bc: number;
-  goals: WireGoal[];
-}
-
-export function boutLineOf(view: { tf?: unknown } | null | undefined): BoutLine | null {
-  const tf = view?.tf as Partial<Record<keyof SnapBout, unknown>> | undefined;
-  if (!obj(tf) || !num(tf.c) || !int(tf.pl) || !num(tf.bc)) return null;
-  const goals: WireGoal[] = [];
-  if (Array.isArray(tf.g)) {
-    for (const g of tf.g) {
-      const goal = goalOffWire(g);
-      if (goal) goals.push(goal);
-    }
-  }
-  return { c: tf.c, pl: tf.pl, bc: tf.bc, goals };
-}
-
-function endRow(v: unknown): ThornfrayEndRow | null {
-  if (!Array.isArray(v) || v.length !== 6) return null;
-  const [seat, name, champion, bot, bushels, won] = v as unknown[];
+function endRow(v: unknown): FrayEndRow | null {
+  if (!Array.isArray(v) || v.length !== 8) return null;
+  const [seat, name, champion, bot, of, count, takedowns, falls] = v as unknown[];
   if (!int(seat) || typeof name !== 'string' || typeof champion !== 'string') return null;
-  if (!num(bushels) || !int(won)) return null;
-  return [seat, name, champion, bot === 1 ? 1 : 0, bushels, won];
+  if (!sideOrNone(of) || !num(count) || !int(takedowns) || !int(falls)) return null;
+  return [seat, name, champion, bot === 1 ? 1 : 0, of, count, takedowns, falls];
 }
 
-// A server message that is a Thornfray's result for this person, its
-// unreadable rows and bouts left out.
-export function thornfrayResultOf(msg: unknown): ThornfrayResult | null {
+// A server message that is a Thornfray's result for this person.
+export function thornfrayResultOf(msg: unknown): FrayResult | null {
   if (!obj(msg) || msg.t !== 'thornfray_result') return null;
-  const { place, of, seat, bushels, won, points } = msg;
-  if (!int(place) || !int(of) || !int(seat) || !num(bushels) || !int(won) || !num(points)) {
-    return null;
-  }
-  if (!Array.isArray(msg.table) || !Array.isArray(msg.bouts)) return null;
-  const table: ThornfrayEndRow[] = [];
-  for (const raw of msg.table) {
-    const row = endRow(raw);
-    if (row) table.push(row);
-  }
-  const bouts: ThornfrayResult['bouts'] = [];
-  for (const b of msg.bouts) {
-    if (obj(b) && typeof b.k === 'string' && int(b.pl) && num(b.paid)) {
-      bouts.push({ k: b.k, pl: b.pl, paid: b.paid });
-    }
-  }
+  const { won, place, of, seat, points } = msg;
+  const g = gameId(msg.g);
+  const table = rows(msg.table, endRow);
+  if (g === null || typeof won !== 'boolean' || !table) return null;
+  if (!int(place) || !int(of) || !int(seat) || !num(points)) return null;
+  const ss = scores(msg.ss);
   const replays = Array.isArray(msg.replays) ? msg.replays.filter(int) : [];
-  return { t: 'thornfray_result', place, of, seat, bushels, won, points, table, bouts, replays };
+  return {
+    t: 'thornfray_result',
+    g,
+    won,
+    place,
+    of,
+    seat,
+    ...(ss ? { ss } : {}),
+    points,
+    table,
+    replays,
+  };
 }

@@ -7,10 +7,11 @@
 
 import type { ReplayPick, RoyaleRecord } from '../src/net/replay';
 import type { RoyaleVariant } from '../src/net/royale_wire';
-import type { BoutSeedfalls, GoalPrimitive } from '../src/sim/content/bouts/types';
+import type { GoalPrimitive } from '../src/sim/content/bouts/types';
 import type { Vec3 } from '../src/sim/geo';
 import type { Projectile } from '../src/sim/projectiles';
-import type { BoutResult, PendingPrize } from '../src/sim/royale/bouts/ledger';
+import type { BoutOutcome } from '../src/sim/royale/bouts/end';
+import type { BoutResult } from '../src/sim/royale/bouts/ledger';
 import type { RegionId } from '../src/sim/royale/layout';
 import type { RoyaleCrew, RoyaleEvent, RoyaleState } from '../src/sim/royale/types';
 import type { SimEvent } from '../src/sim/sim';
@@ -84,33 +85,28 @@ export interface RoyaleSeatPick {
 }
 
 // A Thornfray's bout as the factory builds it (ADR 0035; the ledger's
-// NextBout, src/sim/royale/bouts/ledger.ts): the match's seed (every bout
-// deals the seats' skills from it), the bout's index, kind and Thornyard,
-// the seat offered fresh prize cards (the last bout's winner) and the
-// prizes carried unpicked, the Grafts each seat carries in, and whether the
-// match's people were Guests only (decided once, when its seats were
-// dealt, so every bout's bots play alike).
+// NextBout, src/sim/royale/bouts/ledger.ts): the match's seed (every round
+// deals the seats' skills from it), the round's index, kind and yard's
+// region, and whether the match's people were Guests only (decided once,
+// when its seats were dealt, so every round's bots play alike).
 export interface RoyaleBoutArgs {
   matchSeed: number;
   index: number;
   kind: string;
   region: RegionId;
-  prize: number | null;
-  pendingPrize: readonly PendingPrize[];
-  grafts: readonly (readonly string[])[];
   guestsOnly: boolean;
 }
 
 // What the server reads of a bout beside its sim, by seat index (the order
-// the builder seated them in): the seats best first as the bout stands
-// (its ranking once over), the kind's goal primitives as they stand, the
-// bout as it ended for the ledger, and the kind's Seedfalls (null when it
-// calls none).
+// the builder seated them in): the seats best first as the round stands
+// (its ranking once decided), the kind's goal primitives as they stand, how
+// it was decided (null while it plays; it stands until the sim is over),
+// and the round as it ended for the ledger.
 export interface BoutHost {
   ranking(): number[];
   primitives(): readonly GoalPrimitive[];
+  outcome(): BoutOutcome | null;
   result(): BoutResult;
-  readonly seedfalls: BoutSeedfalls | null;
 }
 
 export interface RoyaleBuild {

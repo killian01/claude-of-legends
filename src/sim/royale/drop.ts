@@ -6,12 +6,8 @@
 // among a sample drawn from the match's stream, else somewhere quiet: the
 // walkable point farthest from them. Then a house bot or two comes down
 // beside each person (escortLandings).
-//
-// A bout (ADR 0035) lands everyone inside its first cap, the Thornyard: a
-// pick outside it is brought in toward its center (landingIn), and a seat
-// with no pick lands somewhere quiet inside it (quietSpotIn).
 
-import { delta, dist2, norm, rotate, settle, unit, type Vec3 } from '../geo';
+import { dist2, norm, rotate, settle, type Vec3 } from '../geo';
 import type { Rng } from '../rng';
 import { depthInside, insideCap } from './dusk';
 import {
@@ -73,31 +69,11 @@ export function quietSpot(
   return best ?? layout.regions[0]?.heart ?? { x: layout.radius, y: 0, z: 0 };
 }
 
-// How deep inside a bout's first cap a landing brought in from outside it
-// stands, and every quiet spot drawn in it.
+// How deep inside a cap every quiet spot drawn in it stands.
 export const LANDING_DEPTH_M = 2;
 
-// A pick as a bout lands it: inside the cap at LANDING_DEPTH_M, brought
-// in toward its center when it stands outside or shallower, then snapped
-// to walkable ground; null when the snap leaves the cap.
-export function landingIn(
-  p: Vec3,
-  cap: DuskCap,
-  layout: RoyaleLayout,
-  ground: RoyaleGround,
-): Vec3 | null {
-  let q = p;
-  if (!insideCap(cap, p) || depthInside(cap, p) < LANDING_DEPTH_M) {
-    const dir = unit(delta(cap.center, p));
-    const reach = Math.max(0, cap.radius - LANDING_DEPTH_M);
-    q = dir ? along(cap.center, dir as Vec3, reach, layout.radius) : cap.center;
-  }
-  const at = snapLanding(q, layout, ground);
-  return at && insideCap(cap, at) ? at : null;
-}
-
-// The quiet spot inside a bout's first cap: among `sample` points drawn
-// uniformly over it at LANDING_DEPTH_M, snapped to walkable ground and
+// The quiet spot inside a cap (a bout's landing, bouts/places.ts): among
+// `sample` points drawn uniformly over it at LANDING_DEPTH_M, snapped to walkable ground and
 // still inside it, the farthest from `taken`; the cap's center's nearest
 // ground when none is.
 export function quietSpotIn(
@@ -310,14 +286,12 @@ export function cacheSideSpot(
 // ascending): the picks first, each snapped, then the seats that picked
 // nothing, each beside a cache of `caches` (cacheSideSpot) or, with none
 // that fits, at a quiet spot, each away from everything placed before it.
-// In a bout every one inside its first cap (`within`), at a quiet spot.
 export function resolveLandings(
   seats: readonly number[],
   picks: ReadonlyMap<number, Vec3>,
   rng: Rng,
   layout: RoyaleLayout,
   ground: RoyaleGround,
-  within: DuskCap | null = null,
   caches: readonly Vec3[] = [],
 ): Map<number, Vec3> {
   const out = new Map<number, Vec3>();
@@ -325,21 +299,15 @@ export function resolveLandings(
   const unpicked: number[] = [];
   for (const id of seats) {
     const pick = picks.get(id);
-    const at = !pick
-      ? null
-      : within
-        ? landingIn(pick, within, layout, ground)
-        : snapLanding(pick, layout, ground);
+    const at = pick ? snapLanding(pick, layout, ground) : null;
     if (at) {
       out.set(id, at);
       taken.push(at);
     } else unpicked.push(id);
   }
   for (const id of unpicked) {
-    const at = within
-      ? quietSpotIn(rng, within, layout, ground, taken)
-      : (cacheSideSpot(rng, layout, ground, taken, caches) ??
-        quietSpot(rng, layout, ground, taken));
+    const at =
+      cacheSideSpot(rng, layout, ground, taken, caches) ?? quietSpot(rng, layout, ground, taken);
     out.set(id, at);
     taken.push(at);
   }

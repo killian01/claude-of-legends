@@ -480,41 +480,6 @@ export class RoyaleMatch {
     if (s?.bot) s.heldFor = owner;
   }
 
-  // Plays the events another build of this very match recorded (the same
-  // seed and unit ids, a seat's champion changed during the drop: a
-  // Thornfray's late seat in its Lull) up to `ticks`, recording each again,
-  // so this build stands where that one stood and its replay holds them.
-  replayFrom(events: readonly ReplayEvent[], ticks: number): void {
-    let i = 0;
-    const due = (): boolean => i < events.length && events[i]!.k <= this.sim.tickCount;
-    while (this.sim.tickCount < ticks) {
-      while (due()) this.applyRecorded(events[i++]!);
-      this.events = this.sim.tick();
-    }
-    while (due()) this.applyRecorded(events[i++]!);
-  }
-
-  private applyRecorded(ev: ReplayEvent): void {
-    this.record(ev);
-    const c = ev.c;
-    if (ev.e === 'cmd' && c) {
-      if (c.t === 'drop') {
-        const at = wirePoint(c.x, c.z, c.y);
-        if (at && at.y !== undefined) this.sim.pickDrop(ev.u, { x: at.x, y: at.y, z: at.z });
-      } else {
-        applyRoyaleCommand(this.sim, this.seats.get(ev.u)?.team ?? 0, ev.u, c);
-      }
-    } else if (ev.e === 'kit' && ev.kit) {
-      this.sim.setLoadout(ev.u, ev.kit.sigils, ev.kit.skin);
-    } else if (ev.e === 'arrive') {
-      this.sim.beginArrival(ev.u);
-    } else if (ev.e === 'bot_on') {
-      this.standIn(ev.u);
-    } else if (ev.e === 'bot_off') {
-      this.sim.detachPolicy(ev.u);
-    }
-  }
-
   // The reservation on a seat ran out: a newcomer may take it.
   release(unitId: number): void {
     const s = this.seats.get(unitId);

@@ -1,31 +1,25 @@
-// A bout's plan (ADR 0035; docs/design/thornfray.md, The bout contract): a
-// kind and its Thornyard turned into what the seams read. The Dusk's plan
-// (dusk.ts DuskPlan: its closings numbered from the end, the Thornyard as
-// its first cap, its edge speed, the burn outside before the first
-// closing, when the light goes out), the caches' (how many, inside the
-// Thornyard, when one comes back), the Seedfalls', the clock, and the map
-// a bout stands on: the planet's, with only the camps, the rings and the
-// Warden the kind runs. When the kind has Seedfalls the light is held at
-// least to its clock plus their forecast, so no Seedfall is ever placed in
-// the dark before the bout ends (seedfall.ts seedfallCap).
+// A bout's plan (ADR 0035; docs/design/thornfray.md, The yard): a kind and
+// its yard turned into what the seams read. The Dusk's plan (dusk.ts
+// DuskPlan): the yard as its first cap, the burn outside it, and the kind's
+// closings numbered from the end, or none for a yard whose edge never
+// moves. The clock. And the map a bout stands on: the planet's, with no
+// camp, no ring and no Warden.
 
-import type { BoutKind, BoutSeedfalls, BoutSystems } from '../../content/bouts/types';
+import type { BoutKind } from '../../content/bouts/types';
 import type { GameMap } from '../../content/map';
-import { creatureOfRing } from '../../content/rings';
 import type { Vec3 } from '../../geo';
 import type { DuskPlan } from '../dusk';
 import type { RegionId, RoyaleLayout } from '../layout';
 import type { DuskCap } from '../types';
 
-// A bout's Thornyard: a cap of the kind's chord radius around a region's
-// heart.
-export interface Thornyard {
+// A bout's yard: a cap of the kind's chord radius around a region's heart.
+export interface Yard {
   region: RegionId;
   center: Vec3;
   radius: number;
 }
 
-export function thornyardOf(layout: RoyaleLayout, region: RegionId, radius: number): Thornyard {
+export function yardOf(layout: RoyaleLayout, region: RegionId, radius: number): Yard {
   const heart =
     layout.regions.find((r) => r.id === region)?.heart ??
     layout.regions[0]?.heart ??
@@ -35,54 +29,35 @@ export function thornyardOf(layout: RoyaleLayout, region: RegionId, radius: numb
 
 export interface BoutPlan {
   dusk: DuskPlan;
-  thornyard: DuskCap;
-  // Seconds from landing to the bout's clock end.
+  yard: DuskCap;
+  // Seconds from landing to the round's clock end.
   playS: number;
-  caches: { count: number; backS: number | null };
-  seedfalls: BoutSeedfalls | null;
 }
 
-// When the light goes out in a bout: the kind's own time, held at least to
-// the end of its last closing's hold and, with Seedfalls, to its clock
-// plus their forecast.
-export function boutLightOutS(kind: BoutKind): number {
-  const closings = kind.dusk.closings;
+export function boutPlan(kind: BoutKind, yard: Yard): BoutPlan {
+  const closing = kind.edge.closing;
+  const first: DuskCap = { center: { ...yard.center }, radius: yard.radius };
+  const closings = closing?.closings ?? [];
   const last = closings[closings.length - 1];
-  let out = Math.max(kind.dusk.lightOutS, last ? last.holdTo : 0);
-  if (kind.seedfalls) out = Math.max(out, kind.playS + kind.seedfalls.forecastS);
-  return out;
-}
-
-export function boutPlan(kind: BoutKind, thornyard: Thornyard): BoutPlan {
-  const lightOutS = boutLightOutS(kind);
-  const n = kind.dusk.closings.length;
-  // The last closing holds until the light goes out.
-  const phases = kind.dusk.closings.map((c, i) => (i === n - 1 ? { ...c, holdTo: lightOutS } : c));
-  const first: DuskCap = { center: { ...thornyard.center }, radius: thornyard.radius };
+  const lightOutS = closing ? Math.max(closing.lightOutS, last ? last.holdTo : 0) : kind.playS;
   return {
     dusk: {
-      phases,
+      // The last closing holds until the light goes out.
+      phases: closings.map((c, i) =>
+        i === closings.length - 1 ? { ...c, holdTo: lightOutS } : { ...c },
+      ),
       first,
-      edgeSpeed: kind.dusk.edgeSpeed,
-      burnBefore: kind.dusk.burnBefore,
+      edgeSpeed: closing?.edgeSpeed ?? 0,
+      burnBefore: kind.edge.burn,
       lightOutS,
     },
-    thornyard: first,
+    yard: first,
     playS: kind.playS,
-    caches: { count: kind.caches.count, backS: kind.caches.backS },
-    seedfalls: kind.seedfalls ?? null,
   };
 }
 
-// The planet's map as a bout stands on it: its camps only when the kind
-// runs them, the rings of the creatures it raises, the Warden's pit only
-// when the Warden rises. Nothing else moves.
-export function boutGameMap(map: GameMap, systems: BoutSystems): GameMap {
-  const risings = systems.risings ?? {};
-  return {
-    ...map,
-    camps: systems.camps === true ? map.camps : [],
-    rings: (map.rings ?? []).filter((r) => risings[creatureOfRing(r.id).id] !== undefined),
-    wardenPits: risings.warden !== undefined ? map.wardenPits : [],
-  };
+// The planet's map as a bout stands on it: no camp, no ring, no Warden's
+// pit. Nothing else moves.
+export function boutGameMap(map: GameMap): GameMap {
+  return { ...map, camps: [], rings: [], wardenPits: [] };
 }

@@ -72,9 +72,9 @@ export function burrOnTakedown(
 }
 
 // The mode's takedown (onDeath): what the taker's Burr adds to it; nothing
-// in a bout that leaves the Burr out (ADR 0035, BoutSystems).
+// in a bout (ADR 0035).
 export function burrTakedown(mode: RoyaleMode, sim: Sim, victim: Unit, taker: Unit): BurrPay {
-  if (!mode.runs('burr')) return NO_BURR;
+  if (mode.bout) return NO_BURR;
   return burrOnTakedown(mode.state, victim.id, taker.id, sim.time);
 }
 
