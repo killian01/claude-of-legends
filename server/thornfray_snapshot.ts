@@ -42,6 +42,7 @@ export function boutSnapBlock(
     .claims()
     .map((c): SnapClaim => [c.held, c.taking, round2(c.share), c.contested ? 1 : 0]);
   const hunter = bout.hunter();
+  const prey = hunter?.seat === seat ? bout.prey() : null;
   const outcome = bout.outcome();
   const value: FraySnap = {
     cs: b.counts.map(whole),
@@ -54,6 +55,10 @@ export function boutSnapBlock(
           hu: { s: hunter.seat, at: round2(hunter.at), ...(hunter.stale ? { w: 1 as const } : {}) },
         }
       : {}),
+    ...(prey
+      ? { pr: [round2(prey.x), round2(prey.y), round2(prey.z)] as [number, number, number] }
+      : {}),
+    ...(hunter && bout.chased(viewer.unitId) ? { ch: 1 as const } : {}),
     ...(outcome ? { o: outcome } : {}),
   };
   return sentOnChange(viewer, 'tf', value, sim.time);

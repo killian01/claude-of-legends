@@ -1,24 +1,31 @@
 // A house bot in The Hunt (src/sim/royale/bot/hunter_calls.ts, fight.ts), on
 // observations built by hand: it weighs the hunter by the health and the
-// damage it has, keeps away from it and gathers while alone, slows it to get
-// away, goes at it with two others or once it is low; and as the hunter goes
-// for the one alone, leaves a crowd and searches when it sees nobody.
+// damage it has; hunted, it runs from the one about to hunt, keeps clear of
+// it while it is fresh, runs when it comes, gathers, and turns on it with
+// enough of the others, never all of them at once; and as the hunter it goes
+// for the one alone, and where it is told the nearest is.
 
 import { describe, expect, it } from 'vitest';
 import {
+  FRESH_S,
   HUNT_BOTS,
-  PACK_ALONE_HP,
-  PACK_CLEAR_M,
+  KEEP_M,
+  PACK_FINISH,
+  PACK_GROWS_S,
+  PACK_LEAST,
+  PACK_LOW_HP,
+  PACK_STRIKERS,
   PREY_MOST,
+  SCATTER_M,
   TEAM_BOTS,
 } from '../src/sim/content/bots/bout_skills';
 import { HUNT } from '../src/sim/content/bouts/hunt';
 import { HUNTER } from '../src/sim/content/bouts/hunter';
 import { dist, type Vec3 } from '../src/sim/geo';
-import type { Observation, ObsUnit } from '../src/sim/policy';
+import type { ObsBout, Observation, ObsUnit } from '../src/sim/policy';
 import { effectiveSkill } from '../src/sim/royale/bot/brain';
 import { royaleOdds, weigh } from '../src/sim/royale/bot/fight';
-import { packed, toGather } from '../src/sim/royale/bot/hunter_calls';
+import { strikers, turnsOnIt } from '../src/sim/royale/bot/hunter_calls';
 import { along } from '../src/sim/royale/layout';
 import { R } from './royale_fixture';
 import {
@@ -26,6 +33,7 @@ import {
   east,
   enemy,
   here,
+  NOW,
   normal,
   north,
   obs,
@@ -44,19 +52,34 @@ const ally = (id: number, p: Vec3, extra: Partial<ObsUnit> = {}): ObsUnit =>
   enemy(id, p, { friendly: true, ...extra });
 const GIANT = 9;
 const giant = (p: Vec3, extra: Partial<ObsUnit> = {}): ObsUnit => enemy(GIANT, p, extra);
+// The hunter past its first seconds.
+const LONG = FRESH_S + 5;
 
-// The bot (unit 1), hunted, or with `hunter` 1 the hunter itself.
-function scene(units: ObsUnit[], hunter: number | null = GIANT, self = {}): Observation {
+// The bot (unit 1), hunted, or with `hunter` 1 the hunter itself, `since`
+// seconds into its hunt; null while nobody hunts nor is about to.
+function scene(
+  units: ObsUnit[],
+  hunter: number | null = GIANT,
+  self = {},
+  bout: Partial<ObsBout> = {},
+  since = LONG,
+): Observation {
   const side = hunter === 1 ? 1 : 0;
-  const goals =
-    hunter === null
-      ? []
-      : [{ shape: 'carrier' as const, x: 0, y: 0, z: 0, radius: 2, holder: hunter }];
-  const r = royale(HUNT, true, { anchor: null, bout: { ...boutOf(HUNT), side, goals } });
+  const turn = hunter === null ? {} : { hunter: { id: hunter, at: NOW - since, hunting: true } };
+  const r = royale(HUNT, true, { anchor: null, bout: { ...boutOf(HUNT), side, ...turn, ...bout } });
   return obs(units, r, { team: side, ...self });
 }
 const of = (o: Observation) => play(o, sure(normal), HUNT_BOTS);
 const read = (o: Observation) => sense(o, normal, HUNT_BOTS);
+const goes = (o: Observation): boolean => {
+  const s = read(o);
+  return turnsOnIt(s, s.enemies[0]!, HUNT_BOTS.floor);
+};
+// Others around the bot, `n` of them within a few meters.
+const around = (n: number): ObsUnit[] =>
+  [at(west, 4), at(south, 5), at(north, 5), at(west, 7), at(south, 8), at(north, 8)]
+    .slice(0, n)
+    .map((p, i) => ally(3 + i, p));
 
 describe('the weight of the hunter', () => {
   it('is its real health and damage, and falls slower than its health', () => {
@@ -83,61 +106,92 @@ describe('the weight of the hunter', () => {
 });
 
 describe('a hunted bot', () => {
-  it('alone keeps away from the hunter, and goes to another who is not past it', () => {
-    const h = giant(at(east, 10));
-    const alone = of(scene([h]));
-    expect(alone.why).toBe('hunted-flee');
-    expect(dist(point(alone.a), at(east, 10))).toBeGreaterThan(14);
-    const behind = ally(3, at(west, 20));
-    const beyond = ally(4, at(east, 18));
-    const to = of(scene([h, beyond, behind]));
-    expect(to.why).toBe('hunted-flee');
-    expect(dist(point(to.a), at(west, 20))).toBeLessThan(0.5);
-    const s = read(scene([h, beyond]));
-    expect(toGather(s, s.enemies[0]!)).toBeNull();
+  const rises = { hunter: { id: 5, at: NOW + 2, hunting: false } };
+
+  it('scatters from the one about to hunt, and from the others', () => {
+    const riser = ally(5, at(east, 6));
+    const o = scene([riser, ally(6, at(west, 5))], null, {}, rises);
+    const r = of(o);
+    expect(r.why).toBe('hunted-scatter');
+    const to = point(r.a);
+    expect(dist(to, at(east, 6))).toBeGreaterThan(9);
+    expect(dist(to, at(west, 5))).toBeGreaterThan(5);
+    // Far enough, it runs no more; and the one about to hunt stands.
+    expect(of(scene([ally(5, at(east, SCATTER_M + 2))], null, {}, rises)).why).not.toBe(
+      'hunted-scatter',
+    );
+    const self = { hunter: { id: 1, at: NOW + 2, hunting: false } };
+    expect(of(scene([riser], null, {}, self)).why).toBe('hunter-rise');
   });
 
-  it('alone slows it before it runs, when a spell of its own can', () => {
+  it('keeps clear of a fresh hunter, however many are together', () => {
+    const near = scene([giant(at(east, 12)), ...around(5)], GIANT, {}, {}, 2);
+    expect(goes(near)).toBe(false);
+    const r = of(near);
+    expect(r.why).toBe('hunted-flee');
+    expect(dist(point(r.a), at(east, 12))).toBeGreaterThan(KEEP_M);
+    expect(goes(scene([giant(at(east, 12)), ...around(5)]))).toBe(true);
+  });
+
+  it('alone runs when it comes, toward the others when they are not past it', () => {
+    const h = giant(at(east, 10));
+    const r = of(scene([h, ally(3, at(north, 25))]));
+    expect(r.why).toBe('hunted-flee');
+    expect(dist(point(r.a), at(east, 10))).toBeGreaterThan(12);
+    expect(dist(point(r.a), at(north, 25))).toBeLessThan(25);
+    // Out of its reach and not after it, it gathers instead.
+    const calm = of(scene([giant(at(east, 22)), ally(3, at(north, 18))]));
+    expect(calm.why).toBe('hunted-gather');
+    expect(dist(point(calm.a), at(north, 18))).toBeLessThan(0.5);
+  });
+
+  it('slows it only once it is on it, when a spell of its own can', () => {
     const ready = { Q: false, W: false, E: true, R: false };
     const self = { championId: 'ashvyn', abilityReady: ready };
-    const near = of(scene([giant(at(east, 8))], GIANT, self));
+    const after = { chased: true as const };
+    const near = of(scene([giant(at(east, 6))], GIANT, self, after));
     expect(near).toMatchObject({ why: 'hunted-slow', a: { kind: 'cast', key: 'E' } });
-    expect(of(scene([giant(at(east, 13))], GIANT, self)).why).toBe('hunted-flee');
+    expect(of(scene([giant(at(east, 10))], GIANT, self, after)).why).toBe('hunted-flee');
+    expect(of(scene([giant(at(east, 6))], GIANT, self)).why).toBe('hunted-flee');
   });
 
-  it('goes at it with two others near, or with two already on it', () => {
-    const by = [ally(3, at(west, 4)), ally(4, at(south, 5))];
-    const on = [ally(3, at(east, 12)), ally(4, at(east, 14))];
-    for (const others of [by, on]) {
-      const o = scene([giant(at(east, 9)), ...others]);
-      expect(packed(read(o), read(o).enemies[0]!)).toBe(true);
-      expect(of(o)).toMatchObject({ a: { kind: 'attack', targetId: GIANT } });
-    }
-    const one = scene([giant(at(east, 9)), by[0]!]);
-    expect(packed(read(one), read(one).enemies[0]!)).toBe(false);
+  it('turns on it with three others near, or beside one it has just caught', () => {
+    const h = giant(at(east, 9));
+    expect(goes(scene([h, ...around(PACK_LEAST - 2)]))).toBe(false);
+    const o = scene([h, ...around(PACK_LEAST - 1)]);
+    expect(goes(o)).toBe(true);
+    expect(of(o)).toMatchObject({ a: { kind: 'attack', targetId: GIANT } });
+    const caught = ally(7, at(east, 7), { hpFrac: 0 });
+    expect(goes(scene([h, caught]))).toBe(true);
+    expect(goes(scene([h, ally(7, at(east, 30), { hpFrac: 0 })]))).toBe(false);
   });
 
-  it('goes at it alone once it is low', () => {
-    const low = scene([giant(at(east, 7), { hpFrac: PACK_ALONE_HP - 0.2 })]);
+  it('goes at it alone once it is low, and never hurt otherwise', () => {
+    const low = scene([giant(at(east, 7), { hpFrac: PACK_LOW_HP - 0.2 })]);
     expect(of(low).a).toEqual({ kind: 'attack', targetId: GIANT });
+    const hurt = scene([giant(at(east, 9)), ...around(4)], GIANT, { hpFrac: 0.2 });
+    expect(goes(hurt)).toBe(false);
   });
 
-  it('far from it, walks to it with the others and gathers without them', () => {
-    const far = giant(at(east, 26));
-    const with2 = of(scene([far, ally(3, at(west, 4)), ally(4, at(south, 5))]));
-    expect(with2.why).toBe('hunted-press');
-    expect(dist(point(with2.a), at(east, 26))).toBeLessThan(0.5);
-    const with1 = of(scene([far, ally(3, at(north, 18))]));
-    expect(with1.why).toBe('hunted-gather');
-    expect(dist(point(with1.a), at(north, 18))).toBeLessThan(0.5);
-    // Hurt, it waits with the others instead of walking back to it.
-    const hurt = scene([far, ally(3, at(west, 4)), ally(4, at(south, 5))], GIANT, { hpFrac: 0.2 });
-    expect(of(hurt).why).toBe('hunted-wait');
-  });
-
-  it('gathers while nobody hunts yet', () => {
-    expect(of(scene([ally(3, at(north, 18))], null)).why).not.toBe('hunted-flee');
-    expect(PACK_CLEAR_M).toBeGreaterThan(12);
+  it('goes with a few at a time, the nearest, the rest waiting out of reach', () => {
+    const six = around(6);
+    const h = giant(at(east, 18));
+    const s = read(scene([h, ...six]));
+    const who = strikers(s, h, 0.3);
+    expect(who.size).toBe(PACK_STRIKERS);
+    // The bot is the nearest to it, so one of them; from the far side not.
+    expect(who.has(1)).toBe(true);
+    expect(
+      strikers(read(scene([giant(at(west, 18)), ...six])), giant(at(west, 18)), 0.3).size,
+    ).toBe(PACK_STRIKERS);
+    const back = scene([giant(at(west, 18)), ...six.map((a, i) => ally(a.id, at(west, 4 + i)))]);
+    expect(goes(back)).toBe(false);
+    expect(of(back).why).toBe('hunted-wait');
+    const weak = giant(at(east, 18), { hpFrac: 0.2 });
+    expect(strikers(s, weak, 0).size).toBe(PACK_FINISH);
+    // The longer it hunts, the more of them go.
+    const long = read(scene([h, ...six], GIANT, {}, {}, 2 * PACK_GROWS_S + 1));
+    expect(strikers(long, h, 0.3).size).toBe(PACK_STRIKERS + 2);
   });
 });
 
@@ -155,16 +209,13 @@ describe('the hunter', () => {
     const r = of(scene(crowd, 1));
     expect(r.why).toBe('hunter-leave');
     expect(dist(point(r.a), at(east, 8))).toBeGreaterThan(12);
-    expect(of(scene(crowd.slice(1), 1)).a.kind).toBe('attack');
+    expect(of(scene(crowd.slice(2), 1)).a.kind).toBe('attack');
   });
 
-  it('searches the yard with nobody in sight', () => {
-    const o = scene([], 1);
-    const p = at(north, 20);
-    const sweep = [{ x: p.x, y: p.y, z: p.z, seen: null }];
-    o.royale!.bout = { ...o.royale!.bout!, sweep };
-    const r = of(o);
-    expect(r.why).toBe('hunter-search');
+  it('goes where it is told the nearest is, with nobody in sight', () => {
+    const p = at(north, 25);
+    const r = of(scene([], 1, {}, { prey: p }));
+    expect(r.why).toBe('hunter-chase');
     expect(dist(point(r.a), p)).toBeLessThan(0.5);
   });
 });

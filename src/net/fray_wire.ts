@@ -63,6 +63,11 @@ export interface FraySnap {
   // hunter's champion is the holder of the one goal in `g`, a 'target' until
   // it hunts and a 'carrier' from then on.
   hu?: { s: number; at: number; w?: 1 };
+  // To the one that hunts, or is about to, alone: where the nearest of the
+  // others stands, in its sight or not, looked for every half second.
+  pr?: [number, number, number];
+  // To one of the hunted: the hunter is after it.
+  ch?: 1;
   // The round is over and its result stands for 3 seconds: the winning
   // seat, or the winning side.
   o?: { w: number } | { sd: FraySide };

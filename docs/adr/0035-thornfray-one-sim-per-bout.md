@@ -225,5 +225,10 @@ record, and a battle royale no seam moves for (`tests/royale_golden.test.ts`). W
   comes, not the pick's. `BoutView.setHunter` is the only seam a goal has on a unit. Each still
   scores alone: `sideOfSeat` answers only for sides that score together.
 
+- **The hunter is a champion with a rule of its own on the unit** (`Unit.steady`,
+  `combat/steady.ts`): what holds it lasts a share of its time. It is null on every other unit, so
+  the effects read as they always did in the 5v5 and in the battle royale. Between two hunters
+  nobody hunts for three seconds, all eight on one side.
+
 `BOUT_ENGINE_VERSION` moves with each of these, so every bout replay from before is refused. The
 eight first kinds are in git's history.

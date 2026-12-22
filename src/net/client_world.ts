@@ -149,6 +149,7 @@ function materializeUnit(s: SnapUnit): Unit {
     hpScale: 1,
     dmgScale: 1,
     seenByAll: false,
+    steady: null,
     // The battle royale's Heartwood the record carries (hw), all the
     // mirror knows of a champion's Grafts.
     grafts: s.hw ? [s.hw] : [],

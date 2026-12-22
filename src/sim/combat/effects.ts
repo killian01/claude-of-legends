@@ -29,6 +29,7 @@ import type { Unit } from '../unit';
 import type { Contact } from './contact';
 import { dealDamage } from './damage';
 import { addMarkStack, addStatus, clearMarks, healFactor, isRooted, slowPct } from './status';
+import { holdLasts, pushedBy, shrugsOff } from './steady';
 import { tradePlaces } from './swap';
 
 // The eight compass directions as unit vectors, every 45 degrees: the
@@ -251,7 +252,7 @@ export type EffectSpec =
 function displace(ctx: CombatCtx, target: Unit, v: Vec2, distance: number): void {
   const dir = unit(v);
   if (dir === null || target.moveSpeed <= 0) return;
-  const landed = landingOn(ctx.ground, offset(target.pos, dir, distance), 6);
+  const landed = landingOn(ctx.ground, offset(target.pos, dir, pushedBy(target, distance)), 6);
   if (landed) target.pos = copy(landed);
   target.path = [];
 }
@@ -269,9 +270,10 @@ function asidePush(target: Unit, lineFrom: Vec2, lineDir: Vec2): Vec2 {
 
 // Resolve (CONTEXT.md: Favor): the target's tenacity shortens a stun, a
 // root, a taunt or a slow it suffers, never a knockup; the source's heal
-// and shield power grows what it heals and shields.
-function held(target: Unit, duration: number): number {
-  return duration * (1 - favorBonus(target.favors, 'resolve'));
+// and shield power grows what it heals and shields. A steady champion is
+// held a shorter time still (steady.ts), a knockup included.
+function held(target: Unit, duration: number, time: number): number {
+  return holdLasts(target, duration * (1 - favorBonus(target.favors, 'resolve')), time);
 }
 
 function healPower(ctx: CombatCtx, sourceId: number): number {
@@ -312,6 +314,7 @@ export function applyEffects(
     ) {
       continue;
     }
+    if (shrugsOff(target, spec.kind, ctx.time)) continue;
     switch (spec.kind) {
       case 'damage': {
         const amount =
@@ -338,24 +341,27 @@ export function applyEffects(
       case 'slow':
         addStatus(target, {
           kind: 'slow',
-          until: ctx.time + held(target, spec.duration),
+          until: ctx.time + held(target, spec.duration, ctx.time),
           pct: spec.pct,
         });
         break;
       case 'root':
         addStatus(target, {
           kind: 'root',
-          until: ctx.time + held(target, spec.duration),
+          until: ctx.time + held(target, spec.duration, ctx.time),
           ...(spec.chains && { chains: true }),
         });
         break;
       case 'stun':
-        addStatus(target, { kind: 'stun', until: ctx.time + held(target, spec.duration) });
+        addStatus(target, {
+          kind: 'stun',
+          until: ctx.time + held(target, spec.duration, ctx.time),
+        });
         break;
       case 'taunt':
         addStatus(target, {
           kind: 'taunt',
-          until: ctx.time + held(target, spec.duration),
+          until: ctx.time + held(target, spec.duration, ctx.time),
           sourceId,
         });
         break;
@@ -370,7 +376,10 @@ export function applyEffects(
         });
         break;
       case 'fumble':
-        addStatus(target, { kind: 'fumble', until: ctx.time + held(target, spec.duration) });
+        addStatus(target, {
+          kind: 'fumble',
+          until: ctx.time + held(target, spec.duration, ctx.time),
+        });
         break;
       case 'knockback': {
         const direction = spec.direction ?? 'away';
@@ -397,7 +406,10 @@ export function applyEffects(
       }
       case 'knockup':
         // Airborne: acts as a stun in the rules, renders as a lift.
-        addStatus(target, { kind: 'airborne', until: ctx.time + spec.duration });
+        addStatus(target, {
+          kind: 'airborne',
+          until: ctx.time + holdLasts(target, spec.duration, ctx.time),
+        });
         target.path = [];
         break;
       case 'untargetable':

@@ -1,20 +1,23 @@
 // The Hunt's one goal (docs/design/thornfray.md): who holds the role
-// (hunter.ts), and what each fall is worth. `warnS` after the landing the
-// first hunter is made, drawn at the landing among the people playing, any
-// seat when there are none, and shown to everyone meanwhile. A champion
-// caught is a point to the hunter; the hunter brought down is worth more to
-// whoever did it, who takes the role at once, and a point to each other
-// champion that struck it in the last `strikeS`. When whoever did it is down
-// too, or nobody did (the dark, its own burn), the role goes to the last one
-// standing that struck it, else to the seat with the fewest points: never
-// back to the one that just held it while a seat has not had it.
+// (hunter.ts), and what each fall is worth. A hunter is named, at the
+// landing or as the one before falls, shown to everyone, and hunts `warnS`
+// later: the time the others have to run. The first is the strongest of the
+// bots, so nobody's first seconds are spent held by seven. A champion caught
+// is a point to the hunter; the hunter brought down is worth more to whoever
+// did it, who is named next, and a point to each other champion that struck
+// it in the last `strikeS`. When whoever did it is down too, or nobody did
+// (the dark, its own burn), the role goes to the last one standing that
+// struck it, else to the seat with the fewest points: a person first while
+// none has had it, and never back to the one that just held it while a seat
+// has not. By the PERSON_BY'th hunter a person has it, whoever struck last.
 //
 // What the tick's falls are worth waits in a slot of its own for the count
 // (score_hunter.ts), which runs next and is the only one to write counts.
 
 import type { BoutGoal, BoutHunter, BoutView, GoalSlot } from '../../content/bouts/types';
+import { dist, type Vec3 } from '../../geo';
 import type { SimEvent } from '../../sim';
-import { HUNTER_GOAL_ID } from './hunter';
+import { HUNTER_GOAL_ID, PREY_EVERY_S, PREY_SLOT_ID } from './hunter';
 
 export const DUE_SLOT_ID = 'hunter_due';
 // By seat, when it last struck the hunter standing, and how many times it
@@ -25,6 +28,8 @@ const NOBODY = -1;
 const NEVER = -999;
 // The marker's reach on the ground.
 export const HUNTER_MARK_M = 2;
+// The hunter by which a person has had the role.
+export const PERSON_BY = 3;
 
 // The slot's numbers, in hunter.ts hunterTurn's order, then the seat that
 // held the role before.
@@ -33,6 +38,8 @@ const AT = 1;
 const CAUGHT = 2;
 const HUNTING = 3;
 const BEFORE = 4;
+// When its prey is looked for again.
+const LOOKS = 5;
 
 const seatsOf = (bout: BoutView): number[] => Array.from({ length: bout.seatCount }, (_, i) => i);
 
@@ -40,6 +47,8 @@ function standing(bout: BoutView, seat: number): boolean {
   const s = bout.seat(seat);
   return s !== null && !s.dead;
 }
+
+const isPerson = (bout: BoutView, seat: number): boolean => bout.seat(seat)?.person === true;
 
 // One of the seats with the least of `by`, drawn on the round's stream.
 function drawLeast(bout: BoutView, seats: readonly number[], by: (seat: number) => number): number {
@@ -54,11 +63,25 @@ function heir(bout: BoutView, taker: number | null): number {
   const before = bout.goal(HUNTER_GOAL_ID).nums[BEFORE]!;
   const others = turns.some((n, seat) => n === 0 && seat !== before);
   const may = seatsOf(bout).filter((s) => standing(bout, s) && !(others && s === before));
-  if (taker !== null && may.includes(taker)) return taker;
+  const people = may.filter((s) => isPerson(bout, s));
+  // A person is owed the role while none has had it.
+  const owed = people.length > 0 && !turns.some((n, s) => n > 0 && isPerson(bout, s));
+  const made = turns.reduce((a, n) => a + n, 0);
+  if (taker !== null && may.includes(taker)) {
+    if (!owed || people.includes(taker) || made + 1 < PERSON_BY) return taker;
+  }
+  const from = owed ? people : may;
   const struck = bout.goal(STRUCK_SLOT_ID).nums;
-  const last = Math.max(NEVER, ...may.map((s) => struck[s]!));
-  if (last > NEVER) return may.find((s) => struck[s] === last)!;
-  return drawLeast(bout, may, (s) => bout.counts[s]! * bout.seatCount + turns[s]!);
+  const last = Math.max(NEVER, ...from.map((s) => struck[s]!));
+  if (last > NEVER) return from.find((s) => struck[s] === last)!;
+  return drawLeast(bout, from, (s) => bout.counts[s]! * bout.seatCount + turns[s]!);
+}
+
+// The first of a round: the strongest dealt of the bots, any seat with none.
+function first(bout: BoutView): number {
+  const bots = seatsOf(bout).filter((s) => !isPerson(bout, s));
+  const from = bots.length > 0 ? bots : seatsOf(bout);
+  return drawLeast(bout, from, (s) => -(bout.seat(s)?.skill ?? 0));
 }
 
 function name(slot: GoalSlot, seat: number, at: number): void {
@@ -121,12 +144,24 @@ function follow(
     if (seat === taker) due[seat]! += h.points.felled;
     else if (bout.time - struck[seat]! <= h.strikeS) due[seat]! += h.points.struck;
   }
-  const next = heir(bout, taker);
-  if (next !== NOBODY) make(bout, slot, next);
-  else {
-    bout.setHunter(null);
-    name(slot, NOBODY, bout.time);
+  bout.setHunter(null);
+  name(slot, heir(bout, taker), bout.time + h.warnS);
+}
+
+// Where the nearest of the hunted stands, for the one that hunts or is
+// about to (hunter.ts hunterPrey).
+function lookAround(bout: BoutView, slot: GoalSlot): void {
+  const prey = bout.goal(PREY_SLOT_ID);
+  const hunter = slot.nums[SEAT]!;
+  const from = hunter === NOBODY ? null : bout.seat(hunter)?.pos;
+  if (from && bout.time < (slot.nums[LOOKS] ?? 0)) return;
+  slot.nums[LOOKS] = bout.time + PREY_EVERY_S - 1e-9;
+  let best: Vec3 | null = null;
+  for (const s of seatsOf(bout)) {
+    const at = s === hunter || !standing(bout, s) ? null : bout.seat(s)!.pos;
+    if (from && at && (best === null || dist(from, at) < dist(from, best))) best = at;
   }
+  prey.nums = best ? [best.x, best.y, best.z] : [];
 }
 
 export function hunterGoal(h: BoutHunter): BoutGoal {
@@ -138,10 +173,9 @@ export function hunterGoal(h: BoutHunter): BoutGoal {
       bout.goal(TURNS_SLOT_ID).nums = zeros();
       bout.goal(DUE_SLOT_ID).nums = zeros();
       bout.goal(STRUCK_SLOT_ID).nums = zeros().fill(NEVER);
-      const people = seatsOf(bout).filter((s) => bout.seat(s)?.person === true);
-      const first = drawLeast(bout, people.length > 0 ? people : seatsOf(bout), () => 0);
-      slot.nums = [first, bout.landAt + h.warnS, bout.landAt, 0, NOBODY];
+      slot.nums = [first(bout), bout.landAt + h.warnS, bout.landAt, 0, NOBODY, 0];
       mark(bout, slot);
+      lookAround(bout, slot);
     },
     step(bout, events) {
       const slot = bout.goal(HUNTER_GOAL_ID);
@@ -149,12 +183,15 @@ export function hunterGoal(h: BoutHunter): BoutGoal {
       if (slot.nums[HUNTING] === 1) follow(h, bout, slot, events, due);
       else {
         const named = slot.nums[SEAT]!;
-        if (named === NOBODY || !standing(bout, named)) slot.nums[SEAT] = heir(bout, null);
+        if (named === NOBODY || !standing(bout, named)) {
+          name(slot, heir(bout, null), bout.time + h.warnS);
+        }
         if (slot.nums[SEAT] !== NOBODY && bout.time + 1e-9 >= slot.nums[AT]!) {
           make(bout, slot, slot.nums[SEAT]!);
         }
       }
       mark(bout, slot);
+      lookAround(bout, slot);
     },
     primitives: (bout) => bout.goal(HUNTER_GOAL_ID).prims,
   };

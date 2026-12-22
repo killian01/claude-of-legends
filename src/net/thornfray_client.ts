@@ -8,6 +8,7 @@
 
 import { type FrayGameId, frayGameOf } from '../sim/content/bouts/games';
 import { BOUT_SEATS } from '../sim/content/bouts/match';
+import type { Vec3 } from '../sim/geo';
 import type {
   FrayClientMsg,
   FrayEndRow,
@@ -123,6 +124,12 @@ function hunterOf(v: unknown): HunterLine | null {
   return { seat: v.s, at: v.at, weak: v.w === 1 };
 }
 
+function pointOf(v: unknown): Vec3 | null {
+  if (!Array.isArray(v) || v.length !== 3 || !v.every(num)) return null;
+  const [x, y, z] = v as [number, number, number];
+  return { x, y, z };
+}
+
 // The snapshot's block of the round as the mirror keeps it (the mode
 // block's tf), its goals read back.
 export interface BoutLine {
@@ -135,6 +142,10 @@ export interface BoutLine {
   // The Hunt: who hunts, or is about to; absent while nobody does, and
   // everywhere else.
   hunter?: HunterLine;
+  // To the hunter alone, where the nearest of the others stands; to one of
+  // the others, that the hunter is after it.
+  prey?: Vec3;
+  chased?: true;
   o: FraySnap['o'] | null;
 }
 
@@ -160,6 +171,7 @@ export function boutLineOf(view: { tf?: unknown } | null | undefined): BoutLine 
   const goals = rows(tf.g ?? [], goalOffWire) ?? [];
   const claims = rows(tf.gp ?? [], claimOf) ?? [];
   const hunter = hunterOf(tf.hu);
+  const prey = pointOf(tf.pr);
   return {
     cs,
     pl: tf.pl,
@@ -167,6 +179,8 @@ export function boutLineOf(view: { tf?: unknown } | null | undefined): BoutLine 
     goals,
     claims: claims.length === goals.length ? claims : [],
     ...(hunter ? { hunter } : {}),
+    ...(prey ? { prey } : {}),
+    ...(tf.ch === 1 ? { chased: true as const } : {}),
     o: outcomeOf(tf.o),
   };
 }

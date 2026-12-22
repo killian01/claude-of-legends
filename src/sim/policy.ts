@@ -355,6 +355,13 @@ export interface ObsBout {
   side?: 0 | 1;
   scores?: { own: number; other: number };
   goals?: readonly ObsGoal[];
+  // The Hunt (additive v0 fields): who hunts and since when, or who is about
+  // to and from when; to that one alone where the nearest of the others
+  // stands, told every half second; to one of the others that the hunter is
+  // after it.
+  hunter?: { id: number; at: number; hunting: boolean };
+  prey?: { x: number; y: number; z: number };
+  chased?: true;
   // Where the seat has looked (royale/bouts/sweep.ts): the yard's
   // lookouts and when its own sight last took each in (additive v0 field).
   sweep?: readonly ObsSweep[];

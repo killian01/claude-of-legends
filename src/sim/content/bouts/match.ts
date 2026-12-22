@@ -31,7 +31,9 @@ export const OVERTIME_S = 60;
 // the match.
 // 6: a hunter against all the others, the role passing from one champion to
 // the next, and the house bots playing both sides of it.
-export const BOUT_ENGINE_VERSION = 6;
+// 7: a hunter that is hard to hold, named three seconds before it hunts, and
+// the hunted running from it before they turn on it.
+export const BOUT_ENGINE_VERSION = 7;
 
 export function countdownS(index: number): number {
   return index === 0 ? FIRST_COUNTDOWN_S : COUNTDOWN_S;

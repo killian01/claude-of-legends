@@ -112,6 +112,10 @@ export interface BoutHost {
   // Who hunts, or is about to, in a round with a hunter (null while nobody
   // does); null in every other.
   hunter(): HunterShown | null;
+  // Where the nearest of the others stands, for that champion alone, and
+  // whether it is after another (src/sim/royale/bouts/hunter.ts).
+  prey(): Vec3 | null;
+  chased(unitId: number): boolean;
   outcome(): BoutOutcome | null;
   result(): BoutResult;
 }

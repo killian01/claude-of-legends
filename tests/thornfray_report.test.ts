@@ -101,14 +101,24 @@ describe('a match of The Hunt', () => {
   it('counts its hunters, their turns and the seats they came from', () => {
     const m = playMatch(1, frayGameOf('hunt')!, factory);
     const h = m.rounds[0]!.hunt!;
-    // The last hunter's turn is cut short by the end, or ends the round.
-    expect(h.hunters - h.turns.length).toBeGreaterThanOrEqual(0);
-    expect(h.hunters - h.turns.length).toBeLessThanOrEqual(1);
-    expect(h.turns.every((s) => s > 0)).toBe(true);
-    expect(h.turns.reduce((a, s) => a + s, 0)).toBeLessThanOrEqual(m.rounds[0]!.lengthS);
-    expect(h.seats).toBeLessThanOrEqual(Math.min(BOUT_SEATS, h.hunters));
+    const { counts, takedowns, ranking, lengthS } = m.rounds[0]!;
+    const total = (xs: readonly number[]): number => xs.reduce((a, x) => a + x, 0);
+    // Every turn but one the end cut short ends on a fall.
+    expect(h.turns.slice(0, -1).some((t) => t.cut)).toBe(false);
+    expect(total(h.turns.map((t) => t.lengthS))).toBeCloseTo(h.huntS, 1);
+    expect(h.huntS).toBeLessThan(lengthS);
+    expect(h.crowdS).toBeLessThan(h.huntS);
+    expect(h.turns.every((t) => t.struckS === null || t.struckS <= t.lengthS)).toBe(true);
+    expect(h.seats).toBeLessThanOrEqual(Math.min(BOUT_SEATS, h.turns.length));
+    // Every takedown is a catch or a hunter's fall, and a point's worth.
+    expect(total(h.caught)).toBe(total(h.turns.map((t) => t.caught)));
+    expect(total(h.caught) + total(h.felled)).toBe(total(takedowns));
+    counts.forEach((n, seat) => {
+      expect(n - h.caught[seat]! - 3 * h.felled[seat]!).toBeGreaterThanOrEqual(0);
+    });
+    expect(counts[ranking[0]!]).toBe(Math.max(...counts));
     const g = gameSummary([m], 'hunt')!;
-    expect(g.hunt!.hunters.median).toBe(h.hunters);
+    expect(g.hunt!.hunters.median).toBe(h.turns.length);
     expect(g.hunt!.won.max).toBe(Math.max(...m.rounds[0]!.counts));
     expect(formatSummary({ matches: [m] })).toContain('the hunt, a round:');
   }, 60_000);

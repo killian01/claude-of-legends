@@ -50,9 +50,12 @@ export interface Sense {
   // In a round with sides (ObsBout.side).
   readonly sided: boolean;
   // In The Hunt: the hunter's unit id, null while nobody hunts, and whether
-  // it is the bot itself.
+  // it is the bot itself; the one about to hunt, null for none; and since
+  // when, or from when.
   readonly hunter: number | null;
   readonly hunting: boolean;
+  readonly rising: number | null;
+  readonly huntAt: number;
 }
 
 export function p3(u: { x: number; z: number; y?: number }): Vec3 {
@@ -75,10 +78,7 @@ export function buildSense(
   const neutrals = obs.units
     .filter((u) => u.kind === 'camp' || u.kind === 'creature' || u.kind === 'warden')
     .sort(byDist);
-  const hunter =
-    r.bout?.side !== undefined && bout?.errand === 'hunter'
-      ? (r.bout.goals?.find((g) => g.shape === 'carrier')?.holder ?? null)
-      : null;
+  const turn = bout?.errand === 'hunter' ? r.bout?.hunter : undefined;
   return {
     obs,
     s,
@@ -100,7 +100,9 @@ export function buildSense(
     burr: r.burr && r.burr.until >= obs.time ? r.burr : null,
     bout: r.bout ? (bout ?? BOUT_BOTS) : null,
     sided: r.bout?.side !== undefined,
-    hunter,
-    hunting: hunter === s.id,
+    hunter: turn?.hunting ? turn.id : null,
+    hunting: turn?.hunting === true && turn.id === s.id,
+    rising: turn && !turn.hunting ? turn.id : null,
+    huntAt: turn?.at ?? 0,
   };
 }

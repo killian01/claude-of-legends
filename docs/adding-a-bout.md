@@ -103,19 +103,20 @@ should end among the last. With eight house bots, on seeds 1 to 24 (Last One Sta
 
 | | Team Takedowns | The Hunt | Hold the Points | Last One Standing |
 |---|---|---|---|---|
-| A match | 3:03 to 4:40, median 3:59 | 2:29 to 4:07, median 3:19 | 3:36 to 4:43, median 4:06 | 3:49 to 5:25, median 4:50 |
-| Decided by | its count, 24 of 24 | its count, 24 of 24 | its count, 24 of 24 | one standing, 36 of 36 |
-| First fall (median) | 8 s | 13 s | 10 s | 16 s |
-| A round | 51.9 takedowns | 17.4 takedowns | 48.8 takedowns | 7 takedowns |
+| A match | 3:03 to 4:40, median 3:59 | 3:06 to 4:09, median 4:09 | 3:36 to 4:43, median 4:06 | 3:49 to 5:25, median 4:50 |
+| Decided by | its count, 24 of 24 | its clock 15, its count 9 of 24 | its count, 24 of 24 | one standing, 36 of 36 |
+| First fall (median) | 8 s | 19 s | 10 s | 16 s |
+| A round | 51.9 takedowns | 21.5 takedowns | 48.8 takedowns | 7 takedowns |
 | The margin (median) | 6 of 30 | 3 of 15 | 100 of 400 | 1 point |
 | An ally within 14 m | 89.8 percent of the time | | 69.9 percent | |
 | Falls with no ally there | 14.1 percent | | 32.3 percent | |
-| Fighting, an enemy in reach | 89.0 percent | 88.6 percent | 87.0 percent | 88.7 percent |
-| A seat that gives no order | place 7.3 on average | place 7.8 | place 7.9 | place 6.0 |
+| Fighting, an enemy in reach | 89.0 percent | 87.3 percent | 87.0 percent | 88.7 percent |
+| A seat that gives no order | place 7.3 on average | place 7.9 | place 7.9 | place 6.0 |
 
-A round of The Hunt: 5 to 12 hunters, median 10, from 3 to 7 different seats, median 6; a turn lasts
-19 s in the middle and 81 s at most, and one in thirty burns; the winner has 15 points, up to 17 when
-the hunter's fall ends it.
+A round of The Hunt: 4 to 8 hunters, median 6, from 3 to 6 different seats, median 5. A turn lasts
+34 s in the middle, 75 s at most, and catches 2.7; 63 percent of them start with 8 s without a blow
+on the hunter, and five or more stand within 10 m of it 16 percent of the time. The winner has 9 to
+17 points, median 14, never mostly for having helped.
 
 A round of Hold the Points: 16.4 points taken, 21.0 attacks on a held one of which 7.1 fail, 0.1
 seconds idle on one in peace over the eight bots, and a side all on one point 2.3 percent of the

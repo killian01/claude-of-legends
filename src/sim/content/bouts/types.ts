@@ -9,6 +9,7 @@
 // out of the content fingerprint, like content/royale_tuning.ts; a kind's
 // own data is fingerprinted on its own (index.ts boutFingerprint).
 
+import type { SteadyRule } from '../../combat/steady';
 import type { Vec3 } from '../../geo';
 import type { Rng } from '../../rng';
 import type { RegionId } from '../../royale/layout';
@@ -45,10 +46,19 @@ export interface BoutHunter {
   damage: number;
   body: number;
   speed: number;
-  // Seconds from the landing to the first hunter, shown to everyone.
+  // Seconds between the moment a champion is named, at the landing or as the
+  // hunter falls, and the moment it hunts, shown to everyone: nobody hunts
+  // meanwhile, and it can no more be struck than any of the hunted can by
+  // another. Then the seconds nothing touches it as it starts.
   warnS: number;
-  // The share of its health a catch gives back.
+  guardS: number;
+  // How hard it is to hold (combat/steady.ts).
+  steady: SteadyRule;
+  // The share of its health a catch gives back, until it has hunted for
+  // tiresS: nothing heals it from then on, so no one hunter keeps the role
+  // for the round by feeding on the ones it catches.
   heal: number;
+  tiresS: number;
   // Points: to the hunter for each champion caught, to whoever brings it
   // down, and to each other champion that struck it in the last strikeS.
   points: { caught: number; felled: number; struck: number };
@@ -109,8 +119,10 @@ export interface BoutSeatView {
   hp: number;
   maxHp: number;
   dead: boolean;
-  // A person plays it now, not its bot.
+  // A person plays it now, not its bot; and the skill it was dealt, the
+  // stronger the higher (content/bots/royale_skills.ts ROYALE_SKILL_RANK).
   person: boolean;
+  skill: number;
   // Untargetable (a returning champion's grace): nothing can strike it.
   untargetable: boolean;
 }

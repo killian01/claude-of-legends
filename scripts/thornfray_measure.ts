@@ -19,6 +19,7 @@ import {
 import { ROYALE_SKILLS } from '../src/sim/content/bots/royale_skills';
 import { boutKindOf } from '../src/sim/content/bouts';
 import { FRAY_GAMES, type FrayGame, frayGameOf } from '../src/sim/content/bouts/games';
+import { HUNTER } from '../src/sim/content/bouts/hunter';
 import { dist } from '../src/sim/geo';
 import type { Policy } from '../src/sim/policy';
 import { decide } from '../src/sim/royale/bot/brain';
@@ -31,7 +32,7 @@ import {
 import type { RegionId } from '../src/sim/royale/layout';
 import type { Sim, SimEvent } from '../src/sim/sim';
 import { DT, TICK_RATE } from '../src/sim/types';
-import { HuntGauge, type HuntRow } from './thornfray_hunt_gauge';
+import { CHASE_S, CROWD, CROWD_M, HuntGauge, type HuntRow } from './thornfray_hunt_gauge';
 import { PointsGauge, type PointsRow } from './thornfray_points_gauge';
 
 // royale_report.ts's yardstick: an enemy in sight within this many meters,
@@ -240,7 +241,7 @@ export function playRound(
   let standingS = 0;
   let loneFalls = 0;
   const points = new PointsGauge(unitIds);
-  const hunt = new HuntGauge();
+  const hunt = new HuntGauge(unitIds);
   const cap = Math.round((mode.state.endsAt + ROUND_SLACK_S) / DT);
   while (mode.state.stage !== 'over' && sim.tickCount < cap) {
     const t0 = now();
@@ -253,7 +254,7 @@ export function playRound(
     if (decidedAt !== null) continue;
     if (b.ranking) decidedAt = sim.time;
     points.onTick(sim);
-    hunt.onTick(sim);
+    hunt.onTick(sim, events);
     gauge.onEvents(events, sim.time);
     for (const e of events) {
       if (e.type !== 'death') continue;
@@ -368,26 +369,47 @@ export function marginOf(m: MatchRow): number {
   return (first ?? 0) - (second ?? 0);
 }
 
-// The Hunt over every round: the hunters made in one, the middle of how
-// long they kept the role, the seats that had it, the share that burned, and
-// what the winner scored.
+// The Hunt over every round: the hunters of one, how long they hunt (the
+// turns the end cut short left out), what a turn catches, the share of the
+// turns that start as a chase, the share of the time a crowd is on the
+// hunter, the seats that had it, the share that burned, what the winner
+// scored, and the rounds it won with more than half its points for having
+// helped, or with nothing else.
 export interface HuntSummary {
-  hunters: { min: number; median: number; max: number };
-  turnS: { min: number; median: number; max: number };
-  seats: { min: number; median: number; max: number };
+  hunters: Spread;
+  turnS: Spread;
+  caught: number;
+  chases: number;
+  crowded: number;
+  seats: Spread;
   stale: number;
-  won: { min: number; median: number; max: number };
+  won: Spread;
+  mostlyHelped: number;
+  onlyHelped: number;
 }
 
 function huntOver(rounds: readonly RoundRow[]): HuntSummary | null {
-  const rows = rounds.flatMap((r) => (r.hunt ? [r.hunt] : []));
+  const rows = rounds.flatMap((r) => (r.hunt ? [{ r, h: r.hunt }] : []));
   if (rows.length === 0) return null;
+  const turns = rows.flatMap(({ h }) => h.turns);
+  const whole = turns.filter((t) => !t.cut);
+  const { felled, caught } = HUNTER.points;
+  const helped = rows.map(({ r, h }) => {
+    const w = r.ranking[0]!;
+    const own = h.caught[w]! * caught + h.felled[w]! * felled;
+    return { own, of: r.counts[w]! };
+  });
   return {
-    hunters: spread(rows.map((h) => h.hunters)),
-    turnS: spread(rows.flatMap((h) => h.turns)),
-    seats: spread(rows.map((h) => h.seats)),
-    stale: share(sum(rows.map((h) => h.stale)), sum(rows.map((h) => h.hunters))),
+    hunters: spread(rows.map(({ h }) => h.turns.length)),
+    turnS: spread(whole.map((t) => t.lengthS)),
+    caught: mean(turns.map((t) => t.caught)),
+    chases: share(turns.filter((t) => (t.struckS ?? t.lengthS) >= CHASE_S).length, turns.length),
+    crowded: share(sum(rows.map(({ h }) => h.crowdS)), sum(rows.map(({ h }) => h.huntS))),
+    seats: spread(rows.map(({ h }) => h.seats)),
+    stale: share(sum(rows.map(({ h }) => h.stale)), turns.length),
     won: spread(rounds.map((r) => Math.max(...r.counts))),
+    mostlyHelped: share(helped.filter((x) => x.own * 2 < x.of).length, rows.length),
+    onlyHelped: share(helped.filter((x) => x.own === 0).length, rows.length),
   };
 }
 
@@ -420,7 +442,13 @@ export interface GameSummary {
   tickMaxMs: number;
 }
 
-const spread = (xs: readonly number[]): { min: number; median: number; max: number } => ({
+interface Spread {
+  min: number;
+  median: number;
+  max: number;
+}
+
+const spread = (xs: readonly number[]): Spread => ({
   min: Math.min(...xs),
   median: lowerMedian(xs),
   max: Math.max(...xs),
@@ -507,7 +535,7 @@ export function roundLine(r: RoundRow): string {
     `first fall ${r.firstFallS === null ? '-' : clock(r.firstFallS)}, ` +
     `${sum(r.takedowns)} takedowns, ${r.burned} burned, ` +
     (r.scores ? `sides ${r.scores.map((c) => num(c, 0)).join(' to ')}, ` : '') +
-    (r.hunt ? `${r.hunt.hunters} hunters over ${r.hunt.seats} seats, ` : '') +
+    (r.hunt ? `${r.hunt.turns.length} hunters over ${r.hunt.seats} seats, ` : '') +
     `fighting ${pct(share(r.fightS, r.nearS))}, counts ${r.counts.map((c) => num(c, 0)).join(' ')}, ` +
     `tick ${num(r.tickMs, 2)} ms`
   );
@@ -554,12 +582,16 @@ export function formatSummary(dump: Dump): string {
     }
     if (g.hunt) {
       const h = g.hunt;
-      const of = (r: { min: number; median: number; max: number }): string =>
+      const of = (r: Spread): string =>
         `${num(r.min, 0)} to ${num(r.max, 0)}, median ${num(r.median, 0)}`;
       out.push(
-        `  the hunt, a round: hunters ${of(h.hunters)}; a turn ${num(h.turnS.min, 0)} to ` +
-          `${num(h.turnS.max, 0)} s, median ${num(h.turnS.median, 1)} s, ${pct(h.stale)} burning; ` +
-          `different seats ${of(h.seats)}; the winner's points ${of(h.won)}`,
+        `  the hunt, a round: hunters ${of(h.hunters)}; different seats ${of(h.seats)}; ` +
+          `the winner's points ${of(h.won)}, mostly for helping ${pct(h.mostlyHelped)}, ` +
+          `for nothing else ${pct(h.onlyHelped)}`,
+        `  a turn: ${num(h.turnS.min, 0)} to ${num(h.turnS.max, 0)} s, median ` +
+          `${num(h.turnS.median, 1)} s; ${num(h.caught, 2)} caught; ${pct(h.chases)} start with ` +
+          `${CHASE_S} s unstruck; ${pct(h.stale)} burn; ${CROWD} or more within ${CROWD_M} m ` +
+          `${pct(h.crowded)} of the time`,
       );
     }
     const placed = SEAT_KINDS.filter((w) => g.places[w]).map((w) => {

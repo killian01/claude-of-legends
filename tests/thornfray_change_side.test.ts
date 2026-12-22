@@ -43,7 +43,7 @@ function still(): { sim: Sim; a: Unit; b: Unit; c: Unit; rest: Unit[] } {
   return { sim, a, b, c, rest };
 }
 
-const HIT = [{ kind: 'damage', amount: 50, dtype: 'true' }] as unknown as Projectile['onHit'];
+const HIT = [{ kind: 'damage', base: 50, dtype: 'true' }] as unknown as Projectile['onHit'];
 
 function bolt(sim: Sim, from: Unit, to: Unit, homing: boolean): Projectile {
   const d = dirTo(from.pos, to.pos)!;

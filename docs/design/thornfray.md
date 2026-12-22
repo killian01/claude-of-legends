@@ -40,15 +40,24 @@ every seat no person takes.
   taken is held until the other side takes it, and gives one a second. A seat's own count is the
   points it took.
 - **The Hunt**: each for itself, one hunter against the seven hunted, who cannot hurt each other and
-  share what they see. The first hunter is named at the landing, one of the people playing, and
-  hunts 3 s later. While it hunts a champion has five times its health and deals twice its damage,
-  is 15 percent faster and 1.4 times as big, and everyone sees it wherever it is.
-  - A champion caught is 1 point and gives the hunter a tenth of its health back.
-  - The hunter brought down is 3 points and the role, at full health, to whoever did it, and 1 point
-    to each other champion that struck it in the last 10 s. When nobody did it, the role goes to
-    the last one standing that struck it, else to the one with the fewest points.
-  - A fallen hunter comes back as one of the hunted. One that has caught nobody for 25 s burns, 1.5
-    percent of its health a second, until it catches someone or falls.
+  share what they see. It is a chase, then a fight: the hunted run, gather, turn on it, and one of
+  them takes its place.
+  - **A hunter gets its start.** It is named 3 s before it hunts, to everyone, at the landing and as
+    the one before falls. Nobody hunts meanwhile, so nobody can strike it: the time to run. As it
+    begins nothing touches it for 2 s.
+  - **It is frightening.** Four times its health, two and a half times its damage, 35 percent faster,
+    1.4 times as big, and hard to hold: a slow, a root, a stun, a taunt, a fumble or a throw lasts it
+    35 percent of its time, nothing holds it again for 1.5 s after one ends, and it is moved half as
+    far. Everyone sees it wherever it is, and it is told where the nearest of them is.
+  - **A catch feeds it**: 1 point and a quarter of its health back. After 40 s it tires, and nothing
+    heals it any more, so no hunter keeps the role for the round. One that has caught nobody for
+    25 s burns, 1.5 percent of its health a second, until it catches someone or falls.
+  - **Brought down**: 3 points and the role to whoever did it, 1 point to each other champion that
+    struck it in the last 10 s; it comes back as one of the hunted. When nobody standing did it, the
+    role goes to the last one standing that struck it, else to the one with the fewest points.
+  - **The first is a bot**, the strongest dealt. While no person has had the role they come first
+    when nobody took it, and the third hunter is one of them whoever struck last. It is never given
+    to a champion that is down.
 - **Bots play every rule a person plays**, from the same public signals, and fight on sight.
 - Between people: with sides, people are dealt to the two sides in turn, newcomers last, so two
   people who enter together are never four against none.
@@ -58,9 +67,11 @@ every seat no person takes.
   cannot, so nobody comes back into a lost fight alone. Over the points they share themselves out,
   three on one at most, and leave one they hold in peace. They go with a person who is on the move
   and never wait on one who stands idle.
-- **The bots of The Hunt**: the hunted gather, keep away from the hunter while fewer than three, slow
-  it to get away, and go at it together or once it is under 40 percent. The hunter goes for the
-  one alone, leaves a crowd of five, and searches the yard when it sees nobody.
+- **The bots of The Hunt**: the hunted scatter from the one about to hunt, keep 15 m away for its
+  first 10 s, run when it comes, and gather. Four near one another turn on it, or fewer beside one
+  it has just caught or once it is under 45 percent: four of them at first, one more for every 20 s
+  it hunts, six at the end, the others waiting for the next moment. The hunter goes for the one
+  alone and to where it is told the nearest is, and leaves a crowd of six.
 - **The two sides are balanced once**, by the skills their bots are dealt, a person counted as a
   normal bot and a newcomer as a gentle one. Nobody plays better or worse for the score.
 - **The ladder**: a takedown and an assist pay as in the battle royale; the end pays 40 to the first
@@ -80,8 +91,8 @@ word, a plain word before a name.
 3. **Labels in the world.** Whatever the game is about carries its word over it: `A`, `B`, `C`, `HUNTER`.
    The arrow at the screen's edge says the same word and the distance. Blue is yours, red theirs,
    white nobody's; a point being taken shows its progress on its ring. The hunter is drawn 1.4 times
-   as big, bar and all, and swells as it takes the role; the ring round it fills during the first
-   one's warning.
+   as big, bar and all, and swells as it takes the role; the ring round it fills during the three
+   seconds before it hunts.
 4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost ("We took A"),
    the lead changing, a new hunter, the ring closing, 30 seconds left, the last five seconds counted.
    One line at a time.
@@ -125,5 +136,8 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
   world's `selfTeam` follows the viewer's own, so whatever colors or picks by the viewer's team
   reads it live, never once at the start. Each scores for itself: no `ss`, `o` names a seat, the
   end's sides are null, and the snapshot's `winner`, a team, says nothing. `hu` says who hunts and
-  since when, who is about to and from when, and whether its health burns; the one goal in `g`
-  stands over it, held by its champion, a `target` until it hunts and a `carrier` from then on.
+  since when, who is about to and from when, and whether its health burns; `pr`, to that one alone,
+  where the nearest of the others stands, looked for every half second; `ch`, to one of the hunted,
+  that the hunter is after it (within 16 m and on its way, or it struck it in the last 3 s); the one
+  goal in `g` stands over it, held by its champion, a `target` until it hunts and a `carrier` from
+  then on.
