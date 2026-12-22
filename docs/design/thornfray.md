@@ -23,7 +23,9 @@ every seat no person takes.
   (11) with the same number of pieces of their own build (8), and keeps both. No caches, no loot, no experience, no
   Grafts, no prize, no landing pick, no return pick, no Seedfalls, no pads, no creatures.
 - **The yard** is a 40 m cap of the planet. Outside it burns. In the respawn games the edge never
-  moves; in Last One Standing it closes.
+  moves, and a walk between two places inside never leads outside; in Last One Standing it closes.
+  The few pockets by the edge that can only be reached from outside are no ground during a round:
+  nobody lands, comes back or is thrown there.
 - **A fall costs 5 seconds** in the respawn games. The champion comes back by itself, on ground that
   does not burn, away from the enemies in sight: on its own side's half when there are sides.
 - **Time.** Gathering at most 10 s (Start now for its opener), 6 s of countdown over the yard before
@@ -45,33 +47,36 @@ every seat no person takes.
   - **A hunter gets its start.** It is named 3 s before it hunts, to everyone, at the landing and as
     the one before falls. Nobody hunts meanwhile, so nobody can strike it: the time to run. As it
     begins nothing touches it for 2 s.
-  - **It is frightening.** Four times its health, two and a half times its damage, 35 percent faster,
-    1.4 times as big, and hard to hold: a slow, a root, a stun, a taunt, a fumble or a throw lasts it
+  - **It is frightening.** Four times its health, twice its damage, 35 percent faster, 1.4 times as
+    big, and each of its attacks takes a tenth of the health of whoever it strikes besides, so the
+    champions that live by their spells are frightening too. For its first 8 s it rushes: 45 percent
+    faster still, its blows 1.6 times as hard. It is hard to hold: a slow, a root, a stun, a taunt, a fumble or a throw lasts it
     35 percent of its time, nothing holds it again for 1.5 s after one ends, and it is moved half as
     far. Everyone sees it wherever it is, and it is told where the nearest of them is.
-  - **A catch feeds it**: 1 point and a quarter of its health back. After 40 s it tires, and nothing
+  - **A catch feeds it**: 1 point and a quarter of its health back. After 32 s it tires, and nothing
     heals it any more, so no hunter keeps the role for the round. One that has caught nobody for
     25 s burns, 1.5 percent of its health a second, until it catches someone or falls.
-  - **Brought down**: 3 points and the role to whoever did it, 1 point to each other champion that
-    struck it in the last 10 s; it comes back as one of the hunted. When nobody standing did it, the
-    role goes to the last one standing that struck it, else to the one with the fewest points.
-  - **The first is a bot**, the strongest dealt. While no person has had the role they come first
-    when nobody took it, and the third hunter is one of them whoever struck last. It is never given
-    to a champion that is down.
+  - **The last hit makes the next one, always**: 3 points and the role to whoever brings it down, 1
+    point to each other champion that struck it in the last 10 s; it comes back as one of the hunted.
+    When the dark or its own burn takes it, that is the last champion standing that struck it, paid
+    alike; when nobody ever did, the one standing nearest, for nothing. It is never given to a
+    champion that is down.
+  - **The first is a bot**, the strongest dealt.
 - **Bots play every rule a person plays**, from the same public signals, and fight on sight.
 - Between people: with sides, people are dealt to the two sides in turn, newcomers last, so two
   people who enter together are never four against none.
-- **Level at the clock**, with sides: the round plays on until one side leads, a minute at most; the
-  fewer falls win past it.
+- **Level at the clock**, two sides or, in The Hunt, two champions: the round plays on until one
+  leads, a minute at most; the fewer falls win past it. Two level at fifteen play on alike.
 - **A side's bots** keep together, join an ally's fight they can help win and wait out one they
   cannot, so nobody comes back into a lost fight alone. Over the points they share themselves out,
   three on one at most, and leave one they hold in peace. They go with a person who is on the move
   and never wait on one who stands idle.
-- **The bots of The Hunt**: the hunted scatter from the one about to hunt, keep 15 m away for its
-  first 10 s, run when it comes, and gather. Four near one another turn on it, or fewer beside one
-  it has just caught or once it is under 45 percent: four of them at first, one more for every 20 s
-  it hunts, six at the end, the others waiting for the next moment. The hunter goes for the one
-  alone and to where it is told the nearest is, and leaves a crowd of six.
+- **The bots of The Hunt**: the hunted scatter from the one about to hunt, whoever stood round it,
+  keep 15 m away for its first 10 s, run when it comes, and gather. Four near one another then turn
+  on it, or fewer beside one it has just caught or once it is under 45 percent: four of them at first,
+  one more for every 20 s it hunts, six at the end, the others waiting for the next moment, never on
+  one spot. The hunter goes for the one alone and to where it is told the nearest is, and leaves a
+  crowd of six.
 - **The two sides are balanced once**, by the skills their bots are dealt, a person counted as a
   normal bot and a newcomer as a gentle one. Nobody plays better or worse for the score.
 - **The ladder**: a takedown and an assist pay as in the battle royale; the end pays 40 to the first

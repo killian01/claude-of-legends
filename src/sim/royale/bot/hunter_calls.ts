@@ -32,7 +32,7 @@ import {
 } from '../../content/bots/bout_skills';
 import type { BoutBots } from '../../content/bouts/types';
 import { dist, heading, type Vec3 } from '../../geo';
-import type { ObsUnit } from '../../policy';
+import type { Action, ObsUnit } from '../../policy';
 import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
 import { along } from '../layout';
@@ -51,6 +51,11 @@ const EDGE_M = 6;
 // The hunter this near, a champion alone slows it, and spends its way out.
 const SLOW_M = 6.5;
 const PRESSED_M = 7;
+// The end of a walk this near another is a walk to join it.
+const JOIN_SAME_M = 5;
+// A champion that waits takes this many steps, somewhere else every so often.
+const MILL_M = 6;
+const MILL_S = 3;
 // Champions this near the hunter are at it.
 const AT_IT_M = 9;
 
@@ -138,11 +143,18 @@ export function turnsOnIt(sense: Sense, hunter: ObsUnit, floor: number): boolean
   const low = hunter.hpFrac < PACK_LOW_HP;
   if (!strikers(sense, hunter, low ? 0 : floor).has(sense.s.id)) return false;
   if (low) return true;
-  if (caughtBeside(sense)) return true;
-  const atIt = near(sense.allies, p3(hunter), AT_IT_M);
-  if (atIt + 1 >= PACK_BREAK && dist(sense.me, p3(hunter)) <= PACK_M) return true;
   if (sense.obs.time - sense.huntAt < FRESH_S) return false;
-  return near(sense.allies, sense.me, PACK_M) + 1 >= PACK_LEAST;
+  if (caughtBeside(sense)) return true;
+  const at = p3(hunter);
+  const atIt = near(sense.allies, at, AT_IT_M);
+  if (atIt + 1 >= PACK_BREAK && dist(sense.me, at) <= PACK_M) return true;
+  // On its way there already, it goes on with one fewer and further apart:
+  // a pack that sets off strings out, and turned back at once it went to and
+  // fro.
+  const dest = sense.s.dest ? p3(sense.s.dest) : null;
+  const off = dest !== null && dist(dest, at) <= AT_IT_M;
+  const together = near(sense.allies, sense.me, off ? PACK_M * 1.5 : PACK_M) + 1;
+  return together >= PACK_LEAST - (off ? 1 : 0);
 }
 
 // What comes before the fight block (bout_calls.ts boutStep).
@@ -178,6 +190,25 @@ export function hunterStep(sense: Sense, bots: BoutBots, rng: Rng): BoutErrand |
   return { why: 'hunted-flee', action: moveTo(sense, to) };
 }
 
+// Where the bot goes to be with another it is not with yet, clear of the
+// hunter and inside the ring: the one it is on its way to while it may still
+// be joined, else the nearest. Between two of them it otherwise turned back
+// to the one it had just left, for good.
+function toJoin(sense: Sense, hunter: Vec3): Vec3 | null {
+  const clear = sense.obs.time - sense.huntAt < FRESH_S ? SCATTER_M : KEEP_M;
+  const may = sense.allies
+    .map(p3)
+    .filter(
+      (p) =>
+        dist(sense.me, p) > PACK_M / 2 &&
+        dist(p, hunter) > clear &&
+        depthInside(sense.now, p) >= EDGE_M,
+    );
+  const dest = sense.s.dest ? p3(sense.s.dest) : null;
+  const same = dest ? may.find((p) => dist(p, dest) <= JOIN_SAME_M) : undefined;
+  return same ?? may.find((p) => dist(sense.me, p) > PACK_M - 2) ?? null;
+}
+
 // `search`: where the sweep of the yard goes next (bout_calls.ts sweepGoal).
 export function hunterCall(
   sense: Sense,
@@ -199,21 +230,36 @@ export function hunterCall(
   }
   // Out of its reach: with the others, well clear of it while it is fresh.
   if (near(sense.allies, sense.me, PACK_M) + 1 < PACK_LEAST) {
-    const clear = sense.obs.time - sense.huntAt < FRESH_S ? SCATTER_M : KEEP_M;
-    const to = sense.allies.find(
-      (a) =>
-        dist(sense.me, p3(a)) > PACK_M / 2 &&
-        dist(p3(a), at) > clear &&
-        depthInside(sense.now, p3(a)) >= EDGE_M,
-    );
-    if (to) {
-      return { why: 'hunted-gather', action: moveTo(sense, p3(to)) };
-    }
+    const to = toJoin(sense, at);
+    if (to) return { why: 'hunted-gather', action: moveTo(sense, to) };
   }
   // Nobody to join from here: in from the edge, where the others can.
   if (depthInside(sense.now, sense.me) < EDGE_M) {
     const inside = intoCap(sense, sense.now, EDGE_M + 2);
     if (dist(inside, at) > KEEP_M) return { why: 'hunted-gather', action: moveTo(sense, inside) };
   }
-  return { why: 'hunted-wait', action: holdStill(sense) };
+  return { why: 'hunted-wait', action: keepMoving(sense, at) };
+}
+
+// Waiting for the next moment, never on one spot: to a place a few steps
+// off, inside the ring and out of the hunter's reach, near the distance the
+// next moment is watched from, another every MILL_S and for every bot.
+function keepMoving(sense: Sense, hunter: Vec3): Action {
+  const going = sense.s.dest ? p3(sense.s.dest) : null;
+  if (going && dist(going, sense.me) > 1.5 && dist(going, hunter) > KEEP_M) return { kind: 'noop' };
+  const turn = Math.floor(sense.obs.time / MILL_S) * 7 + sense.s.id * 5;
+  let best: Vec3 | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < WAYS; i++) {
+    const way = heading(sense.me, (TAU * i) / WAYS) as Vec3;
+    const p = along(sense.me, way, MILL_M, sense.layout.radius);
+    const d = dist(p, hunter);
+    if (depthInside(sense.now, p) < EDGE_M || d <= KEEP_M) continue;
+    const score = Math.abs(d - WATCH_M) * 0.5 + ((i * 11 + turn) % WAYS);
+    if (score < bestScore) {
+      best = p;
+      bestScore = score;
+    }
+  }
+  return best ? moveTo(sense, best) : holdStill(sense);
 }

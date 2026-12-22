@@ -6,6 +6,7 @@
 // written by hand.
 
 import { describe, expect, it } from 'vitest';
+import { HuntGauge, IDLE_S } from '../scripts/thornfray_hunt_gauge';
 import {
   formatSummary,
   gameSummary,
@@ -18,13 +19,20 @@ import {
   type RoundRow,
   readArgs,
 } from '../scripts/thornfray_measure';
+import { slowHunter } from '../scripts/thornfray_slow_hunter';
 import { royaleFactory } from '../server/royale_build';
 import { RoyaleMatch } from '../server/royale_match';
 import { dealThornfray, nextBoutBuild } from '../server/thornfray_match';
 import { frayGameOf, openFrayGames } from '../src/sim/content/bouts/games';
+import { HUNT } from '../src/sim/content/bouts/hunt';
 import { BOUT_SEATS } from '../src/sim/content/bouts/match';
+import { copy } from '../src/sim/geo';
+import { buildObservation } from '../src/sim/observe';
+import type { ObsUnit } from '../src/sim/policy';
+import { hunterTurn } from '../src/sim/royale/bouts/hunter';
 import type { Sim } from '../src/sim/sim';
 import { loadPlanet } from './royale_planet';
+import { buildBout, farOut, land } from './thornfray_fixture';
 
 const factory = royaleFactory(loadPlanet);
 const seatsIn = (n = BOUT_SEATS) => Array.from({ length: n }, (_, i) => i);
@@ -36,6 +44,7 @@ describe('the command line', () => {
       seeds: 12,
       from: 1,
       standin: false,
+      slow: false,
       dump: '',
       merge: [],
       quiet: false,
@@ -45,9 +54,16 @@ describe('the command line', () => {
 
   it('reads every option', () => {
     const a = readArgs(
-      '--seeds 2 --from 4 --game team_takedowns --standin --dump x.json --quiet'.split(' '),
+      '--seeds 2 --from 4 --game team_takedowns --standin --slow --dump x.json --quiet'.split(' '),
     );
-    expect(a).toMatchObject({ seeds: 2, from: 4, standin: true, dump: 'x.json', quiet: true });
+    expect(a).toMatchObject({
+      seeds: 2,
+      from: 4,
+      standin: true,
+      slow: true,
+      dump: 'x.json',
+      quiet: true,
+    });
     expect(gamesOf(a.game)).toEqual([frayGameOf('team_takedowns')]);
     expect(readArgs(['--merge', 'a.json,b.json']).merge).toEqual(['a.json', 'b.json']);
   });
@@ -117,11 +133,67 @@ describe('a match of The Hunt', () => {
       expect(n - h.caught[seat]! - 3 * h.felled[seat]!).toBeGreaterThanOrEqual(0);
     });
     expect(counts[ranking[0]!]).toBe(Math.max(...counts));
+    // What no bot does.
+    expect(h.idle).toEqual([]);
+    expect(h.mute).toBe(0);
+    expect(h.darkS / h.botS).toBeLessThan(0.01);
+    expect(h.turns.some((t) => t.burned)).toBe(false);
+    expect(h.turns.every((t) => (t.firstS === null) === (t.caught === 0))).toBe(true);
     const g = gameSummary([m], 'hunt')!;
     expect(g.hunt!.hunters.median).toBe(h.turns.length);
     expect(g.hunt!.won.max).toBe(Math.max(...m.rounds[0]!.counts));
     expect(formatSummary({ matches: [m] })).toContain('the hunt, a round:');
   }, 60_000);
+});
+
+describe('the gauge of The Hunt', () => {
+  it('tells a bot that stands idle, deals no blow, or stands in the dark', () => {
+    const { sim, unitIds } = buildBout({ kind: HUNT, seed: 4 });
+    land(sim);
+    const g = new HuntGauge(unitIds);
+    // One bot holds where it is and one is put outside, for good; the others
+    // play, and the first two are left out of every fight.
+    const [still, out] = [unitIds[2]!, unitIds[5]!];
+    for (const id of [still, out]) sim.policies.set(id, () => ({ kind: 'noop' }));
+    const spot = copy(sim.units.get(still)!.pos);
+    const step = (s: number): void => {
+      for (let i = 0; i < s * 20; i++) {
+        sim.units.get(still)!.pos = copy(spot);
+        sim.units.get(out)!.pos = { ...farOut(sim) };
+        for (const id of [still, out]) sim.units.get(id)!.hp = 1e5;
+        for (const id of [still, out]) {
+          sim.units.get(id)!.statuses = [{ kind: 'untargetable', until: sim.time + 1 }];
+        }
+        g.onTick(sim, sim.tick());
+      }
+    };
+    step(30);
+    sim.units.get(still)!.dead = true;
+    g.onTick(sim, []);
+    const idle = g.row.idle.filter((i) => i.seat === 2);
+    expect(idle).toHaveLength(1);
+    expect(idle[0]!.lastedS).toBeGreaterThan(IDLE_S);
+    expect(g.row.mute).toBeGreaterThanOrEqual(2);
+    expect(g.row.darkS).toBeCloseTo(30, 0);
+  });
+
+  it('plays a slow person as the hunter: the nearest, once a second, by its attack', () => {
+    const { sim, unitIds } = buildBout({ kind: HUNT, seed: 4 });
+    land(sim);
+    while (!hunterTurn(sim.royale!.bout)?.hunting) sim.tick();
+    const id = unitIds[hunterTurn(sim.royale!.bout)!.seat]!;
+    const other = unitIds.find((i) => i !== id)!;
+    const obs = (unit: number, tick: number, units?: ObsUnit[]) => {
+      const o = buildObservation(sim, unit)!;
+      return { ...o, tick, units: units ?? o.units };
+    };
+    expect(slowHunter(obs(other, 0))).toBeNull();
+    const near = { ...obs(other, 0).units[0]!, kind: 'champion', friendly: false } as ObsUnit;
+    const at = (m: number) => ({ ...near, id: 90 + m, x: obs(id, 0).self.x + m });
+    expect(slowHunter(obs(id, 0, [at(9), at(4)]))).toEqual({ kind: 'attack', targetId: 94 });
+    expect(slowHunter(obs(id, 7, [at(9), at(4)]))).toEqual({ kind: 'noop' });
+    expect(slowHunter(obs(id, 0, []))).toMatchObject({ kind: 'move' });
+  });
 });
 
 // A round written by hand: the seats ranked in seat order unless given.

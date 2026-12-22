@@ -297,7 +297,7 @@ describe('what each side is told of the other', () => {
 
 describe('a replay of The Hunt', () => {
   it('plays back to the same checksums, orders of a champion that changed sides included', () => {
-    const { match, sim, tick, hunter } = hosted(8);
+    const { match, sim, tick, hunter } = hosted(1);
     const checks: number[] = [];
     const held = new Set<number>();
     // Orders at anyone, in sight or not: some of them only one team may give.

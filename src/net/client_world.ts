@@ -10,6 +10,8 @@ import { castSlot, occupiedUntil } from '../sim/combat/cast_lock';
 import { specForRank } from '../sim/combat/casting';
 import { flightRefused } from '../sim/combat/dash_line';
 import type { Status } from '../sim/combat/status';
+import { boutKindOf } from '../sim/content/bouts';
+import { frayGameOf } from '../sim/content/bouts/games';
 import type { ChampionDef } from '../sim/content/champions';
 import { ITEMS } from '../sim/content/items';
 import type { GameMap, WardenPit } from '../sim/content/map';
@@ -23,6 +25,7 @@ import { type Ground, PlaneGround } from '../sim/ground';
 import type { NavGrid } from '../sim/navgrid';
 import type { Projectile } from '../sim/projectiles';
 import type { RingClock } from '../sim/rings';
+import { yardGround } from '../sim/royale/bouts/plan';
 import { padSites, padUnder } from '../sim/royale/pads';
 import { JOIN_UNTIL_END_S } from '../sim/royale/types';
 import { TWO_TEAMS } from '../sim/teams';
@@ -31,6 +34,7 @@ import type { Unit } from '../sim/unit';
 import type { Wall } from '../sim/walls';
 import type { Zone } from '../sim/zones';
 import type { IWorld } from '../world_api';
+import type { FrayStart } from './fray_wire';
 import { NamedHunter } from './hunter_side';
 import type { ClientMsg, SelfSnap, ServerMsg, SnapUnit } from './protocol';
 import type {
@@ -250,6 +254,8 @@ export class ClientWorld implements IWorld {
       expires: number;
     }
   >();
+  // The round's ring has been told to the ground the prediction walks.
+  private yardTold = false;
   // The first hunter of The Hunt, on its side from the moment it is named.
   private named = new NamedHunter();
   // The viewer's side now: match_start's, then its own champion's, which
@@ -280,7 +286,7 @@ export class ClientWorld implements IWorld {
   // the last snapshot told it, the last caches list and drop picks (sent
   // once a second), and who holds each champion's seat as the wire named
   // it (identity blocks, the kill feed, the scoreboard).
-  private royaleMatch: { v: RoyaleVariant; seats: number } | null = null;
+  private royaleMatch: { v: RoyaleVariant; seats: number; tf?: FrayStart } | null = null;
   private royaleBlock: RoyaleView | null = null;
   private soloKey?: string;
   private graftSession = 0;
@@ -436,6 +442,8 @@ export class ClientWorld implements IWorld {
     this.seats.clear();
     this.watched = null;
     this.named = new NamedHunter();
+    this.yardTold = false;
+    this.walkGround?.enclose?.(null);
     this.flightEnds = 0;
   }
 
@@ -466,6 +474,17 @@ export class ClientWorld implements IWorld {
     unit.champion = unit.championId ? this.champions.get(unit.championId) : null;
     this.units.set(w.i, unit);
     this.watched = w.i;
+  }
+
+  // The prediction walks a Thornfray's round as the sim does (royale/bouts/
+  // plan.ts yardGround). Told once a round.
+  private encloseYard(r: SnapRoyale): void {
+    if (this.yardTold) return;
+    this.yardTold = true;
+    const kind = boutKindOf(frayGameOf(this.royaleMatch?.tf?.g)?.kind ?? '');
+    const [x, y, z] = r.dusk.c;
+    const yard = { center: { x, y, z }, radius: r.dusk.r };
+    this.walkGround?.enclose?.(kind ? yardGround(kind, yard) : null);
   }
 
   private applyRoyale(r: SnapRoyale): void {
@@ -999,6 +1018,7 @@ export class ClientWorld implements IWorld {
 
     if (msg.royale) this.applyRoyale(msg.royale);
     const fray = this.royaleBlock?.tf;
+    if (fray && msg.royale) this.encloseYard(msg.royale);
     if (fray) {
       this.named.step(fray, this.units, this.projectiles.values());
       this.selfTeam = this.units.get(this.selfUnitId)?.team ?? this.selfTeam;

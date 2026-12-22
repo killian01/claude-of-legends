@@ -32,8 +32,17 @@ import {
 import type { RegionId } from '../src/sim/royale/layout';
 import type { Sim, SimEvent } from '../src/sim/sim';
 import { DT, TICK_RATE } from '../src/sim/types';
-import { CHASE_S, CROWD, CROWD_M, HuntGauge, type HuntRow } from './thornfray_hunt_gauge';
+import {
+  CHASE_S,
+  CROWD,
+  CROWD_M,
+  HuntGauge,
+  type HuntRow,
+  IDLE_S,
+  SOON_S,
+} from './thornfray_hunt_gauge';
 import { PointsGauge, type PointsRow } from './thornfray_points_gauge';
+import { slowHunter } from './thornfray_slow_hunter';
 
 // royale_report.ts's yardstick: an enemy in sight within this many meters,
 // and fighting when the seat dealt a champion damage this many seconds ago
@@ -116,6 +125,7 @@ export interface ReportArgs {
   seeds: number;
   from: number;
   standin: boolean;
+  slow: boolean;
   dump: string;
   merge: string[];
   quiet: boolean;
@@ -139,6 +149,7 @@ export function readArgs(argv: readonly string[]): ReportArgs {
     seeds: whole('--seeds', 12),
     from: whole('--from', 1),
     standin: argv.includes('--standin'),
+    slow: argv.includes('--slow'),
     dump: opt('--dump', ''),
     merge: opt('--merge', '')
       .split(',')
@@ -202,6 +213,7 @@ export function playRound(
   m: ThornfrayMatch,
   factory: RoyaleSimFactory,
   standin: number | null,
+  slow = false,
 ): { row: RoundRow; result: BoutResult; seats: SeatKind[]; simS: number } {
   const build = nextBoutBuild(m, () => null);
   if (!build) throw new Error('the match is over');
@@ -227,6 +239,7 @@ export function playRound(
       if (mode.state.stage === 'play') decided[why] = (decided[why] ?? 0) + 1;
     };
     const policy: Policy = (obs, rng) =>
+      (slow ? slowHunter(obs) : null) ??
       decide(obs, rng, mode.layout, skill, trace, build.kind.bots);
     sim.attachPolicy(id, policy);
   }
@@ -241,7 +254,7 @@ export function playRound(
   let standingS = 0;
   let loneFalls = 0;
   const points = new PointsGauge(unitIds);
-  const hunt = new HuntGauge(unitIds);
+  const hunt = new HuntGauge(unitIds, bots);
   const cap = Math.round((mode.state.endsAt + ROUND_SLACK_S) / DT);
   while (mode.state.stage !== 'over' && sim.tickCount < cap) {
     const t0 = now();
@@ -322,13 +335,14 @@ export function playMatch(
   factory: RoyaleSimFactory,
   standin: number | null = null,
   onRound?: (row: RoundRow) => void,
+  slow = false,
 ): MatchRow {
   const m = dealThornfray([], matchSeed, game);
   const rounds: RoundRow[] = [];
   let seats: SeatKind[] = [];
   let lengthS = 0;
   while (!matchOver(m.ledger)) {
-    const played = playRound(m, factory, standin);
+    const played = playRound(m, factory, standin, slow);
     recordBout(m.ledger, played.result);
     rounds.push(played.row);
     seats = played.seats;
@@ -386,6 +400,17 @@ export interface HuntSummary {
   won: Spread;
   mostlyHelped: number;
   onlyHelped: number;
+  // The turns that catch anyone, and those that do in their first SOON_S.
+  catches: number;
+  soon: number;
+  // The hunters the dark took; and of the bots, the times one stood idle,
+  // the longest, those with no blow dealt in a round, and the share of their
+  // time out of the light.
+  burned: number;
+  idle: number;
+  idleS: number;
+  mute: number;
+  dark: number;
 }
 
 function huntOver(rounds: readonly RoundRow[]): HuntSummary | null {
@@ -410,6 +435,13 @@ function huntOver(rounds: readonly RoundRow[]): HuntSummary | null {
     won: spread(rounds.map((r) => Math.max(...r.counts))),
     mostlyHelped: share(helped.filter((x) => x.own * 2 < x.of).length, rows.length),
     onlyHelped: share(helped.filter((x) => x.own === 0).length, rows.length),
+    catches: share(turns.filter((t) => t.caught > 0).length, turns.length),
+    soon: share(turns.filter((t) => t.firstS !== null && t.firstS <= SOON_S).length, turns.length),
+    burned: turns.filter((t) => t.burned).length,
+    idle: sum(rows.map(({ h }) => h.idle.length)),
+    idleS: Math.max(0, ...rows.flatMap(({ h }) => h.idle.map((i) => i.lastedS))),
+    mute: sum(rows.map(({ h }) => h.mute)),
+    dark: share(sum(rows.map(({ h }) => h.darkS)), sum(rows.map(({ h }) => h.botS))),
   };
 }
 
@@ -592,6 +624,10 @@ export function formatSummary(dump: Dump): string {
           `${num(h.turnS.median, 1)} s; ${num(h.caught, 2)} caught; ${pct(h.chases)} start with ` +
           `${CHASE_S} s unstruck; ${pct(h.stale)} burn; ${CROWD} or more within ${CROWD_M} m ` +
           `${pct(h.crowded)} of the time`,
+        `  a turn's first catch: ${pct(h.catches)} make one, ${pct(h.soon)} within ${SOON_S} s`,
+        `  the bots: ${h.idle} stood idle ${IDLE_S} s or more while one hunted (at most ` +
+          `${num(h.idleS, 0)} s), ${h.mute} dealt no blow in a round, ${pct(h.dark)} of their ` +
+          `time in the dark, ${h.burned} hunters fell to it`,
       );
     }
     const placed = SEAT_KINDS.filter((w) => g.places[w]).map((w) => {
