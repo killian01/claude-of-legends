@@ -25,6 +25,8 @@ export interface FrayTold {
   // something is on its way.
   holdS: number;
   until?: number;
+  // Who hunts and what to do about it: the next such line takes its place.
+  role?: true;
   // The higher goes first when two wait.
   rank: number;
 }
@@ -71,7 +73,7 @@ const told = (
   rank: number,
   holdS = HOLD_S,
   gain = 1,
-  more: Partial<Pick<FrayTold, 'sub' | 'big' | 'about' | 'until'>> = {},
+  more: Partial<Pick<FrayTold, 'sub' | 'big' | 'about' | 'until' | 'role'>> = {},
 ): FrayTold => ({
   text,
   sub: null,
@@ -149,12 +151,12 @@ export class FrayWatch {
       const until = t.hunter.coming != null ? { until: t.hunter.coming } : {};
       if (t.hunter.unitId === t.selfId) {
         const won = gain > 0 ? `+${gain} ` : '';
-        const more = { sub: HUNTER_SUB, big: true, ...until };
+        const more = { sub: HUNTER_SUB, big: true, role: true as const, ...until };
         out.push(told(`${won}You are the hunter`, 'mine', 'objective_won', 6, HUNTER_S, 1, more));
       } else {
         const sfx = was ? 'objective_lost' : first ? null : 'gong';
         const sub = t.hunter.coming != null ? RUN : HUNTED_SUB;
-        const more = { sub, about: t.hunter.unitId, ...until };
+        const more = { sub, about: t.hunter.unitId, role: true as const, ...until };
         out.push(told(`${t.hunter.name} is the hunter`, 'theirs', sfx, 6, HUNTER_S, 1, more));
       }
     }
@@ -163,11 +165,12 @@ export class FrayWatch {
     const starts = this.coming && !coming && t.hunter && t.hunter.unitId !== t.selfId;
     if (starts && this.worth < WORTH_TIMES) {
       this.worth++;
-      out.push(told(HUNTED_SUB, 'none', null, 4, HOLD_S, 1, { about: t.hunter?.unitId ?? null }));
+      const more = { about: t.hunter?.unitId ?? null, role: true as const };
+      out.push(told(HUNTED_SUB, 'none', null, 4, HOLD_S, 1, more));
     }
     this.coming = coming;
     if (t.chased && t.time - this.chasedAt > CHASE_GAP_S) {
-      out.push(told(RUN, 'theirs', null, 6, RUN_S, 1, { big: true }));
+      out.push(told(RUN, 'theirs', null, 6, RUN_S, 1, { big: true, role: true }));
     }
     if (t.chased) this.chasedAt = t.time;
     if (t.closing && !this.closing) out.push(told('The ring is closing', 'none', 'gong', 4));
@@ -211,6 +214,11 @@ export class FrayLines {
   private up: { line: FrayTold; until: number } | null = null;
 
   say(lines: readonly FrayTold[], now: number): void {
+    if (lines.some((l) => l.role)) {
+      // The role passed on, or its hunter comes: what was said of it is over.
+      this.waiting = this.waiting.filter((w) => !w.line.role);
+      if (this.up?.line.role) this.up = null;
+    }
     for (const line of lines) this.waiting.push({ line, at: now });
   }
 

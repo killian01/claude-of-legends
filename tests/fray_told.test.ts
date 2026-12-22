@@ -152,6 +152,19 @@ describe('what a game tells', () => {
     expect(texts(struck)).toEqual(['+3', 'Wren is the hunter']);
   });
 
+  it('lets go of what was said of a role once it passes on', () => {
+    const w = new FrayWatch();
+    const lines = new FrayLines();
+    const wren = { unitId: 14, name: 'Wren' };
+    lines.say(w.step(tick({ hunter: wren })), 20);
+    expect(lines.at(20)?.text).toBe('Wren is the hunter');
+    lines.say(w.step(tick({ time: 21, hunter: wren, chased: true })), 21);
+    expect(lines.at(21)?.text).toBe('Run');
+    lines.say(w.step(tick({ time: 21.5, hunter: { unitId: SELF, name: 'Me' } })), 21.5);
+    expect(lines.at(21.5)?.text).toBe('You are the hunter');
+    expect(lines.at(30)).toBeNull();
+  });
+
   it('says Run each time the giant comes for the viewer, not at every waver', () => {
     const w = new FrayWatch();
     const at = (time: number, chased: boolean) => texts(w.step(tick({ time, chased })));
