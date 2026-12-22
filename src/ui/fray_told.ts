@@ -7,10 +7,13 @@
 // screen itself (ui/fray_screen.ts). Pure; ui/fray_hud.ts draws and plays.
 
 import type { SfxName } from '../game/sfx';
+import { HUNTER } from '../sim/content/bouts/hunter';
 import type { FrayGoal, FrayTone } from './fray_goals';
 
 export interface FrayTold {
   text: string;
+  // What it is worth, in small under it; null for a line that says it all.
+  sub: string | null;
   tone: FrayTone;
   sfx: SfxName | null;
   gain: number;
@@ -57,7 +60,15 @@ const told = (
   rank: number,
   holdS = HOLD_S,
   gain = 1,
-): FrayTold => ({ text, tone, sfx, gain, holdS, rank });
+  sub: string | null = null,
+): FrayTold => ({ text, sub, tone, sfx, gain, holdS, rank });
+
+// What the role is worth, to who has it and to the rest: said each time it
+// passes, so nobody has to know the rules.
+const { caught, felled } = HUNTER.points;
+export const HUNTER_SUB = `Catch them: +${caught} each`;
+export const HUNTED_SUB = `Bring it down: +${felled}`;
+const HUNTER_S = 2.6;
 
 // The own takedown where it is no point: what it did.
 export function downLine(name: string): FrayTold {
@@ -78,8 +89,10 @@ export class FrayWatch {
   step(t: FrayTick): FrayTold[] {
     const out: FrayTold[] = [];
     if (this.own !== null && t.own !== null && t.own > this.own) {
-      // The takedown's own sound is played with the death that made it.
-      out.push(told(`+${t.own - this.own}`, 'mine', null, 5, PLUS_S));
+      // The takedown's own sound is played with the death that made it. The
+      // one that makes the viewer the hunter comes before the role it won.
+      const role = t.hunter?.unitId === t.selfId && this.hunter !== t.selfId;
+      out.push(told(`+${t.own - this.own}`, 'mine', null, role ? 7 : 5, PLUS_S));
     }
     this.own = t.own;
     for (const g of t.goals) {
@@ -97,10 +110,11 @@ export class FrayWatch {
       const was = this.hunter === t.selfId;
       this.hunter = t.hunter.unitId;
       if (t.hunter.unitId === t.selfId) {
-        out.push(told('You are the hunter', 'mine', 'objective_won', 6, 2.4));
+        out.push(told('You are the hunter', 'mine', 'objective_won', 6, HUNTER_S, 1, HUNTER_SUB));
       } else {
         const sfx = was ? 'objective_lost' : first ? null : 'gong';
-        out.push(told(`${t.hunter.name} is the hunter`, 'theirs', sfx, 6, 2.4));
+        const line = `${t.hunter.name} is the hunter`;
+        out.push(told(line, 'theirs', sfx, 6, HUNTER_S, 1, HUNTED_SUB));
       }
     }
     if (t.closing && !this.closing) out.push(told('The ring is closing', 'none', 'gong', 4));

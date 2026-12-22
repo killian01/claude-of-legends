@@ -1,6 +1,7 @@
 // Every score is told, one line at a time (src/ui/fray_told.ts).
 
 import { describe, expect, it } from 'vitest';
+import { boutKindOf } from '../src/sim/content/bouts';
 import { frayGoals } from '../src/ui/fray_goals';
 import {
   FrayLines,
@@ -100,6 +101,22 @@ describe('what a game tells', () => {
     expect(w.step(tick({ hunter: wren }))[0]?.sfx).toBe('objective_lost');
   });
 
+  it('says what the role is worth to who has it and to the rest', () => {
+    const { points } = boutKindOf('hunt')!.hunter!;
+    const w = new FrayWatch();
+    const [theirs] = w.step(tick({ hunter: { unitId: 14, name: 'Wren' }, own: 1 }));
+    expect(theirs?.sub).toBe(`Bring it down: +${points.felled}`);
+    // Bringing it down: the points first, then the role they came with.
+    const both = w.step(tick({ hunter: { unitId: SELF, name: 'Me' }, own: 1 + points.felled }));
+    const lines = new FrayLines();
+    lines.say(both, 0);
+    expect(lines.at(0)?.text).toBe('+3');
+    expect(lines.at(1.2)).toMatchObject({
+      text: 'You are the hunter',
+      sub: `Catch them: +${points.caught} each`,
+    });
+  });
+
   it('says thirty seconds left once, and never on a page that comes after', () => {
     const w = new FrayWatch();
     w.step(tick({ left: 31 }));
@@ -114,6 +131,7 @@ describe('what a game tells', () => {
 describe('the one line', () => {
   const line = (text: string, rank: number, holdS = 2): FrayTold => ({
     text,
+    sub: null,
     tone: 'none',
     sfx: null,
     gain: 1,

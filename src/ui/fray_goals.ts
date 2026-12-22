@@ -9,6 +9,7 @@
 import type { FraySide } from '../net/fray_wire';
 import type { BoutLine } from '../net/thornfray_client';
 import type { FrayGameId } from '../sim/content/bouts/games';
+import { HUNTER } from '../sim/content/bouts/hunter';
 import type { Vec3 } from '../sim/geo';
 
 export type FrayTone = 'mine' | 'theirs' | 'none';
@@ -36,6 +37,9 @@ export interface FrayGoal {
   radius: number;
   // The champion that carries it (The Hunt's giant), which moves.
   unitId: number | null;
+  // It is about to take the role: how much of the warning has run, 0 to 1.
+  // Null once it hunts, and for a point.
+  coming: number | null;
   // A point being taken: by whom, and how far, 0 to 1; null when nobody is.
   taking: { tone: 'mine' | 'theirs'; share: number } | null;
   // Both sides stand in it: its progress waits.
@@ -47,17 +51,27 @@ export function sideTone(side: FraySide | null, mine: FraySide | null): FrayTone
   return side === mine ? 'mine' : 'theirs';
 }
 
+// The first hunter is named this long before it hunts.
+const WARN_S = HUNTER.warnS;
+
+function comingOf(line: Pick<BoutLine, 'hunter'>, shape: string, time: number): number | null {
+  if (shape !== 'target') return null;
+  const left = (line.hunter?.at ?? time) - time;
+  return Math.max(0, Math.min(1, 1 - left / WARN_S));
+}
+
 export function frayGoals(
   game: FrayGameId,
-  line: Pick<BoutLine, 'goals' | 'claims'> | null,
+  line: Pick<BoutLine, 'goals' | 'claims' | 'hunter'> | null,
   selfId: number,
   side: FraySide | null,
+  time = 0,
 ): FrayGoal[] {
   const out: FrayGoal[] = [];
   let point = 0;
   for (const [i, g] of (line?.goals ?? []).entries()) {
     if (game === 'hunt') {
-      if (g.holder === null) continue;
+      if (g.holder === null || !line) continue;
       out.push({
         key: 'hunter',
         word: HUNTER_WORD,
@@ -65,6 +79,7 @@ export function frayGoals(
         at: g.at,
         radius: g.radius,
         unitId: g.holder,
+        coming: comingOf(line, g.shape, time),
         taking: null,
         contested: false,
       });
@@ -81,6 +96,7 @@ export function frayGoals(
       at: g.at,
       radius: g.radius,
       unitId: null,
+      coming: null,
       taking:
         claim && taker !== 'none' && claim[2] > 0
           ? { tone: taker, share: Math.min(1, claim[2]) }

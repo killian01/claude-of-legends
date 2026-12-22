@@ -197,7 +197,7 @@ export function startPresentation(
   container: HTMLElement,
   world: IWorld,
   selfId: number,
-  selfTeam: TeamId,
+  startTeam: TeamId,
   onExit: (action: PostMatchAction) => void,
   options: {
     terrain: RenderTerrain;
@@ -231,6 +231,9 @@ export function startPresentation(
     scores?: boolean;
   },
 ): Presentation {
+  // The viewer's side: it changes with their champion's in The Hunt
+  // (onWorldTick), so whatever asks later asks this.
+  let selfTeam = startTeam;
   const guide = options.guide ?? 'play';
   // Set by dispose(): an answer from the browser that comes after it is
   // for a match that is gone.
@@ -1037,7 +1040,6 @@ export function startPresentation(
   // apart (game/tick_ease.ts): one tick, or more on a paced connection.
   const ease = new TickEase();
   const duel = new DuelFeedback();
-  let shownTeam = selfTeam;
   let wardenWasUp = false;
   const ringWasUp = new Map<string, boolean>();
   // The champion's last two positions, for the arrow to ride between ticks
@@ -1055,11 +1057,17 @@ export function startPresentation(
   const onWorldTick = (notes?: WorldNotes): void => {
     ease.tick(world.time, performance.now());
     const me = world.units.get(selfId);
-    // The Hunt changes sides as the giant falls: the colors follow.
-    if (options.fray && me && me.team !== shownTeam) {
-      shownTeam = me.team;
-      renderer.setViewerTeam(me.team);
-      minimap.setViewerTeam(me.team);
+    // The Hunt changes sides as the giant falls: the colors, what a click or
+    // a thumb means and what the bars say follow at once, and an attack on
+    // someone who is now a friend is let go.
+    if (options.fray && me && me.team !== selfTeam) {
+      selfTeam = me.team;
+      renderer.setViewerTeam(selfTeam);
+      minimap.setViewerTeam(selfTeam);
+      hud.setViewerTeam(selfTeam);
+      attackHold = null;
+      renderer.setAttackTarget(null);
+      renderer.setHoverTarget(null);
     }
     // A death ends the attack in the sim: the stick keeps nothing after it.
     if (!me || me.dead || world.winner !== null) {

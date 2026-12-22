@@ -66,6 +66,9 @@ function moments(id: FrayGameId): [string, FrayMoment][] {
     ['the last five seconds', momentOf(id, { time: 6 + (id === 'hunt' ? 237 : 297) })],
     ['past the clock, level', momentOf(id, { time: 310, snap: snapOf(id, { ss: [9, 9] }) })],
     ['outside', momentOf(id, { outside: true })],
+    ...(id === 'hunt'
+      ? [['the hunter burns', momentOf(id, { burning: true })] as [string, FrayMoment]]
+      : []),
     ['down', momentOf(id, { dead: true, backAt: 63, killer })],
     ['down, nobody did it', momentOf(id, { dead: true, backAt: 63 })],
     ['won', momentOf(id, { snap: snapOf(id, { o: { w: 0 } }) })],

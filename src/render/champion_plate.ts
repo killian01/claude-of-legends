@@ -36,9 +36,10 @@ export function plateFills(unit: Pick<Unit, 'hp' | 'maxHp' | 'mana' | 'maxMana'>
 }
 
 // A tank's bar still needs distinct marks. Keep the thousand-point
-// divisions when a hundred points would be less than two pixels apart.
+// divisions when a hundred points would be less than two pixels apart, and
+// a mark every two thousand on a giant's (The Hunt).
 export function plateTicks(maxHp: number): { x: number; major: boolean }[] {
-  const step = maxHp > BAR * 50 ? 500 : 100;
+  const step = maxHp >= 10_000 ? 2000 : maxHp > BAR * 50 ? 500 : 100;
   const ticks = [];
   for (let hp = step; hp < maxHp; hp += step) {
     const x = Math.round((BAR * hp) / maxHp);
@@ -59,12 +60,17 @@ export interface PlateBox {
   // Still over another plate once lifted as far as it may go: drawn faint,
   // so the pile never hides the followed champion's own bar.
   crowded?: boolean;
+  // Placed right after the followed champion's and never drawn faint (the
+  // hunter of The Hunt).
+  first?: boolean;
 }
+
+const rankOf = (b: PlateBox): number => (b.fixed ? 2 : b.first ? 1 : 0);
 
 // Stack from the bottom up, with the followed champion anchored. Limit
 // the shift in a crowd so a bar stays close to the champion it belongs to.
 export function separatePlates(boxes: PlateBox[]): void {
-  boxes.sort((a, b) => Number(b.fixed) - Number(a.fixed) || a.bottom - b.bottom);
+  boxes.sort((a, b) => rankOf(b) - rankOf(a) || a.bottom - b.bottom);
   for (let i = 0; i < boxes.length; i++) {
     const box = boxes[i]!;
     box.lift = 0;
@@ -79,7 +85,7 @@ export function separatePlates(boxes: PlateBox[]): void {
       const lift = top - box.bottom;
       if (lift > box.lift && lift <= 1.65 * box.height) box.lift = lift;
     }
-    box.crowded = boxes.some((other, j) => j < i && overlaps(box, other));
+    box.crowded = !box.first && boxes.some((other, j) => j < i && overlaps(box, other));
   }
 }
 
@@ -136,7 +142,7 @@ export class ChampionPlate {
     this.sprite.scale.set(WIDTH * scale, HEIGHT * scale, 1);
   }
 
-  project(point: THREE.Vector3, scale: number, fixed: boolean): PlateBox {
+  project(point: THREE.Vector3, scale: number, fixed: boolean, first = false): PlateBox {
     const box = this.box;
     const depth = -point.z;
     box.x = point.x / depth;
@@ -144,7 +150,13 @@ export class ChampionPlate {
     box.width = box.height * (this.inkWidth / HEIGHT);
     box.bottom = point.y / depth - ANCHOR * box.height;
     box.fixed = fixed;
+    box.first = first;
     return box;
+  }
+
+  // How far up the plate was moved off another, in the body's meters.
+  get liftM(): number {
+    return this.box.height > 0 ? (this.box.lift / this.box.height) * this.sprite.scale.y : 0;
   }
 
   // The sprite center shifts in screen space, even around the planet's

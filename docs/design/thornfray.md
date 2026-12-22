@@ -79,10 +79,15 @@ word, a plain word before a name.
 2. **The start.** The title and its line, large, in the middle for 3 seconds, as the countdown ends.
 3. **Labels in the world.** Whatever the game is about carries its word over it: `A`, `B`, `C`, `HUNTER`.
    The arrow at the screen's edge says the same word and the distance. Blue is yours, red theirs,
-   white nobody's; a point being taken shows its progress on its ring.
+   white nobody's; a point being taken shows its progress on its ring. The hunter is drawn 1.4 times
+   as big, bar and all, and swells as it takes the role; the ring round it fills during the first
+   one's warning.
 4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost ("We took A"),
    the lead changing, a new hunter, the ring closing, 30 seconds left, the last five seconds counted.
    One line at a time.
+   A new hunter comes with what it is worth: "You are the hunter", large, over "Catch them: +1 each";
+   to the seven others "Wren is the hunter" over "Bring it down: +3". The panel's small line waits
+   meanwhile. A hunter that burns reads "Catch someone", the screen's edge red.
 5. **Outside the yard:** the screen's edge red and "Get back inside". Nothing about it before.
 6. **Down:** who did it and "Back in 3". Out for the round, "Out" with the place and "Leave", and the
    rest of the round live, over the shoulder of the champion that did it, then of whoever takes that
@@ -92,7 +97,7 @@ word, a plain word before a name.
    eight champions with their takedowns and falls (by side when there are sides), Play again,
    Another game, Home. A round of Last One Standing ends on your own place and what it paid ("3rd",
    "+5 points"), and the next one counts down over the first three and you, with their points.
-8. **On the map in the corner** a letter is a point's, on its ring; a champion is a dot.
+8. **On the map in the corner** a letter is a point's, on its ring; a champion is a dot, the hunter a big one.
 
 Not shown in these games: the Dusk's line, the ladder points as they come, the hints, the first
 steps, the loot, the experience, the bag, a chip for a table, a round's card.

@@ -202,4 +202,16 @@ describe('one chip per kind', () => {
     const left = onePerKind([slow(0.25, 9), root(2), slow(0.35, 3), root(4), slow(0.25, 5)]);
     expect(left).toEqual([slow(0.35, 3), root(4)]);
   });
+
+  it("leaves out a role's speed, which outlasts the round", () => {
+    const buff = (until: number): Status => ({
+      kind: 'buff',
+      until,
+      msPct: 0.15,
+      asPct: 0,
+      armor: 0,
+      mr: 0,
+    });
+    expect(onePerKind([buff(T + 300), buff(T + 4)], T + 240)).toEqual([buff(T + 4)]);
+  });
 });

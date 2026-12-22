@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { skinOf } from '../sim/content/skins';
+import { teamTinted } from './team_tint';
 
 interface ChampionLook {
   deco:
@@ -55,6 +56,10 @@ export function buildChampionMesh(
     color: bodyColor.clone().multiplyScalar(0.6),
     flatShading: true,
   });
+  if (palette.body === null) {
+    teamTinted(bodyMat);
+    teamTinted(darkMat, 0.6);
+  }
   const accentMat = new THREE.MeshLambertMaterial({ color: palette.accent, flatShading: true });
 
   // Legs, hips, torso, shoulders, arms, head: a figure, not a pill. Legs and
@@ -99,7 +104,7 @@ export function buildChampionMesh(
   // Team allegiance survives any skin: a colored ring at the feet.
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(0.72 * b, 0.07, 6, 24),
-    new THREE.MeshLambertMaterial({ color: teamColor }),
+    teamTinted(new THREE.MeshLambertMaterial({ color: teamColor })),
   );
   ring.position.y = 0.12;
   ring.rotation.x = Math.PI / 2;

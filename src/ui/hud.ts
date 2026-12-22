@@ -1370,7 +1370,7 @@ export class Hud {
   private foeAttack?: (id: number) => void;
   private readonly world: IWorld;
   private readonly selfId: number;
-  private readonly selfTeam: TeamId;
+  private selfTeam: TeamId;
   private readonly metaText: HTMLElement;
   private readonly teamScore: TeamScore;
   private readonly allies: Allies | null;
@@ -2530,6 +2530,12 @@ export class Hud {
   // connection: its layer starts over, the bar and the rest stay.
   setFray(start: FrayStart): void {
     this.fray?.setStart(start);
+  }
+
+  // The viewer's champion changed sides (The Hunt).
+  setViewerTeam(team: TeamId): void {
+    this.selfTeam = team;
+    this.targetKey = '';
   }
 
   // The renderer drew a picture (game/boot.ts frame).
@@ -4083,7 +4089,8 @@ export class Hud {
     const standing = new Map<string, number>();
     const shown: [Status, string, number][] = [];
     const live = u.statuses.filter((s) => s.until > this.world.time);
-    for (const s of this.fray ? onePerKind(live) : live) {
+    const roundEnds = this.world.royaleView?.()?.end ?? 0;
+    for (const s of this.fray ? onePerKind(live, roundEnds) : live) {
       const n = (seen.get(s.kind) ?? 0) + 1;
       seen.set(s.kind, n);
       const key = statusKey(s, n);

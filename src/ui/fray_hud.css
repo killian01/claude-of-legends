@@ -12,9 +12,20 @@
   grid-template-areas: "face spells" "face bars";
 }
 /* What a game of this kind has no use for: the personal line, the points,
-   the bag, the experience, the hints and the guides. */
+   the bag, the experience, the hints, the guides, and the target's frame,
+   whose place is the panel's and whose bar stands over its head. */
 .hud.fray
-:is(.hud-kda, .hud-inv, .hud-bar.xp, .hud-hints, .hud-steps, .hud-nudge, .hud-announce, .hud-spot),
+:is(
+  .hud-kda,
+  .hud-inv,
+  .hud-bar.xp,
+  .hud-hints,
+  .hud-steps,
+  .hud-nudge,
+  .hud-announce,
+  .hud-spot,
+  .hud-target
+),
 .hud.fray > .hud-overlay:not(.modal) {
   display: none;
 }
@@ -137,6 +148,10 @@
 }
 .fray-foot b:last-child {
   color: var(--theirs);
+}
+/* Something large is said in the middle: the small line waits. */
+.fray-panel.quiet .fray-foot {
+  visibility: hidden;
 }
 /* "5 left" in place of the two numbers. */
 .fray-panel.count .fray-score {
@@ -281,6 +296,19 @@
     0 0 3px #000,
     0 0 14px #0009;
 }
+.fray-line b {
+  font-weight: inherit;
+}
+/* What it is worth, under it. */
+.fray-line small {
+  display: block;
+  margin-top: 1px;
+  text-align: center;
+  font-size: 0.6em;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+}
 .fray-line.mine {
   color: #8fd0ff;
 }
@@ -290,6 +318,13 @@
 .fray-line.big {
   background: none;
   font-size: 56px;
+}
+.fray-line.big:has(small:not([hidden])) {
+  background: linear-gradient(90deg, transparent, #060c17b8 24% 76%, transparent);
+  font-size: 46px;
+}
+.fray-line.big small {
+  font-size: 0.5em;
 }
 .fray-line.pop {
   animation: fray-pop 0.22s ease-out;
@@ -560,6 +595,9 @@
 }
 .hud.fray.compact .fray-line.big {
   font-size: 34px;
+}
+.hud.fray.compact .fray-line.big:has(small:not([hidden])) {
+  font-size: 30px;
 }
 .hud.fray.compact .fray-burn {
   box-shadow:

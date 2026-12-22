@@ -16,7 +16,10 @@ function attackStage() {
   const tracked = [self, target].map((u) => {
     const mesh = new Group();
     mesh.position.set(u.pos.x, 0, u.pos.z);
-    return [u.id, { mesh, kind: u.kind, prev: u.pos, curr: u.pos, barY: 2 }] as const;
+    return [
+      u.id,
+      { mesh, kind: u.kind, prev: u.pos, curr: u.pos, barY: 2, size: { value: 1 } },
+    ] as const;
   });
   const contact = vi.fn();
   const schedule = vi.fn();

@@ -5,7 +5,8 @@
 // nobody's. A point is a ring of its radius with its ground tinted, stones
 // at its heart (point_stones.ts) and a tall column; while a side takes it, a
 // bold arc in that side's color runs round the ring as far as it has got.
-// The giant of The Hunt is two rings at its feet.
+// The giant of The Hunt is two rings at its feet; while it is only about to
+// be, the outer one runs round as the warning does.
 
 import * as THREE from 'three';
 import type { Vec3 } from '../sim/geo';
@@ -131,7 +132,7 @@ export class PlanetGoals {
       m.ring.matrix.copy(this.standing(at, 0.1, r));
       m.ground.visible = m.ring.visible = true;
 
-      const share = giant ? 1 : (g.taking?.share ?? 0);
+      const share = giant ? (g.coming ?? 1) : (g.taking?.share ?? 0);
       m.arc.visible = share > 0;
       if (m.arc.visible) {
         m.arc.geometry.setDrawRange(0, arcCount(share));

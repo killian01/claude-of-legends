@@ -34,6 +34,9 @@ describe('champion overhead', () => {
     expect(plateTicks(1000)).toHaveLength(9);
     expect(plateTicks(2000).filter((t) => t.major)).toEqual([{ x: 38, major: true }]);
     expect(plateTicks(5000).filter((t) => t.major)).toHaveLength(4);
+    // A giant's: few enough to be told apart.
+    expect(plateTicks(9_999)).toHaveLength(19);
+    expect(plateTicks(14_480)).toHaveLength(7);
   });
 });
 
@@ -45,6 +48,20 @@ describe('crowded champion plates', () => {
     width: 100,
     height: 30,
     lift: 0,
+  });
+
+  it("places the hunter's right after the player's, and never draws it faint", () => {
+    const self = box(0, 0, true);
+    const hunter = { ...box(5, 4), first: true };
+    const near = box(10, -5);
+    separatePlates([near, hunter, self]);
+    expect(self.lift).toBe(0);
+    expect(hunter.bottom + hunter.lift).toBe(30);
+    expect(hunter.crowded).toBe(false);
+    // Nowhere left within reach: drawn faint, where the hunter's never is.
+    const pile = [box(0, 0, true), { ...box(0, 0), first: true, height: 10 }, box(0, 0)];
+    separatePlates(pile);
+    expect(pile.find((b) => b.first)?.crowded).toBe(false);
   });
 
   it('keeps the player anchored and separates overlapping opponents', () => {

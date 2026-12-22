@@ -30,7 +30,7 @@ const CHAMPS = ['ashvyn', 'dain', 'fenn', 'korrath', 'elowen', 'vesk', 'sylra', 
 export const SIDED: ReadonlySet<FrayGameId> = new Set(['team_takedowns', 'points', 'hunt']);
 // The count that ends a game, its kind's own where it has one already.
 export const scoreToOf = (id: FrayGameId): number | null =>
-  id === 'hunt' ? 15 : (boutKindOf(gameOf(id).kind)?.scoreTo ?? null);
+  boutKindOf(gameOf(id).kind)?.scoreTo ?? null;
 
 export const gameOf = (id: FrayGameId): FrayGame => frayGameOf(id)!;
 export const ALL_GAMES = FRAY_GAMES.map((g) => g.id);
@@ -68,7 +68,10 @@ export function snapOf(id: FrayGameId, over: Partial<FraySnap> = {}): BoutLine {
       [0, 1, 0.3, 1],
     ];
   }
-  if (id === 'hunt') base.g = [['carrier', 4, 79, 2, 2, SELF + 3]];
+  if (id === 'hunt') {
+    base.g = [['carrier', 4, 79, 2, 2, SELF + 3]];
+    base.hu = { s: 3, at: 9 };
+  }
   return boutLineOf({ tf: { ...base, ...over } })!;
 }
 
@@ -93,6 +96,7 @@ export function momentOf(id: FrayGameId, over: Partial<FrayMoment> = {}): FrayMo
     backAt: 0,
     killer: null,
     outside: false,
+    burning: false,
     told: null,
     ...over,
   };

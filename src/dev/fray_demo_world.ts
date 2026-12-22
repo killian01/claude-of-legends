@@ -9,6 +9,7 @@ import type { FrayEndRow, FrayResult, FraySide, FraySnap, FrayStart } from '../n
 import type { SnapCache, SnapRoyale, WirePoint } from '../net/royale_wire';
 import type { PlanetGround } from '../render/planet_terrain';
 import { type FrayGame, frayGameOf } from '../sim/content/bouts/games';
+import { HUNTER } from '../sim/content/bouts/hunter';
 import { dirTo, offset, rotate, settle, type Vec3 } from '../sim/geo';
 import type { TeamId } from '../sim/types';
 import { PlanetDemoWorld } from './planet_demo_world';
@@ -20,6 +21,8 @@ export type FrayDemoMoment =
   | 'last'
   | 'outside'
   | 'down'
+  | 'warn'
+  | 'burning'
   | 'won'
   | 'lost';
 
@@ -36,8 +39,10 @@ export class FrayDemoWorld extends PlanetDemoWorld {
     [null, 0, 0.62, 0],
     [0, null, 0, 0],
   ];
-  // The giant's unit in The Hunt.
+  // The giant's unit in The Hunt, for the browser to change (1 is the
+  // viewer); at the 'warn' moment it is only about to be.
   giant = 3;
+  private hunts: { unitId: number; at: number } | null = null;
   round = 0;
   readonly game: FrayGame;
   private readonly center: Vec3;
@@ -63,7 +68,7 @@ export class FrayDemoWorld extends PlanetDemoWorld {
   }
 
   private sideOf(seat: number): FraySide | null {
-    if (this.game.id === 'hunt') return seat + 1 === this.giant ? 1 : 0;
+    if (this.game.id === 'hunt') return seat + 1 === this.hunts?.unitId ? 1 : 0;
     if (this.game.id === 'team_takedowns' || this.game.id === 'points') return seat % 2 ? 1 : 0;
     return null;
   }
@@ -100,7 +105,13 @@ export class FrayDemoWorld extends PlanetDemoWorld {
     const giant = this.units.get(this.giant);
     if (this.game.id === 'hunt' && giant) {
       const p = giant.pos as Vec3;
-      out.g = [['carrier', p.x, p.y, p.z, 2.4, giant.id]];
+      const hunting = this.hunts?.unitId === giant.id;
+      out.g = [[hunting ? 'carrier' : 'target', p.x, p.y, p.z, 2, giant.id]];
+      out.hu = {
+        s: this.giant - 1,
+        at: this.hunts?.at ?? this.time + 1,
+        ...(this.moment === 'burning' ? { w: 1 as const } : {}),
+      };
     }
     if (this.moment === 'won') out.o = sided ? { sd: 0 } : { w: 0 };
     if (this.moment === 'lost') out.o = sided ? { sd: 1 } : { w: 3 };
@@ -111,7 +122,24 @@ export class FrayDemoWorld extends PlanetDemoWorld {
   // who did it.
   private fell = false;
 
+  // The role as the server passes it: the team, the health and the body.
+  private dress(): void {
+    const next = this.moment === 'warn' ? null : this.giant;
+    if (this.game.id !== 'hunt' || next === (this.hunts?.unitId ?? null)) return;
+    this.hunts = next === null ? null : { unitId: next, at: this.time };
+    for (const u of this.units.values()) {
+      const own = u.champion?.base.radius ?? u.radius;
+      const was = u.radius > own * 1.01 ? HUNTER.health : 1;
+      const is = u.id === next ? HUNTER.health : 1;
+      u.team = u.id === next ? 1 : 0;
+      u.radius = own * (is > 1 ? HUNTER.body : 1);
+      u.maxHp *= is / was;
+      u.hp = is > was ? u.maxHp : Math.min(u.hp, u.maxHp);
+    }
+  }
+
   override step(): WorldNotes {
+    this.dress();
     if (this.moment === 'down' && !this.fell) {
       this.self.dead = false;
       this.fall(3);

@@ -1,7 +1,7 @@
 // The screen of a Thornfray's game at each moment (src/ui/fray_screen.ts).
 
 import { describe, expect, it } from 'vitest';
-import { bestRival, frayScreen, lineHeld } from '../src/ui/fray_screen';
+import { bestRival, frayScreen, lineHeld, screenTexts } from '../src/ui/fray_screen';
 import { momentOf, snapOf, startOf } from './fray_fixture';
 
 describe('the panel at the top', () => {
@@ -87,11 +87,20 @@ describe('the start', () => {
 });
 
 describe('the middle of the screen', () => {
-  const told = { text: '+1', tone: 'mine' as const, sfx: null, gain: 1, holdS: 1, rank: 5 };
+  const told = {
+    text: '+1',
+    sub: null,
+    tone: 'mine' as const,
+    sfx: null,
+    gain: 1,
+    holdS: 1,
+    rank: 5,
+  };
 
   it('says one line, the way back inside before all', () => {
     expect(frayScreen(momentOf('team_takedowns', { told })).line).toEqual({
       text: '+1',
+      sub: null,
       tone: 'mine',
       big: true,
     });
@@ -99,6 +108,28 @@ describe('the middle of the screen', () => {
     expect(out.line?.text).toBe('Get back inside');
     expect(out.outside).toBe(true);
     expect(lineHeld(out)).toBe(true);
+  });
+
+  it('says the new role large, with what it is worth, the small line silent', () => {
+    const line = (tone: 'mine' | 'theirs') => ({
+      ...told,
+      tone,
+      text: 'X is the hunter',
+      sub: 'Y',
+    });
+    const s = frayScreen(momentOf('hunt', { told: line('mine') }));
+    expect(s.line).toEqual({ text: 'X is the hunter', sub: 'Y', tone: 'mine', big: true });
+    expect(s.panel?.quiet).toBe(true);
+    expect(screenTexts(s)).not.toContain('First to 15');
+    expect(frayScreen(momentOf('hunt', { told: line('theirs') })).line?.big).toBe(false);
+    expect(frayScreen(momentOf('hunt', { told })).panel?.quiet).toBe(false);
+  });
+
+  it('tells a hunter that burns what stops it, the edge red', () => {
+    const s = frayScreen(momentOf('hunt', { burning: true, told }));
+    expect(s.line?.text).toBe('Catch someone');
+    expect(s.outside).toBe(true);
+    expect(lineHeld(s)).toBe(true);
   });
 
   it('counts the last five seconds', () => {

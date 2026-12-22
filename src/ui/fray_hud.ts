@@ -81,6 +81,7 @@ class Panel {
     const n = p.numbers;
     this.root.classList.toggle('hurry', p.hurry);
     this.root.classList.toggle('count', n === null);
+    this.root.classList.toggle('quiet', p.quiet);
     setText(this.title, p.title);
     setText(this.clock, p.clock);
     setText(this.goal, p.goal);
@@ -112,6 +113,8 @@ export class FrayHud {
   private readonly callTable = el('ol', 'fray-standings');
   private tableOf: FrayStart | null = null;
   private readonly line = el('div', 'fray-line');
+  private readonly lineText = el('b', '');
+  private readonly lineSub = el('small', '');
   private readonly burn = el('div', 'fray-burn');
   private readonly shade = el('div', 'fray-shade');
   private readonly down = el('div', 'fray-down');
@@ -157,6 +160,7 @@ export class FrayHud {
       host.onExit('menu');
     });
     this.over.append(this.overText, this.overNote);
+    this.line.append(this.lineText, this.lineSub);
     for (const e of [this.call, this.line, this.burn, this.shade, this.down, this.over]) {
       e.hidden = true;
       e.setAttribute('role', 'status');
@@ -224,7 +228,7 @@ export class FrayHud {
     const own = world.units.get(selfId);
     const snap = boutLineOf(r);
     const side = this.side();
-    const goals = frayGoals(this.start.g, snap, selfId, side);
+    const goals = frayGoals(this.start.g, snap, selfId, side, time);
     const playing = r.st === 'play' && !snap?.o;
     if (own && !own.dead) this.killer = null;
     if (playing) this.tell(r, snap, side, goals);
@@ -245,6 +249,7 @@ export class FrayHud {
       backAt: own?.respawnAt ?? 0,
       killer: this.killer,
       outside: !!own && !own.dead && playing && outsideLight(own.pos, r.dusk) === true,
+      burning: playing && snap?.hunter?.weak === true && snap.hunter.seat === this.start.s,
       told: null,
     };
     const held = lineHeld(frayScreen(base));
@@ -329,12 +334,14 @@ export class FrayHud {
     setHidden(this.line, s.line === null);
     if (s.line) {
       const cls = `fray-line pop ${s.line.tone}${s.line.big ? ' big' : ''}`;
-      if (this.line.textContent !== s.line.text) {
+      if (this.lineText.textContent !== s.line.text) {
         // The pop plays again for each new line.
         this.line.className = '';
-        this.line.textContent = s.line.text;
+        this.lineText.textContent = s.line.text;
         void this.line.offsetWidth;
       }
+      setText(this.lineSub, s.line.sub ?? '');
+      setHidden(this.lineSub, s.line.sub === null);
       setClassName(this.line, cls);
     }
     const count = c?.count ?? (s.line && /^\d$/.test(s.line.text) ? s.line.text : '');
