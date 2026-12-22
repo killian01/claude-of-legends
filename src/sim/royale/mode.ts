@@ -45,7 +45,7 @@ import { startBout, stepBout } from './bouts/goals';
 import { catchHeal, hunterOf, hunterSpent, stepHunter } from './bouts/hunter';
 import { observeBout } from './bouts/observe';
 import { type Half, roundLandings, roundReturn, sideLandings } from './bouts/places';
-import { type BoutPlan, boutPlan, type Yard } from './bouts/plan';
+import { type BoutPlan, boutPlan, type Yard, yardGround } from './bouts/plan';
 import { drawAxis, type Side, sideLeads } from './bouts/sides';
 import { boutLookouts, stepSweep, unseen } from './bouts/sweep';
 import { burrTakedown, clearBurrs, observeBurr, stepBurrs } from './burr';
@@ -306,6 +306,7 @@ export class RoyaleMode {
     this.ground = royaleGround(ground);
     this.plan = this.bout ? boutPlan(this.bout.kind, this.bout.yard) : null;
     const plan = this.plan;
+    if (this.bout && plan) ground.enclose?.(yardGround(this.bout.kind, plan.yard));
     const landAt = this.bout ? countdownS(this.bout.index) : DROP_S;
     this.axis = plan && this.halved ? drawAxis(rng, plan.yard.center) : null;
     this.schedule = drawDusk(rng, this.layout, this.ground, landAt, plan?.dusk);

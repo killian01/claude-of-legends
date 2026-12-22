@@ -77,6 +77,11 @@ function hunts(): [string, FrayMoment][] {
     ['hunting, down', mine({ dead: true, backAt: 63, killer })],
     ['chased', momentOf('hunt', { chased: true })],
   ];
+  const level = snapOf('hunt', { cs: [4, 9, 2, 9, 0, 0, 0, 0] });
+  for (const told of toldLines('hunt')) {
+    const m = momentOf('hunt', { time: 250, snap: level, told });
+    out.push([`past the clock, level, told "${told.text}"`, m]);
+  }
   const own = toldLines('hunt').filter((t) => !/ is the hunter$|^Run$/.test(t.text));
   for (const told of own) out.push([`hunting, told "${told.text}"`, mine({ told })]);
   return out;

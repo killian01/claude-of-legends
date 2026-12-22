@@ -128,6 +128,8 @@ function fakeSphereNav(): SphereNav & { calls: string[] } {
     },
     heightAt: () => 0.25,
     blockCircle: (_p, r) => calls.push(`block ${r}`),
+    fillPockets: () => [],
+    freeCells: () => {},
     unblockCircle: (_p, r) => calls.push(`unblock ${r}`),
     snapshotBlockers: () => new Uint8Array([7]),
     restoreBlockers: (b) => calls.push(`restore ${b[0]}`),

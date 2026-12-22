@@ -9,6 +9,7 @@ import type { Unit } from '../src/sim/unit';
 import {
   AURA_WINDOW_S,
   AuraWatch,
+  answered,
   aspectGlyph,
   boonChipFace,
   favorChipFace,
@@ -203,15 +204,17 @@ describe('one chip per kind', () => {
     expect(left).toEqual([slow(0.35, 3), root(4)]);
   });
 
-  it("leaves out a role's speed, which outlasts the round", () => {
-    const buff = (until: number): Status => ({
-      kind: 'buff',
-      until,
-      msPct: 0.15,
-      asPct: 0,
-      armor: 0,
-      mr: 0,
-    });
-    expect(onePerKind([buff(T + 300), buff(T + 4)], T + 240)).toEqual([buff(T + 4)]);
+  it('leaves the ones nobody answers out of a screen of few words', () => {
+    const until = T + 4;
+    const all: Status[] = [
+      { kind: 'stun', until },
+      { kind: 'untargetable', until },
+      { kind: 'stealth', until },
+      { kind: 'mark', until, stacks: 2, sourceId: 1 },
+      { kind: 'buff', until, msPct: 0.15, asPct: 0, armor: 0, mr: 0 },
+      { kind: 'slow', until, pct: 0.3 },
+      { kind: 'root', until },
+    ];
+    expect(all.filter(answered).map((x) => x.kind)).toEqual(['stun', 'slow', 'root']);
   });
 });

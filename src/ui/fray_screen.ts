@@ -190,12 +190,18 @@ function bossOf(m: Pick<FrayMoment, 'game' | 'giant' | 'start'>): FrayPanel['bos
   };
 }
 
+// A game of one round plays on past its clock while its lead is shared: the
+// two sides level, or each alone the best two.
+function levelAtTop(m: Pick<FrayMoment, 'game' | 'snap'>): boolean {
+  if (m.game.rounds > 1 || !m.snap) return false;
+  const counts = m.snap.ss ?? [...m.snap.cs].sort((a, b) => b - a);
+  return counts.length > 1 && counts[0] === counts[1];
+}
+
 function panel(m: FrayMoment): FrayPanel {
   const n = frayNumbers(m);
   const left = secondsLeft(m);
-  // Only sides play on past the clock, and only level.
-  const ss = m.snap?.ss;
-  const overtime = left <= 0 && !m.snap?.o && !!ss && ss[0] === ss[1];
+  const overtime = left <= 0 && !m.snap?.o && levelAtTop(m);
   return {
     title: overtime ? overtimeText(m.game) : m.game.title,
     numbers: n && {
@@ -209,7 +215,8 @@ function panel(m: FrayMoment): FrayPanel {
     left: n ? null : `${m.alive} left`,
     clock: clockText(left),
     hurry: left <= HURRY_S,
-    goal: goalText(m.game, m.start.b, m.scoreTo),
+    // Past the clock nobody plays to the count any more: the title says it.
+    goal: overtime ? '' : goalText(m.game, m.start.b, m.scoreTo),
     boss: bossOf(m),
     quiet: false,
   };
@@ -280,6 +287,12 @@ export function over(m: Pick<FrayMoment, 'game' | 'start' | 'snap' | 'side'>): F
   return { text: `${m.start.t[o.w]?.[1] ?? 'A rival'} wins`, tone: 'theirs', note };
 }
 
+// The panel while something large is said: its small line waits, and the bar
+// drops the name the line is saying.
+function hushed(p: FrayPanel): FrayPanel {
+  return { ...p, quiet: true, boss: p.boss && { ...p.boss, name: null } };
+}
+
 export function frayScreen(m: FrayMoment): FrayScreen {
   const base = {
     goals: m.goals,
@@ -315,7 +328,7 @@ export function frayScreen(m: FrayMoment): FrayScreen {
           : null;
   return {
     ...base,
-    panel: { ...panel(m), quiet: !!line?.sub },
+    panel: line?.sub ? hushed(panel(m)) : panel(m),
     call: null,
     line,
     outside: m.outside || m.burning,

@@ -14,6 +14,8 @@
 // Only the four operations and the square root (ADR 0019): the same grid,
 // the same paths, the same bits on every engine.
 
+import type { KeepIn } from './ground';
+
 export interface SpherePoint {
   x: number;
   y: number;
@@ -384,6 +386,44 @@ export class SphereNavGrid {
     });
   }
 
+  // Blocks the open cells of a circle that are cut off from its largest
+  // piece, a path taking straight steps between open cells of the circle
+  // alone, and returns them for freeCells.
+  fillPockets(center: SpherePoint, r: number): readonly number[] {
+    const open: number[] = [];
+    this.forEachCellInCircle(center, r, (c) => {
+      if (this.blockers[c] === 0) open.push(c);
+    });
+    open.sort((a, b) => a - b);
+    // Which piece each cell belongs to, -1 for one not reached yet.
+    const piece = new Map<number, number>(open.map((c) => [c, -1]));
+    const sizes: number[] = [];
+    const row = new Int32Array(8);
+    for (const from of open) {
+      if (piece.get(from) !== -1) continue;
+      const id = sizes.length;
+      const queue = [from];
+      piece.set(from, id);
+      for (let i = 0; i < queue.length; i++) {
+        this.neighborRow(queue[i]!, row);
+        for (let k = 0; k < 4; k++) {
+          if (piece.get(row[k]!) !== -1) continue;
+          piece.set(row[k]!, id);
+          queue.push(row[k]!);
+        }
+      }
+      sizes.push(queue.length);
+    }
+    const most = sizes.indexOf(Math.max(...sizes));
+    const filled = open.filter((c) => piece.get(c) !== most);
+    for (const c of filled) this.blockers[c]!++;
+    return filled;
+  }
+
+  freeCells(cells: readonly number[]): void {
+    for (const c of cells) if (this.blockers[c]! > 0) this.blockers[c]!--;
+  }
+
   private nextMark(): number {
     if (this.markGen >= 0xfffffffe) {
       this.mark.fill(0);
@@ -704,15 +744,26 @@ export function arcLowerBound(c: number, radius: number): number {
   return 2 * k * asin * radius;
 }
 
+function outside(keep: KeepIn, x: number, y: number, z: number): boolean {
+  const dx = x - keep.center.x;
+  const dy = y - keep.center.y;
+  const dz = z - keep.center.z;
+  return dx * dx + dy * dy + dz * dz > keep.radius * keep.radius;
+}
+
 // A* over the sphere grid (8 neighbors, no corner cutting, chord costs, a
 // great-circle lower bound of the chord as the heuristic, weighted by
 // HEURISTIC_WEIGHT), then greedy line-of-walk smoothing. Waypoints are on the sphere and exclude the start; a blocked
 // goal snaps to its nearest walkable point. Deterministic: fixed neighbor
-// order, no randomness. Empty when no path exists within the node cap.
+// order, no randomness. Empty when no path exists within the node cap. With
+// `keep` a step onto a cell outside that circle costs KEEP_OUT_COST as much,
+// so a way round inside it is taken unless it is that much longer.
+export const KEEP_OUT_COST = 5;
 export function findSpherePath(
   grid: SphereNavGrid,
   from: SpherePoint,
   to: SpherePoint,
+  keep: KeepIn | null = null,
 ): SpherePoint[] {
   const start = grid.nearestWalkable(from);
   const goal = grid.nearestWalkable(to);
@@ -829,7 +880,9 @@ export function findSpherePath(
       const ex = there[0]! - here[0]!;
       const ey = there[1]! - here[1]!;
       const ez = there[2]! - here[2]!;
-      const ng = gCur + Math.sqrt(ex * ex + ey * ey + ez * ez);
+      let step = Math.sqrt(ex * ex + ey * ey + ez * ez);
+      if (keep && outside(keep, there[0]!, there[1]!, there[2]!)) step *= KEEP_OUT_COST;
+      const ng = gCur + step;
       if (seen[ni] !== gen || ng < gScore[ni]!) {
         seen[ni] = gen;
         gScore[ni] = ng;

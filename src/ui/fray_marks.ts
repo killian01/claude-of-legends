@@ -90,7 +90,8 @@ export class FrayMarks {
     const head = top ? { ...top, y: top.y - NAME_PX * k } : eye.project(g.at, POINT_LIFT_M);
     if (!feet || !head) return null;
     const bearing = feet.hidden ? (eye.bearing(g.at) ?? undefined) : undefined;
-    return { key: g.key, feet, head, bearing, w: n.w * k, h: n.h * k };
+    const plated = top !== null && top !== undefined;
+    return { key: g.key, feet, head, bearing, w: n.w * k, h: n.h * k, plated };
   }
 
   // Every picture, once it is drawn (game/boot.ts): placed before it, the

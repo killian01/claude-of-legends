@@ -1605,13 +1605,21 @@ export class Renderer {
         : new THREE.Vector3(x, height, this.sceneZ(z));
       point.applyMatrix4(this.camera.matrixWorldInverse);
       if (point.z >= -this.camera.near || scale <= 0) continue;
-      const giant = id === this.planet?.giant;
-      const at = t.plate.project(point, scale * over, id === this.followId, giant);
+      const marked = id === this.planet?.marked;
+      const room = marked ? this.labelRoom() : 0;
+      const at = t.plate.project(point, scale * over, id === this.followId, marked, room);
       this.plateBoxes.push(at);
       this.visiblePlates.push(t.plate);
     }
     separatePlates(this.plateBoxes);
     for (const plate of this.visiblePlates) plate.place();
+  }
+
+  // The room the hunter's word takes over its plate, in the plates' units
+  // (ui/fray_marks.ts draws it, smaller on a phone).
+  private labelRoom(): number {
+    const px = this.viewHeight < 500 ? 42 : 56;
+    return (px * 2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.viewHeight;
   }
 
   // Height to clear the name at the play camera angle (lane arrow, ADR 0026).
@@ -1620,7 +1628,7 @@ export class Renderer {
     const t = this.tracked.get(id);
     if (!t) return null;
     // The hunter's plate may stand off another's: its label goes with it.
-    const lift = id === this.planet?.giant ? (t.plate?.liftM ?? 0) * LIFT_TILT : 0;
+    const lift = id === this.planet?.marked ? (t.plate?.liftM ?? 0) * LIFT_TILT : 0;
     return t.size.overhead(t.barY + 1.8 * plateScale(this.viewHeight) + lift);
   }
 

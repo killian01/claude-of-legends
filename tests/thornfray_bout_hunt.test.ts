@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadRoyaleReplay, royaleReplayPlayable } from '../src/net/replay';
 import { HUNT } from '../src/sim/content/bouts/hunt';
+import { OVERTIME_S } from '../src/sim/content/bouts/match';
 import { boutResult } from '../src/sim/royale/bouts/end';
 import { hunterTurn } from '../src/sim/royale/bouts/hunter';
 import type { Sim } from '../src/sim/sim';
@@ -51,7 +52,7 @@ describe('a round of The Hunt', () => {
       });
       expect(Math.max(...r.b.counts)).toBeGreaterThanOrEqual(7);
       expect(r.lengthS).toBeGreaterThan(90);
-      expect(r.lengthS).toBeLessThanOrEqual(HUNT.playS + 0.1);
+      expect(r.lengthS).toBeLessThanOrEqual(HUNT.playS + OVERTIME_S + 0.1);
       hunters += r.turns.length;
       caught += r.caught;
     }

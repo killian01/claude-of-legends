@@ -7,7 +7,7 @@
 import type { FrayGame } from '../sim/content/bouts/games';
 
 export const FRAY_TITLE = 'Thornfray';
-export const FRAY_LINE = '8 players, 5 minutes';
+export const FRAY_LINE = '8 players, about 5 minutes';
 // The planet every game is played on, over the game's title on the pick.
 export const FRAY_LABEL = 'Thornfray';
 
@@ -30,7 +30,7 @@ export function goalText(
 // Level at the clock, the round plays on until one side leads: said in the
 // title's place, for as long as it lasts.
 export function overtimeText(game: Pick<FrayGame, 'id'>): string {
-  return game.id === 'points' ? 'Next point wins' : 'Next takedown wins';
+  return game.id === 'team_takedowns' ? 'Next takedown wins' : 'Next point wins';
 }
 
 // Words, as the page counts them: a token with a letter in it. A number, a

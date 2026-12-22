@@ -8,6 +8,7 @@ import {
   type FrayTick,
   type FrayTold,
   FrayWatch,
+  HUNTED_SUB,
   LEAD_QUIET_S,
   STALE_S,
 } from '../src/ui/fray_told';
@@ -104,13 +105,12 @@ describe('what a game tells', () => {
   it('says what the role is worth to who has it and to the rest', () => {
     const { points } = boutKindOf('hunt')!.hunter!;
     const w = new FrayWatch();
-    // Only named yet: what to do is to get away.
+    // Named, it is not hunting yet: said for as long as that lasts.
     const named = w.step(tick({ hunter: { unitId: 13, name: 'Loam', coming: 23 }, own: 1 }));
-    expect(named).toMatchObject([{ text: 'Loam is the hunter', sub: 'Run', about: 13 }]);
-    // For as long as it is on its way, and no longer.
+    expect(named).toMatchObject([{ text: 'Loam is the hunter', sub: HUNTED_SUB, about: 13 }]);
     const line = new FrayLines();
     line.say(named, 20);
-    expect(line.at(22.9)?.sub).toBe('Run');
+    expect(line.at(22.9)?.sub).toBe(HUNTED_SUB);
     expect(line.at(23)).toBeNull();
     const [theirs] = w.step(tick({ hunter: { unitId: 14, name: 'Wren' }, own: 1 }));
     expect(theirs?.sub).toBe(`Bring it down: +${points.felled}`);
@@ -123,21 +123,6 @@ describe('what a game tells', () => {
     // A catch is a plain point.
     const me = { unitId: SELF, name: 'Me' };
     expect(texts(w.step(tick({ hunter: me, own: own + 1 })))).toEqual(['+1']);
-  });
-
-  it('tells the seven what the giant is worth as it starts, twice a round', () => {
-    const w = new FrayWatch();
-    const at = (unitId: number, coming: boolean) =>
-      texts(w.step(tick({ hunter: { unitId, name: 'Wren', coming: coming ? 30 : null } })));
-    for (const told of [true, true, false]) {
-      at(14, true);
-      expect(at(14, false)).toEqual(told ? ['Bring it down: +3'] : []);
-      at(15, true);
-      w.step(tick({ hunter: { unitId: SELF, name: 'Me', coming: 30 } }));
-      expect(texts(w.step(tick({ hunter: { unitId: SELF, name: 'Me', coming: null } })))).toEqual(
-        [],
-      );
-    }
   });
 
   it('thanks who struck the hunter another brought down', () => {

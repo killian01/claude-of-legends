@@ -16,13 +16,14 @@
 //   the cost of a tick.
 //
 //   node scripts/thornfray_report.mjs [--game <id>] [--seeds 12] [--from 1]
-//     [--standin] [--dump out.json] [--merge a.json,b.json] [--quiet]
+//     [--standin] [--slow] [--dump out.json] [--merge a.json,b.json] [--quiet]
 //
 // --game <id> plays one game, released or not; without it, every released
 // one. --standin seats seat 0 with no bot and no person behind it: a seat
-// that gives no order. --dump writes what was played, and --merge prints
-// the summary of dumps written before (a run split over several processes,
-// each its own --from and --seeds). Bundled and run by
+// that gives no order. --slow plays every hunter of The Hunt as a slow person
+// would (thornfray_slow_hunter.ts). --dump writes what was played, and
+// --merge prints the summary of dumps written before (a run split over
+// several processes, each its own --from and --seeds). Bundled and run by
 // scripts/thornfray_report.mjs; what it plays and the figures it prints are
 // scripts/thornfray_measure.ts.
 
@@ -52,9 +53,16 @@ function main(): void {
   const matches: MatchRow[] = [];
   for (const game of gamesOf(args.game)) {
     for (let seed = args.from; seed < args.from + args.seeds; seed++) {
-      const m = playMatch(seed, game, factory, args.standin ? 0 : null, (row) => {
-        if (!args.quiet) console.log(roundLine(row));
-      });
+      const m = playMatch(
+        seed,
+        game,
+        factory,
+        args.standin ? 0 : null,
+        (row) => {
+          if (!args.quiet) console.log(roundLine(row));
+        },
+        args.slow,
+      );
       matches.push(m);
       console.log(matchLine(m));
     }

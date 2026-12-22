@@ -5,6 +5,8 @@
 
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { CHAMPIONS } from '../src/sim/content/champions';
+import { createChampion } from '../src/sim/unit';
 import { FRAY_HEX, FRAY_INK, frayGoals } from '../src/ui/fray_goals';
 import { SELF, snapOf } from './fray_fixture';
 
@@ -16,6 +18,7 @@ vi.mock('../src/render/point_stones', async (importOriginal) => {
   return { ...real, loadStones: async () => stones };
 });
 
+const { drawnNear } = await import('../src/render/planet_minimap');
 const { arcCount, goalDots, MAX_GOALS, PlanetGoals } = await import('../src/render/planet_goals');
 
 const points = frayGoals('points', snapOf('points'), SELF, 0);
@@ -86,9 +89,28 @@ describe('the minimap', () => {
       [FRAY_INK.none, true],
       [FRAY_INK.mine, true],
     ]);
-    expect(goalDots(giant)[0]?.ring).toBe(false);
+    expect(goalDots(giant)[0]).toMatchObject({ ring: false, look: 'enemy', giant: true });
     const prey = frayGoals('hunt', snapOf('hunt', { pr: [1, 79, 5] }), SELF + 3, 1);
-    expect(goalDots(prey)[1]).toMatchObject({ ring: false, letter: null, color: FRAY_INK.theirs });
+    expect(goalDots(prey)[1]).toMatchObject({
+      ring: false,
+      letter: null,
+      look: 'enemy',
+      giant: false,
+    });
     expect(goalDots(Array(9).fill(points[0]!))).toHaveLength(MAX_GOALS);
+  });
+});
+
+describe('a dot told beside the champions the map draws', () => {
+  const at = { x: 0, y: 80, z: 0 };
+  const foe = createChampion(2, 0, { x: 3, y: 80, z: 0 }, CHAMPIONS.dain!);
+  const hunter = createChampion(1, 1, { x: 1, y: 80, z: 0 }, CHAMPIONS.dain!);
+
+  it('is left out where one stands, the hunter by its prey aside', () => {
+    expect(drawnNear(at, [foe, hunter])).toBe(true);
+    // Prey out of sight, the hunter close: the dot is all that says it.
+    expect(drawnNear(at, [hunter], 1)).toBe(false);
+    expect(drawnNear(at, [foe, hunter], 1)).toBe(true);
+    expect(drawnNear({ x: 30, y: 74, z: 0 }, [foe, hunter], 1)).toBe(false);
   });
 });

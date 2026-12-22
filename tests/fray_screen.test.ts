@@ -45,6 +45,11 @@ describe('the panel at the top', () => {
       frayScreen(momentOf(id, { time: 310, snap: snapOf(id, { ss: [21, 21], ...over }) })).panel!;
     expect(level('team_takedowns')).toMatchObject({ title: 'Next takedown wins', hurry: true });
     expect(level('points').title).toBe('Next point wins');
+    // Each alone, the best two level; the count that no longer ends it goes.
+    const alone = (cs: number[]) =>
+      frayScreen(momentOf('hunt', { time: 250, snap: snapOf('hunt', { cs }) })).panel!;
+    expect(alone([4, 9, 2, 9, 0, 0, 0, 0])).toMatchObject({ title: 'Next point wins', goal: '' });
+    expect(alone([4, 9, 2, 8, 0, 0, 0, 0]).title).toBe('The Hunt');
     // Once decided, or with a side ahead, the game's own title.
     expect(level('points', { o: { sd: 0 } }).title).toBe('Hold the Points');
     expect(level('points', { ss: [22, 21] }).title).toBe('Hold the Points');
@@ -125,6 +130,7 @@ describe('the middle of the screen', () => {
     });
     expect(s.panel?.quiet).toBe(true);
     expect(screenTexts(s)).not.toContain('First to 15');
+    expect(s.panel?.boss).toMatchObject({ name: null, share: 0.6 });
     expect(frayScreen(momentOf('hunt', { told })).panel?.quiet).toBe(false);
   });
 

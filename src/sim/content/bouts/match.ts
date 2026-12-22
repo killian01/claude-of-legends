@@ -18,7 +18,8 @@ export const COUNTDOWN_S = 4;
 // How long a round's result stands, seconds: the sim plays on and nothing
 // counts any more.
 export const RESULT_S = 3;
-// Two sides level at the clock play on until one leads, this long at most.
+// Level at the clock, two sides, or two seats where each plays for itself and
+// the fallen come back, play on until one leads, this long at most.
 export const OVERTIME_S = 60;
 // The engine every round runs on (the seams, the ledger, the shared
 // scorers, the brain's bout branch), recorded with each round: a change to
@@ -33,7 +34,10 @@ export const OVERTIME_S = 60;
 // the next, and the house bots playing both sides of it.
 // 7: a hunter that is hard to hold, named three seconds before it hunts, and
 // the hunted running from it before they turn on it.
-export const BOUT_ENGINE_VERSION = 7;
+// 8: a round each plays for itself goes on while two are level, a walk keeps
+// inside a ring that never moves, and the last hit alone makes the hunter,
+// who starts stronger still.
+export const BOUT_ENGINE_VERSION = 8;
 
 export function countdownS(index: number): number {
   return index === 0 ? FIRST_COUNTDOWN_S : COUNTDOWN_S;
