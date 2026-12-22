@@ -67,6 +67,15 @@ export interface GoalSlot {
   nums: number[];
 }
 
+// Who holds a goal in a round with sides: the side holding it, the side
+// taking it, how far (0 to 1), and whether both stand in it.
+export interface GoalClaim {
+  held: 0 | 1 | null;
+  taking: 0 | 1 | null;
+  share: number;
+  contested: boolean;
+}
+
 // A seat as a scorer and a goal read it.
 export interface BoutSeatView {
   seat: number;
@@ -118,6 +127,9 @@ export interface BoutGoal {
   start(bout: BoutView, rng: Rng): void;
   step(bout: BoutView, events: readonly SimEvent[]): void;
   primitives(bout: BoutView): readonly GoalPrimitive[];
+  // With sides, each primitive's claim, in their order, from the goal's
+  // slot; absent for a goal a seat holds.
+  claims?(slot: GoalSlot): readonly GoalClaim[];
 }
 
 // A kind's count: set at landing, then fed every tick's events by the mode,

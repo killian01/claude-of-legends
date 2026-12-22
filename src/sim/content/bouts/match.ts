@@ -26,7 +26,8 @@ export const OVERTIME_S = 60;
 // 2: one game per match, a flat arc, no caches, Seedfalls, Grafts nor
 // picks, a yard that may stand still, a round that ends on its count.
 // 3: sides, four against four, and the house bots playing as one.
-export const BOUT_ENGINE_VERSION = 3;
+// 4: goals a side holds, and the house bots sharing out over them.
+export const BOUT_ENGINE_VERSION = 4;
 
 export function countdownS(index: number): number {
   return index === 0 ? FIRST_COUNTDOWN_S : COUNTDOWN_S;

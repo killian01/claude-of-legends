@@ -7,7 +7,7 @@
 // each count was last reached. Every piece of state lives on
 // RoyaleState.bout, plain data the checkpoint carries.
 
-import type { BoutView, GoalPrimitive, GoalSlot } from '../../content/bouts/types';
+import type { BoutView, GoalClaim, GoalPrimitive, GoalSlot } from '../../content/bouts/types';
 import type { Sim, SimEvent } from '../../sim';
 import type { RoyaleMode } from '../mode';
 import type { BoutState } from '../types';
@@ -84,6 +84,14 @@ function primitivesOf(b: BoutState): GoalPrimitive[] {
 export function boutPrimitives(mode: RoyaleMode): GoalPrimitive[] {
   const b = mode.state.bout;
   return b ? primitivesOf(b) : [];
+}
+
+// Every goal's claims, in the order of the primitives; none in a kind whose
+// goals no side holds.
+export function boutClaims(mode: RoyaleMode): GoalClaim[] {
+  const b = mode.state.bout;
+  if (!b) return [];
+  return (mode.bout?.kind.goals ?? []).flatMap((g) => [...(g.claims?.(slotOf(b, g.id)) ?? [])]);
 }
 
 // At landing: the count started, then each goal on the bout's stream; the

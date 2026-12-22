@@ -6,15 +6,12 @@
 // every time, and only a bot that passed on it walks on. Numbers are data
 // (content/bots/bout_skills.ts).
 
-import {
-  CLAIM_SETTLE_SHARE,
-  HUNT_LIT_MARGIN_S,
-  HUNT_STALE_S,
-} from '../../content/bots/bout_skills';
+import { HUNT_LIT_MARGIN_S, HUNT_STALE_S } from '../../content/bots/bout_skills';
 import type { BoutBots } from '../../content/bouts/types';
 import { dist, type Vec3 } from '../../geo';
 import type { Action } from '../../policy';
 import { depthInside, insideCap } from '../dusk';
+import { pointCall } from './point_calls';
 import { p3, type Sense } from './sense';
 import { sideCall } from './side_calls';
 import { duskMarginOf, holdStill, moveTo, SAFE_DEPTH_M, secondsToDarkAt, walkVia } from './travel';
@@ -102,44 +99,11 @@ export function huntCall(sense: Sense, bots: BoutBots): BoutErrand | null {
   return goal ? { why: 'hunt', action: walkVia(sense, goal) } : null;
 }
 
-// The claim (no kind names it yet): from the kind's health floor, to the
-// nearest cairn (its 'circle' goals, goal_cairnhold.ts) within the kind's
-// reach that is not the bot's own, to its heart until the bot stands within
-// CLAIM_SETTLE_SHARE of its radius from it, and held there until it is
-// claimed; holding all three, the bot guards the nearest the same way. A
-// cairn out in the dark is passed over while another is lit. Asked after
-// the fight block, so a bot with an enemy in its cairn has already fought
-// it when its odds say so: the claim stops while two stand in it.
-export function claimCall(sense: Sense, bots: BoutBots): BoutErrand | null {
-  if (sense.s.hpFrac < bots.floor) return null;
-  const cairns = (sense.r.bout?.goals ?? []).filter((g) => g.shape === 'circle');
-  if (cairns.length === 0) return null;
-  const lit = (at: Vec3) => sense.now.radius <= 0 || insideCap(sense.now, at);
-  let best: { at: Vec3; radius: number; d: number; own: boolean } | null = null;
-  for (const g of cairns) {
-    const at = p3(g);
-    const d = dist(sense.me, at);
-    if (d > bots.reach) continue;
-    const own = g.holder === sense.s.id;
-    // Not its own before its own, lit before dark, then the nearest.
-    const rank = (own ? 2 : 0) + (lit(at) ? 0 : 1);
-    const bestRank = best ? (best.own ? 2 : 0) + (lit(best.at) ? 0 : 1) : 4;
-    if (rank < bestRank || (rank === bestRank && best && d < best.d)) {
-      best = { at, radius: g.radius, d, own };
-    }
-  }
-  if (!best) return null;
-  if (best.d <= best.radius * CLAIM_SETTLE_SHARE) {
-    return { why: best.own ? 'claim-guard' : 'claim-hold', action: holdStill(sense) };
-  }
-  return { why: best.own ? 'claim-back' : 'claim', action: moveTo(sense, best.at) };
-}
-
 // Every errand a kind may name, by its id.
 export const BOUT_CALLS: Readonly<Record<string, BoutCall>> = {
   hunt: huntCall,
   side: (sense, bots) => sideCall(sense, bots, sweepGoal),
-  claim: claimCall,
+  points: pointCall,
 };
 
 // The errand the bout's kind names, asked for this slot; null on the

@@ -7,10 +7,11 @@
 
 import { fingerprintOf } from '../fingerprint';
 import { LAST_STANDING } from './last_standing';
+import { POINTS } from './points';
 import { TEAM_TAKEDOWNS } from './team_takedowns';
 import type { BoutKind, BoutKindId } from './types';
 
-export const BOUT_KINDS: readonly BoutKind[] = [TEAM_TAKEDOWNS, LAST_STANDING];
+export const BOUT_KINDS: readonly BoutKind[] = [TEAM_TAKEDOWNS, POINTS, LAST_STANDING];
 
 export function boutKindOf(
   id: BoutKindId,

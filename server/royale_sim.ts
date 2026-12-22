@@ -7,7 +7,7 @@
 
 import type { ReplayPick, RoyaleRecord } from '../src/net/replay';
 import type { RoyaleVariant } from '../src/net/royale_wire';
-import type { GoalPrimitive } from '../src/sim/content/bouts/types';
+import type { GoalClaim, GoalPrimitive } from '../src/sim/content/bouts/types';
 import type { Vec3 } from '../src/sim/geo';
 import type { Projectile } from '../src/sim/projectiles';
 import type { BoutOutcome } from '../src/sim/royale/bouts/end';
@@ -105,6 +105,9 @@ export interface RoyaleBoutArgs {
 export interface BoutHost {
   ranking(): number[];
   primitives(): readonly GoalPrimitive[];
+  // Each goal's claim, in the primitives' order; none where no side holds
+  // them.
+  claims(): readonly GoalClaim[];
   outcome(): BoutOutcome | null;
   result(): BoutResult;
 }

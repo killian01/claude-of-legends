@@ -96,6 +96,25 @@ describe("the snapshot's tf", () => {
     expect(tf()).toBeUndefined();
   });
 
+  it('tells who holds each goal and who is taking it, in their order', () => {
+    const { h, tf } = entered();
+    h.land();
+    const spot = { x: 0, y: 80, z: 0 };
+    h.sim().goals = [0, 1].map(() => ({ shape: 'circle', at: spot, radius: 5.5, holder: null }));
+    h.sim().claims = [
+      { held: 1, taking: 0, share: 1 / 3, contested: true },
+      { held: null, taking: null, share: 0, contested: false },
+    ];
+    h.step(1);
+    expect(tf()!.gp).toEqual([
+      [1, 0, 0.33, 1],
+      [null, null, 0, 0],
+    ]);
+    expect(boutLineOf({ tf: tf() })?.claims).toEqual(tf()!.gp);
+    h.step(1);
+    expect(tf()).toBeUndefined();
+  });
+
   it('tells the result once, while it stands', () => {
     const { h, tf } = entered();
     h.land();

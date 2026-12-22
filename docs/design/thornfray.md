@@ -14,7 +14,7 @@ every seat no person takes.
 |---|---|---|---|---|
 | `team_takedowns` | Team Takedowns | First team to 30 | 4 against 4 | 30 takedowns, or 5 minutes |
 | `hunt` | The Hunt | One giant. Bring it down to become it | 1 against 7 | 15 points, or 4 minutes |
-| `points` | Hold the Points | Take A, B and C | 4 against 4 | 300 points, or 5 minutes |
+| `points` | Hold the Points | Take A, B and C | 4 against 4 | 400 points, or 5 minutes |
 | `last_standing` | Last One Standing | One life. Outlive everyone | each alone | 3 rounds |
 
 ## Rules every game shares
@@ -34,6 +34,11 @@ every seat no person takes.
 - **Points over rounds** (Last One Standing only): a champion scores one point for each champion it
   outlived, 7 for the first to 0 for the last. The most points after three rounds wins; a tie goes
   to the better place in the last round.
+- **The points** (Hold the Points): three circles 11 m wide, 20 m from the yard's heart, A on side
+  0's half, C as far on side 1's, B between the two. A side alone in one takes it in 3 s; what it has
+  taken falls back at the same pace when it leaves, and waits while both sides stand in it. A point
+  taken is held until the other side takes it, and gives one a second. A seat's own count is the
+  points it took.
 - **Bots play every rule a person plays**, from the same public signals, and fight on sight.
 - Between people: with sides, people are dealt to the two sides in turn, so two people who enter
   together are never four against none.
@@ -41,7 +46,8 @@ every seat no person takes.
   fewer falls win past it.
 - **A side's bots** keep together, join an ally's fight they can help win and wait out one they
   cannot, so nobody comes back into a lost fight alone. Each side has the same four skills, and its
-  bots play up while it is behind. They go with a person who is on the move and never wait on one
+  bots play up while it is behind. Over the points they share themselves out, three on one at most,
+  and leave one they hold in peace. They go with a person who is on the move and never wait on one
   who stands idle.
 - **The ladder**: a takedown and an assist pay as in the battle royale; the end pays 40 to the first
   and 20 to the second and third, or with sides 40 to every person of the winning side.
@@ -82,7 +88,8 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
 - The wire (`src/net/fray_wire.ts`): the entering message names the game (`game`); `FrayStart`
   carries the game, the round, how many, and each seat's side; `FraySnap` carries every seat's count
   (`cs`), the sides' scores (`ss`), each goal's claim (`gp`) and the result while it stands (`o`);
-  `FrayResult` every seat's takedowns and falls. The clock is the mode block's (`end`), the champions
+  `FrayResult` every seat's takedowns and falls. `g` and `gp` name the points in one order, A, B, C;
+  a point's holder is in `gp`, its `g` naming none. The clock is the mode block's (`end`), the champions
   left its `alive`. `src/net/thornfray_client.ts` reads them.
 - A side is the unit's team, 0 or 1 (in The Hunt the hunter is team 1): `match_start` says the
   viewer's own (`team`) and that there are two (`teams`), and each row of `FrayStart` its seat's.

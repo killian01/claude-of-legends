@@ -324,7 +324,9 @@ export interface ObsGraftOffer {
 
 // A goal a bout stands on the planet (additive v0 block, ADR 0035): one of
 // the engine's closed set of primitives, where, how wide, and the champion
-// holding it (its unit id), null when nobody does.
+// holding it (its unit id), null when nobody does. A goal a side holds says
+// so instead (additive v0 fields): the side, the one taking it, and how far
+// (0 to 1).
 export interface ObsGoal {
   shape: 'circle' | 'carrier' | 'target';
   x: number;
@@ -332,6 +334,9 @@ export interface ObsGoal {
   z: number;
   radius: number;
   holder: number | null;
+  side?: 0 | 1 | null;
+  taking?: 0 | 1 | null;
+  share?: number;
 }
 
 // The round a Thornfray plays (additive v0 block, ADR 0035; present only in

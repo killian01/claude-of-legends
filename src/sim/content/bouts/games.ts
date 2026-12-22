@@ -43,7 +43,7 @@ export const FRAY_GAMES: readonly FrayGame[] = [
     line: 'Take A, B and C',
     kind: 'points',
     rounds: 1,
-    released: false,
+    released: true,
   },
   {
     id: 'last_standing',

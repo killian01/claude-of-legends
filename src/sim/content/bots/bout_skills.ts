@@ -74,15 +74,15 @@ export const TEAM_BOTS: BoutBots = {
   pace: null,
 };
 
+// Hold the Points: the points' errand (royale/bot/point_calls.ts), from a
+// third of its health.
+export const POINT_BOTS: BoutBots = { ...TEAM_BOTS, errand: 'points' };
+
 // The hunt (bout_calls.ts huntCall): a lookout the seat has not seen for
 // this long is swept again; the light a lookout must hold past the walk
 // there.
 export const HUNT_STALE_S = 20;
 export const HUNT_LIT_MARGIN_S = 4;
-
-// The claim (bout_calls.ts claimCall): a bot this near a circle's heart, as
-// a share of its radius, holds still there; farther, it walks to the heart.
-export const CLAIM_SETTLE_SHARE = 0.5;
 
 // A side's bots (royale/bot/side_calls.ts): the champions this near an enemy
 // are in the fight on it; the share of the strength there the side must
@@ -103,6 +103,14 @@ export const SIDE_MEET_S = 14;
 // In a round with sides an enemy an ally alone sees is its side's business,
 // not the bot's own fight: past this it is left to the side's errand.
 export const SIDE_EYE_M = 16;
+
+// The points (royale/bot/point_calls.ts): an enemy this near a point is at
+// it, and this near one the side holds threatens it; the most of a side one point asks for; how near its heart, as a share
+// of its radius, a bot stands to take or guard it.
+export const POINT_NEAR_M = 9;
+export const POINT_THREAT_M = 15;
+export const POINT_MOST = 3;
+export const POINT_SETTLE_SHARE = 0.5;
 
 // A side's bots play up when it is behind: as normal at least from
 // SIDE_BEHIND_NORMAL of the score that ends the round, as strong from

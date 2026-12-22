@@ -113,6 +113,7 @@ function row(over: Partial<RoundRow> = {}): RoundRow {
     allyS: 0,
     standingS: 0,
     loneFalls: 0,
+    points: null,
     burned: 1,
     nearS: 100,
     fightS: 80,
@@ -170,6 +171,19 @@ describe("the summary's figures", () => {
     expect(g.allyShare).toBe(0.75);
     expect(g.loneFalls).toBeCloseTo(4 / 39, 9);
     expect(g.sideZero).toBe(1);
+    expect(g.points).toBeNull();
+    const points = {
+      taken: 12,
+      attacks: 10,
+      repelled: 4,
+      lostDefended: 2,
+      idleS: 1,
+      allOnOneS: 3,
+      sideS: 60,
+    };
+    const held = [match({ rounds: [{ ...sided, points }] }), match({ rounds: [sided] })];
+    expect(gameSummary(held, 'team_takedowns')!.points).toEqual(points);
+    expect(formatSummary({ matches: held })).toContain('a side all on one 5.0% of the time');
     expect(formatSummary({ matches: [match({ rounds: [sided] })] })).toContain(
       "an ally within 14 m 75.0% of a bot's standing time",
     );

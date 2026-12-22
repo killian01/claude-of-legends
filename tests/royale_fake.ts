@@ -17,7 +17,7 @@ import type {
 } from '../server/royale_sim';
 import type { RoyaleVariant } from '../src/net/royale_wire';
 import { boutKindOf } from '../src/sim/content/bouts';
-import type { GoalPrimitive } from '../src/sim/content/bouts/types';
+import type { GoalClaim, GoalPrimitive } from '../src/sim/content/bouts/types';
 import { CAMPS } from '../src/sim/content/camps';
 import { CHAMPIONS } from '../src/sim/content/champions';
 import type { Vec3 } from '../src/sim/geo';
@@ -82,9 +82,10 @@ export class FakeRoyaleSim implements RoyaleSim {
   readonly policies = new Set<number>();
   // Events the next tick answers with.
   readonly pending: RoyaleSimEvent[] = [];
-  // A bout's goals as a test sets them (BoutHost reads them), and how long
-  // its result stands.
+  // A bout's goals and their claims as a test sets them (BoutHost reads
+  // them), and how long its result stands.
   goals: GoalPrimitive[] = [];
+  claims: GoalClaim[] = [];
   resultS = 0;
   private nextId = 1;
 
@@ -254,6 +255,7 @@ export class FakeRoyaleSim implements RoyaleSim {
         falls: [...(this.royale.bout?.falls ?? [])],
         ...(this.royale.bout?.scores ? { scores: this.royale.bout.scores } : {}),
       }),
+      claims: () => this.claims,
       outcome: () => {
         const b = this.royale.bout;
         const first = b?.ranking?.[0];

@@ -18,14 +18,22 @@ import type { BoutState } from '../types';
 import type { BoutResult } from './ledger';
 import { type Side, sideOfSeat } from './sides';
 
+// The sides' scores as everyone reads them, whole: two sides that show the
+// same are level.
+function wholeScores(b: BoutState): [number, number] | null {
+  if (!b.scores) return null;
+  return [Math.floor(b.scores[0] + 1e-6), Math.floor(b.scores[1] + 1e-6)];
+}
+
 // Whether the round is decided now (asked after the deaths).
 export function boutDecided(mode: RoyaleMode, sim: Sim): boolean {
   const s = mode.state;
   const b = s.bout;
   if (s.stage !== 'play' || !b) return false;
   const scoreTo = mode.bout?.kind.scoreTo;
-  if (b.scores) {
-    const [zero, one] = b.scores;
+  const scores = wholeScores(b);
+  if (scores) {
+    const [zero, one] = scores;
     if (sim.time + 1e-9 >= s.endsAt + OVERTIME_S) return true;
     if (zero === one) return false;
     if (scoreTo !== undefined && Math.max(zero, one) >= scoreTo) return true;
@@ -83,8 +91,9 @@ function tieOrder(tie: BoutTie, b: BoutState, sim: Sim, a: number, c: number): n
 export function leadingSide(mode: RoyaleMode): Side | null {
   const b = mode.state.bout;
   const kind = mode.bout?.kind;
-  if (!b?.scores || !kind) return null;
-  const [zero, one] = b.scores;
+  const scores = b ? wholeScores(b) : null;
+  if (!b || !scores || !kind) return null;
+  const [zero, one] = scores;
   if (zero !== one) return zero > one ? 0 : 1;
   const falls: [number, number] = [0, 0];
   b.falls.forEach((n, seat) => {
@@ -133,12 +142,13 @@ export function boutOutcome(mode: RoyaleMode): BoutOutcome | null {
 // sides' scores when there are any.
 export function boutResult(mode: RoyaleMode, sim: Sim): BoutResult {
   const b = mode.state.bout!;
+  const scores = wholeScores(b);
   return {
     kind: b.kind,
     ranking: boutRanking(mode, sim),
     counts: [...b.counts],
     takedowns: [...b.takedowns],
     falls: [...b.falls],
-    ...(b.scores ? { scores: [b.scores[0], b.scores[1]] as [number, number] } : {}),
+    ...(scores ? { scores } : {}),
   };
 }

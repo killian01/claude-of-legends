@@ -13,8 +13,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string): string => readFileSync(path.join(ROOT, rel), 'utf8');
 
 describe('the release', () => {
-  it('opens Team Takedowns and Last One Standing, with no knob set', () => {
-    expect(thornfrayGames({}).map((g) => g.id)).toEqual(['team_takedowns', 'last_standing']);
+  it('opens every game but The Hunt, with no knob set', () => {
+    expect(thornfrayGames({}).map((g) => g.id)).toEqual([
+      'team_takedowns',
+      'points',
+      'last_standing',
+    ]);
   });
 
   it('offers it on the home, beside the battle royale', () => {

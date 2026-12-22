@@ -31,6 +31,7 @@ import {
 import type { RegionId } from '../src/sim/royale/layout';
 import type { Sim, SimEvent } from '../src/sim/sim';
 import { DT, TICK_RATE } from '../src/sim/types';
+import { PointsGauge, type PointsRow } from './thornfray_points_gauge';
 
 // royale_report.ts's yardstick: an enemy in sight within this many meters,
 // and fighting when the seat dealt a champion damage this many seconds ago
@@ -70,6 +71,9 @@ export interface RoundRow {
   // With sides, the falls with no ally standing within ALLY_M: champions
   // who went in alone.
   loneFalls: number;
+  // How the points were played (thornfray_points_gauge.ts); null in a game
+  // with none.
+  points: PointsRow | null;
   // The falls the burn dealt with no taker.
   burned: number;
   // Bot-seconds with an enemy in sight within ENGAGE_M, and those spent
@@ -231,6 +235,7 @@ export function playRound(
   let allyS = 0;
   let standingS = 0;
   let loneFalls = 0;
+  const points = new PointsGauge(unitIds);
   const cap = Math.round((mode.state.endsAt + ROUND_SLACK_S) / DT);
   while (mode.state.stage !== 'over' && sim.tickCount < cap) {
     const t0 = now();
@@ -242,6 +247,7 @@ export function playRound(
     tickMaxMs = Math.max(tickMaxMs, ms);
     if (decidedAt !== null) continue;
     if (b.ranking) decidedAt = sim.time;
+    points.onTick(sim);
     gauge.onEvents(events, sim.time);
     for (const e of events) {
       if (e.type !== 'death') continue;
@@ -256,6 +262,7 @@ export function playRound(
     if (sim.tickCount % TICK_RATE !== 0) continue;
     gauge.sample(sim, bots);
     if (!b.scores) continue;
+    points.sample(sim);
     const standing = unitIds.map((id) => sim.units.get(id)!).filter((u) => !u.dead);
     for (const u of standing) {
       if (!bots.includes(u.id)) continue;
@@ -287,6 +294,7 @@ export function playRound(
     allyS,
     standingS,
     loneFalls,
+    points: host.claims().length > 0 ? points.row : null,
     burned: total(result.falls) - total(result.takedowns),
     nearS: gauge.nearS,
     fightS: gauge.fightS,
@@ -370,6 +378,8 @@ export interface GameSummary {
   allyShare: number;
   loneFalls: number;
   sideZero: number;
+  // The points over every round, a round's share of each; null with none.
+  points: PointsRow | null;
   // Mean place (1 the first) and wins, by who played the seat.
   places: Partial<Record<SeatKind, { place: number; wins: number; seats: number }>>;
   nearS: number;
@@ -384,6 +394,17 @@ const spread = (xs: readonly number[]): { min: number; median: number; max: numb
   median: lowerMedian(xs),
   max: Math.max(...xs),
 });
+
+function pointsOver(rounds: readonly RoundRow[]): PointsRow | null {
+  const rows = rounds.flatMap((r) => (r.points ? [r.points] : []));
+  const [first] = rows;
+  if (!first) return null;
+  const out = { ...first };
+  for (const key of Object.keys(out) as (keyof PointsRow)[]) {
+    out[key] = sum(rows.map((r) => r[key])) / rows.length;
+  }
+  return out;
+}
 
 export function gameSummary(matches: readonly MatchRow[], game: string): GameSummary | null {
   const of = matches.filter((m) => m.game === game);
@@ -419,6 +440,7 @@ export function gameSummary(matches: readonly MatchRow[], game: string): GameSum
     margin: lowerMedian(of.map(marginOf)),
     allyShare: share(sum(rounds.map((r) => r.allyS)), sum(rounds.map((r) => r.standingS))),
     loneFalls: share(sum(rounds.map((r) => r.loneFalls)), sum(rounds.map((r) => sum(r.falls)))),
+    points: pointsOver(rounds),
     sideZero: rounds.filter((r) => r.scores && r.ranking[0]! % 2 === 0).length,
     places,
     nearS: sum(rounds.map((r) => r.nearS)),
@@ -486,6 +508,15 @@ export function formatSummary(dump: Dump): string {
       out.push(
         `  with sides: an ally within ${ALLY_M} m ${pct(g.allyShare)} of a bot's standing time; ` +
           `${pct(g.loneFalls)} of the falls with none; side 0 won ${g.sideZero} of ${g.matches}`,
+      );
+    }
+    if (g.points) {
+      const p = g.points;
+      out.push(
+        `  the points, a round: ${num(p.taken)} taken; ${num(p.attacks)} attacks on a held one, ` +
+          `${num(p.repelled)} failed, ${num(p.lostDefended)} lost with a defender there; ` +
+          `${num(p.idleS)} bot-seconds idle on one in peace; a side all on one ` +
+          `${pct(share(p.allOnOneS, p.sideS))} of the time`,
       );
     }
     const placed = SEAT_KINDS.filter((w) => g.places[w]).map((w) => {

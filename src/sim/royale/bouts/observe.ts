@@ -1,18 +1,19 @@
 // A round in a seat's observation (ObsRoyale.bout, policy contract v0,
 // additive; ADR 0035): the kind, the round's index, the seat's own count
 // and its place as the round stands, the best count and the count that
-// ends it, with sides its own side and the two scores, and the kind's goal
-// primitives (absent when it stands none),
-// each holder named by its unit id; and the seat's own memory of where it
-// has looked (sweep.ts). What the HUD shows a person and what a person
-// remembers, no more: a bot reads a round's goal from here alone.
+// ends it, with sides its own side and the two scores, the kind's goal
+// primitives (absent when it stands none), each holder named by its unit id
+// or by its side, with the side taking it and how far; and the seat's own
+// memory of where it has looked (sweep.ts). What the HUD shows a person and
+// what a person remembers, no more: a bot reads a round's goal from here
+// alone.
 
 import type { ObsGoal, ObsRoyale } from '../../policy';
 import type { Sim } from '../../sim';
 import type { Unit } from '../../unit';
 import type { RoyaleMode } from '../mode';
 import { boutRanking } from './end';
-import { boutPrimitives } from './goals';
+import { boutClaims, boutPrimitives } from './goals';
 import { otherSide, sideOfSeat } from './sides';
 import { observeSweep } from './sweep';
 
@@ -25,13 +26,17 @@ export function observeBout(mode: RoyaleMode, sim: Sim, u: Unit): Pick<ObsRoyale
   for (const c of b.counts) best = Math.max(best, c);
   const scoreTo = mode.bout?.kind.scoreTo;
   const side = seat >= 0 && mode.bout ? sideOfSeat(mode.bout.kind, seat) : null;
-  const goals: ObsGoal[] = boutPrimitives(mode).map((p) => ({
+  const claims = boutClaims(mode);
+  const goals: ObsGoal[] = boutPrimitives(mode).map((p, i) => ({
     shape: p.shape,
     x: p.at.x,
     y: p.at.y,
     z: p.at.z,
     radius: p.radius,
     holder: p.holder !== null ? (b.seats[p.holder] ?? null) : null,
+    ...(claims[i]
+      ? { side: claims[i].held, taking: claims[i].taking, share: claims[i].share }
+      : {}),
   }));
   return {
     bout: {

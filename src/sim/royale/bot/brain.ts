@@ -22,7 +22,10 @@
 // content/bots/bout_skills.ts: the calm nerve, the pace, the cornered
 // light, the Dusk margin), picks no landing, never runs Respawn's Seedfall
 // errand, and asks the kind's own errand (bout_calls.ts) only after the
-// fight block, where the calls are asked.
+// fight block, where the calls are asked; before it only a step into a
+// point falling beside it (point_calls.ts stepIn). In a round with sides
+// the fight block takes the enemies near the bot alone, and the errand goes
+// with the side (side_calls.ts).
 
 import { SIDE_EYE_M, sideSkill } from '../../content/bots/bout_skills';
 import {
@@ -80,6 +83,7 @@ import {
   royaleOdds,
 } from './fight';
 import { graftPick } from './graft_pick';
+import { stepIn } from './point_calls';
 import { buildSense, p3, type Sense } from './sense';
 import {
   approachSeedfall,
@@ -614,6 +618,10 @@ export function decide(
   const swing = sense.s.attackSwingUntil;
   const sidestep = swing != null && swing > obs.time ? null : dodge(sense, rng);
   if (sidestep) return why('dodge', sidestep);
+
+  // A point of its side's being taken beside it (point_calls.ts).
+  const ground = stepIn(sense);
+  if (ground) return why(ground.why, ground.action);
 
   if (inEye(sense)) {
     // Keep an isolated opponent in sight while their long Grace lasts.

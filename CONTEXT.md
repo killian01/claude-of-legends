@@ -1437,9 +1437,9 @@ _Avoid_: kill cam, death recap
 **Thornfray**:
 The mode of eight champions on the Wanderseed playing one short game, picked by its name on the
 menu and played from the match's start to its end (ADR 0035, docs/design/thornfray.md). A game
-says in plain words what to do and never has an invented name: Team Takedowns, Last One Standing.
-A seat keeps its champion, skin and sigils all match; house bots fill the seats people do not
-take. A person waits for others in that game's **gathering**, ten seconds at most.
+says in plain words what to do and never has an invented name: Team Takedowns, Hold the Points,
+Last One Standing. A seat keeps its champion, skin and sigils all match; house bots fill the
+seats people do not take. A person waits for others in that game's **gathering**, ten seconds at most.
 _Avoid_: rounds mode, tournament, series, cup, minigame
 
 **Bout**:
@@ -1466,7 +1466,9 @@ inside it, and nobody picks where.
 _Avoid_: arena (the bots' competition), zone (a spell's ground effect), map, ring (the creature
 site's), field, cap alone (the Dusk's); the word itself in game text ("Get back inside")
 
-**Cairn**:
-A circle nine meters across standing on a bout's yard, held by whoever last claimed it alone; no
-game stands one yet.
-_Avoid_: the flag, the base, the zone
+**Point**:
+One of the three circles of Hold the Points, `A`, `B` and `C` on the screen. A side alone in one
+takes it in three seconds; it stays theirs, whoever stands there, until the other side takes it;
+and while both stand in it nobody takes it. Every point held gives its side one a second.
+_Avoid_: capture point, the flag, the base, the zone; points for the ladder's points where the
+two could be mixed up (say "ladder points")

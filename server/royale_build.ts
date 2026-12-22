@@ -20,7 +20,7 @@ import { attachRoyaleBot, ROYALE_BOT_ID } from '../src/sim/content/bots/royale';
 import { BOUT_KINDS, boutKindOf } from '../src/sim/content/bouts';
 import type { BoutKind } from '../src/sim/content/bouts/types';
 import { boutOutcome, boutRanking, boutResult } from '../src/sim/royale/bouts/end';
-import { boutPrimitives } from '../src/sim/royale/bouts/goals';
+import { boutClaims, boutPrimitives } from '../src/sim/royale/bouts/goals';
 import { ROYALE_RULES_VERSION, type RoyaleState } from '../src/sim/royale/types';
 import type { Sim } from '../src/sim/sim';
 import type {
@@ -111,6 +111,7 @@ function buildBout(
   const host: BoutHost = {
     ranking: () => boutRanking(mode, sim),
     primitives: () => boutPrimitives(mode),
+    claims: () => boutClaims(mode),
     outcome: () => boutOutcome(mode),
     result: () => boutResult(mode, sim),
   };

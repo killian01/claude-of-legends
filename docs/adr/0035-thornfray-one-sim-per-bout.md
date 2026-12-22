@@ -210,6 +210,10 @@ record, and a battle royale no seam moves for (`tests/royale_golden.test.ts`). W
 - **A side's bots** share the side's sight, so the brain's fight block reads only the enemies in
   its own eye (`SIDE_EYE_M`) and the rest is the side's errand (`royale/bot/side_calls.ts`). They
   are never sharpened by their own takedowns but by how far their side is behind.
+- **A goal may be a side's** (`BoutGoal.claims`): a primitive's `holder` stays a seat's, and a goal
+  sides hold answers a claim for each primitive instead, observed beside it (`ObsGoal.side`,
+  `taking`, `share`) and wired as `gp`. A side's score may run on time held, so two sides are level
+  when their whole scores are, which is what everyone reads.
 
 `BOUT_ENGINE_VERSION` moves with each of these, so every bout replay from before is refused. The
 eight first kinds are in git's history.
