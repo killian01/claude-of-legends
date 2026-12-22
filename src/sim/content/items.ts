@@ -38,9 +38,9 @@ export interface ItemDef {
 }
 
 // Throngbreaker (item_passives.ts, Fray): a bruiser's legendary that
-// grows tougher the more foes press around it. Off until its painting
-// ships with it (docs/design/throngbreaker.md).
-export const THRONGBREAKER_RELEASED = false;
+// grows tougher the more foes press around it. The switch that sells it
+// (docs/design/throngbreaker.md); its painting shipped with it.
+export const THRONGBREAKER_RELEASED: boolean = true;
 
 const T1: readonly ItemDef[] = [
   { id: 'iron_blade', name: 'Iron Blade', cost: 350, tier: 1, stats: { ad: 10 } },

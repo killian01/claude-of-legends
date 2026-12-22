@@ -366,6 +366,8 @@ export function statLabel(s: ItemStats): string {
   if (s.moveSpeed) parts.push(`+${s.moveSpeed} Move Speed`);
   if (s.armorPen) parts.push(`+${s.armorPen} Armor Penetration`);
   if (s.mrPen) parts.push(`+${s.mrPen} Magic Penetration`);
+  if (s.armorPenPct) parts.push(`+${Math.round(s.armorPenPct * 100)}% Armor Penetration`);
+  if (s.mrPenPct) parts.push(`+${Math.round(s.mrPenPct * 100)}% Magic Penetration`);
   return parts.join(', ');
 }
 

@@ -31,6 +31,7 @@ import { championPortraitUrl } from '../render/portraits';
 import type { Status } from '../sim/combat/status';
 import { CAMPS } from '../sim/content/camps';
 import { CHAMPIONS } from '../sim/content/champions';
+import { ITEM_PASSIVES, isFray } from '../sim/content/item_passives';
 import {
   CONSUMABLE_LIST,
   DRAUGHT_CARRY,
@@ -110,6 +111,7 @@ import {
   stepsFinished,
   stepsStart,
 } from './first_steps';
+import { FRAY_BADGE_CSS, FRAY_ITEM, frayBadge } from './fray_badge';
 import {
   feedTopUnderHints,
   type HintsClock,
@@ -594,6 +596,11 @@ const CSS = `
 .hud-detail-name { font-size: 17px; font-weight: 800; color: #f2ffd9; letter-spacing: 0.3px; }
 .hud-detail-tier { font-size: 10px; color: #93a87c; letter-spacing: 1.5px; text-transform: uppercase; }
 .hud-detail-stats { color: #c3dba0; margin-bottom: 12px; line-height: 1.6; }
+.hud-detail-passive {
+  margin: 0 0 12px; padding: 7px 10px; border-left: 3px solid #ff9a4a; border-radius: 0 6px 6px 0;
+  background: #ff9a4a1c; color: #f3e6d0; line-height: 1.45;
+}
+.hud-detail-passive .name { color: #ffc078; font-weight: 800; letter-spacing: 0.4px; }
 .hud-build-label {
   font-size: 10px; color: #b6cc92; margin: 12px 0 6px;
   text-transform: uppercase; letter-spacing: 1.6px; font-weight: 700;
@@ -1321,9 +1328,19 @@ ${thumbClusterCss()}
 .hud.compact .hud-card-recipe img { width: 14px; height: 14px; }
 .hud.compact .hud-card-cost { font-size: 11.5px; }
 .hud.compact .hud-shop-detail { width: 176px; padding: 10px; font-size: 11px; }
-.hud.compact .hud-detail-name { font-size: 13px; }
-.hud.compact .hud-detail-head { gap: 8px; margin-bottom: 8px; padding-bottom: 8px; }
-.hud.compact .hud-detail-head img { width: 38px; height: 38px; }
+.hud.compact .hud-detail-name { font-size: 12px; letter-spacing: 0; }
+.hud.compact .hud-detail-head { gap: 6px; margin-bottom: 8px; padding-bottom: 8px; }
+.hud.compact .hud-detail-head img { width: 36px; height: 36px; }
+/* A legendary's page is as tall as a phone: its Buy, which says the price,
+   stays in reach. */
+.hud.compact .hud-buy-foot {
+  position: sticky; bottom: -10px; z-index: 1; margin: 0 -10px; padding: 4px 10px 8px;
+  background: #0a1524;
+}
+.hud.compact .hud-detail-stats { line-height: 1.35; margin-bottom: 8px; }
+.hud.compact .hud-detail-tier { letter-spacing: 0.2px; }
+.hud.compact .hud-detail-cost { display: none; }
+.hud.compact .hud-detail-passive { margin-bottom: 8px; padding: 4px 8px; line-height: 1.3; }
 .hud.compact .hud-build-icon, .hud.compact .hud-build-icon img { width: 34px; height: 34px; }
 /* The touch bar (ui/touch_bar.ts) rides the screen edge above the HUD's
    own layer, so it floated over the first column of items. It stands
@@ -1659,7 +1676,7 @@ export class Hud {
       : null;
 
     const style = document.createElement('style');
-    style.textContent = CSS + COMBAT_HUD_CSS + DUEL_CSS;
+    style.textContent = CSS + COMBAT_HUD_CSS + DUEL_CSS + FRAY_BADGE_CSS;
     document.head.appendChild(style);
     this.styleEl = style;
 
@@ -3575,6 +3592,14 @@ export class Hud {
           : statLabel(def.stats),
       ),
     );
+    // What a legendary does beside its stats, in words: a finger has no
+    // hover to read it from the card's tooltip.
+    const passive = ITEM_PASSIVES[def.id];
+    if (passive) {
+      const line = mk('hud-detail-passive');
+      line.append(mk('name', passive.name), mk('', passive.description));
+      d.appendChild(line);
+    }
 
     const buildIcon = (itemId: string, owned: boolean): HTMLElement => {
       const item = ITEMS[itemId];
@@ -3639,11 +3664,15 @@ export class Hud {
     const full = def.drink !== undefined && !mayCarryDraught(u.items);
     buy.disabled = !shopOk || u.gold < eff || full;
     buy.addEventListener('click', () => this.tryBuy(def.id));
-    d.appendChild(buy);
-    if (!shopOk) d.appendChild(mk('hud-buy-why', 'Return to your fountain to buy.'));
-    else if (full) d.appendChild(mk('hud-buy-why', `You carry ${DRAUGHT_CARRY} already.`));
+    // Why it cannot be bought rides with the button, which a phone pins to
+    // the foot of the page.
+    const foot = mk('hud-buy-foot');
+    foot.appendChild(buy);
+    if (!shopOk) foot.appendChild(mk('hud-buy-why', 'Return to your fountain to buy.'));
+    else if (full) foot.appendChild(mk('hud-buy-why', `You carry ${DRAUGHT_CARRY} already.`));
     else if (u.gold < eff)
-      d.appendChild(mk('hud-buy-why', `You need ${Math.ceil(eff - u.gold)} more gold.`));
+      foot.appendChild(mk('hud-buy-why', `You need ${Math.ceil(eff - u.gold)} more gold.`));
+    d.appendChild(foot);
   }
 
   // One feed line per champion death, team-colored.
@@ -4089,7 +4118,7 @@ export class Hud {
     const seen = new Map<string, number>();
     const standing = new Map<string, number>();
     const shown: [Status, string, number][] = [];
-    const live = u.statuses.filter((s) => s.until > this.world.time);
+    const live = u.statuses.filter((s) => s.until > this.world.time && !isFray(s));
     for (const s of this.fray ? onePerKind(live.filter(answered)) : live) {
       const n = (seen.get(s.kind) ?? 0) + 1;
       seen.set(s.kind, n);
@@ -4194,11 +4223,15 @@ export class Hud {
     }
 
     const drinking = draughtLeft(u, this.world.time) > 0;
+    const fray = frayBadge(this.world, u.id);
     for (let i = 0; i < this.invSlots.length; i++) {
       const itemId = u.items[i];
       const slot = this.invSlots[i]!;
       const def = itemId ? ITEMS[itemId] : undefined;
       slot.classList.toggle('full', itemId !== undefined);
+      // Fray's foes on Throngbreaker's slot, the first of two (fray_badge.ts).
+      if (fray > 0 && i === u.items.indexOf(FRAY_ITEM)) slot.dataset.foes = String(fray);
+      else delete slot.dataset.foes;
       // A Sapdraught waits greyed while another is being drunk.
       slot.classList.toggle('waiting', def?.drink !== undefined && drinking);
       if (def) {

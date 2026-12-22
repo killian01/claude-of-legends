@@ -7,7 +7,7 @@
 // the attack-speed line. Firstbolt gives the magic line its own: the
 // opening of a burst.
 
-import { addStatus, healFactor } from '../combat/status';
+import { addStatus, healFactor, type Status } from '../combat/status';
 import { dist2 } from '../geo';
 import type { DamageVia } from '../passive_types';
 import type { CombatCtx } from '../sim_context';
@@ -57,13 +57,25 @@ export const FRAY_MAX_FOES = 3;
 const FRAY_HOLD_S = 0.3;
 const FRAY_TAG = 'fray';
 
-// The foe champions alive within FRAY_REACH of `self`, capped.
-export function frayFoes(ctx: CombatCtx, self: Unit): number {
+// Fray's own buff among a champion's statuses. The status row and the wire
+// skip it: its slot in the bag says it, and a chip lit by a foe the player
+// cannot see would give that foe away.
+export function isFray(s: Status): boolean {
+  return s.kind === 'buff' && s.tag === FRAY_TAG;
+}
+
+// The foe champions alive within FRAY_REACH of `self`, capped. The HUD
+// counts with it too (ui/fray_badge.ts), over the foes its player sees.
+export function frayFoes(
+  units: Iterable<Readonly<Unit>>,
+  self: Readonly<Unit>,
+  skip: (u: Readonly<Unit>) => boolean,
+): number {
   let n = 0;
   const r2 = FRAY_REACH * FRAY_REACH;
-  for (const u of ctx.units.values()) {
-    if (u.kind !== 'champion' || u.dead || ctx.dead.has(u.id) || !hostile(self, u)) continue;
-    if (dist2(self.pos, u.pos) > r2) continue;
+  for (const u of units) {
+    if (u.kind !== 'champion' || u.dead || !hostile(self, u)) continue;
+    if (dist2(self.pos, u.pos) > r2 || skip(u)) continue;
     n += 1;
     if (n >= FRAY_MAX_FOES) break;
   }
@@ -75,7 +87,7 @@ const THRONGBREAKER: ItemPassiveDef = {
   name: 'Fray',
   description: 'Each enemy champion within 7 m gives 8 armor and magic resist, up to three.',
   onTick(ctx, self) {
-    const n = self.dead ? 0 : frayFoes(ctx, self);
+    const n = self.dead ? 0 : frayFoes(ctx.units.values(), self, (u) => ctx.dead.has(u.id));
     const amount = n * FRAY_PER_FOE;
     // One buff of its own, set in place: a changed count never sums with
     // the last, and no other source's buff is touched.

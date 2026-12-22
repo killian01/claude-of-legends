@@ -110,8 +110,9 @@ max first; R goes at its level gates), and variants, each a trigger with its own
 or skill order. The first variant whose trigger holds is the kit in force, decided again
 at every purchase and every skill point; none holding, the defaults are. A kit that
 names no build gets the role build the engine shipped with (damage for marksmen,
-assassins and skirmishers; magic for mages; the defensive shell for the rest), so every
-existing bot keeps its build until its owner writes one. Components are the engine's:
+assassins and skirmishers; magic for mages; for fighters the shell with Throngbreaker
+first; the defensive shell for the rest), and keeps following it until its owner writes
+one. Components are the engine's:
 the build names finished items and the walker buys the pieces in recipe order, and an
 item consumed into a later one still counts as owned.
 

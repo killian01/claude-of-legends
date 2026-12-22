@@ -43,6 +43,23 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-23',
+    title: 'Throngbreaker, a legendary for the thick of the fight',
+    body: [
+      'A new legendary joins the 5v5 shop. Throngbreaker grows from a Stone Bulwark and an ' +
+        'Iron Blade, and its passive, Fray, gives 8 armor and 8 magic resist for each enemy ' +
+        'champion within 7 m, up to three. Wade into the middle of them and you are at your ' +
+        'toughest; get caught alone and you are not.',
+      'Your bag tells you as it happens: the item glows and counts the foes around you. The ' +
+        'house fighters build it too, so when one wades in, spread out.',
+      'The shop now also writes every legendary passive on its page, on a phone as on a ' +
+        'desktop, and the penetration that Sunder Axe, Void Crystal, Rendfang and Null ' +
+        'Engine give.',
+    ],
+    image: 'throngbreaker.webp',
+    link: { label: 'Play 5v5', to: 'play' },
+  },
+  {
     day: '2026-12-22',
     title: 'Thornfray: four short games, pick yours',
     body: [

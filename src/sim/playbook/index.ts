@@ -5,6 +5,7 @@ export {
   type ActiveKit,
   DAMAGE_BUILD,
   DEFAULT_SKILLS,
+  FIGHTER_BUILD,
   type KitStep,
   MAGIC_BUILD,
   MAX_BUILD,

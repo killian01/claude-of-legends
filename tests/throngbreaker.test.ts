@@ -1,26 +1,26 @@
 // Throngbreaker (docs/design/throngbreaker.md): a fighter's legendary whose
 // Fray adds armor and magic resist for each foe champion close by, up to
-// three, held steady between its reads and never summed with itself; built
-// but not sold while its release switch is off, for people and bots alike.
+// three, held steady between its reads and never summed with itself; sold
+// to people and built by the house fighters, its count worn by the bag.
 
 import { describe, expect, it } from 'vitest';
+import { selfRecord } from '../server/snapshot';
 import { armorBonus, mrBonus, refreshBuff } from '../src/sim/combat/status';
+import { BOTS, DEFAULT_BOT_ID } from '../src/sim/content/bots';
+import { graftRoleOf } from '../src/sim/content/grafts';
 import {
   FRAY_MAX_FOES,
   FRAY_PER_FOE,
   FRAY_REACH,
   ITEM_PASSIVES,
+  isFray,
 } from '../src/sim/content/item_passives';
-import {
-  effectiveItemCost,
-  ITEM_LIST,
-  ITEMS,
-  isSold,
-  THRONGBREAKER_RELEASED,
-} from '../src/sim/content/items';
-import { SHELL_BUILD, unsatisfied } from '../src/sim/playbook/kit';
+import { effectiveItemCost, ITEM_LIST, ITEMS, isSold } from '../src/sim/content/items';
+import { FIGHTER_BUILD, nextKitStep, roleBuild, SHELL_BUILD } from '../src/sim/playbook/kit';
 import { Sim } from '../src/sim/sim';
 import type { Unit } from '../src/sim/unit';
+import { frayBadge } from '../src/ui/fray_badge';
+import { suggestedItem } from '../src/ui/shop_suggestion';
 
 const AT = { x: 75, z: 75 };
 
@@ -102,19 +102,91 @@ describe('Throngbreaker', () => {
     expect(after.at(-1)).toBe(16 + FRAY_PER_FOE);
   });
 
-  it('is not sold, bought or built toward while its switch is off', () => {
-    expect(THRONGBREAKER_RELEASED).toBe(false);
-    expect(isSold('throngbreaker')).toBe(false);
-    expect(ITEM_LIST.some((i) => i.id === 'throngbreaker')).toBe(false);
-    expect(SHELL_BUILD).not.toContain('throngbreaker');
-    expect(unsatisfied(['throngbreaker'], [])).toEqual([]);
+  it('is sold, listed and bought with its parts taken in', () => {
+    expect(isSold('throngbreaker')).toBe(true);
+    expect(ITEM_LIST.some((i) => i.id === 'throngbreaker')).toBe(true);
     const sim = new Sim(7);
     const a = sim.addChampion(0);
     a.items = ['stone_bulwark', 'iron_blade'];
-    a.gold = 5000;
-    // Standing where the shop sells (a sold item is bought), still refused.
-    expect(sim.buyItem(a.id, 'heart_gem')).toBe(true);
-    expect(sim.buyItem(a.id, 'throngbreaker')).toBe(false);
-    expect(a.items).toEqual(['stone_bulwark', 'iron_blade', 'heart_gem']);
+    a.gold = 1200;
+    expect(sim.buyItem(a.id, 'throngbreaker')).toBe(true);
+    expect(a.items).toEqual(['throngbreaker']);
+    expect(a.gold).toBe(0);
+  });
+
+  it('is the first legendary of a house fighter, and what the shop lights for one', () => {
+    for (const id of ['dain', 'ostrand']) {
+      expect(roleBuild(id)).toBe(FIGHTER_BUILD);
+      expect(suggestedItem(id, [])).toBe('guard_plate');
+      expect(suggestedItem(id, ['stone_bulwark'])).toBe('iron_blade');
+      expect(suggestedItem(id, ['stone_bulwark', 'iron_blade'])).toBe('throngbreaker');
+    }
+    // Everyone else of the shell keeps the build they had.
+    expect(roleBuild('korrath')).toBe(SHELL_BUILD);
+    expect(SHELL_BUILD).not.toContain('throngbreaker');
+    // A Graft still reads a fighter as one of the shell.
+    expect(graftRoleOf('dain')).toBe('shell');
+  });
+
+  it('joins the parts in a full bag rather than selling one to buy it again', () => {
+    // A bag taken over midway: a Guard Plate and a Heart Gem already make
+    // the Stone Bulwark the build wants next.
+    const bag = ['spirit_ward', 'swiftplate', 'guard_plate', 'worldheart', 'swift_treads'];
+    let held = [...bag, 'heart_gem'];
+    let gold = 3100;
+    for (let i = 0; i < 40; i++) {
+      const step = nextKitStep(FIGHTER_BUILD, held, gold);
+      if (!step) break;
+      expect(step.kind).toBe('buy');
+      if (step.kind !== 'buy') break;
+      gold -= effectiveItemCost(step.itemId, held);
+      for (const part of ITEMS[step.itemId]!.buildsFrom ?? []) {
+        const at = held.indexOf(part);
+        if (at !== -1) held = held.filter((_, k) => k !== at);
+      }
+      held.push(step.itemId);
+    }
+    expect(held).toContain('throngbreaker');
+  });
+
+  it('is what a house fighter buys in a match', () => {
+    const sim = new Sim(7);
+    const me = sim.addChampion(0, undefined, 'dain');
+    sim.attachPolicy(me.id, BOTS[DEFAULT_BOT_ID]!.policy);
+    me.gold = ITEMS.throngbreaker!.cost + 200;
+    for (let i = 0; i < 400 && !me.items.includes('throngbreaker'); i++) sim.tick();
+    expect(me.items).toContain('throngbreaker');
+  });
+});
+
+describe('Fray on the bag', () => {
+  const world = (sim: Sim, hidden: readonly number[] = []) => ({
+    units: sim.units,
+    isVisible: (_team: number, id: number) => !hidden.includes(id),
+  });
+
+  it('counts what the passive counts, for its carrier alone', () => {
+    for (const n of [0, 1, 3, 5]) {
+      const { sim, self } = fray(n);
+      expect(frayBadge(world(sim), self.id)).toBe(Math.min(n, FRAY_MAX_FOES));
+    }
+    const { sim, self } = fray(2);
+    self.items = ['worldheart'];
+    expect(frayBadge(world(sim), self.id)).toBe(0);
+  });
+
+  it('tells the player of its bonus by the slot alone, never by a status', () => {
+    const { sim, self } = fray(1);
+    bonuses(sim, self, 6);
+    expect(self.statuses.some(isFray)).toBe(true);
+    const told = selfRecord(self, sim.time, { ack: 0, ackAt: 0 });
+    expect(told.statuses.filter((s) => s.k === 'buff')).toEqual([]);
+  });
+
+  it('is silent on a foe the player cannot see, and once the carrier falls', () => {
+    const { sim, self, others } = fray(2);
+    expect(frayBadge(world(sim, [others[0]!.id]), self.id)).toBe(1);
+    self.dead = true;
+    expect(frayBadge(world(sim), self.id)).toBe(0);
   });
 });
