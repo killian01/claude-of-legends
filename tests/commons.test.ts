@@ -199,7 +199,7 @@ describe('a call to play', () => {
     expect(refusal(() => w.s.call(1, 'one_life', 'b', T)).message).toMatch(/not open/);
   });
 
-  it('stands once a person: a second one ends the first, the same one waits', () => {
+  it('stands once a person: a second one takes the place of the first, the same one waits', () => {
     const w = setup();
     w.s.call(1, 'classic', 'a', T);
     const { cursor } = w.whole(2);
@@ -207,9 +207,14 @@ describe('a call to play', () => {
     w.s.call(1, 'respawn', 'a', T + 9000);
     const view = w.since(2, cursor)!;
     expect(view.full).toBe(true);
-    expect(view.rows.map((r) => [r.place, r.until])).toEqual([
-      ['classic', T + 9000],
-      ['respawn', T + 9000 + CALL_MS],
+    expect(view.rows.map((r) => [r.place, r.until])).toEqual([['respawn', T + 9000 + CALL_MS]]);
+    // One somebody reported is over, and kept for its review.
+    w.pass(20_000);
+    w.report(3, view.rows[0]!.id);
+    w.s.call(1, 'classic', 'a', w.at());
+    expect(w.whole(2).rows.map((r) => [r.place, r.until])).toEqual([
+      ['respawn', w.at()],
+      ['classic', w.at() + CALL_MS],
     ]);
   });
 

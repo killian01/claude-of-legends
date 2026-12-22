@@ -399,10 +399,20 @@ export class CommonsService {
     );
     const wait = this.pace.waitMs(w, now);
     check(wait === 0, waitWords(wait));
-    if (
-      this.run("UPDATE commons SET until=? WHERE owner=? AND kind='call' AND until>?", now, id, now)
-    )
-      this.restate();
+    // The ones before leave the list; one reported stays for its review.
+    const ended =
+      this.run(
+        `DELETE FROM commons WHERE owner=? AND kind='call' AND hidden IS NULL
+         AND id NOT IN (SELECT line FROM commons_reports)`,
+        id,
+      ) +
+      this.run(
+        "UPDATE commons SET until=? WHERE owner=? AND kind='call' AND until>?",
+        now,
+        id,
+        now,
+      );
+    if (ended > 0) this.restate();
     this.insert({ owner: id, at: now, kind: 'call', place: where, until: now + CALL_MS });
     this.wrote(w, null, now);
   }
