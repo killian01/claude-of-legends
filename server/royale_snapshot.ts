@@ -36,6 +36,9 @@ export interface RoyaleViewer {
   unitId: number;
   team: number;
   known: Set<number>;
+  // The champions in `known` whose identity goes out again with their next
+  // record: a seat that changed hands, a champion that changed sides.
+  again?: Set<number>;
   seat: SeatAck;
 }
 
@@ -416,6 +419,7 @@ export function buildRoyaleSnapshot(
     if (dropping && u.kind === 'champion' && u.id !== self) continue;
     if (!sim.isVisible(team, u.id)) continue;
     visibleNow.add(u.id);
+    if (viewer.again?.delete(u.id)) known.delete(u.id);
     const rec = unitRecord(u, sim.time, team, known);
     if (rec.k === 'champion') {
       const seat = ctx.seat(u.id);
@@ -435,6 +439,7 @@ export function buildRoyaleSnapshot(
     if (!visibleNow.has(id)) {
       gone.push(id);
       known.delete(id);
+      viewer.again?.delete(id);
     }
   }
 

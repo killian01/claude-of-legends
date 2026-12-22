@@ -57,6 +57,12 @@ export interface FraySnap {
   ss?: [number, number];
   g?: SnapGoal[];
   gp?: SnapClaim[];
+  // The Hunt: the seat that hunts and since when, or, while `at` is still to
+  // come, the seat about to and from when. `w`: it has caught nobody for too
+  // long, and its health burns until it does. Absent while nobody hunts. The
+  // hunter's champion is the holder of the one goal in `g`, a 'target' until
+  // it hunts and a 'carrier' from then on.
+  hu?: { s: number; at: number; w?: 1 };
   // The round is over and its result stands for 3 seconds: the winning
   // seat, or the winning side.
   o?: { w: number } | { sd: FraySide };

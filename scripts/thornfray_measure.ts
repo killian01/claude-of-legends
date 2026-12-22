@@ -31,6 +31,7 @@ import {
 import type { RegionId } from '../src/sim/royale/layout';
 import type { Sim, SimEvent } from '../src/sim/sim';
 import { DT, TICK_RATE } from '../src/sim/types';
+import { HuntGauge, type HuntRow } from './thornfray_hunt_gauge';
 import { PointsGauge, type PointsRow } from './thornfray_points_gauge';
 
 // royale_report.ts's yardstick: an enemy in sight within this many meters,
@@ -74,6 +75,9 @@ export interface RoundRow {
   // How the points were played (thornfray_points_gauge.ts); null in a game
   // with none.
   points: PointsRow | null;
+  // How the role moved (thornfray_hunt_gauge.ts); null in a game with no
+  // hunter.
+  hunt: HuntRow | null;
   // The falls the burn dealt with no taker.
   burned: number;
   // Bot-seconds with an enemy in sight within ENGAGE_M, and those spent
@@ -236,6 +240,7 @@ export function playRound(
   let standingS = 0;
   let loneFalls = 0;
   const points = new PointsGauge(unitIds);
+  const hunt = new HuntGauge();
   const cap = Math.round((mode.state.endsAt + ROUND_SLACK_S) / DT);
   while (mode.state.stage !== 'over' && sim.tickCount < cap) {
     const t0 = now();
@@ -248,6 +253,7 @@ export function playRound(
     if (decidedAt !== null) continue;
     if (b.ranking) decidedAt = sim.time;
     points.onTick(sim);
+    hunt.onTick(sim);
     gauge.onEvents(events, sim.time);
     for (const e of events) {
       if (e.type !== 'death') continue;
@@ -295,6 +301,7 @@ export function playRound(
     standingS,
     loneFalls,
     points: host.claims().length > 0 ? points.row : null,
+    hunt: build.kind.hunter ? hunt.row : null,
     burned: total(result.falls) - total(result.takedowns),
     nearS: gauge.nearS,
     fightS: gauge.fightS,
@@ -361,6 +368,29 @@ export function marginOf(m: MatchRow): number {
   return (first ?? 0) - (second ?? 0);
 }
 
+// The Hunt over every round: the hunters made in one, the middle of how
+// long they kept the role, the seats that had it, the share that burned, and
+// what the winner scored.
+export interface HuntSummary {
+  hunters: { min: number; median: number; max: number };
+  turnS: { min: number; median: number; max: number };
+  seats: { min: number; median: number; max: number };
+  stale: number;
+  won: { min: number; median: number; max: number };
+}
+
+function huntOver(rounds: readonly RoundRow[]): HuntSummary | null {
+  const rows = rounds.flatMap((r) => (r.hunt ? [r.hunt] : []));
+  if (rows.length === 0) return null;
+  return {
+    hunters: spread(rows.map((h) => h.hunters)),
+    turnS: spread(rows.flatMap((h) => h.turns)),
+    seats: spread(rows.map((h) => h.seats)),
+    stale: share(sum(rows.map((h) => h.stale)), sum(rows.map((h) => h.hunters))),
+    won: spread(rounds.map((r) => Math.max(...r.counts))),
+  };
+}
+
 // One game over every match of it played.
 export interface GameSummary {
   game: string;
@@ -380,6 +410,7 @@ export interface GameSummary {
   sideZero: number;
   // The points over every round, a round's share of each; null with none.
   points: PointsRow | null;
+  hunt: HuntSummary | null;
   // Mean place (1 the first) and wins, by who played the seat.
   places: Partial<Record<SeatKind, { place: number; wins: number; seats: number }>>;
   nearS: number;
@@ -441,6 +472,7 @@ export function gameSummary(matches: readonly MatchRow[], game: string): GameSum
     allyShare: share(sum(rounds.map((r) => r.allyS)), sum(rounds.map((r) => r.standingS))),
     loneFalls: share(sum(rounds.map((r) => r.loneFalls)), sum(rounds.map((r) => sum(r.falls)))),
     points: pointsOver(rounds),
+    hunt: huntOver(rounds),
     sideZero: rounds.filter((r) => r.scores && r.ranking[0]! % 2 === 0).length,
     places,
     nearS: sum(rounds.map((r) => r.nearS)),
@@ -475,6 +507,7 @@ export function roundLine(r: RoundRow): string {
     `first fall ${r.firstFallS === null ? '-' : clock(r.firstFallS)}, ` +
     `${sum(r.takedowns)} takedowns, ${r.burned} burned, ` +
     (r.scores ? `sides ${r.scores.map((c) => num(c, 0)).join(' to ')}, ` : '') +
+    (r.hunt ? `${r.hunt.hunters} hunters over ${r.hunt.seats} seats, ` : '') +
     `fighting ${pct(share(r.fightS, r.nearS))}, counts ${r.counts.map((c) => num(c, 0)).join(' ')}, ` +
     `tick ${num(r.tickMs, 2)} ms`
   );
@@ -517,6 +550,16 @@ export function formatSummary(dump: Dump): string {
           `${num(p.repelled)} failed, ${num(p.lostDefended)} lost with a defender there; ` +
           `${num(p.idleS)} bot-seconds idle on one in peace; a side all on one ` +
           `${pct(share(p.allOnOneS, p.sideS))} of the time`,
+      );
+    }
+    if (g.hunt) {
+      const h = g.hunt;
+      const of = (r: { min: number; median: number; max: number }): string =>
+        `${num(r.min, 0)} to ${num(r.max, 0)}, median ${num(r.median, 0)}`;
+      out.push(
+        `  the hunt, a round: hunters ${of(h.hunters)}; a turn ${num(h.turnS.min, 0)} to ` +
+          `${num(h.turnS.max, 0)} s, median ${num(h.turnS.median, 1)} s, ${pct(h.stale)} burning; ` +
+          `different seats ${of(h.seats)}; the winner's points ${of(h.won)}`,
       );
     }
     const placed = SEAT_KINDS.filter((w) => g.places[w]).map((w) => {

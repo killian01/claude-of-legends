@@ -34,7 +34,8 @@ from this data (`boutFingerprint`), so any change to a number moves it by itself
   before it, absent for none.
 - `sides`: `'halves'` for four against four (`src/sim/royale/bouts/sides.ts`): two teams, each on
   its own half of the yard, its score beside the seats' counts (`bout.scores`), and `scoreTo` read
-  against it. Absent for each alone.
+  against it. `'hunter'`, with `hunter` for its numbers, for one against the rest
+  (`src/sim/royale/bouts/hunter.ts`): each scores alone. Absent for each alone and against all.
 - `health`: every seat's health as a share of the planet's, absent for the planet's.
 - `yard`: the chord radius (40 m) and the regions it may stand in, absent for all six. The Lakes'
   and the Groves' hearts are water and thicket, and the Sanctuary's and the Open ground's stand on
@@ -59,7 +60,8 @@ the falls; `takedownScorer`). Else `src/sim/royale/bouts/score_<id>.ts`, a `Bout
 (`'circle'`, `'carrier'`, `'target'`) on the bout's stream. A primitive is held by a seat
 (`holder`), or with sides by a side: the goal then answers `claims`, one for each primitive in
 their order (who holds it, who is taking it, how far, whether both stand in it), as Hold the
-Points does (`goal_points.ts`). The observation and the wire carry both already.
+Points does (`goal_points.ts`). The observation and the wire carry both already. A goal changes a
+unit only through `bout.setHunter`, as The Hunt does (`goal_hunter.ts`).
 
 ### 5. The bots
 
@@ -96,20 +98,24 @@ node scripts/thornfray_report.mjs --game <id> --seeds 12
 
 A match's length, what decided its rounds, its takedowns, its margin, the place of each bot skill,
 the share of the time in reach of an enemy spent fighting, and with sides the share of the time an
-ally is in reach and of the falls with none; `--standin` adds a seat that gives no
-order, which should end among the last. With eight house bots, on seeds 1 to 24 (Last One Standing 1 to 12):
+ally is in reach and of the falls with none; `--standin` adds a seat that gives no order, which
+should end among the last. With eight house bots, on seeds 1 to 24 (Last One Standing 1 to 12):
 
-| | Team Takedowns | Hold the Points | Last One Standing |
-|---|---|---|---|
-| A match | 3:03 to 4:40, median 3:59 | 3:36 to 4:43, median 4:06 | 3:49 to 5:25, median 4:50 |
-| Decided by | its count, 24 of 24 | its count, 24 of 24 | one standing, 36 of 36 |
-| First fall (median) | 8 s | 10 s | 16 s |
-| A round | 51.9 takedowns | 48.8 takedowns | 7 takedowns |
-| The margin (median) | 6 of 30 | 100 of 400 | 1 point |
-| An ally within 14 m | 89.8 percent of the time | 69.9 percent | |
-| Falls with no ally there | 14.1 percent | 32.3 percent | |
-| Fighting, an enemy in reach | 89.0 percent | 87.0 percent | 88.7 percent |
-| A seat that gives no order | place 7.3 on average | place 7.9 | place 6.0 |
+| | Team Takedowns | The Hunt | Hold the Points | Last One Standing |
+|---|---|---|---|---|
+| A match | 3:03 to 4:40, median 3:59 | 2:29 to 4:07, median 3:19 | 3:36 to 4:43, median 4:06 | 3:49 to 5:25, median 4:50 |
+| Decided by | its count, 24 of 24 | its count, 24 of 24 | its count, 24 of 24 | one standing, 36 of 36 |
+| First fall (median) | 8 s | 13 s | 10 s | 16 s |
+| A round | 51.9 takedowns | 17.4 takedowns | 48.8 takedowns | 7 takedowns |
+| The margin (median) | 6 of 30 | 3 of 15 | 100 of 400 | 1 point |
+| An ally within 14 m | 89.8 percent of the time | | 69.9 percent | |
+| Falls with no ally there | 14.1 percent | | 32.3 percent | |
+| Fighting, an enemy in reach | 89.0 percent | 88.6 percent | 87.0 percent | 88.7 percent |
+| A seat that gives no order | place 7.3 on average | place 7.8 | place 7.9 | place 6.0 |
+
+A round of The Hunt: 5 to 12 hunters, median 10, from 3 to 7 different seats, median 6; a turn lasts
+19 s in the middle and 81 s at most, and one in thirty burns; the winner has 15 points, up to 17 when
+the hunter's fall ends it.
 
 A round of Hold the Points: 16.4 points taken, 21.0 attacks on a held one of which 7.1 fail, 0.1
 seconds idle on one in peace over the eight bots, and a side all on one point 2.3 percent of the

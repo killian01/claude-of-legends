@@ -6,9 +6,12 @@
 // the escape, the kite. Every distance a chord (src/sim/geo.ts).
 
 import type { AbilityDef } from '../../combat/casting';
+import { PREY_ALONE_M, PREY_CROWD } from '../../content/bots/bout_skills';
 import { RESCUE_THREAT_RANGE } from '../../content/bots/hints';
 import { BURR_MARGIN, BURR_TARGET_PULL, DUSKSAP_DARK_M } from '../../content/bots/royale_skills';
+import { HUNTER } from '../../content/bouts/hunter';
 import { ITEMS } from '../../content/items';
+import { root } from '../../exact';
 import { addScaled, dirTo, dist, dot, norm, scale, unit, type Vec3 } from '../../geo';
 import { abilityRange, CHAMPION_ATTACK_RANGE, hardCCd, readySigil } from '../../playbook/micro';
 import { LEVEL_WEIGHT } from '../../playbook/odds';
@@ -35,6 +38,19 @@ export function strength(hpFrac: number, level: number | undefined, items?: read
   return Math.max(0, hpFrac) * lvl * (1 + itemPower(items));
 }
 
+// A champion's weight as the odds read it: its strength, and the hunter's of
+// The Hunt (content/bouts/hunter.ts) by the health and the damage it really
+// has. The two multiply in a fight one side wins by outlasting the other, so
+// they weigh by the root of their product.
+export function weigh(
+  sense: Sense,
+  u: { id: number; hpFrac: number; level?: number; items?: readonly string[] },
+): number {
+  const own = strength(u.hpFrac, u.level, u.items);
+  if (u.id !== sense.hunter || u.hpFrac <= 0) return own;
+  return own * root((HUNTER.health * HUNTER.damage) / u.hpFrac);
+}
+
 // How much a bystander weighs in a free-for-all's odds, and how many count:
 // the others in reach are as busy with each other as with the bot, and a
 // crowd is no more of a threat than the two nearest of it.
@@ -51,28 +67,28 @@ export const BYSTANDERS = 2;
 // far stronger enemy, still counts the crew beside the bot). In a round with
 // sides nobody in reach is a bystander: every enemy counts at full weight.
 export function royaleOdds(sense: Sense, target?: ObsUnit, within = ODDS_RADIUS): number {
-  let own = strength(sense.s.hpFrac, sense.s.level, sense.s.items);
+  let own = weigh(sense, sense.s);
   for (const a of sense.allies) {
     if (dist(sense.me, p3(a)) > ODDS_RADIUS) break;
-    own += strength(a.hpFrac, a.level, a.items);
+    own += weigh(sense, a);
   }
   let enemy = 0;
   let bystanders = 0;
   // sense.enemies is nearest first.
   for (const e of sense.enemies) {
     if (target !== undefined && e.id === target.id) {
-      enemy += strength(e.hpFrac, e.level, e.items);
+      enemy += weigh(sense, e);
       continue;
     }
     const d = dist(sense.me, p3(e));
     if (d > within) continue;
     if (target === undefined || sense.sided || d <= sense.skill.bystanderFullM) {
-      enemy += strength(e.hpFrac, e.level, e.items);
+      enemy += weigh(sense, e);
       continue;
     }
     if (bystanders >= BYSTANDERS) continue;
     bystanders++;
-    enemy += BYSTANDER_WEIGHT * strength(e.hpFrac, e.level, e.items);
+    enemy += BYSTANDER_WEIGHT * weigh(sense, e);
   }
   const total = own + enemy;
   return total > 0 ? own / total : 0.5;
@@ -107,12 +123,17 @@ export function burrMargin(sense: Sense, target: ObsUnit): number {
   return carriesBurr(sense, target.id) ? BURR_MARGIN : 0;
 }
 
+// How many others stand by an enemy, within PREY_ALONE_M of it.
+export function crowdOf(sense: Sense, e: ObsUnit): number {
+  return sense.enemies.filter((o) => o.id !== e.id && dist(p3(o), p3(e)) <= PREY_ALONE_M).length;
+}
+
 // The target: a hard-CC'd enemy in reach first, else the best of health
 // and distance within `reach` (the skill's chase unless told, or a reach
 // per enemy), the Burr's carrier pulled BURR_TARGET_PULL ahead; null when
 // none is worth it. Never one standing in the dark, never one in its
 // Grace. A bot holding Dusksap takes one up to DUSKSAP_DARK_M past the
-// light's edge.
+// light's edge. The hunter of The Hunt goes for the ones alone (crowdOf).
 export function pickTarget(
   sense: Sense,
   reach: number | ((e: ObsUnit) => number) = sense.skill.chase,
@@ -130,7 +151,9 @@ export function pickTarget(
     if (outside && (dark <= 0 || depthInside(sense.now, at) < -dark)) continue;
     const ccd = hardCCd(e, sense.obs.time) && d <= CHAMPION_ATTACK_RANGE;
     const pull = carriesBurr(sense, e.id) ? BURR_TARGET_PULL : 0;
-    const score = (ccd ? -10 : 0) + e.hpFrac * TARGET_HP_WEIGHT + d * TARGET_M_WEIGHT - pull;
+    const crowd = sense.hunting ? PREY_CROWD * crowdOf(sense, e) : 0;
+    const score =
+      (ccd ? -10 : 0) + e.hpFrac * TARGET_HP_WEIGHT + d * TARGET_M_WEIGHT - pull + crowd;
     if (score < bestScore || (score === bestScore && best !== null && e.id < best.id)) {
       best = e;
       bestScore = score;
@@ -184,6 +207,32 @@ export function aimAt(sense: Sense, target: ObsUnit, def: AbilityDef, rng: Rng):
 
 function cast(key: 'Q' | 'W' | 'E' | 'R', p: Vec3): Action {
   return { kind: 'cast', key, x: p.x, y: p.y, z: p.z };
+}
+
+// The effects that slow or stop who they land on.
+const CONTROL: ReadonlySet<string> = new Set(['slow', 'root', 'stun', 'knockup', 'taunt']);
+
+// Whether anything an ability does to its target controls it, wherever its
+// record says so (an effect list, a condition's branch, the field it leaves).
+function controls(part: unknown): boolean {
+  if (typeof part !== 'object' || part === null) return false;
+  if ('kind' in part && CONTROL.has(String(part.kind))) return true;
+  return Object.values(part).some(controls);
+}
+
+// A spell that would slow or stop an enemy in its reach, cast to get away
+// from it: never one that carries the bot to it. Null when none is ready.
+export function controlCast(sense: Sense, target: ObsUnit, rng: Rng): Action | null {
+  const { s, def } = sense;
+  if (!def) return null;
+  const d = dist(sense.me, p3(target));
+  for (const key of ['Q', 'W', 'E', 'R'] as const) {
+    const ability = def.abilities[key];
+    if (!s.abilityReady[key] || s.recastArmed === key || ability.spec.kind === 'dash') continue;
+    if (d > abilityRange(ability) || !controls(ability.spec)) continue;
+    return cast(key, aimAt(sense, target, ability, rng));
+  }
+  return null;
 }
 
 // The cast against a target, the house bots' rules read on the sphere:

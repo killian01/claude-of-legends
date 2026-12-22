@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { ROYALE_MAX_FAILURES } from '../server/royale_service';
 import { GATHER_MS } from '../server/thornfray_gather';
 import { THORNFRAY_MATCH_WEIGHT } from '../server/thornfray_service';
-import { frayGameOf } from '../src/sim/content/bouts/games';
+import { FRAY_GAMES, frayGameOf } from '../src/sim/content/bouts/games';
 import { BOUT_SEATS, RESULT_S } from '../src/sim/content/bouts/match';
 import { DT } from '../src/sim/types';
 import { FAKE_RESULT_S, thornfrayHarness } from './thornfray_harness';
@@ -133,7 +133,7 @@ describe('the gathering', () => {
   });
 
   it('refuses a game that is not open, and every game at capacity', () => {
-    const closed = thornfrayHarness();
+    const closed = thornfrayHarness({ games: FRAY_GAMES.filter((g) => g.id !== 'hunt') });
     closed.enter(closed.connect(1, 'ash'), 'hunt');
     expect(closed.last(1, 'error')?.message).toBe('This game is not open.');
     expect(closed.service.presence().gathering).toBe(0);

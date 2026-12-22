@@ -30,9 +30,34 @@ export interface BoutClosing {
 }
 
 // How a kind splits its seats: 'halves', four against four, each side
-// landing and coming back on its own half of the yard
-// (royale/bouts/sides.ts). Absent for each alone.
-export type BoutSides = 'halves';
+// landing and coming back on its own half of the yard and scoring together
+// (royale/bouts/sides.ts); 'hunter', one against all the others, each seat
+// scoring for itself and the one changing as the round goes
+// (royale/bouts/hunter.ts). Absent for each alone.
+export type BoutSides = 'halves' | 'hunter';
+
+// What a champion carries while it is the hunter (sides 'hunter'), and what
+// the falls are worth (royale/bouts/hunter.ts, goal_hunter.ts).
+export interface BoutHunter {
+  // Its health, its damage to champions and its body, as a share of its
+  // own; its speed, added.
+  health: number;
+  damage: number;
+  body: number;
+  speed: number;
+  // Seconds from the landing to the first hunter, shown to everyone.
+  warnS: number;
+  // The share of its health a catch gives back.
+  heal: number;
+  // Points: to the hunter for each champion caught, to whoever brings it
+  // down, and to each other champion that struck it in the last strikeS.
+  points: { caught: number; felled: number; struck: number };
+  strikeS: number;
+  // With nobody caught for this long, the share of its health it burns a
+  // second.
+  staleS: number;
+  burn: number;
+}
 
 // A yard's edge: the burn outside it from the first second, and, when it
 // closes, its closings in order (one to five, numbered from the end: the
@@ -84,6 +109,8 @@ export interface BoutSeatView {
   hp: number;
   maxHp: number;
   dead: boolean;
+  // A person plays it now, not its bot.
+  person: boolean;
   // Untargetable (a returning champion's grace): nothing can strike it.
   untargetable: boolean;
 }
@@ -108,7 +135,7 @@ export interface BoutView {
   readonly seatCount: number;
   readonly counts: number[];
   seatOf(unitId: number): number | null;
-  // The side a seat plays on; null for each alone.
+  // The side a seat scores for; null for each alone, with a hunter too.
   sideOf(seat: number): 0 | 1 | null;
   // The seat a champion's fall counts for: its killer's, when that is an
   // enemy champion; null otherwise.
@@ -117,6 +144,9 @@ export interface BoutView {
   // A seat's health on the tick before this one (One life's placing).
   hpBefore(seat: number): number;
   goal(id: string): GoalSlot;
+  // With a hunter: the seat that holds the role from now on, null for
+  // nobody (royale/bouts/hunter.ts).
+  setHunter(seat: number | null): void;
   // Every goal's primitives as they stand, in the kind's order.
   primitives(): readonly GoalPrimitive[];
 }
@@ -177,6 +207,8 @@ export interface BoutKind {
   // score with sides; none when absent.
   scoreTo?: number;
   sides?: BoutSides;
+  // The hunter's numbers, with sides 'hunter'.
+  hunter?: BoutHunter;
   // Every seat's health in the bout, as a share of the planet's (the
   // planet's ROYALE_HP_SCALE and the champion's own tuning times this); the
   // planet's when absent. The burn takes a share of the maximum, so it

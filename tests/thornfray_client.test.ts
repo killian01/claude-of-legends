@@ -131,6 +131,11 @@ describe('reading a Thornfray off the wire', () => {
       o: null,
     });
     expect(boutLineOf({ tf: { cs: [3], pl: 1, o: { w: 5 } } })?.o).toEqual({ w: 5 });
+    // The Hunt: who hunts since when, and whether its health burns.
+    const hunt = (hu: unknown) => boutLineOf({ tf: { cs: [3], pl: 1, hu } })?.hunter;
+    expect(hunt({ s: 5, at: 12.5 })).toEqual({ seat: 5, at: 12.5, weak: false });
+    expect(hunt({ s: 5, at: 12.5, w: 1 })).toEqual({ seat: 5, at: 12.5, weak: true });
+    expect(hunt({ s: 'x', at: 1 })).toBeUndefined();
     expect(boutLineOf({})).toBeNull();
     expect(boutLineOf(null)).toBeNull();
     expect(boutLineOf({ tf: { cs: ['x'], pl: 1 } })).toBeNull();

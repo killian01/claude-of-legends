@@ -13,9 +13,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string): string => readFileSync(path.join(ROOT, rel), 'utf8');
 
 describe('the release', () => {
-  it('opens every game but The Hunt, with no knob set', () => {
+  it('opens every game, with no knob set', () => {
     expect(thornfrayGames({}).map((g) => g.id)).toEqual([
       'team_takedowns',
+      'hunt',
       'points',
       'last_standing',
     ]);

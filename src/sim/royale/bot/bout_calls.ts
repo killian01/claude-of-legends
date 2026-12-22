@@ -10,11 +10,13 @@ import { HUNT_LIT_MARGIN_S, HUNT_STALE_S } from '../../content/bots/bout_skills'
 import type { BoutBots } from '../../content/bouts/types';
 import { dist, type Vec3 } from '../../geo';
 import type { Action } from '../../policy';
+import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
-import { pointCall } from './point_calls';
+import { hunterCall, hunterStep } from './hunter_calls';
+import { pointCall, stepIn } from './point_calls';
 import { p3, type Sense } from './sense';
 import { sideCall } from './side_calls';
-import { duskMarginOf, holdStill, moveTo, SAFE_DEPTH_M, secondsToDarkAt, walkVia } from './travel';
+import { duskMarginOf, SAFE_DEPTH_M, secondsToDarkAt, walkVia } from './travel';
 
 // Whether the light holds a point for `seconds` more, as far as the
 // schedule shows: in the light now, two meters deep, and still lit that
@@ -35,6 +37,14 @@ function walkS(sense: Sense, p: Vec3): number {
 export interface BoutErrand {
   why: string;
   action: Action;
+}
+
+// What a kind asks before the fight block, for its own reason to pass by a
+// fight or to stand its ground: a step into a point falling beside the bot
+// (point_calls.ts), a hunted champion alone or a hunter before a crowd
+// (hunter_calls.ts). Null when the fight decides, and always on the planet.
+export function boutStep(sense: Sense, rng: Rng): BoutErrand | null {
+  return stepIn(sense) ?? hunterStep(sense, rng);
 }
 
 export type BoutCall = (sense: Sense, bots: BoutBots) => BoutErrand | null;
@@ -104,6 +114,7 @@ export const BOUT_CALLS: Readonly<Record<string, BoutCall>> = {
   hunt: huntCall,
   side: (sense, bots) => sideCall(sense, bots, sweepGoal),
   points: pointCall,
+  hunter: (sense, bots) => hunterCall(sense, bots, sweepGoal),
 };
 
 // The errand the bout's kind names, asked for this slot; null on the

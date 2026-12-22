@@ -31,11 +31,9 @@ import { dist, type Vec3 } from '../../geo';
 import type { ObsUnit } from '../../policy';
 import { insideCap } from '../dusk';
 import type { BoutErrand } from './bout_calls';
-import { awayPoint, isGraced, strength } from './fight';
+import { awayPoint, isGraced, weigh } from './fight';
 import { p3, type Sense } from './sense';
 import { holdStill, moveTo } from './travel';
-
-const weigh = (u: ObsUnit): number => strength(u.hpFrac, u.level, u.items);
 
 function around(units: readonly ObsUnit[], at: Vec3, within: number): ObsUnit[] {
   return units.filter((u) => dist(p3(u), at) <= within);
@@ -44,10 +42,10 @@ function around(units: readonly ObsUnit[], at: Vec3, within: number): ObsUnit[] 
 // The bot's side's share of the strength around a point, the bot counted
 // as if it stood there: 0.5 an even fight.
 export function sideOdds(sense: Sense, at: Vec3): number {
-  let own = strength(sense.s.hpFrac, sense.s.level, sense.s.items);
-  for (const a of around(sense.allies, at, SIDE_FIGHT_M)) own += weigh(a);
+  let own = weigh(sense, sense.s);
+  for (const a of around(sense.allies, at, SIDE_FIGHT_M)) own += weigh(sense, a);
   let other = 0;
-  for (const e of around(sense.enemies, at, SIDE_FIGHT_M)) other += weigh(e);
+  for (const e of around(sense.enemies, at, SIDE_FIGHT_M)) other += weigh(sense, e);
   return own + other > 0 ? own / (own + other) : 0.5;
 }
 

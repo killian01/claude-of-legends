@@ -47,6 +47,7 @@ function view(seats: number, hpBefore: number[] = [], sides = false): BoutView {
     seat: () => null,
     hpBefore: (seat) => hpBefore[seat] ?? 0,
     goal: () => ({ prims: [], nums: [] }),
+    setHunter: () => {},
     primitives: () => [],
   };
 }

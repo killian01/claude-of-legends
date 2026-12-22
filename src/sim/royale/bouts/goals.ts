@@ -11,6 +11,7 @@ import type { BoutView, GoalClaim, GoalPrimitive, GoalSlot } from '../../content
 import type { Sim, SimEvent } from '../../sim';
 import type { RoyaleMode } from '../mode';
 import type { BoutState } from '../types';
+import { setHunter } from './hunter';
 import { sideOfSeat } from './sides';
 
 // The view of the bout a scorer or a goal reads, over the mode and the sim.
@@ -52,6 +53,7 @@ export function boutView(mode: RoyaleMode, sim: Sim): BoutView {
         hp: u.hp,
         maxHp: u.maxHp,
         dead: u.dead,
+        person: !sim.policies.has(u.id),
         untargetable: u.statuses.some((s) => s.kind === 'untargetable' && s.until > sim.time),
       };
     },
@@ -60,6 +62,7 @@ export function boutView(mode: RoyaleMode, sim: Sim): BoutView {
       return id !== undefined ? mode.hpBeforeTick(id) : 0;
     },
     goal: (id) => slotOf(b, id),
+    setHunter: (seat) => setHunter(mode, sim, seat !== null ? (b.seats[seat] ?? null) : null),
     primitives: () => primitivesOf(b),
   };
   return view;
