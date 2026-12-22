@@ -329,6 +329,7 @@ position for this. A reconnect starts a new report.
 
 When you leave a match played on the server, or it ends, the server writes
 one line about the seat you held (`src/net/protocol.ts`, `server/seat_report.ts`):
+in a Thornfray which of its games it was,
 how long you held it, how long the match took to show in your browser (to
 its first picture, and how long you waited for it by your page's own clock
 from the moment you were sent to wait), how

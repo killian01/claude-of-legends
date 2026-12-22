@@ -12,20 +12,9 @@
   grid-template-areas: "face spells" "face bars";
 }
 /* What a game of this kind has no use for: the personal line, the points,
-   the bag, the experience, the hints, the guides, and the target's frame,
-   whose place is the panel's and whose bar stands over its head. */
+   the bag, the experience, the hints and the guides. */
 .hud.fray
-:is(
-  .hud-kda,
-  .hud-inv,
-  .hud-bar.xp,
-  .hud-hints,
-  .hud-steps,
-  .hud-nudge,
-  .hud-announce,
-  .hud-spot,
-  .hud-target
-),
+:is(.hud-kda, .hud-inv, .hud-bar.xp, .hud-hints, .hud-steps, .hud-nudge, .hud-announce, .hud-spot),
 .hud.fray > .hud-overlay:not(.modal) {
   display: none;
 }
@@ -241,16 +230,16 @@
 .fray-standings li.self {
   background: #2a5a9ccc;
 }
-.fray-standings i {
+.fray-standings li > :first-child {
   color: #ffe6a8;
   font-style: normal;
 }
-.fray-standings b {
+.fray-standings li > :nth-child(2) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fray-standings span {
+.fray-standings li > :last-child {
   font-variant-numeric: tabular-nums;
 }
 .hud.fray.compact .fray-standings {
@@ -452,7 +441,8 @@
   letter-spacing: 3px;
   color: var(--theirs);
 }
-.fray-over.mine b {
+.fray-over.mine b,
+.fray-over.none b {
   color: #ffe19c;
 }
 .fray-over small {
@@ -679,8 +669,16 @@
   background: #fff3d4;
   clip-path: polygon(0 0, 100% 0, 100% 72%, 46% 72%, 24% 100%, 24% 72%, 0 72%);
 }
+/* Open, it stands beside the column: over it, the two buttons under it hid
+   its phrases. */
 .hud.fray.compact .co-quick[open] {
   z-index: 13;
+  left: calc(84px + var(--safe-left, env(safe-area-inset-left, 0px)));
+}
+/* The struck foe's box stood under the panel, and said again what the plate
+   over its head says. */
+.hud.fray .hud-target {
+  display: none;
 }
 .hud.fray.compact .hud-chat:has(.hud-chat-line) {
   left: calc(84px + var(--safe-left, env(safe-area-inset-left, 0px)));

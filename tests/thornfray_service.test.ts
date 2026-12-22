@@ -467,7 +467,12 @@ describe('the rounds', () => {
     expect(h.service.heldReplayIds()).toEqual([]);
     // One seat report, the Thornfray's, with its bouts.
     expect(h.seats).toHaveLength(1);
-    expect(h.seats[0]).toMatchObject({ queue: 'thornfray', how: 'ended', replays: result.replays });
+    expect(h.seats[0]).toMatchObject({
+      queue: 'thornfray',
+      game: result.g,
+      how: 'ended',
+      replays: result.replays,
+    });
   });
 
   it('pays no end inside a bout, and the match end only to a seat still playing', () => {

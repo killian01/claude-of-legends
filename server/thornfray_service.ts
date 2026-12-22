@@ -697,6 +697,7 @@ export class ThornfrayService {
           at: this.deps.now(),
           how,
           queue: 'thornfray',
+          game: entry.m.game.id,
           replays: entry.replayIds,
           guest: client.guest,
           dropIn: false,
