@@ -137,6 +137,13 @@ several minutes on software WebGL. The Thornfray's screens alone, with no server
 demo's: `/planet.html?fray=points&moment=play` (every game; the moments are `countdown`, `call`,
 `play`, `last`, `outside`, `down`, `won`, `lost` and `end`).
 
+`scripts/photo_shoot.mjs` takes pictures and short films of the game with nothing of the
+interface in them, from any height: each shot of `scripts/photo_shots.mjs` is a scene of the
+match's own sim and renderer (`photo.html`, `src/dev/photo.ts`) on a clock of its own, so a
+software-rendered browser still gives whole frames at 1920x1080. It needs the Vite client
+alone (`CLIENT_PORT`, 5178 by default) and ffmpeg; `--proof` puts every take of a shot on one
+small sheet before the kept one is drawn in full.
+
 Three things a Linux machine with a recent Chrome will meet:
 
 - **No WebGL under `--use-gl=swiftshader`.** Newer builds refuse that flag and every
