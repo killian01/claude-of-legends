@@ -5,7 +5,8 @@
 // While it holds the role a champion carries the kind's numbers over its
 // own: its health, its damage to champions, its body and its speed; it is
 // hard to hold (combat/steady.ts); nothing touches it for `guardS` as it
-// starts, and nothing heals it once it has hunted for `tiresS`; it is seen by everyone wherever it stands, brush and stealth
+// starts, and it rushes at first, faster and stronger still; nothing heals it
+// once it has hunted for `tiresS`; it is seen by everyone wherever it stands, brush and stealth
 // alike; and one that has caught nobody for `staleS` burns, a share of its
 // health a second past every shield, until it falls or catches someone. It
 // is told where the nearest of the hunted stands, in its sight or not, and
@@ -92,6 +93,7 @@ function dress(mode: RoyaleMode, u: Unit, h: BoutHunter | null): void {
   u.hpScale = own.hp * (h?.health ?? 1);
   u.dmgScale = own.dmg * (h?.damage ?? 1);
   u.radius = u.champion!.base.radius * (h?.body ?? 1);
+  u.bitePct = h?.bite ?? 0;
   u.seenByAll = h !== null;
   u.steady = h ? steadyFrom(h.steady) : null;
   u.statuses = u.statuses.filter((s) => !(s.kind === 'buff' && s.tag === HUNTER_GOAL_ID));
@@ -158,17 +160,16 @@ export function stepHunter(mode: RoyaleMode, ctx: CombatCtx): void {
     const h = hunterOf(mode, u);
     if (!h || u.dead || ctx.dead.has(u.id)) continue;
     if (u.statuses.some((s) => s.kind === 'stealth')) breakStealth(u);
-    if (!u.statuses.some((s) => s.kind === 'buff' && s.tag === HUNTER_GOAL_ID)) {
+    const turn = hunterTurn(b);
+    const rushing = turn !== null && ctx.time - turn.at < h.rush.s;
+    u.dmgScale = mode.ownScales(u).dmg * h.damage * (rushing ? h.rush.damage : 1);
+    const msPct = h.speed + (rushing ? h.rush.speed : 0);
+    const role = u.statuses.find((s) => s.kind === 'buff' && s.tag === HUNTER_GOAL_ID);
+    if (role?.kind === 'buff') role.msPct = msPct;
+    else {
       const until = mode.state.endsAt + ROLE_PAST_END_S;
-      addStatus(u, {
-        kind: 'buff',
-        until,
-        msPct: h.speed,
-        asPct: 0,
-        armor: 0,
-        mr: 0,
-        tag: HUNTER_GOAL_ID,
-      });
+      const tag = HUNTER_GOAL_ID;
+      addStatus(u, { kind: 'buff', until, msPct, asPct: 0, armor: 0, mr: 0, tag });
     }
     if (b.ranking !== null || !hunterStale(mode, ctx.time)) continue;
     const hitAt = u.lastDamagedAt;
@@ -177,6 +178,6 @@ export function stepHunter(mode: RoyaleMode, ctx: CombatCtx): void {
   }
 }
 
-// The role's speed outlasts the round's clock and the result that stands
-// after it.
-const ROLE_PAST_END_S = 60;
+// The role's speed outlasts the round's clock, the time two that are level
+// play on, and the result that stands after it.
+const ROLE_PAST_END_S = 90;

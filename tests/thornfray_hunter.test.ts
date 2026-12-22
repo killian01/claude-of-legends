@@ -7,7 +7,7 @@ import { applyEffects } from '../src/sim/combat/effects';
 import { ROYALE_SKILL_RANK } from '../src/sim/content/bots/royale_skills';
 import { HUNT } from '../src/sim/content/bouts/hunt';
 import { HUNTER } from '../src/sim/content/bouts/hunter';
-import { RESULT_S } from '../src/sim/content/bouts/match';
+import { OVERTIME_S, RESULT_S } from '../src/sim/content/bouts/match';
 import { copy, dist, heading, type Vec3 } from '../src/sim/geo';
 import { boutOutcome, boutRanking } from '../src/sim/royale/bouts/end';
 import { boutPrimitives } from '../src/sim/royale/bouts/goals';
@@ -139,7 +139,7 @@ describe('the hunter', () => {
     const { sim, drawn, at } = landed();
     const u = at(drawn.seat);
     const own = { hp: u.maxHp, dmg: u.dmgScale, radius: u.radius, speed: u.moveSpeed };
-    wait(sim, START_S);
+    wait(sim, HUNTER.warnS + HUNTER.rush.s + 3 * DT);
     expect(u.maxHp).toBeCloseTo(own.hp * HUNTER.health, 6);
     expect(u.hp).toBeCloseTo(u.maxHp, 6);
     expect(u.dmgScale).toBeCloseTo(own.dmg * HUNTER.damage, 9);
@@ -212,7 +212,7 @@ describe('the hunter', () => {
     expect(boutPrimitives(sim.royaleMode!)[0]).toMatchObject({ shape: 'carrier', holder: taker });
   });
 
-  it('fallen to the dark, passes to the last who struck it, for no three points', () => {
+  it("fallen to the dark or its own burn, is the last one's who struck it, paid alike", () => {
     const { sim, h, hunted, at } = hunting();
     strike(sim, at(hunted[1]!), at(h));
     strike(sim, at(hunted[4]!), at(h));
@@ -220,17 +220,22 @@ describe('the hunter', () => {
     strikeDown(sim, at(h).id);
     sim.tick();
     expect(turn(sim).seat).toBe(hunted[4]);
-    expect(counts(sim)).toEqual(new Array(8).fill(0));
+    const want = new Array(8).fill(0);
+    want[hunted[4]!] = HUNTER.points.felled;
+    expect(counts(sim)).toEqual(want);
   });
 
-  it('struck by nobody, passes to the seat with the fewest points', () => {
+  it('struck by nobody, passes to the one standing nearest, for nothing', () => {
     const { sim, h, hunted, at } = hunting();
-    hunted.forEach((s, i) => {
-      sim.royale!.bout!.counts[s] = i === 3 ? 1 : 4;
-    });
+    // It falls far outside: the nearest to there, whatever their points.
+    const far = farOut(sim);
+    const near = [...hunted].sort((a, b) => dist(at(a).pos, far) - dist(at(b).pos, far))[0]!;
+    sim.royale!.bout!.counts[near] = 5;
+    const before = counts(sim);
     strikeDown(sim, at(h).id);
     sim.tick();
-    expect(turn(sim).seat).toBe(hunted[3]);
+    expect(turn(sim).seat).toBe(near);
+    expect(counts(sim)).toEqual(before);
   });
 
   it('brought down by someone who fell with it, passes to the next who struck it', () => {
@@ -287,26 +292,38 @@ describe('the hunter', () => {
     expect(u.hp - hp).toBeLessThan(u.maxHp * 0.05);
   });
 
-  it('is a person by the third at the latest, whoever struck last', () => {
+  it("is always the last hit's, a bot's or a person's", () => {
     // Seat 6 is a person who never strikes; bots bring every hunter down.
     const { sim, at, unitIds } = landed(3, [6]);
     const bots = [0, 1, 2, 3, 4, 5, 7];
     for (const s of bots) sim.policies.set(unitIds[s]!, () => ({ kind: 'noop' }));
-    const held: number[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       wait(sim, START_S);
       const now = turn(sim).seat;
-      held.push(now);
-      const taker = bots.find((s) => s !== now && !held.includes(s))!;
+      const taker = bots.find((s) => s !== now && s >= i)!;
       const had = counts(sim)[taker]!;
       strikeDown(sim, at(now).id, at(taker).id);
       sim.tick();
       expect(counts(sim)[taker]! - had).toBe(HUNTER.points.felled);
+      expect(turn(sim).seat).toBe(taker);
     }
-    expect(held[2]).toBe(6);
-    expect(held.filter((s) => s === 6)).toHaveLength(1);
-    // The second was the bot's that brought the first down.
-    expect(held[1]).toBe(bots.find((s) => s !== held[0]));
+  });
+
+  it('rushes at first, faster and stronger still, then carries its own numbers', () => {
+    const { sim, drawn, at } = landed();
+    const u = at(drawn.seat);
+    const own = sim.royaleMode!.ownScales(u).dmg;
+    const haste = () => u.statuses.find((s) => s.kind === 'buff' && s.tag === 'hunter');
+    wait(sim, HUNTER.warnS + 2 * DT);
+    expect(u.dmgScale).toBeCloseTo(own * HUNTER.damage * HUNTER.rush.damage, 9);
+    expect(haste()).toMatchObject({ msPct: HUNTER.speed + HUNTER.rush.speed });
+    expect(u.bitePct).toBe(HUNTER.bite);
+    wait(sim, HUNTER.rush.s);
+    expect(u.dmgScale).toBeCloseTo(own * HUNTER.damage, 9);
+    expect(haste()).toMatchObject({ msPct: HUNTER.speed });
+    strikeDown(sim, u.id, at((drawn.seat + 1) % 8).id);
+    sim.tick();
+    expect([u.dmgScale, u.bitePct]).toEqual([own, 0]);
   });
 
   it('is hard to hold: a third of the time, once in a while, half the way', () => {
@@ -424,6 +441,49 @@ describe('the hunted', () => {
 });
 
 describe('the round', () => {
+  it('goes on past its clock while two are level at the top, until one leads', () => {
+    const { sim, h, hunted, at } = hunting();
+    const b = sim.royale!.bout!;
+    b.counts[h] = 12;
+    b.counts[hunted[0]!] = 12;
+    b.counts[hunted[1]!] = 11;
+    sim.royale!.endsAt = sim.time + 1;
+    wait(sim, 10);
+    expect(boutOutcome(sim.royaleMode!)).toBeNull();
+    strikeDown(sim, at(hunted[3]!).id, at(h).id);
+    sim.tick();
+    expect(boutOutcome(sim.royaleMode!)).toEqual({ w: h });
+  });
+
+  it('goes on a minute at most, then the fewer falls win', () => {
+    const { sim, h, hunted } = hunting();
+    const b = sim.royale!.bout!;
+    b.counts[h] = 4;
+    b.counts[hunted[2]!] = 4;
+    b.falls[h] = 2;
+    sim.royale!.endsAt = sim.time;
+    // Nobody falls meanwhile: the hunter's burn is held off.
+    const end = sim.time + OVERTIME_S;
+    while (!b.ranking && sim.time < end + 5) {
+      sim.units.get(b.seats[h]!)!.hp = 1e4;
+      sim.tick();
+    }
+    expect(sim.time - end).toBeLessThan(0.2);
+    expect(boutOutcome(sim.royaleMode!)).toEqual({ w: hunted[2] });
+  });
+
+  it('is not won on a tie at fifteen either', () => {
+    const { sim, h, hunted } = hunting();
+    const b = sim.royale!.bout!;
+    b.counts[h] = 15;
+    b.counts[hunted[0]!] = 15;
+    sim.tick();
+    expect(b.ranking).toBeNull();
+    b.counts[h] = 16;
+    sim.tick();
+    expect(boutOutcome(sim.royaleMode!)).toEqual({ w: h });
+  });
+
   it('ends at fifteen, each alone, and the role stops where it stands', () => {
     const { sim, h, hunted, at } = hunting();
     sim.royale!.bout!.counts[h] = HUNT.scoreTo! - 1;

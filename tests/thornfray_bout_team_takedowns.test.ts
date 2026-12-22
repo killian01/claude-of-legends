@@ -55,7 +55,7 @@ describe('a round of Team Takedowns', () => {
   it('is fought by two sides that keep together', () => {
     let falls = 0;
     let alone = 0;
-    for (const seed of [1, 2, 3, 4]) {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const r = played(seed);
       const [zero, one] = r.b.scores!;
       expect(r.firstFall).toBeLessThan(45);

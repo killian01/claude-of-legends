@@ -25,6 +25,10 @@ export interface Ground {
   findPath(from: Vec2, to: Vec2): Vec2[];
   // The ground's height under a point, presentation only.
   heightAt(p: Vec2): number;
+  // Plays inside a yard from now on (Enclosure), or in the open again with
+  // null, as every ground starts. The planet's alone (a Thornfray's round,
+  // royale/bouts/plan.ts).
+  enclose?(yard: Enclosure | null): void;
   // One blocker more, or less, on every cell inside the circle; an unblock
   // mirrors an earlier block of the same shape.
   blockCircle(p: Vec2, r: number): void;
@@ -32,6 +36,21 @@ export interface Ground {
   // The blockers as they stand, for a world checkpoint, and back.
   snapshotBlockers(): Uint8Array;
   restoreBlockers(b: Uint8Array): void;
+}
+
+// A circle of the planet, by chord, a path keeps inside while it can
+// (sphere_nav.ts findSpherePath).
+export interface KeepIn {
+  center: SpherePoint;
+  radius: number;
+}
+
+// A yard a round is played in. The ground inside it that cannot be reached
+// from the rest without leaving it is no ground at all while it stands: a
+// champion set down there, or thrown there, would have to burn to get out.
+// And walks keep inside `keep` while they can, when it is given.
+export interface Enclosure extends KeepIn {
+  keep: number | null;
 }
 
 // Where a unit is put down rather than walked (a knockback, a pull, a blink
@@ -109,6 +128,9 @@ export interface SphereNav {
   heightAt(p: SpherePoint): number;
   blockCircle(p: SpherePoint, r: number): void;
   unblockCircle(p: SpherePoint, r: number): void;
+  // Blocks the ground of a circle cut off from most of it, and frees it.
+  fillPockets(center: SpherePoint, r: number): readonly number[];
+  freeCells(cells: readonly number[]): void;
   snapshotBlockers(): Uint8Array;
   restoreBlockers(b: Uint8Array): void;
 }
@@ -118,6 +140,7 @@ export type SpherePathFinder<G extends SphereNav> = (
   grid: G,
   from: SpherePoint,
   to: SpherePoint,
+  keep?: KeepIn | null,
 ) => SpherePoint[];
 
 // A point that is not a sphere point names no place on the planet (an
@@ -129,6 +152,9 @@ function asSphere(p: Vec2): SpherePoint | null {
 
 // The sphere: the planet's grid and its A*.
 export class SphereGround<G extends SphereNav = SphereNav> implements Ground {
+  private keep: KeepIn | null = null;
+  private filled: readonly number[] = [];
+
   constructor(
     readonly grid: G,
     private readonly pathFinder: SpherePathFinder<G>,
@@ -154,7 +180,14 @@ export class SphereGround<G extends SphereNav = SphereNav> implements Ground {
     const sa = asSphere(from);
     const sb = asSphere(to);
     if (!sa || !sb) return [];
-    return this.pathFinder(this.grid, sa, sb);
+    return this.pathFinder(this.grid, sa, sb, this.keep);
+  }
+
+  enclose(yard: Enclosure | null): void {
+    this.grid.freeCells(this.filled);
+    this.filled = yard ? this.grid.fillPockets(yard.center, yard.radius) : [];
+    this.keep =
+      yard && yard.keep !== null ? { center: { ...yard.center }, radius: yard.keep } : null;
   }
 
   heightAt(p: Vec2): number {

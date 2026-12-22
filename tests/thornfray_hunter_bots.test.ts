@@ -127,6 +127,13 @@ describe('a hunted bot', () => {
   it('keeps clear of a fresh hunter, however many are together', () => {
     const near = scene([giant(at(east, 12)), ...around(5)], GIANT, {}, {}, 2);
     expect(goes(near)).toBe(false);
+    // Nor beside the ones that stood round it as it was crowned, nor one it
+    // has caught already: they scatter.
+    const crowned = [ally(3, at(east, 5)), ally(4, at(east, 7)), ally(5, at(south, 5))];
+    const caught = ally(7, at(east, 5), { hpFrac: 0 });
+    const beside = scene([giant(at(east, 6)), ...crowned, caught], GIANT, {}, {}, 2);
+    expect(goes(beside)).toBe(false);
+    expect(of(beside).why).toBe('hunted-flee');
     const r = of(near);
     expect(r.why).toBe('hunted-flee');
     expect(dist(point(r.a), at(east, 12))).toBeGreaterThan(KEEP_M);
@@ -164,6 +171,33 @@ describe('a hunted bot', () => {
     const caught = ally(7, at(east, 7), { hpFrac: 0 });
     expect(goes(scene([h, caught]))).toBe(true);
     expect(goes(scene([h, ally(7, at(east, 30), { hpFrac: 0 })]))).toBe(false);
+  });
+
+  it('goes on to it with one fewer once it has set off, and does not turn to and fro', () => {
+    const h = giant(at(east, 24));
+    const strung = [ally(3, at(west, 4)), ally(4, at(south, 14))];
+    expect(goes(scene([h, ...strung]))).toBe(false);
+    const off = { dest: at(east, 24) };
+    expect(goes(scene([h, ...strung], GIANT, off))).toBe(true);
+    // The same between two to join: on to the one it is walking to.
+    const two = [ally(3, at(north, 13)), ally(4, at(south, 14))];
+    const far = giant(at(east, 34));
+    expect(dist(point(of(scene([far, ...two])).a), at(north, 13))).toBeLessThan(0.5);
+    const walking = of(scene([far, ...two], GIANT, { dest: at(south, 17) }));
+    expect(walking.why).toBe('hunted-gather');
+    expect(dist(point(walking.a), at(south, 14))).toBeLessThan(0.5);
+  });
+
+  it('waiting, never stands on one spot', () => {
+    const o = scene([giant(at(east, 22)), ...around(3)], GIANT, { hpFrac: 0.2 });
+    const r = of(o);
+    expect(r.why).toBe('hunted-wait');
+    const to = point(r.a);
+    expect(dist(to, here)).toBeGreaterThan(3);
+    expect(dist(to, at(east, 22))).toBeGreaterThan(KEEP_M);
+    // On its way it goes on; there, it goes somewhere else.
+    const going = scene([giant(at(east, 22)), ...around(3)], GIANT, { hpFrac: 0.2, dest: to });
+    expect(of(going).a).toEqual({ kind: 'noop' });
   });
 
   it('goes at it alone once it is low, and never hurt otherwise', () => {

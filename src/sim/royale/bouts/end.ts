@@ -3,7 +3,8 @@
 // landing plus the kind's playS), or in a round of One life's death as soon
 // as one champion stands, or none. With sides it is a side's score that
 // reaches it, and never level: two sides level at the clock play on until
-// one leads, OVERTIME_S at most. Every round ranks all its seats: with
+// one leads, OVERTIME_S at most. So do two seats level at the top of a round
+// each plays for itself, the fallen coming back. Every round ranks all its seats: with
 // sides the leading side's first; then the count (more is better), then the
 // kind's tie-breaks in order (content/bouts/types.ts BoutTie), then the
 // lower seat, so the ranking is total. The ranking is taken once, on the
@@ -39,9 +40,14 @@ export function boutDecided(mode: RoyaleMode, sim: Sim): boolean {
     if (scoreTo !== undefined && Math.max(zero, one) >= scoreTo) return true;
     return sim.time + 1e-9 >= s.endsAt;
   }
-  if (scoreTo !== undefined && b.counts.some((c) => c >= scoreTo)) return true;
+  if (mode.variant !== 'one_life') {
+    const top = Math.max(...b.counts);
+    if (sim.time + 1e-9 >= s.endsAt + OVERTIME_S) return true;
+    if (b.counts.filter((c) => c === top).length > 1) return false;
+    if (scoreTo !== undefined && top >= scoreTo) return true;
+    return sim.time + 1e-9 >= s.endsAt;
+  }
   if (sim.time + 1e-9 >= s.endsAt) return true;
-  if (mode.variant !== 'one_life') return false;
   let standing = 0;
   for (const id of b.seats) {
     const u = sim.units.get(id);

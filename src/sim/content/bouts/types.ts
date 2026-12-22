@@ -46,6 +46,13 @@ export interface BoutHunter {
   damage: number;
   body: number;
   speed: number;
+  // The share of a champion's health each of its attacks takes beside its
+  // damage, times `damage` as the rest: every champion is frightening with
+  // the role, the ones that live by their spells too.
+  bite: number;
+  // For its first seconds it is faster and strikes harder still: speed added
+  // to its own, damage times it.
+  rush: { s: number; speed: number; damage: number };
   // Seconds between the moment a champion is named, at the landing or as the
   // hunter falls, and the moment it hunts, shown to everyone: nobody hunts
   // meanwhile, and it can no more be struck than any of the hunted can by
