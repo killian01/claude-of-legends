@@ -75,6 +75,8 @@ export class CommunityService {
   private challenges = new Map<number, Invitation>();
   private rooms = new Map<number, { room: string; peers: Set<number>; at: number }>();
   private blocks = new Set<string>();
+  // How often a block was made or lifted since the start.
+  private blockChanges = 0;
   constructor(
     file: string,
     private deps: SocialDeps,
@@ -82,6 +84,7 @@ export class CommunityService {
     this.db = new DatabaseSync(file);
     this.db.exec(`
       PRAGMA journal_mode=WAL;
+      PRAGMA busy_timeout=1000;
       CREATE TABLE IF NOT EXISTS profiles(id INTEGER PRIMARY KEY, ref TEXT UNIQUE, avatar TEXT, banner TEXT);
       CREATE TABLE IF NOT EXISTS links(a INTEGER,b INTEGER,accepted INTEGER,PRIMARY KEY(a,b));
       CREATE INDEX IF NOT EXISTS incoming ON links(b);
@@ -201,6 +204,18 @@ export class CommunityService {
     this.run('INSERT INTO profiles VALUES(?,?,?,?)', id, value.ref, value.avatar, value.banner);
     return value;
   }
+  // The public side of a player, for the Commons (server/commons.ts).
+  publicProfile(id: number): { ref: string; avatar: string } {
+    const { ref, avatar } = this.profile(id);
+    return { ref, avatar };
+  }
+  // Who is open to a 5v5 challenge right now.
+  openToDuels(now: number): number[] {
+    return [...this.available.keys()].filter((id) => this.openToDuel(id, now));
+  }
+  blockMark() {
+    return this.blockChanges;
+  }
   blocked(a: number, b: number) {
     return this.blocks.has(`${a}:${b}`) || this.blocks.has(`${b}:${a}`);
   }
@@ -293,13 +308,15 @@ export class CommunityService {
         }
     });
   }
-  finish(owner: number, result: Finish, now: number, last?: Progress['last']) {
+  // Answers what stands out in the result: a badge, a first victory, a best.
+  finish(owner: number, result: Finish, now: number, last?: Progress['last']): string | null {
     this.profile(owner);
     const badge = eventBadge(now, result.mode);
+    let highlight: string | null = null;
     this.transaction(() => {
       const reward =
         badge && this.run('INSERT OR IGNORE INTO badges VALUES(?,?)', owner, badge) ? badge : null;
-      const highlight =
+      highlight =
         reward ??
         (last?.at === now && last.earned?.includes('First victory')
           ? 'First victory'
@@ -323,6 +340,7 @@ export class CommunityService {
         owner,
       );
     });
+    return highlight;
   }
   private contacts(id: number, now: number) {
     const accounts = this.deps.accountFriends(id, now);
@@ -712,12 +730,14 @@ export class CommunityService {
         this.disconnect(id, target, now);
         this.run('INSERT OR IGNORE INTO blocked VALUES(?,?)', id, target);
         this.blocks.add(`${id}:${target}`);
+        this.blockChanges++;
         this.deps.onBlock?.();
         break;
       }
       case 'unblock': {
         this.run('DELETE FROM blocked WHERE a=? AND b=?', id, target);
         this.blocks.delete(`${id}:${target}`);
+        this.blockChanges++;
         break;
       }
       case 'notes':

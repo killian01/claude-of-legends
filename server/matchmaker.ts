@@ -305,6 +305,11 @@ export class Matchmaker {
     return this.queuedSeats();
   }
 
+  // Who waits in it, the first to come first (server/commons.ts).
+  queuedAccounts(): number[] {
+    return this.queue.flatMap((g) => g.members.flatMap((m) => this.accountOf(m.clientId) ?? []));
+  }
+
   private queuedSeats(): number {
     let seats = 0;
     for (const g of this.queue) seats += g.members.length;

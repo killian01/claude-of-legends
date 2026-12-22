@@ -225,6 +225,17 @@ export class ThornfrayService {
     return { playing, gathering };
   }
 
+  // Who waits in each gathering that still has a seat, for the Commons
+  // (server/commons.ts), the first to come first.
+  openGatherings(): { place: FrayGameId; owners: number[] }[] {
+    const now = this.deps.now();
+    return [...this.gatherings].flatMap(([place, { g }]) =>
+      gatheringStarts(g, now) === null
+        ? [{ place, owners: g.people.flatMap((id) => this.deps.client(id)?.accountId ?? []) }]
+        : [],
+    );
+  }
+
   // The replays of the Thornfrays still running: held from the prune.
   heldReplayIds(): number[] {
     const out: number[] = [];
@@ -906,6 +917,7 @@ export class ThornfrayService {
       if (h.tally.stats?.orders)
         this.deps.finishProgress?.(p.owner, {
           mode: 'thornfray',
+          game: entry.m.game.id,
           champion: h.pick.championId,
           won: result.won,
           kills: h.tally.unit.kills,

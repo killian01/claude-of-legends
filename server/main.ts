@@ -14,6 +14,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { pipeline } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
+import { COMMONS_ROUTE } from '../src/net/commons';
 import { missionsAt } from '../src/net/missions';
 import {
   SOLO_HOST_PROTOCOL,
@@ -94,6 +95,7 @@ import {
   leaveClassicDoors,
 } from './classic_seat';
 import { budgetKey, CodeGuard, NAME_LIMIT_MESSAGE } from './code_guess';
+import { CommonsError, CommonsService } from './commons';
 import { ConnectionLimiter } from './conn_limit';
 import { clearCookie, crossSiteRequest, parseCookies, serializeCookie } from './cookies';
 import { authorizeUrl, CALLBACK_PATH, DiscordOauth, discordConfigFromEnv } from './discord_oauth';
@@ -681,6 +683,10 @@ const artDeps = {
 // The blanket per-address rate limit over /api (phase 8); the login
 // throttle keeps its own sharper backoff. Zero disables it.
 const apiLimiter = new ApiLimiter(envNumber('API_RATE_PER_MIN', API_RATE_PER_MIN));
+// The Commons is read every few seconds by each page that shows it
+// (server/commons.ts), so its reads have a budget of their own: several
+// people behind one address never spend what their other requests need.
+const commonsReads = new ApiLimiter(3 * envNumber('API_RATE_PER_MIN', API_RATE_PER_MIN));
 
 const MATCHES_FILE = path.join(DATA_DIR, 'matches.jsonl');
 // One line per seat a person held online (server/seat_report.ts): read with
@@ -1105,7 +1111,10 @@ function finishProgress(owner: number, result: Finish): void {
   const now = Date.now();
   complete(progress, result, now);
   store.setProgress(owner, progress);
-  recordSocial(() => community.finish(owner, result, now, progress.last));
+  recordSocial(() => {
+    const told = community.finish(owner, result, now, progress.last);
+    commons.finished(owner, result, told, now);
+  });
 }
 
 // Points land on the account or the Guest behind the seat (ADR 0027).
@@ -1204,6 +1213,7 @@ const lobbyDoors = {
   guard: codeGuard,
   leaveOthers: (clientId: number, now: number) => forgeMatchmaker.removeEverywhere(clientId, now),
   send,
+  opened: (owner: number, now: number) => recordSocial(() => commons.openedLobby(owner, now)),
 };
 
 // The battle royale's sim builder (ADR 0031), on the Wanderseed this
@@ -1266,12 +1276,13 @@ const royale = new RoyaleService({
 // factory, each match weighing one 5v5 match against MAX_MATCHES. Only the
 // released games may be entered (a local stack may open a game in progress,
 // server/thornfray_pool.ts).
+const fraysOpen = thornfrayGames(process.env);
 const thornfray = new ThornfrayService({
   send,
   client: (id) => clients.get(id),
   pace: (id) => clients.get(id)?.pace,
   factory: royaleFactory,
-  games: thornfrayGames(process.env),
+  games: fraysOpen,
   newMatchId: () => nextMatchId++,
   newSeed: (id) => (Date.now() % 2_000_000_000) + id,
   capacityLeft: () => MAX_MATCHES - matches.size - royale.load() - thornfray.load(),
@@ -1590,16 +1601,18 @@ const friends = new FriendService(
   (id) => Array.from(clients.values()).some((c) => c.accountId === id),
 );
 
+function keepGuest(id: number): void {
+  const player = guests.findById(id);
+  if (player && !player.progress) guests.setProgress(id, { champions: {} });
+}
+
 const community = new CommunityService(path.join(DATA_DIR, 'community.sqlite3'), {
   onBlock: () => royale.revokeBlocked(),
   find: (id) => (id < 0 ? guests.findById(id) : registry.findById(id)),
   ladder: () => placedLines(pointsEntries()),
   accountByName: (name) => registry.byCurrentName(foldName(name))?.id,
   remindersAllowed: (id) => !!DISCORD?.guild && !!registry.findById(id)?.discord,
-  keepGuest: (id) => {
-    const player = guests.findById(id);
-    if (player && !player.progress) guests.setProgress(id, { champions: {} });
-  },
+  keepGuest,
   transferLink: (a, b, accepted) => {
     const from = registry.findById(a),
       to = registry.findById(b);
@@ -1632,6 +1645,38 @@ const community = new CommunityService(path.join(DATA_DIR, 'community.sqlite3'),
   recentAccounts: (id) => recentTeam(matchLog, id),
 });
 guests.reserveThrough(community.minimumId());
+
+// The Commons (CONTEXT.md, server/commons.ts): the public chat of the
+// landing and the home, in the community's store.
+const commons = new CommonsService(path.join(DATA_DIR, 'community.sqlite3'), {
+  find: (id) => (id < 0 ? guests.findById(id) : registry.findById(id)),
+  profile: (id) => community.publicProfile(id),
+  blocked: (a, b) => community.blocked(a, b),
+  blockMark: () => community.blockMark(),
+  keepGuest,
+  open: (now) => {
+    const at = chooseDropIn(dropInCandidates());
+    const fives = at === null ? undefined : matches.get(at)?.match.players.values();
+    return [
+      ...community.openToDuels(now).map((id) => ({
+        place: 'classic' as const,
+        owners: [id],
+        duel: true as const,
+      })),
+      { place: 'classic', owners: matchmaker.queuedAccounts() },
+      {
+        place: 'classic',
+        owners: [...(fives ?? [])].flatMap((p) => clients.get(p.clientId)?.accountId ?? []),
+        playing: true,
+      },
+      { place: 'respawn', owners: royale.openToJoin(), playing: true },
+      ...thornfray.openGatherings(),
+    ];
+  },
+  callable: ['classic', 'respawn', ...fraysOpen.map((g) => g.id)],
+  writing: process.env.CHAT_WRITING?.trim().toLowerCase() !== 'off',
+  log: (line) => console.log(line),
+});
 if (DISCORD?.guild) {
   const token = DISCORD.guild.botToken;
   let sending = false;
@@ -1712,7 +1757,8 @@ const server = http.createServer(async (req, res) => {
     // does work. Static files and the socket upgrade are not metered.
     if (url.startsWith('/api/')) {
       const address = clientAddress(req.headers, req.socket.remoteAddress, EDGE);
-      if (!apiLimiter.allow(address, Date.now())) {
+      const reads = url === COMMONS_ROUTE && req.method === 'GET';
+      if (!(reads ? commonsReads : apiLimiter).allow(address, Date.now())) {
         res.setHeader('retry-after', '60');
         sendJson(res, 429, { error: 'Too many requests; slow down.' });
         return;
@@ -1764,7 +1810,10 @@ const server = http.createServer(async (req, res) => {
         }
         for (const key of keys) logins.recordSuccess(key);
         if (guest) {
-          recordSocial(() => community.claim(guest.id, created.value.id));
+          recordSocial(() => {
+            community.claim(guest.id, created.value.id);
+            commons.claim(guest.id, created.value.id);
+          });
           guests.retire(guest.id);
           addCookie(res, clearCookie(GUEST_COOKIE, { secure: cookieSecure(req) }));
           // Its private lobbies know the person under the new account.
@@ -2046,6 +2095,45 @@ const server = http.createServer(async (req, res) => {
       }
       return;
     }
+    // The Commons: read with the cursor of what the page holds, answered with
+    // nothing while that still holds; written as the account or the Guest the
+    // browser carries. Every rule is server/commons.ts's.
+    if (url === COMMONS_ROUTE) {
+      const now = Date.now();
+      const me = pointsReader(req, now)?.key ?? 0;
+      if (req.method === 'GET') {
+        const view = commons.read(
+          me,
+          new URL(req.url ?? '', ORIGIN).searchParams.get('since'),
+          now,
+        );
+        if (view) sendJson(res, 200, view);
+        else res.writeHead(204, { 'cache-control': 'no-store' }).end();
+        return;
+      }
+      if (
+        req.method !== 'POST' ||
+        crossSiteRequest(req.headers['sec-fetch-site']) ||
+        !req.headers['content-type']?.startsWith('application/json')
+      ) {
+        sendJson(res, 403, { error: 'Request refused.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const place = budgetKey(clientAddress(req.headers, req.socket.remoteAddress, EDGE));
+      try {
+        if (body?.do === 'say') commons.say(me, body.text, place, now);
+        else if (body?.do === 'call') commons.call(me, body.place, place, now);
+        else if (body?.do === 'answer') commons.answer(me, body.id, place, now);
+        else if (body?.do === 'report') commons.report(me, body.id, place, now);
+        else throw new CommonsError('Request refused.');
+        sendJson(res, 200, commons.read(me, null, now));
+      } catch (err) {
+        if (!(err instanceof CommonsError)) throw err;
+        sendJson(res, 409, { error: err.message, ...(err.until ? { until: err.until } : {}) });
+      }
+      return;
+    }
     if (url === '/api/public/ladder') {
       sendJson(res, 200, buildPointsLadder(pointsEntries(), pointsReader(req, Date.now())));
       return;
@@ -2150,7 +2238,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (guest) {
-        recordSocial(() => community.claim(guest.id, created.value.id));
+        recordSocial(() => {
+          community.claim(guest.id, created.value.id);
+          commons.claim(guest.id, created.value.id);
+        });
         guests.retire(guest.id);
         addCookie(res, clearCookie(GUEST_COOKIE, { secure: cookieSecure(req) }));
         matchmaker.renameMember(guest.id, created.value.id, now);
@@ -4100,10 +4191,12 @@ setInterval(() => {
   discordFlows.purge(now);
   friends.prune(now);
   recordSocial(() => community.prune(now));
+  recordSocial(() => commons.prune(now));
   // A Guest's line a year unseen leaves the ladder (ADR 0027).
   guests.purgeExpired(now);
   // Rate-limit windows are a minute long; addresses idle past one go.
   apiLimiter.purge(now);
+  commonsReads.purge(now);
   // The private lobby's budgets and the codes issued a day ago and more.
   codeGuard.purge(now);
   // Quota events older than the day window will never be counted again.
