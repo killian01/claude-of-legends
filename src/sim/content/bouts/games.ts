@@ -26,7 +26,7 @@ export const FRAY_GAMES: readonly FrayGame[] = [
   {
     id: 'team_takedowns',
     title: 'Team Takedowns',
-    line: 'First team to 30',
+    line: 'First team to 30 takedowns',
     who: '4 against 4',
     kind: 'team_takedowns',
     rounds: 1,

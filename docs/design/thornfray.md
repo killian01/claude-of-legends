@@ -12,7 +12,7 @@ every seat no person takes.
 
 | Game (`FrayGameId`) | Title | Line under it | Sides | Ends |
 |---|---|---|---|---|
-| `team_takedowns` | Team Takedowns | First team to 30 | 4 against 4 | 30 takedowns, or 5 minutes |
+| `team_takedowns` | Team Takedowns | First team to 30 takedowns | 4 against 4 | 30 takedowns, or 5 minutes |
 | `hunt` | The Hunt | One giant. Bring it down to become it | 1 against 7 | 15 points, or 4 minutes |
 | `points` | Hold the Points | Every point you hold scores | 4 against 4 | 400 points, or 5 minutes |
 | `last_standing` | Last One Standing | One life. Outlive everyone | each alone | 3 rounds |

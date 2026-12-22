@@ -38,7 +38,8 @@ export class FrayDemoWorld extends PlanetDemoWorld {
   ];
   // The giant's unit in The Hunt.
   giant = 3;
-  round = 0;
+  // A later round of a game of several (?round=1).
+  round = Number(new URLSearchParams(location.search).get('round') ?? 0);
   readonly game: FrayGame;
   private readonly center: Vec3;
   private readonly goals: Vec3[];
@@ -80,7 +81,7 @@ export class FrayDemoWorld extends PlanetDemoWorld {
         u.championId ?? '',
         i === 0 ? 0 : 1,
         this.sideOf(i),
-        0,
+        this.round > 0 ? u.kills : 0,
       ]),
     };
   }
