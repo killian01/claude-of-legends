@@ -4,7 +4,9 @@ Ysmer, the Turnlamp, has a body of her own: `public/models/champions/ysmer.glb`
 replaces the KayKit `mage.glb` she borrowed since her release. She is a hooded
 lamplighter in a tattered violet coat, belts and a satchel across it, her face
 under the hood. The Armory's lamplighter staff (`ysmer_lantern.glb`,
-`scripts/build_armory.py`) stands in her right fist.
+`scripts/build_armory.py`) stands in her right fist: its bark, worn iron, waxed cord
+and lit panes are baked on one 512 picture by `scripts/armory_paint.py`, and the panes are
+drawn unlit so they glow whatever the light.
 
 ## Match beats
 

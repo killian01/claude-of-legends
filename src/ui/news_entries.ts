@@ -43,6 +43,19 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-22',
+    title: "The lamp is lit on Ysmer's staff",
+    body: [
+      "Ysmer's staff is painted anew from end to end: furrowed old wood with moss in the " +
+        'grain, a waxed cord wound tight under her fist, and iron gone black with soot and ' +
+        'rust.',
+      'The lantern at its head now burns. A flame stands behind each pane, bright at its ' +
+        'heart and smoked red at the rims, and it keeps glowing when she walks into the shade.',
+    ],
+    image: 'ysmer-lantern-lit.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
     day: '2026-12-20',
     title: 'On a phone, the 5v5 opens on the map',
     body: [

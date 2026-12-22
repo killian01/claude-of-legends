@@ -52,12 +52,13 @@ remains available for future iterations.
 5. Manifest entry, weapon props on the new hand bone (the Armory's weapons carry over),
    `CREDITS.md`, `docs/<id>-model.md`, the id added to `OWN_BODIES` in
    `tests/champion_visuals.test.ts`, News.
-6. Its light rung: the id added to `scripts/build_body_rungs.py`, which collapses the
+6. Its light rung (Sylra and Elowen took theirs on 2026-12-22, their parts joined into one
+   mesh): the id added to `scripts/build_body_rungs.py`, which collapses the
    shipped body to half of its triangles or fewer on the same skeleton (`<id>_lite.glb`), the
    manifest's `lite`, and the id in `tests/body_rungs.test.ts`. A page drawing a match a
    few frames a second draws it once the quality dial has given up the shadows. A held
    thing stays a prop's weight: a few thousand triangles in a few materials, the small
-   colours painted on its vertices (the lamplighter's staff: 2,046 triangles, four).
+   matters baked on one 512 picture (the lamplighter's staff: three draws, `scripts/armory_paint.py`).
 
 Bots and the sim are untouched: a body is how a champion looks, never how it plays.
 
@@ -98,4 +99,6 @@ finished only once the champion before it has all six.
    the lens, and `--walk` writes the crossing frame by frame.
 5. Ysmer's four keys, the ultimate first.
 6. Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera and Rhoka (2026-12-18) now use local
-   vertex-painted models. Dedicated gestures per ability remain future work.
+   vertex-painted models. All but Fenn have a gesture per ability since 2026-12-20.
+7. Fenn, on a textured body: the brief is `docs/fenn-model.md` (2026-12-22), the raw
+   body is asked for. He is finished once the champions before him have their spells.

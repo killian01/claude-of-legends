@@ -391,8 +391,10 @@ export function syncPropAnchors(
 function propMaterial(mat: THREE.Material, accent: number): THREE.Material {
   const role = propMaterialRole(mat.name);
   if (role === 'light') {
-    const color = (mat as THREE.MeshLambertMaterial).color?.clone() ?? new THREE.Color(0xffc76a);
-    const lit = new THREE.MeshBasicMaterial({ color });
+    const lambert = mat as THREE.MeshLambertMaterial;
+    const color = lambert.color?.clone() ?? new THREE.Color(0xffc76a);
+    // A painted light (a lantern's glass) keeps its picture.
+    const lit = new THREE.MeshBasicMaterial({ color, map: lambert.map ?? null });
     lit.name = mat.name;
     lit.toneMapped = false;
     return lit;

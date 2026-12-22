@@ -13,7 +13,7 @@ bone and pose and only names the file (anchor 'origin').
 
 Material names are a contract with the loader (src/render/champions/assets.ts):
   accent      takes the skin's accent color, as the procedural bands did;
-  light*      is drawn unlit in its authored color (the lantern's flame);
+  light*      is drawn unlit in its authored color or its picture (the lantern's lit panes);
   any other   keeps its authored color.
 
 Usage (one command, writes the GLBs and, with --render, stills under
@@ -31,6 +31,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import armory_paint
 import pack_body
 
 from mathutils import Matrix, Vector
@@ -54,14 +55,8 @@ COLORS = {
     'cord': (0.72, 0.68, 0.58),
     'light': (1.0, 0.80, 0.45),
     'light_pane': (0.95, 0.55, 0.20),
-    # Ysmer's staff: these are linear, so the dark, old wood reads dark in
-    # the game once it is shown in sRGB (0.22 linear shows as a pale tan).
+    # Ysmer's staff is painted (scripts/armory_paint.py): this names its wood.
     'staff_wood': (0.040, 0.024, 0.014),
-    'staff_grain': (0.012, 0.007, 0.004),
-    'staff_knot': (0.022, 0.013, 0.008),
-    # Her lantern's glass: shaded amber that glows from within, so the cage
-    # reads as glass and iron rather than one flat lit block.
-    'glass': (0.30, 0.12, 0.02),
 }
 
 
@@ -84,10 +79,6 @@ def material(name):
     if name.startswith('light'):
         bsdf.inputs['Emission Color'].default_value = (*col, 1)
         bsdf.inputs['Emission Strength'].default_value = 3.0
-    if name == 'glass':
-        bsdf.inputs['Emission Color'].default_value = (0.55, 0.24, 0.05, 1)
-        bsdf.inputs['Emission Strength'].default_value = 1.0
-        bsdf.inputs['Roughness'].default_value = 0.25
     return mat
 
 
@@ -355,59 +346,14 @@ def _wobble(k, seed):
     return math.sin(k * 1.7 + seed) * 0.6 + math.sin(k * 0.63 + seed * 2.3) * 0.4
 
 
-# The materials the lantern keeps as primitives of their own: the accent takes
-# the skin's colour, the glass glows, the flame is drawn unlit. Every other
-# part is one primitive in one 'painted' material, its colours carried by the
-# vertices: a prop of a few pixels at a match's distance costs four draws.
-OWN_PRIMITIVE = ('accent', 'glass', 'light')
-
-
-def painted_material():
-    mat = bpy.data.materials.get('painted')
-    if mat is not None:
-        return mat
-    mat = bpy.data.materials.new('painted')
-    mat.use_nodes = True
-    nodes = mat.node_tree.nodes
-    bsdf = nodes['Principled BSDF']
-    attr = nodes.new('ShaderNodeVertexColor')
-    attr.layer_name = 'Col'
-    mat.node_tree.links.new(attr.outputs['Color'], bsdf.inputs['Base Color'])
-    bsdf.inputs['Roughness'].default_value = 0.7
-    return mat
-
-
-def paint(ob, shade=None):
-    """Carries the part's colour on its vertices (shade(co) -> rgb, or its own
-    material's flat colour) and moves it onto the painted material."""
-    name = ob.data.materials[0].name
-    attr = ob.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
-    if name in OWN_PRIMITIVE:
-        # White: the loader multiplies the material's colour by the vertices'.
-        for item in attr.data:
-            item.color = (1.0, 1.0, 1.0, 1.0)
-        return ob
-    col = COLORS[name]
-    for i, vert in enumerate(ob.data.vertices):
-        rgb = shade(vert.co) if shade else col
-        attr.data[i].color = (*rgb, 1.0)
-    ob.data.materials.clear()
-    ob.data.materials.append(painted_material())
-    return ob
-
-
-def _mix(a, b, t):
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
-
-
 def build_ysmer_lantern():
     """A lamplighter's staff: a long shaft of dark, knotted wood shod in an
     iron spike, a leather grip bound in cord where her fist closes, iron and
     accent bands, a curled iron crook over her hood and an iron cage lantern
-    hung from it on a chain, its panes and flame lit amber. The lantern hangs
+    hung from it on a chain, its panes lit amber. The lantern hangs
     ahead of the shaft (-Y here, +Z once exported). Built light: under two
-    thousand triangles in four primitives, the bark's grain and the grip's
-    cord painted on the vertices rather than modelled."""
+    thousand triangles in three primitives. The bark, the worn iron, the cord
+    and the lit glass are painted on one picture (scripts/armory_paint.py)."""
     parts = []
     # The shaft: a gently bent, uneven tube, thicker at the head, its bark's
     # grain dark streaks that twist a little down its length.
@@ -426,12 +372,7 @@ def build_ysmer_lantern():
         pts.append((x, y, z))
         radii.append(r)
 
-    def grain(co):
-        a = math.atan2(co.y, co.x)
-        streak = 0.5 + 0.5 * math.sin(a * 4 + co.z * 2.2 + 0.6 * math.sin(co.z * 5.1))
-        return _mix(COLORS['staff_wood'], COLORS['staff_grain'], streak ** 2)
-
-    parts.append(paint(tube('shaft', pts, 0.05, 'staff_wood', sides=8, radii=radii), grain))
+    parts.append(tube('shaft', pts, 0.05, 'staff_wood', sides=8, radii=radii))
     # The knots themselves: cut branch stubs standing out of the wood.
     for i, (kz, ang, kl) in enumerate(((-1.1, 0.6, 0.07), (0.92, 2.6, 0.09), (-1.75, 4.2, 0.05),
                                        (1.4, 5.3, 0.06), (0.5, 1.9, 0.05))):
@@ -441,30 +382,25 @@ def build_ysmer_lantern():
         stub = [(px + math.cos(ang) * r * 0.4, py + math.sin(ang) * r * 0.4, pz - 0.03),
                 (px + math.cos(ang) * (r + kl * 0.6), py + math.sin(ang) * (r + kl * 0.6), pz + 0.01),
                 (px + math.cos(ang) * (r + kl), py + math.sin(ang) * (r + kl), pz + 0.04)]
-        parts.append(paint(tube(f'knot{i}', stub, 0.026, 'staff_knot', sides=5,
-                                radii=[0.034, 0.026, 0.02])))
+        parts.append(tube(f'knot{i}', stub, 0.026, 'staff_wood', sides=5,
+                                radii=[0.034, 0.026, 0.02]))
     # The iron shoe and its spike.
-    parts.append(paint(cyl('shoe', 0.058, 0.05, STAFF_FOOT + 0.1, STAFF_FOOT + 0.2, 'iron',
-                           sides=8)))
-    parts.append(paint(cyl('spike', 0.012, 0.056, STAFF_FOOT, STAFF_FOOT + 0.1, 'iron', sides=8)))
-    # The grip: leather over the shaft, a cord wound round it, painted as a
-    # helix of pale cord over the dark leather.
+    parts.append(cyl('shoe', 0.058, 0.05, STAFF_FOOT + 0.1, STAFF_FOOT + 0.2, 'iron',
+                           sides=8))
+    parts.append(cyl('spike', 0.012, 0.056, STAFF_FOOT, STAFF_FOOT + 0.1, 'iron', sides=8))
+    # The grip: leather over the shaft, a cord wound round it, painted as winding
+    # cord.
     grip = [(0, 0, -0.2 + 0.4 * k / 10) for k in range(11)]
 
-    def cord(co):
-        # Each ring of the grip a turn of the cord over the leather.
-        turn = round((co.z + 0.2) / 0.04) % 2
-        return _mix(COLORS['leather'], COLORS['cord'], 0.55 if turn else 0.15)
-
-    parts.append(paint(tube('grip', grip, 0.068, 'cord', sides=8), cord))
+    parts.append(tube('grip', grip, 0.068, 'cord', sides=8))
     for z in (-0.22, 0.22):
-        parts.append(paint(cyl(f'grip_band{z}', 0.074, 0.074, z - 0.025, z + 0.025, 'iron',
-                               sides=8)))
+        parts.append(cyl(f'grip_band{z}', 0.074, 0.074, z - 0.025, z + 0.025, 'iron',
+                               sides=8))
     parts.append(cyl('band_mid', 0.068, 0.068, 0.9, 0.96, 'accent', sides=8))
     head = STAFF_TOP
     parts.append(cyl('collar', 0.07, 0.078, head - 0.16, head - 0.02, 'accent', sides=8))
-    parts.append(paint(cyl('collar_rim', 0.084, 0.084, head - 0.03, head + 0.01, 'iron',
-                           sides=8)))
+    parts.append(cyl('collar_rim', 0.084, 0.084, head - 0.03, head + 0.01, 'iron',
+                           sides=8))
     # The crook: up out of the collar, over and forward, ending in a curl,
     # tapering as it goes.
     crook, cr = [], []
@@ -479,7 +415,7 @@ def build_ysmer_lantern():
         cr.append(0.026 - 0.012 * k / 5)
     crook = [(0, 0, head - 0.05)] + crook
     cr = [0.036] + cr
-    parts.append(paint(tube('crook', crook, 0.03, 'iron', sides=6, radii=cr)))
+    parts.append(tube('crook', crook, 0.03, 'iron', sides=6, radii=cr))
     # The hook and a chain of three links.
     hx, hy = 0.0, -0.5
     for k in range(3):
@@ -489,7 +425,7 @@ def build_ysmer_lantern():
             pts_l = [(hx, hy + 0.036 * math.cos(a), z + 0.07 * math.sin(a)) for a in ring]
         else:
             pts_l = [(hx + 0.036 * math.cos(a), hy, z + 0.07 * math.sin(a)) for a in ring]
-        parts.append(paint(tube(f'link{k}', pts_l, 0.014, 'iron', sides=4)))
+        parts.append(tube(f'link{k}', pts_l, 0.014, 'iron', sides=4))
     # The lantern: an eight-sided cage under a domed cap.
     top = head - 0.62
     bottom = top - 0.42
@@ -498,17 +434,17 @@ def build_ysmer_lantern():
     dome = [(0.0, top + 0.2), (0.08, top + 0.17), (0.17, top + 0.09), (0.22, top + 0.02),
             (0.22, top)]
     for i, ((r0, z0), (r1, z1)) in enumerate(zip(dome, dome[1:])):
-        parts.append(paint(cyl(f'cap{i}', r0, r1, z0, z1, 'iron', sides=sides, x=cx, y=cy)))
-    parts.append(paint(cyl('cap_rim', 0.235, 0.235, top - 0.03, top, 'iron', sides=sides,
-                           x=cx, y=cy)))
+        parts.append(cyl(f'cap{i}', r0, r1, z0, z1, 'iron', sides=sides, x=cx, y=cy))
+    parts.append(cyl('cap_rim', 0.235, 0.235, top - 0.03, top, 'iron', sides=sides,
+                           x=cx, y=cy))
     parts.append(cyl('finial_ball', 0.03, 0.0, top + 0.2, top + 0.31, 'accent', sides=6,
                      x=cx, y=cy))
-    parts.append(paint(cyl('base_rim', 0.215, 0.215, bottom - 0.02, bottom + 0.01, 'iron',
-                           sides=sides, x=cx, y=cy)))
-    parts.append(paint(cyl('base', 0.2, 0.1, bottom - 0.1, bottom - 0.02, 'iron', sides=sides,
-                           x=cx, y=cy)))
-    parts.append(paint(cyl('drip', 0.05, 0.0, bottom - 0.2, bottom - 0.1, 'iron', sides=6,
-                           x=cx, y=cy)))
+    parts.append(cyl('base_rim', 0.215, 0.215, bottom - 0.02, bottom + 0.01, 'iron',
+                           sides=sides, x=cx, y=cy))
+    parts.append(cyl('base', 0.2, 0.1, bottom - 0.1, bottom - 0.02, 'iron', sides=sides,
+                           x=cx, y=cy))
+    parts.append(cyl('drip', 0.05, 0.0, bottom - 0.2, bottom - 0.1, 'iron', sides=6,
+                           x=cx, y=cy))
     for i in range(sides):
         a = 2 * math.pi * (i + 0.5) / sides
         bx, by = cx + 0.205 * math.cos(a), cy + 0.205 * math.sin(a)
@@ -516,26 +452,22 @@ def build_ysmer_lantern():
         bow = [(bx + 0.02 * math.cos(a) * math.sin(math.pi * k / 3),
                 by + 0.02 * math.sin(a) * math.sin(math.pi * k / 3),
                 bottom + (top - bottom) * k / 3) for k in range(4)]
-        parts.append(paint(tube(f'bar{i}', bow, 0.014, 'iron', sides=4)))
+        parts.append(tube(f'bar{i}', bow, 0.014, 'iron', sides=4))
     # A band of iron round the cage's waist.
     waist = [(cx + 0.224 * math.cos(2 * math.pi * k / 12), cy + 0.224 * math.sin(2 * math.pi * k / 12),
               (top + bottom) / 2) for k in range(13)]
-    parts.append(paint(tube('waist', waist, 0.011, 'iron', sides=4)))
-    # Panes and flame: amber, the trade's own light whatever the skin.
-    parts.append(cyl('panes', 0.19, 0.19, bottom, top - 0.01, 'glass', sides=sides,
+    parts.append(tube('waist', waist, 0.011, 'iron', sides=4))
+    # The panes: amber, the trade's own light whatever the skin, the flame
+    # behind them painted on the glass.
+    parts.append(cyl('panes', 0.19, 0.19, bottom, top - 0.01, 'light_pane', sides=sides,
                      x=cx, y=cy, smooth=False))
-    flame = []
-    fr = []
-    for k in range(6):
-        t = k / 5
-        flame.append((cx, cy, bottom + 0.06 + 0.24 * t))
-        fr.append(0.07 * math.sin(math.pi * min(1.0, t * 1.4)) * (1 - t * 0.6) + 0.002)
-    parts.append(tube('flame', flame, 0.05, 'light', sides=6, radii=fr))
-    parts.append(paint(cyl('wick_cup', 0.06, 0.04, bottom, bottom + 0.06, 'iron', sides=8,
-                           x=cx, y=cy)))
-    # The accent, the glass and the flame carry white vertices.
-    parts = [p if len(p.data.color_attributes) else paint(p) for p in parts]
-    return join('ysmer_lantern', parts)
+    staff = join('ysmer_lantern', parts)
+    return armory_paint.bake(staff, {
+        'staff_wood': armory_paint.wood,
+        'iron': armory_paint.iron,
+        'cord': armory_paint.cord,
+        'light_pane': armory_paint.panes((cx, cy), bottom, top - 0.01, sides),
+    }, cuts=(-1.7, -1.0, -0.35, 0.35, 0.85, 1.35))
 
 
 WEAPONS = {
@@ -558,6 +490,8 @@ def export(ob, name):
         export_apply=True,
         export_animations=False,
         export_materials='EXPORT',
+        export_image_format='JPEG',
+        export_jpeg_quality=88,
     )
     if name != 'fenn_dagger':
         pack_body.finish(path)
@@ -569,6 +503,8 @@ def render_sheet(names):
     os.makedirs(ART_DIR, exist_ok=True)
     reset()
     built = []
+    # The staff first: its bake reads what stands near it, and uses up its materials.
+    names = sorted(names, key=lambda n: n != 'ysmer_lantern')
     for i, name in enumerate(names):
         ob = WEAPONS[name]()
         ob.location = (0, i * 0.9 - (len(names) - 1) * 0.45, 0.6)
