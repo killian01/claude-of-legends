@@ -26,6 +26,9 @@ export const NEWCOMERS_PLACE_RATE: Rate = { gapMs: 0, perMinute: 8, perHour: 40 
 // How long the same words from the same writer, or from the Guests and the
 // newcomers of one connection, count as said twice.
 export const SAME_WORDS_MS = HOUR;
+// From one connection, only words too many to be said twice by chance: two
+// people of one house may both say hello.
+const BY_CHANCE = 12;
 
 export interface Writer {
   id: number;
@@ -76,6 +79,7 @@ export class CommonsPace {
   repeats(w: Writer, text: string, now: number): boolean {
     const fold = foldLine(text);
     return this.voices(w).some((key) => {
+      if (key.startsWith('p') && [...fold].length <= BY_CHANCE) return false;
       const last = this.said.get(key);
       return !!last && last.fold === fold && now - last.at < SAME_WORDS_MS;
     });

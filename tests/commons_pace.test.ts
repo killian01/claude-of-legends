@@ -62,13 +62,17 @@ describe('the pace of the Commons', () => {
 
   it('hears the same words twice from one writer, or from one connection of Guests', () => {
     const pace = new CommonsPace();
-    pace.note(guest, 'Hello all', T);
-    expect(pace.repeats(guest, 'hello, all!', T + 9000)).toBe(true);
-    expect(pace.repeats(fresh, 'hello all', T + 9000)).toBe(true);
-    expect(pace.repeats(account, 'hello all', T + 9000)).toBe(false);
-    expect(pace.repeats({ ...fresh, place: 'b' }, 'hello all', T + 9000)).toBe(false);
+    pace.note(guest, 'Come and see my page', T);
+    expect(pace.repeats(guest, 'come and see my page!', T + 9000)).toBe(true);
+    expect(pace.repeats(fresh, 'come and see my page', T + 9000)).toBe(true);
+    expect(pace.repeats(account, 'come and see my page', T + 9000)).toBe(false);
+    expect(pace.repeats({ ...fresh, place: 'b' }, 'come and see my page', T + 9000)).toBe(false);
+    // Two people of one house may both say a short thing.
     pace.note(guest, 'anyone?', T + 9000);
-    expect(pace.repeats(guest, 'hello all', T + 20_000)).toBe(false);
+    expect(pace.repeats(guest, 'Anyone', T + 20_000)).toBe(true);
+    expect(pace.repeats(fresh, 'anyone', T + 20_000)).toBe(false);
+    // Something else was said since: it is not twice in a row.
+    expect(pace.repeats(guest, 'come and see my page', T + 20_000)).toBe(false);
     expect(pace.repeats(guest, 'anyone', T + 9000 + 3_600_000)).toBe(false);
   });
 

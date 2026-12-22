@@ -268,6 +268,7 @@ export function commonsPanel(host: HTMLElement, opts: CommonsOptions) {
         });
         report.className = block.className = 'cm-act';
         acts.replaceChildren(report, block);
+        node.classList.add('cm-open');
       }
     }
     return { node, age };
