@@ -58,6 +58,18 @@ describe('crowded champion plates', () => {
     expect(self.lift).toBe(0);
     expect(hunter.bottom + hunter.lift).toBe(30);
     expect(hunter.crowded).toBe(false);
+    // The word over it is part of it: it rises off the player's own bar, and
+    // the others off the word.
+    const own = box(0, 0, true);
+    const giant = { ...box(0, -50), first: true, over: 40 };
+    const other = box(0, 20);
+    separatePlates([other, giant, own]);
+    expect(giant.bottom + giant.lift).toBe(30);
+    expect(other.bottom + other.lift).toBe(100);
+    // Well under the player's bar, word and all, it stays where it is.
+    const low = { ...box(0, -80), first: true, over: 40 };
+    separatePlates([low, own]);
+    expect(low.lift).toBe(0);
     // Nowhere left within reach: drawn faint, where the hunter's never is.
     const pile = [box(0, 0, true), { ...box(0, 0), first: true, height: 10 }, box(0, 0)];
     separatePlates(pile);

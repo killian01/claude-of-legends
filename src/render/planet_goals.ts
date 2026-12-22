@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../sim/geo';
 import { FRAY_HEX, FRAY_INK, type FrayGoal } from '../ui/fray_goals';
+import type { DotLook } from '../ui/map_dot';
 import { loadStones, STONES_COLUMN_LIFT_M, STONES_SCALE, stonesCopy } from './point_stones';
 
 export const MAX_GOALS = 5;
@@ -26,6 +27,10 @@ export interface GoalDot {
   ring: boolean;
   // A point's letter, on its ring.
   letter: string | null;
+  // Else a champion's dot, the giant's or its prey's (ui/map_dot.ts).
+  look: DotLook;
+  giant: boolean;
+  unitId: number | null;
 }
 
 export function goalDots(goals: readonly FrayGoal[]): GoalDot[] {
@@ -35,6 +40,9 @@ export function goalDots(goals: readonly FrayGoal[]): GoalDot[] {
     color: FRAY_INK[g.tone],
     ring: g.kind === 'point',
     letter: g.kind === 'point' ? g.word : null,
+    look: g.tone === 'mine' ? 'own' : 'enemy',
+    giant: g.kind === 'giant',
+    unitId: g.unitId,
   }));
 }
 

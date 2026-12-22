@@ -67,14 +67,16 @@ export function statusKey(s: Status, nth: number): string {
   return `${s.kind}:${nth}`;
 }
 
+// What holds or burns the champion: the statuses a player answers at once,
+// all a Thornfray's game shows.
+const ANSWERED: ReadonlySet<Status['kind']> = new Set(['stun', 'root', 'slow', 'dot']);
+export const answered = (s: Status): boolean => ANSWERED.has(s.kind);
+
 // One status of each kind, for a screen of few words: the strongest slow,
-// else the one that lasts longest. A buff is its own kind by what it gives,
-// and one that outlasts the round is a role's (the hunter's speed), which
-// the screen says in its own words.
-export function onePerKind(statuses: readonly Status[], roundEnds = Infinity): Status[] {
+// else the one that lasts longest. A buff is its own kind by what it gives.
+export function onePerKind(statuses: readonly Status[]): Status[] {
   const best = new Map<string, Status>();
   for (const s of statuses) {
-    if (s.kind === 'buff' && s.until > roundEnds) continue;
     const key = s.kind === 'buff' ? statusKey(s, 1) : s.kind;
     const b = best.get(key);
     const more = !b || (s.kind === 'slow' && b.kind === 'slow' ? s.pct > b.pct : s.until > b.until);

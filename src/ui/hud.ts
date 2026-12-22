@@ -66,6 +66,7 @@ import { setPortrait } from './champion_art';
 import { chargeFace } from './charge_face';
 import {
   AuraWatch,
+  answered,
   boonChipFace,
   type ChipFace,
   favorChipFace,
@@ -4094,8 +4095,7 @@ export class Hud {
     const standing = new Map<string, number>();
     const shown: [Status, string, number][] = [];
     const live = u.statuses.filter((s) => s.until > this.world.time);
-    const roundEnds = this.world.royaleView?.()?.end ?? 0;
-    for (const s of this.fray ? onePerKind(live, roundEnds) : live) {
+    for (const s of this.fray ? onePerKind(live.filter(answered)) : live) {
       const n = (seen.get(s.kind) ?? 0) + 1;
       seen.set(s.kind, n);
       const key = statusKey(s, n);

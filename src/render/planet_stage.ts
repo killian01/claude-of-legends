@@ -659,7 +659,9 @@ export class PlanetStage {
     // alike.
     const goals = this.frayGoals(royale);
     this.goals = goals;
-    this.giant = goals.find((g) => g.unitId !== null && g.coming === null)?.unitId ?? null;
+    const hunter = goals.find((g) => g.kind === 'giant');
+    this.marked = hunter?.unitId ?? null;
+    this.giant = hunter?.coming === null ? this.marked : null;
     this.updateGoals(now);
     // An own Grace just begun (an Arrival, a Respawn return): the champion
     // has come down, and lands with the drop's dust and thud.
@@ -846,13 +848,15 @@ export class PlanetStage {
   // The game of a Thornfray played on it, null in a battle royale.
   setFrayGame(game: FrayGameId | null): void {
     this.frayGame = game;
-    this.giant = null;
+    this.giant = this.marked = null;
     this.marks.pads.visible = this.minimap.pads = game === null;
     if (game === 'points') this.marks.goals.wantStones();
   }
 
-  // The champion drawn as the giant (The Hunt's hunter), null for none.
+  // The champion drawn as the giant (The Hunt's hunter), null for none; and
+  // the one its word stands over, named already before it hunts.
   giant: number | null = null;
+  marked: number | null = null;
 
   get inFray(): boolean {
     return this.frayGame !== null;

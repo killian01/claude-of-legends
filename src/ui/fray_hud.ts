@@ -143,7 +143,10 @@ export class FrayHud {
   private readonly chase = el('div', 'fray-chase');
   private readonly shade = el('div', 'fray-shade');
   private readonly down = el('div', 'fray-down');
-  private readonly downFace = el('img', '');
+  // The eight's portraits, asked for as the round starts: one asked for at
+  // the fall came in after the card, and left it blank.
+  private readonly faces = new Map<string, HTMLImageElement>();
+  private downFace: HTMLImageElement | null = null;
   private readonly downWho = el('small', '');
   private readonly downText = el('b', '');
   private readonly downLeave = el('button', '');
@@ -176,9 +179,9 @@ export class FrayHud {
     this.start = start;
     this.game = frayGameOf(start.g) ?? FRAY_GAMES[0]!;
     this.scoreTo = scoreToOf(this.game);
-    this.downFace.alt = '';
+    this.warmFaces();
     this.call.append(this.callTitle, this.callLine, this.callTable, this.callCount);
-    this.down.append(this.downFace, this.downWho, this.downText, this.downLeave);
+    this.down.append(this.downWho, this.downText, this.downLeave);
     this.downLeave.type = 'button';
     this.downLeave.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.downLeave.addEventListener('click', (e) => {
@@ -226,12 +229,28 @@ export class FrayHud {
     this.start = start;
     this.game = frayGameOf(start.g) ?? this.game;
     this.scoreTo = scoreToOf(this.game);
+    this.warmFaces();
     this.watch = new FrayWatch();
     this.lines.clear();
     this.killer = null;
     this.seenAt = this.host.world.time;
     this.heardCount = '';
     this.heardCall = this.heardOver = false;
+  }
+
+  private face(championId: string): HTMLImageElement {
+    let img = this.faces.get(championId);
+    if (!img) {
+      img = el('img', '');
+      img.alt = '';
+      setPortrait(img, championId, 0xd65c5c);
+      this.faces.set(championId, img);
+    }
+    return img;
+  }
+
+  private warmFaces(): void {
+    for (const row of this.start.t) this.face(row[2]);
   }
 
   private state(): SnapRoyale | null {
@@ -418,10 +437,11 @@ export class FrayHud {
     setHidden(this.down, s.down === null);
     if (s.down) {
       const { who, championId, text, place, leave } = s.down;
-      setHidden(this.downFace, championId === null);
-      if (championId !== null && this.downFace.dataset.id !== championId) {
-        this.downFace.dataset.id = championId;
-        setPortrait(this.downFace, championId, 0xd65c5c);
+      const face = championId === null ? null : this.face(championId);
+      if (face !== this.downFace) {
+        this.downFace?.remove();
+        if (face) this.down.prepend(face);
+        this.downFace = face;
       }
       setHidden(this.downWho, who === null && place === null);
       setText(this.downWho, who ?? '');
