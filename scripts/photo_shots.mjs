@@ -358,7 +358,7 @@ const creatures = [
     id: 'voidmaul-rises',
     family: 'creature',
     about:
-      'The Voidmaul tears its way up through its ring, at the elbow of the top lane of the Star Orchard. Dain, beside it, comes to its elbow.',
+      'The Voidmaul tears its way up through its ring, at the elbow of the top lane of the Star Orchard. Dain, beside it, gives its size.',
     scene: {
       place: 'orchard',
       shadow: 22,
@@ -477,7 +477,7 @@ const films = [
     id: 'ashvyn-looses',
     family: 'body',
     about:
-      'Ashvyn draws the Nightbow on the plaza of the Star Orchard and looses again and again: an arrow, the fan of Shadow Volley, the Pinning Arrow.',
+      'Ashvyn shoots on the plaza of the Star Orchard: an arrow, then the fan of Shadow Volley, then more arrows, one of them loosed by a violet shade of himself.',
     scene: {
       place: 'orchard',
       shadow: 12,
