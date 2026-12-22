@@ -2,7 +2,15 @@
 // from under the panel, at the screen's edge once it is out of view.
 
 import { describe, expect, it } from 'vitest';
-import { type MarkTarget, placeMarks, standOver, wayAround } from '../src/ui/fray_place';
+import {
+  aimFrom,
+  lineIsHigh,
+  type MarkTarget,
+  NAMED_SLIDE_PX,
+  placeMarks,
+  standOver,
+  wayAround,
+} from '../src/ui/fray_place';
 import type { EdgeRect, EdgeView } from '../src/ui/royale_edges';
 
 const VIEW: EdgeView = { width: 1280, height: 720, top: 46, right: 46, bottom: 62, left: 46 };
@@ -49,6 +57,29 @@ describe('a label over its goal', () => {
     expect(at.y).toBeLessThan(BAR.top);
   });
 
+  it('never slides down onto the name of the champion it stands over', () => {
+    // Close under the panel: a point's letter comes down, a champion's word
+    // says nothing, the bar being in view.
+    const giant = (x: number) =>
+      target(x, 330, { w: 126, h: 32, plated: true, head: { x, y: 130, behind: false } });
+    expect(standOver({ ...giant(640), plated: false }, VIEW, [PANEL])!.y).toBeGreaterThan(110);
+    expect(standOver(giant(640), VIEW, [PANEL])).toBeNull();
+    expect(placeMarks([giant(640)], VIEW, [PANEL], [BAR], false)).toEqual([]);
+    // A step aside is still over it; a long one points at the ground.
+    const step = standOver(giant(880), VIEW, [PANEL])!;
+    expect(step.x - 63).toBeGreaterThan(PANEL.right);
+    expect(step.x - 880).toBeLessThanOrEqual(NAMED_SLIDE_PX);
+    expect(standOver(giant(800), VIEW, [PANEL])).toBeNull();
+    // Its bar under the ability bar: the edge points at it.
+    const low = target(640, 740, {
+      w: 126,
+      h: 32,
+      plated: true,
+      head: { x: 640, y: 640, behind: false },
+    });
+    expect(placeMarks([low], VIEW, [PANEL], [BAR], false)[0]?.stands).toBe(false);
+  });
+
   it('is left to the edge for a goal out of view, behind or past the horizon', () => {
     expect(standOver(target(-80, 300), VIEW, [])).toBeNull();
     expect(
@@ -81,8 +112,27 @@ describe('a label at the edge', () => {
       expect(m.x).toBeGreaterThan(0);
       expect(m.x).toBeLessThan(VIEW.width);
     }
-    expect(marks[0]!.angle).toBeCloseTo(-Math.PI / 2);
-    expect(marks[2]!.angle).toBeCloseTo(0);
+    // To the goal from where each label ended up, the first beside the panel.
+    const goals = [
+      [640, -200],
+      [660, 1200],
+      [1500, 360],
+    ] as const;
+    for (const [i, [x, y]] of goals.entries()) {
+      const m = marks[i]!;
+      expect(m.angle, m.key).toBeCloseTo(Math.atan2(y - m.y, x - m.x));
+    }
+  });
+
+  it('keeps a word whole at the side of the screen, its arrow with it', () => {
+    const word = { w: 126, h: 32 };
+    for (const x of [-300, 20, 1262, 1700]) {
+      const [m] = placeMarks([target(x, 360, word)], VIEW, [PANEL], [BAR], false);
+      expect(m!.x - word.w / 2, `${x}`).toBeGreaterThanOrEqual(20);
+      expect(m!.x + word.w / 2, `${x}`).toBeLessThanOrEqual(VIEW.width - 20);
+      // Before it would be cut it is the edge's, with the way to its goal.
+      expect(m!.stands, `${x}`).toBe(false);
+    }
   });
 
   it('keeps off a label standing over its own goal', () => {
@@ -112,5 +162,50 @@ describe('a label at the edge', () => {
     // Round a long word it follows its box.
     expect(wayAround(0, 110, 32).x).toBeCloseTo(66);
     expect(wayAround(-Math.PI / 2, 110, 32).y).toBeCloseTo(-27);
+  });
+});
+
+describe('the way a label points', () => {
+  it('is to its goal from where the label ended up, under the bar or past the edge', () => {
+    // Straight below, the label pushed to the left of the bar: down and right.
+    const below = { feet: { x: 640, y: 690, behind: false } };
+    const angle = aimFrom({ x: 330, y: 650 }, below, VIEW, Math.PI / 2);
+    expect(Math.cos(angle)).toBeGreaterThan(0.9);
+    expect(Math.sin(angle)).toBeGreaterThan(0);
+    const past = { feet: { x: 640, y: 1100, behind: false } };
+    expect(aimFrom({ x: 640, y: 560 }, past, VIEW, Math.PI / 2)).toBeCloseTo(Math.PI / 2, 6);
+    // Over the horizon: along its way.
+    const hidden = { feet: { x: 1, y: 1, behind: false, hidden: true } };
+    const way = aimFrom({ x: 1200, y: 360 }, hidden, VIEW, 0);
+    expect(way).toBeCloseTo(0, 6);
+  });
+
+  it('is what the edge draws', () => {
+    const [at] = placeMarks([target(640, 700)], VIEW, [PANEL], [BAR], false);
+    expect(at?.stands).toBe(false);
+    const to = Math.atan2(700 - at!.y, 640 - at!.x);
+    expect(at!.angle).toBeCloseTo(to, 6);
+  });
+});
+
+describe('the one line', () => {
+  const low: EdgeRect = { left: 440, top: 430, right: 840, bottom: 490 };
+  const up: EdgeRect = { left: 440, top: 170, right: 840, bottom: 230 };
+  const body = (x: number, y: number): EdgeRect => ({
+    left: x - 50,
+    top: y - 120,
+    right: x + 50,
+    bottom: y,
+  });
+
+  it('stands clear of the champion it names, and stays put otherwise', () => {
+    expect(lineIsHigh(false, low, up, null)).toBe(false);
+    expect(lineIsHigh(false, low, up, body(200, 480))).toBe(false);
+    expect(lineIsHigh(false, low, up, body(500, 480))).toBe(true);
+    // Up there it stays while nothing drives it out.
+    expect(lineIsHigh(true, low, up, body(200, 480))).toBe(true);
+    expect(lineIsHigh(true, low, up, body(600, 260))).toBe(false);
+    // In both: where it is.
+    expect(lineIsHigh(false, low, up, { ...up, bottom: 480 })).toBe(false);
   });
 });

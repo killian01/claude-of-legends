@@ -90,7 +90,8 @@ export class FrayMarks {
     const head = top ? { ...top, y: top.y - NAME_PX * k } : eye.project(g.at, POINT_LIFT_M);
     if (!feet || !head) return null;
     const bearing = feet.hidden ? (eye.bearing(g.at) ?? undefined) : undefined;
-    return { key: g.key, feet, head, bearing, w: n.w * k, h: n.h * k };
+    const plated = top !== null && top !== undefined;
+    return { key: g.key, feet, head, bearing, w: n.w * k, h: n.h * k, plated };
   }
 
   // Every picture, once it is drawn (game/boot.ts): placed before it, the
@@ -116,6 +117,9 @@ export class FrayMarks {
         const g = this.goals.find((x) => x.key === p.key);
         const n = this.nodes.get(p.key);
         if (!g || !n || (!p.stands && g.unitId === this.selfId)) continue;
+        // Prey in view is a red champion like the others: only the way to it
+        // is said.
+        if (p.stands && g.kind === 'prey') continue;
         seen.add(p.key);
         this.draw(n, p, k, self ? distanceLabel(arcDistance(self, g.at)) : '');
       }

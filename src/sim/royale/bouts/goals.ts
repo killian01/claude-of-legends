@@ -7,6 +7,7 @@
 // each count was last reached. Every piece of state lives on
 // RoyaleState.bout, plain data the checkpoint carries.
 
+import { ROYALE_SKILL_RANK } from '../../content/bots/royale_skills';
 import type { BoutView, GoalClaim, GoalPrimitive, GoalSlot } from '../../content/bouts/types';
 import type { Sim, SimEvent } from '../../sim';
 import type { RoyaleMode } from '../mode';
@@ -54,6 +55,7 @@ export function boutView(mode: RoyaleMode, sim: Sim): BoutView {
         maxHp: u.maxHp,
         dead: u.dead,
         person: !sim.policies.has(u.id),
+        skill: ROYALE_SKILL_RANK[mode.skillOf(u.id)],
         untargetable: u.statuses.some((s) => s.kind === 'untargetable' && s.until > sim.time),
       };
     },

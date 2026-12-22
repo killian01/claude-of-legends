@@ -225,5 +225,18 @@ record, and a battle royale no seam moves for (`tests/royale_golden.test.ts`). W
   comes, not the pick's. `BoutView.setHunter` is the only seam a goal has on a unit. Each still
   scores alone: `sideOfSeat` answers only for sides that score together.
 
+- **The hunter is a champion with a rule of its own on the unit** (`Unit.steady`,
+  `combat/steady.ts`): what holds it lasts a share of its time. It is null on every other unit, so
+  the effects read as they always did in the 5v5 and in the battle royale. Between two hunters
+  nobody hunts for three seconds, all eight on one side.
+
+- **The yard is a rule of the ground** (`Ground.enclose`, `royale/bouts/plan.ts` yardGround), told
+  once as a round is built and told alike to the client's prediction. The planet's path search knew
+  nothing of the ring: where trees stand by the edge the shortest walk went outside, where a bot is
+  turned back at once, so it went to and fro for good; and four pockets in the Groves and four on
+  the Cliffs, inside the ring, are reached only from outside, where a landing, looking for quiet
+  ground, put champions down. The pockets are blocked while the round stands, and where the edge
+  never moves a step outside costs five. The battle royale's ground is never enclosed.
+
 `BOUT_ENGINE_VERSION` moves with each of these, so every bout replay from before is refused. The
 eight first kinds are in git's history.

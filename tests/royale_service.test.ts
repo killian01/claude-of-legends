@@ -234,6 +234,8 @@ describe('joining the same public Solo match by invitation', () => {
     expect(start.soloKey).not.toBe(key);
     expect(first.matchId).toBe(friend.matchId);
     expect(h.service.presence().playing).toBe(4);
+    // The match Play now drops into, and only who plays in that one.
+    expect(h.service.openToJoin()).toHaveLength(2);
     expect(h.fake.sims).toHaveLength(2);
     h.step(1);
     expect(h.last(4, 'snap')?.royale?.rally).not.toBe('waiting');

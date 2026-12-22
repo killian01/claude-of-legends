@@ -44,7 +44,8 @@ export interface BoutErrand {
 // (point_calls.ts), a hunted champion alone or a hunter before a crowd
 // (hunter_calls.ts). Null when the fight decides, and always on the planet.
 export function boutStep(sense: Sense, rng: Rng): BoutErrand | null {
-  return stepIn(sense) ?? hunterStep(sense, rng);
+  if (!sense.bout) return null;
+  return stepIn(sense) ?? hunterStep(sense, sense.bout, rng);
 }
 
 export type BoutCall = (sense: Sense, bots: BoutBots) => BoutErrand | null;

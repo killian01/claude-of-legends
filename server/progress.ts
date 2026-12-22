@@ -9,6 +9,7 @@ import {
 import type { Mode, Progress } from '../src/net/progress';
 import { weekend } from '../src/net/season';
 import { PRISM_GOAL, type SoloCrestAward, soloCrests } from '../src/net/solo_crests';
+import type { FrayGameId } from '../src/sim/content/bouts/games';
 import { CHAMPIONS } from '../src/sim/content/champions';
 import type { MatchRecord } from './records';
 import { playedByHand, seatWay } from './ways';
@@ -16,6 +17,8 @@ import { playedByHand, seatWay } from './ways';
 export interface Finish {
   champion: string;
   mode: Mode;
+  // A Thornfray's game.
+  game?: FrayGameId;
   won: boolean;
   takedowns: number;
   kills?: number;

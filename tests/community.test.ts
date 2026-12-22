@@ -98,7 +98,9 @@ describe('community safety and encounters', () => {
     expect(call(-4).view.contacts[0]?.unread).toBe(1);
     expect(call(-4, 'notes', x).notes?.[0]).toMatchObject({ mine: false, text: 'hello' });
     expect(call(-4).view.contacts[0]?.unread).toBeUndefined();
+    const mark = s.blockMark();
     call(-4, 'report', x, 'Spam');
+    expect(s.blockMark()).not.toBe(mark);
     expect(revoked).toBe(1);
     expect(s.blocked(-3, -4)).toBe(true);
     expect(() => call(-3, 'message', y, 'blocked')).toThrow();
@@ -171,8 +173,9 @@ describe('community safety and encounters', () => {
     expect(call(1).view.feed[0]).toMatchObject({ highlight: 'First victory', ref: x });
     const improved = { ...first, takedowns: 8, points: 15 };
     complete(progress, improved, start + 1);
-    s.finish(-3, improved, start + 1, progress.last);
-    s.finish(1, improved, start + 2);
+    // What stands out is told to the Commons too.
+    expect(s.finish(-3, improved, start + 1, progress.last)).toBe('Personal best');
+    expect(s.finish(1, improved, start + 2)).toBeNull();
     const feed = call(1).view.feed;
     expect(feed).toHaveLength(1);
     expect(feed[0]).toMatchObject({ highlight: 'Personal best', ref: x, takedowns: 8 });
@@ -307,6 +310,9 @@ describe('community safety and encounters', () => {
     expect(call(-3).view.available).toEqual([]);
     call(-4, 'available');
     expect(call(-3).view.available[0]?.ref).toBe(y);
+    expect(s.openToDuels(at + 10_000)).toEqual([-4]);
+    expect(s.openToDuels(at + 100_000)).toEqual([]);
+    expect(s.publicProfile(-4)).toEqual({ ref: y, avatar: '♜' });
     advance(41000);
     expect(call(-3).view.available).toHaveLength(0);
     call(-4);

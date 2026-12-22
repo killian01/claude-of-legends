@@ -32,6 +32,8 @@ export interface MarkTarget {
   // The label's size, pixels.
   w: number;
   h: number;
+  // A champion's: its name and its bar hang under the label.
+  plated?: boolean;
 }
 
 export interface MarkPlace {
@@ -50,8 +52,13 @@ export const CLEAR_PX = 6;
 // distance, and how far of it an arrow's own room holds already.
 export const EDGE_REACH_PX = 48;
 export const DIAL_REACH_PX = 30;
+// How far the arrow reaches out of a label at the edge.
+const ARROW_PX = 24;
+// How far down a champion's name and bar reach under its label's foot.
+const BAR_PX = 40;
 // How far a label may leave its goal.
 export const SLIDE_MAX_PX = 150;
+export const NAMED_SLIDE_PX = 44;
 
 const crosses = (a: EdgeRect, b: EdgeRect): boolean =>
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -88,12 +95,61 @@ export function standOver(
     .filter(
       (s) =>
         free(s) &&
+        // Never down onto the name of the champion it stands over, nor so far
+        // aside that it points at the ground.
+        (!t.plated || (s.y <= y + 0.5 && Math.hypot(s.x - x, s.y - y) <= NAMED_SLIDE_PX)) &&
         s.y - t.h / 2 <= t.feet.y &&
         Math.abs(s.x - x) <= SLIDE_MAX_PX &&
         Math.abs(s.y - y) <= SLIDE_MAX_PX,
     )
     .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
   return spots[0] ?? null;
+}
+
+// Whether the bar under a champion's label can be read where it is.
+function barSeen(t: MarkTarget, view: EdgeView, covers: readonly EdgeRect[]): boolean {
+  const { x, y, behind, hidden } = t.head;
+  if (behind || hidden || t.feet.behind || t.feet.hidden) return false;
+  const bar: EdgeRect = { left: x - 30, top: y + 4, right: x + 30, bottom: y + BAR_PX };
+  const inside = bar.left >= 0 && bar.right <= view.width && bar.top >= 0;
+  return inside && bar.bottom <= view.height && !covers.some((c) => crosses(bar, c));
+}
+
+// Which way the arrow of a label turns: from where the label ended up (it
+// steps aside for a bar, a button) to its goal, seen on the screen or not,
+// else along its way over the ground. `straight` is the way from the
+// screen's middle.
+export function aimFrom(
+  at: { x: number; y: number },
+  t: Pick<MarkTarget, 'feet'>,
+  view: EdgeView,
+  straight: number,
+): number {
+  const far = 1.5 * Math.max(view.width, view.height);
+  const seen = !t.feet.behind && !t.feet.hidden;
+  const to = seen
+    ? t.feet
+    : {
+        x: view.width / 2 + far * Math.cos(straight),
+        y: view.height / 2 + far * Math.sin(straight),
+      };
+  const dx = to.x - at.x;
+  const dy = to.y - at.y;
+  return Math.hypot(dx, dy) < 12 ? straight : Math.atan2(dy, dx);
+}
+
+// The two places of the one line: under the champion's feet, and high under
+// the panel. It keeps its place unless the champion it names stands in it
+// and the other is clear.
+export function lineIsHigh(
+  high: boolean,
+  low: EdgeRect,
+  up: EdgeRect,
+  body: EdgeRect | null,
+): boolean {
+  if (!body) return high;
+  const taken = crosses(high ? up : low, body);
+  return taken && !crosses(high ? low : up, body) ? !high : high;
 }
 
 export function placeMarks(
@@ -106,6 +162,10 @@ export function placeMarks(
   k = 1,
 ): MarkPlace[] {
   const out: MarkPlace[] = [];
+  // A word is wider than a letter: it stays whole at the screen's side, its
+  // arrow outside it.
+  const side = Math.max(0, ...targets.map((t) => t.w / 2 + ARROW_PX * k));
+  view = { ...view, left: Math.max(view.left, side), right: Math.max(view.right, side) };
   const ring = compact ? compactRing(view) : undefined;
   const standing: EdgeRect[] = [];
   const away: { t: MarkTarget; x: number; y: number; angle: number }[] = [];
@@ -121,6 +181,8 @@ export function placeMarks(
       });
       continue;
     }
+    // No room over a champion whose bar is in plain view: the bar says it.
+    if (t.plated && barSeen(t, view, [...covers, ...obstacles])) continue;
     const from = { ...t.feet, bearing: t.bearing };
     const { dx, dy } = edgeDirection(from, view);
     const angle = Math.atan2(dy, dx);
@@ -153,7 +215,8 @@ export function placeMarks(
   );
   for (const [i, a] of away.entries()) {
     const at = places[i] ?? a;
-    out.push({ key: a.t.key, x: at.x, y: at.y, stands: false, angle: a.angle });
+    const angle = aimFrom(at, a.t, view, a.angle);
+    out.push({ key: a.t.key, x: at.x, y: at.y, stands: false, angle });
   }
   return out;
 }

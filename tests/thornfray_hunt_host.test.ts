@@ -24,8 +24,9 @@ import { boutLineOf } from '../src/net/thornfray_client';
 import { frayGameOf } from '../src/sim/content/bouts/games';
 import { HUNT } from '../src/sim/content/bouts/hunt';
 import { HUNTER } from '../src/sim/content/bouts/hunter';
-import { copy } from '../src/sim/geo';
+import { copy, dist, heading, type Vec3 } from '../src/sim/geo';
 import { hunterTurn } from '../src/sim/royale/bouts/hunter';
+import { along } from '../src/sim/royale/layout';
 import type { Sim } from '../src/sim/sim';
 import { DT } from '../src/sim/types';
 import { loadPlanet } from './royale_planet';
@@ -88,29 +89,35 @@ function hosted(seed = 5) {
   return { m, match, sim, mirrors, last, tick, unit, hunter };
 }
 
-// The same with nobody deciding, past the first hunter's warning: seat
-// `first` hunts, one of the two people.
-function hunting(seed = 5) {
+// The same with nobody deciding, and the role brought to a person's seat
+// (`first`), its guard run out: the first hunter, a bot, falls to it.
+function hunting(first = 0, seed = 5) {
   const r = hosted(seed);
   while (r.sim.royale!.stage === 'drop') r.tick();
   idle(r.sim, r.match.unitIds);
   for (const id of r.match.unitIds) r.sim.units.get(id)!.holding = true;
-  r.tick(Math.round(HUNTER.warnS / DT) + 2);
-  const first = r.hunter()!.seat;
-  return { ...r, first, other: 1 - first };
+  const start = (): void => r.tick(Math.round((HUNTER.warnS + HUNTER.guardS) / DT) + 3);
+  // The hunter brought down by `seat`, which then hunts.
+  const passTo = (seat: number): void => {
+    strikeDown(r.sim, r.unit(r.hunter()!.seat).id, r.unit(seat).id);
+    r.tick();
+    start();
+  };
+  start();
+  expect(r.match.unitIds.map((_, i) => i).slice(2)).toContain(r.hunter()!.seat);
+  passTo(first);
+  return { ...r, first, other: 1 - first, passTo };
 }
 
 describe('a champion that changes sides on the server', () => {
   it('takes its seat and its person with it, both ways', () => {
-    const { match, first, other, unit, tick, sim, hunter } = hunting();
-    expect([0, 1]).toContain(first);
+    const { match, first, other, passTo, hunter } = hunting();
     const of = (seat: number) => match.players.get(seat + 1)!;
     expect([of(first).team, of(other).team]).toEqual([1, 0]);
     expect(match.rankedSeats().map((s) => s.team)).toEqual(
       [0, 1, 2, 3, 4, 5, 6, 7].map((s) => (s === first ? 1 : 0)),
     );
-    strikeDown(sim, unit(first).id, unit(other).id);
-    tick();
+    passTo(other);
     expect(hunter()!.seat).toBe(other);
     expect([of(first).team, of(other).team]).toEqual([0, 1]);
   });
@@ -149,9 +156,14 @@ describe('a champion that changes sides on the server', () => {
     expect(theirs.units.get(unit(first).id)!.team).toBe(1);
     expect(theirs.units.get(unit(first).id)!.radius).toBeCloseTo(unit(first).radius, 9);
 
-    // The role passes to the other person: each world turns over at once.
+    // The other person is named, then hunts: on the server its side turns as
+    // it starts, on the page as it is named (src/net/hunter_side.ts).
     strikeDown(sim, unit(first).id, unit(other).id);
     tick();
+    expect([unit(first).team, unit(other).team]).toEqual([0, 0]);
+    expect([mine.selfTeam, theirs.selfTeam]).toEqual([0, 1]);
+    expect(mine.units.get(unit(other).id)!.team).toBe(1);
+    tick(Math.round(HUNTER.warnS / DT) + 1);
     expect([mine.selfTeam, theirs.selfTeam]).toEqual([0, 1]);
     expect(mine.units.get(unit(first).id)!.team).toBe(0);
     expect(mine.units.get(unit(other).id)!.team).toBe(1);
@@ -246,9 +258,46 @@ describe('the role on the wire', () => {
   });
 });
 
+describe('what each side is told of the other', () => {
+  it('tells the hunter alone where the nearest is, and one of the hunted that it is after it', () => {
+    const { first, other, unit, tick, sim, last, mirrors } = hunting();
+    const [me, prey] = [unit(first), unit(other)];
+    // The other person 12 m off, everyone else on the far side of the globe,
+    // out of the hunter's sight.
+    const ground = sim.royaleMode!.ground;
+    const p = me.pos as Vec3;
+    const at = along(p, heading(p, 1) as Vec3, 12, sim.royaleMode!.layout.radius);
+    for (let s = 0; s < 8; s++) {
+      const u = unit(s);
+      if (s !== first) u.pos = { ...(s === other ? ground.nearestWalkable(at)! : farOut(sim)) };
+      if (s !== first) u.statuses = [{ kind: 'untargetable', until: sim.time + 60 }];
+    }
+    tick(11);
+    // The block as each mirror keeps it.
+    const line = (seat: number) => boutLineOf(mirrors.get(seat + 1)!.royaleView())!;
+    const told = line(first).prey!;
+    expect(dist(told, prey.pos)).toBeLessThan(0.05);
+    expect(line(other).prey).toBeUndefined();
+    expect(line(other).chased).toBeUndefined();
+    // Out of its sight as well, looked for every half second.
+    prey.pos = { ...farOut(sim) };
+    tick();
+    expect(last.get(first + 1)!.units.map((u) => u.i)).not.toContain(prey.id);
+    expect(dist(line(first).prey!, told)).toBeLessThan(0.05);
+    tick(10);
+    expect(dist(line(first).prey!, prey.pos)).toBeLessThan(0.05);
+    // After it: near, and walking to it.
+    prey.pos = { ...ground.nearestWalkable(at)! };
+    sim.orderMove(me.id, prey.pos.x, prey.pos.z, prey.pos.y);
+    tick(2);
+    expect(line(other).chased).toBe(true);
+    expect(line(first).chased).toBeUndefined();
+  });
+});
+
 describe('a replay of The Hunt', () => {
   it('plays back to the same checksums, orders of a champion that changed sides included', () => {
-    const { match, sim, tick, hunter } = hosted(8);
+    const { match, sim, tick, hunter } = hosted(1);
     const checks: number[] = [];
     const held = new Set<number>();
     // Orders at anyone, in sight or not: some of them only one team may give.

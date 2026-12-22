@@ -28,9 +28,12 @@ export const FRAY_HEX: Readonly<Record<FrayTone, number>> = {
 
 export const POINT_LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 export const HUNTER_WORD = 'HUNTER';
+export const PREY_WORD = 'PREY';
 
 export interface FrayGoal {
   key: string;
+  // A point to hold, The Hunt's giant, or the nearest of those it hunts.
+  kind: 'point' | 'giant' | 'prey';
   word: string;
   tone: FrayTone;
   at: Vec3;
@@ -62,7 +65,7 @@ function comingOf(line: Pick<BoutLine, 'hunter'>, shape: string, time: number): 
 
 export function frayGoals(
   game: FrayGameId,
-  line: Pick<BoutLine, 'goals' | 'claims' | 'hunter'> | null,
+  line: Pick<BoutLine, 'goals' | 'claims' | 'hunter' | 'prey'> | null,
   selfId: number,
   side: FraySide | null,
   time = 0,
@@ -74,6 +77,7 @@ export function frayGoals(
       if (g.holder === null || !line) continue;
       out.push({
         key: 'hunter',
+        kind: 'giant',
         word: HUNTER_WORD,
         tone: g.holder === selfId ? 'mine' : 'theirs',
         at: g.at,
@@ -91,6 +95,7 @@ export function frayGoals(
     const taker = claim ? sideTone(claim[1], side) : 'none';
     out.push({
       key: letter,
+      kind: 'point',
       word: letter,
       tone: claim ? sideTone(claim[0], side) : 'none',
       at: g.at,
@@ -102,6 +107,21 @@ export function frayGoals(
           ? { tone: taker, share: Math.min(1, claim[2]) }
           : null,
       contested: claim?.[3] === 1,
+    });
+  }
+  // Told to the hunter alone.
+  if (game === 'hunt' && line?.prey) {
+    out.push({
+      key: 'prey',
+      kind: 'prey',
+      word: PREY_WORD,
+      tone: 'theirs',
+      at: line.prey,
+      radius: 1,
+      unitId: null,
+      coming: null,
+      taking: null,
+      contested: false,
     });
   }
   return out;

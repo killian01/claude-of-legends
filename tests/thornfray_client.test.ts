@@ -135,6 +135,12 @@ describe('reading a Thornfray off the wire', () => {
     expect(hunt({ s: 5, at: 12.5 })).toEqual({ seat: 5, at: 12.5, weak: false });
     expect(hunt({ s: 5, at: 12.5, w: 1 })).toEqual({ seat: 5, at: 12.5, weak: true });
     expect(hunt({ s: 'x', at: 1 })).toBeUndefined();
+    // To the hunter where the nearest is, to one of the others that it comes.
+    const told = (more: object) => boutLineOf({ tf: { cs: [3], pl: 1, ...more } });
+    expect(told({ pr: [1, 2, 3] })?.prey).toEqual({ x: 1, y: 2, z: 3 });
+    expect(told({ pr: [1, 2] })?.prey).toBeUndefined();
+    expect(told({ ch: 1 })?.chased).toBe(true);
+    expect(told({})?.chased).toBeUndefined();
     expect(boutLineOf({})).toBeNull();
     expect(boutLineOf(null)).toBeNull();
     expect(boutLineOf({ tf: { cs: ['x'], pl: 1 } })).toBeNull();

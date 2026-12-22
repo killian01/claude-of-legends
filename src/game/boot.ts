@@ -301,6 +301,7 @@ export function startPresentation(
     planetMap?.background ?? options.terrain.minimap,
     { corner: thumbControls ? 'top-right' : 'bottom-right' },
   );
+  if (planetMap && options.fray) minimap.setOverlay(planetMap.overlay);
   // No edge panning while a modal is up or the cursor sits on the minimap
   // (its corner position would otherwise drag the camera while clicking it).
   renderer.setEdgePanGate(() => !hud.blocksCamera() && !minimap.hovered);
@@ -1145,6 +1146,7 @@ export function startPresentation(
       )
         renderer.onCombatNotes(notes);
     }
+    if (options.fray) hud.frayTicked();
     beat?.tick(notes?.kills ?? []);
     crewCam?.tick();
     if (world.winner !== null) stopMusic();

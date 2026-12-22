@@ -120,13 +120,22 @@ describe('the gathering', () => {
     expect(h.last(1, 'thornfray_gather')).toMatchObject({ game: 'last_standing', people: 1 });
     expect(h.last(2, 'thornfray_gather')).toMatchObject({ game: 'team_takedowns', people: 1 });
     expect(h.service.presence()).toEqual({ playing: 0, gathering: 2 });
+    // The Commons names who gathers where, while a newcomer may come.
+    expect(h.service.openGatherings()).toEqual([
+      { place: 'last_standing', owners: [a.accountId] },
+      { place: 'team_takedowns', owners: [b.accountId] },
+    ]);
     // Already in one: another game is asked for once out of it.
     h.enter(a, 'team_takedowns');
     expect(h.last(2, 'thornfray_gather')).toMatchObject({ people: 1 });
     h.say(a, { t: 'leave' });
     h.enter(a, 'team_takedowns');
     expect(h.last(2, 'thornfray_gather')).toMatchObject({ people: 2 });
+    expect(h.service.openGatherings()).toEqual([
+      { place: 'team_takedowns', owners: [b.accountId, a.accountId] },
+    ]);
     h.say(b, { t: 'thornfray_start' });
+    expect(h.service.openGatherings()).toEqual([]);
     expect(h.service.entries.size).toBe(1);
     expect(h.last(1, 'match_start')?.royale?.tf).toMatchObject({ g: 'team_takedowns', b: 0, n: 1 });
     expect(h.last(1, 'match_start')?.royale?.v).toBe('respawn');
@@ -235,6 +244,11 @@ describe('the rounds', () => {
     const won = h.last(2, 'thornfray_result')!;
     expect(lost).toMatchObject({ g: 'team_takedowns', won: false, ss: [22, 30], seat: 0 });
     expect(won).toMatchObject({ won: true, ss: [22, 30], seat: 1 });
+    // What each has played is kept under the game's own name.
+    expect(h.finishes).toMatchObject([
+      { owner: 1, mode: 'thornfray', game: 'team_takedowns', won: false },
+      { owner: 2, mode: 'thornfray', game: 'team_takedowns', won: true },
+    ]);
     // The winning side's seats first, the counts beside them.
     expect(won.table.map((r) => r[4])).toEqual([1, 1, 1, 1, 0, 0, 0, 0]);
     expect(won.table[0]!.slice(0, 6)).toEqual([3, expect.any(String), expect.any(String), 1, 1, 6]);

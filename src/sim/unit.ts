@@ -5,6 +5,7 @@
 import type { CoachOrder } from './coach';
 import type { ChargeState } from './combat/charges';
 import type { Status } from './combat/status';
+import type { Steady } from './combat/steady';
 import type { StoneArena, StoneRain } from './combat/voidmaul_stones';
 import type { CampDef, CampKind } from './content/camps';
 import type { ChampionDef } from './content/champions';
@@ -128,6 +129,9 @@ export interface Unit {
   // Seen by every team wherever it stands, fog and brush alike (vision.ts):
   // the hunter of The Hunt (royale/bouts/hunter.ts), false everywhere else.
   seenByAll: boolean;
+  // How hard it is to hold (combat/steady.ts): the hunter's again, null
+  // everywhere else, where a hold lasts its whole time.
+  steady: Steady | null;
   // The battle royale's Grafts this champion holds (CONTEXT.md: Graft;
   // content/grafts.ts), in the order taken, a Sprout once per stack; empty
   // everywhere else, where every graft hook and multiplier is skipped. The
@@ -319,6 +323,7 @@ function baseUnit(id: number, team: TeamId, kind: UnitKind, pos: Vec2): Unit {
     hpScale: 1,
     dmgScale: 1,
     seenByAll: false,
+    steady: null,
     grafts: [],
     graftHits: 0,
     graftShieldAt: 0,

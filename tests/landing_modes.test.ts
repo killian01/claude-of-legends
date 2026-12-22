@@ -521,7 +521,7 @@ describe('the game mode buttons', () => {
       open.map((g) => ({ loop: 'thornfray', game: g.id })),
     );
     const band = frayBand(vi.fn(), []);
-    expect(band.textContent).toBe('Thornfray8 players, 5 minutes');
+    expect(band.textContent).toBe('Thornfray8 players, about 5 minutes');
     // Every game can stand there, the unreleased ones included.
     expect(frayBand(vi.fn(), FRAY_GAMES).getElementsByTagName('button')).toHaveLength(
       FRAY_GAMES.length,

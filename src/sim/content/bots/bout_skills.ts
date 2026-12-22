@@ -120,18 +120,32 @@ export const POINT_THREAT_M = 15;
 export const POINT_MOST = 3;
 export const POINT_SETTLE_SHARE = 0.5;
 
-// The Hunt (royale/bot/hunter_calls.ts, fight.ts). The hunted strike once
-// PACK_LEAST of them are within PACK_M of one another or of the hunter, or
-// the hunter is under PACK_ALONE_HP of its health; until then they keep
-// PACK_CLEAR_M from it and gather. The hunter weighs each champion by the
-// others within PREY_ALONE_M of it, PREY_CROWD a head, and leaves alone a
-// group of PREY_MOST. Both sides fight at odds this much under their nerve:
-// waiting for a better moment, the round goes nowhere.
-export const PACK_LEAST = 3;
+// The Hunt (royale/bot/hunter_calls.ts, fight.ts). The hunted run to
+// SCATTER_M from the one about to hunt, and keep KEEP_M from the hunter, all
+// of them for its first FRESH_S. After that PACK_LEAST of them within PACK_M
+// of one another turn on it, or fewer once it is under PACK_LOW_HP or has
+// just caught one of them within CAUGHT_NEAR_M. Those nearest it go,
+// PACK_STRIKERS of them and one more for every PACK_GROWS_S it has hunted,
+// or PACK_FINISH once it is low; the rest wait for the next moment, out of
+// its reach (WATCH_M). They break off once fewer than PACK_BREAK are left at
+// it.
+export const SCATTER_M = 24;
+export const FRESH_S = 10;
+export const KEEP_M = 15;
+export const PACK_LEAST = 4;
 export const PACK_M = 12;
-export const PACK_ALONE_HP = 0.4;
-export const PACK_CLEAR_M = 15;
+export const PACK_LOW_HP = 0.45;
+export const CAUGHT_NEAR_M = 10;
+export const PACK_STRIKERS = 4;
+export const PACK_FINISH = 6;
+export const PACK_GROWS_S = 20;
+export const PACK_BREAK = 3;
+export const WATCH_M = 19;
+// The hunter weighs each champion by the others within PREY_ALONE_M of it,
+// PREY_CROWD a head, and leaves alone a group of PREY_MOST. Both sides fight
+// at odds HUNT_NERVE under their nerve: waiting for a better moment, the
+// round goes nowhere.
 export const PREY_ALONE_M = 8;
 export const PREY_CROWD = 2.5;
-export const PREY_MOST = 5;
+export const PREY_MOST = 6;
 export const HUNT_NERVE = 0.15;

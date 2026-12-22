@@ -97,6 +97,8 @@ export function momentOf(id: FrayGameId, over: Partial<FrayMoment> = {}): FrayMo
     killer: null,
     outside: false,
     burning: false,
+    giant: id === 'hunt' ? { unitId: SELF + 3, name: NAMES[3]!, share: 0.6 } : null,
+    chased: false,
     told: null,
     ...over,
   };

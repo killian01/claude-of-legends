@@ -63,8 +63,11 @@ export interface PlateBox {
   // Placed right after the followed champion's and never drawn faint (the
   // hunter of The Hunt).
   first?: boolean;
+  // Room kept over it for a label of its own.
+  over?: number;
 }
 
+const tallOf = (b: PlateBox): number => b.height + (b.over ?? 0);
 const rankOf = (b: PlateBox): number => (b.fixed ? 2 : b.first ? 1 : 0);
 
 // Stack from the bottom up, with the followed champion anchored. Limit
@@ -80,10 +83,12 @@ export function separatePlates(boxes: PlateBox[]): void {
       const other = boxes[j]!;
       if (Math.abs(box.x - other.x) >= (box.width + other.width) / 2) continue;
       const bottom = other.bottom + other.lift;
-      const top = bottom + other.height;
-      if (box.bottom + box.height + box.lift <= bottom) continue;
+      const top = bottom + tallOf(other);
+      if (box.bottom + tallOf(box) + box.lift <= bottom) continue;
       const lift = top - box.bottom;
-      if (lift > box.lift && lift <= 1.65 * box.height) box.lift = lift;
+      // Over the hunter's label a bar may go further from its champion.
+      const reach = 1.65 * box.height + (other.over ?? 0) + (box.over ?? 0);
+      if (lift > box.lift && lift <= reach) box.lift = lift;
     }
     box.crowded = !box.first && boxes.some((other, j) => j < i && overlaps(box, other));
   }
@@ -94,7 +99,7 @@ function overlaps(a: PlateBox, b: PlateBox): boolean {
   if (Math.abs(a.x - b.x) >= (a.width + b.width) / 2) return false;
   const aBottom = a.bottom + a.lift;
   const bBottom = b.bottom + b.lift;
-  const overlap = Math.min(aBottom + a.height, bBottom + b.height) - Math.max(aBottom, bBottom);
+  const overlap = Math.min(aBottom + tallOf(a), bBottom + tallOf(b)) - Math.max(aBottom, bBottom);
   return overlap > 0.25 * Math.min(a.height, b.height);
 }
 
@@ -142,7 +147,7 @@ export class ChampionPlate {
     this.sprite.scale.set(WIDTH * scale, HEIGHT * scale, 1);
   }
 
-  project(point: THREE.Vector3, scale: number, fixed: boolean, first = false): PlateBox {
+  project(point: THREE.Vector3, scale: number, fixed: boolean, first = false, over = 0): PlateBox {
     const box = this.box;
     const depth = -point.z;
     box.x = point.x / depth;
@@ -151,6 +156,7 @@ export class ChampionPlate {
     box.bottom = point.y / depth - ANCHOR * box.height;
     box.fixed = fixed;
     box.first = first;
+    box.over = over;
     return box;
   }
 

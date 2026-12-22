@@ -14,6 +14,7 @@ import type { Unit } from '../../unit';
 import type { RoyaleMode } from '../mode';
 import { boutRanking } from './end';
 import { boutClaims, boutPrimitives } from './goals';
+import { chased, hunterPrey, hunterTurn } from './hunter';
 import { otherSide, type Side } from './sides';
 import { observeSweep } from './sweep';
 
@@ -39,6 +40,8 @@ export function observeBout(mode: RoyaleMode, sim: Sim, u: Unit): Pick<ObsRoyale
       ? { side: claims[i].held, taking: claims[i].taking, share: claims[i].share }
       : {}),
   }));
+  const turn = hunterTurn(b);
+  const prey = turn?.seat === seat ? hunterPrey(b) : null;
   return {
     bout: {
       kind: b.kind,
@@ -52,6 +55,9 @@ export function observeBout(mode: RoyaleMode, sim: Sim, u: Unit): Pick<ObsRoyale
         ? { scores: { own: b.scores[side], other: b.scores[otherSide(side)] } }
         : {}),
       ...(goals.length > 0 ? { goals } : {}),
+      ...(turn ? { hunter: { id: b.seats[turn.seat]!, at: turn.at, hunting: turn.hunting } } : {}),
+      ...(prey ? { prey } : {}),
+      ...(turn && chased(mode, sim, u.id) ? { chased: true as const } : {}),
       ...(seat >= 0 && mode.lookouts.length > 0 ? { sweep: observeSweep(mode, seat) } : {}),
     },
   };

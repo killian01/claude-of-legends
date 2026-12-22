@@ -73,6 +73,8 @@ export interface LobbyDoorDeps {
   // Leaves the places outside the lobbies (the Forge queue) on the way in.
   leaveOthers(clientId: number, now: number): void;
   send(clientId: number, msg: ServerMsg): void;
+  // Somebody opened a lobby: the Commons says so, never its code.
+  opened?(accountId: number, now: number): void;
 }
 
 export function lobbyDoor(
@@ -97,7 +99,10 @@ export function lobbyDoor(
       }
       deps.leaveOthers(id, now);
       const code = lobbies.createLobby(id, client.name, now, key);
-      if (code !== null) guard.issued(code, now);
+      if (code !== null) {
+        guard.issued(code, now);
+        deps.opened?.(client.accountId, now);
+      }
       return;
     }
     case 'join_lobby': {

@@ -8,6 +8,7 @@
 import type { BoutKind } from '../../content/bouts/types';
 import type { GameMap } from '../../content/map';
 import type { Vec3 } from '../../geo';
+import type { Enclosure } from '../../ground';
 import type { DuskPlan } from '../dusk';
 import type { RegionId, RoyaleLayout } from '../layout';
 import type { DuskCap } from '../types';
@@ -25,6 +26,15 @@ export function yardOf(layout: RoyaleLayout, region: RegionId, radius: number): 
     layout.regions[0]?.heart ??
     ({ x: layout.radius, y: 0, z: 0 } as Vec3);
   return { region, center: { ...heart }, radius };
+}
+
+// The yard as the ground plays in it (ground.ts Enclosure): its cut off
+// pockets closed; and where its edge never moves, every walk inside, a step
+// from the edge. No path can count on the edge of a yard that closes.
+export const KEEP_IN_M = 1.5;
+export function yardGround(kind: Pick<BoutKind, 'edge'>, yard: DuskCap): Enclosure {
+  const keep = kind.edge.closing ? null : yard.radius - KEEP_IN_M;
+  return { center: { ...yard.center }, radius: yard.radius, keep };
 }
 
 export interface BoutPlan {

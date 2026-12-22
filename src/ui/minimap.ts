@@ -13,6 +13,7 @@ import type { TeamId, Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { IWorld } from '../world_api';
 import { type LaneGuide, ownCamps } from './lane_guide';
+import { drawMapDot } from './map_dot';
 import { teamLook } from './team_look';
 
 const SIZE_PX = 168;
@@ -21,6 +22,7 @@ const TEAM_COLORS = ['#4a7dd6', '#d65c5c'];
 export class Minimap {
   private readonly world: IWorld;
   private viewerTeam: TeamId;
+  private overlay: ((g: CanvasRenderingContext2D, size: number) => void) | null = null;
   // A champion whose sight is shown beside the viewer's team's.
   private sightId: number | null = null;
   private readonly selfId: number;
@@ -121,6 +123,12 @@ export class Minimap {
     this.sightId = id;
   }
 
+  // Drawn over the fog and under the champions: what the screen tells the
+  // place of (render/planet_minimap.ts overlay).
+  setOverlay(draw: (g: CanvasRenderingContext2D, size: number) => void): void {
+    this.overlay = draw;
+  }
+
   setLaneGuide(guide: Pick<LaneGuide, 'lane' | 'arrived'> | null): void {
     this.laneGuide = guide;
   }
@@ -195,6 +203,7 @@ export class Minimap {
       g.restore();
     }
 
+    this.overlay?.(g, SIZE_PX);
     // Champions must stay readable above minion waves. Keep the viewer
     // on top even when several teammates share the same position.
     const champions: Readonly<Unit>[] = [];
@@ -294,17 +303,7 @@ export class Minimap {
         g.restore();
       }
       const blue = teamLook(u.team, this.viewerTeam) === 0;
-      g.beginPath();
-      const big = u.id === giant;
-      g.arc(x, z, (own ? 6.5 : 5.5) + (big ? 3 : 0), 0, Math.PI * 2);
-      g.fillStyle = own ? '#11477c' : blue ? '#153667' : big ? '#e8402f' : '#721f2b';
-      g.fill();
-      g.strokeStyle = '#080f1c';
-      g.lineWidth = 3;
-      g.stroke();
-      g.strokeStyle = own ? '#b0f2ff' : blue ? '#84caff' : '#ff8271';
-      g.lineWidth = 1.5;
-      g.stroke();
+      drawMapDot(g, x, z, own ? 'own' : blue ? 'ally' : 'enemy', u.id === giant);
       // In a Thornfray's game the letters are the points': a champion is a dot.
       if (tf) continue;
       g.fillStyle = '#ffffff';

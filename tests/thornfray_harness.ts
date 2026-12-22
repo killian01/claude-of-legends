@@ -5,6 +5,7 @@
 // clock stepped, and a bout's counts set on its fake sim so a test decides
 // who wins it.
 
+import type { Finish } from '../server/progress';
 import type { RoyaleReplay } from '../server/royale_match';
 import type { RoyaleClient } from '../server/royale_service';
 import type { SeatReport } from '../server/seat_report';
@@ -40,6 +41,7 @@ export function thornfrayHarness(
   const banked = new Map<number, number>();
   const replays = new Map<number, RoyaleReplay>();
   const logs: string[] = [];
+  const finishes: (Finish & { owner: number })[] = [];
   const fake = fakeFactory({ boutS: FAKE_BOUT_S, resultS: FAKE_RESULT_S });
   let now = 1_000_000;
   let nextId = 100;
@@ -68,6 +70,7 @@ export function thornfrayHarness(
     saveReplay: (id, record) => replays.set(id, record),
     now: () => now,
     log: (line) => logs.push(line),
+    finishProgress: (owner, result) => finishes.push({ owner, ...result }),
     ...(opts.elsewhere ? { seatedElsewhere: opts.elsewhere } : {}),
   });
   const connect = (id: number, name: string, account = id, guest = false): RoyaleClient => {
@@ -140,6 +143,7 @@ export function thornfrayHarness(
     banked,
     replays,
     logs,
+    finishes,
     connect,
     close,
     say,

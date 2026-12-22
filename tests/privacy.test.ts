@@ -8,6 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { WRONG_CODE_WINDOW_MS } from '../server/code_guess';
+import {
+  BAR_MS,
+  HIDDEN_KEPT_MS,
+  HIDDEN_TO_BAR,
+  LINE_KEPT_MS,
+  MUTE_MS,
+  REPORTS_TO_HIDE,
+} from '../server/commons';
 import { GUEST_COOKIE, GUEST_COOKIE_MAX_AGE_S, GUEST_KEPT_TTL_MS } from '../server/guests';
 import { addMember, LOBBY_REMOVED, openLobby, removeFromLobby } from '../server/lobby';
 import { STATS_SCRIPT, statsTag } from '../server/stats_tag';
@@ -162,6 +170,24 @@ describe('the visit cookie', () => {
     const block = main.slice(at, at + 600);
     expect(block).toContain('randomBytes');
     expect(block).not.toContain('accountForRequest');
+  });
+});
+
+describe('what the chat keeps', () => {
+  it('is on the page as the server keeps it', () => {
+    const page = read('PRIVACY.md').replace(/\s+/g, ' ');
+    const chat = page.slice(page.indexOf('## The chat on the site'));
+    expect(LINE_KEPT_MS).toBe(7 * 86_400_000);
+    expect(chat).toContain('What is written is kept for seven days in `community.sqlite3`');
+    expect(HIDDEN_KEPT_MS).toBe(30 * 86_400_000);
+    expect(chat).toContain('stays on this machine for 30 days');
+    expect([REPORTS_TO_HIDE, HIDDEN_TO_BAR]).toEqual([3, 5]);
+    expect([MUTE_MS, BAR_MS]).toEqual([3_600_000, 7 * 86_400_000]);
+    expect(chat).toContain('reported by three people from three connections');
+    expect(chat).toContain('cannot write for an hour; five hidden in a week make it seven days');
+    // The tables have no column an address could go in (tests/commons.test.ts
+    // reads every row back after a report and a mute).
+    expect(read('server/commons.ts')).not.toMatch(/address TEXT|ip TEXT/i);
   });
 });
 

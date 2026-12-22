@@ -23,7 +23,9 @@ every seat no person takes.
   (11) with the same number of pieces of their own build (8), and keeps both. No caches, no loot, no experience, no
   Grafts, no prize, no landing pick, no return pick, no Seedfalls, no pads, no creatures.
 - **The yard** is a 40 m cap of the planet. Outside it burns. In the respawn games the edge never
-  moves; in Last One Standing it closes.
+  moves, and a walk between two places inside never leads outside; in Last One Standing it closes.
+  The few pockets by the edge that can only be reached from outside are no ground during a round:
+  nobody lands, comes back or is thrown there.
 - **A fall costs 5 seconds** in the respawn games. The champion comes back by itself, on ground that
   does not burn, away from the enemies in sight: on its own side's half when there are sides.
 - **Time.** Gathering at most 10 s (Start now for its opener), 6 s of countdown over the yard before
@@ -40,27 +42,41 @@ every seat no person takes.
   taken is held until the other side takes it, and gives one a second. A seat's own count is the
   points it took.
 - **The Hunt**: each for itself, one hunter against the seven hunted, who cannot hurt each other and
-  share what they see. The first hunter is named at the landing, one of the people playing, and
-  hunts 3 s later. While it hunts a champion has five times its health and deals twice its damage,
-  is 15 percent faster and 1.4 times as big, and everyone sees it wherever it is.
-  - A champion caught is 1 point and gives the hunter a tenth of its health back.
-  - The hunter brought down is 3 points and the role, at full health, to whoever did it, and 1 point
-    to each other champion that struck it in the last 10 s. When nobody did it, the role goes to
-    the last one standing that struck it, else to the one with the fewest points.
-  - A fallen hunter comes back as one of the hunted. One that has caught nobody for 25 s burns, 1.5
-    percent of its health a second, until it catches someone or falls.
+  share what they see. It is a chase, then a fight: the hunted run, gather, turn on it, and one of
+  them takes its place.
+  - **A hunter gets its start.** It is named 3 s before it hunts, to everyone, at the landing and as
+    the one before falls. Nobody hunts meanwhile, so nobody can strike it: the time to run. As it
+    begins nothing touches it for 2 s.
+  - **It is frightening.** Four times its health, twice its damage, 35 percent faster, 1.4 times as
+    big, and each of its attacks takes a tenth of the health of whoever it strikes besides, so the
+    champions that live by their spells are frightening too. For its first 8 s it rushes: 45 percent
+    faster still, its blows 1.6 times as hard. It is hard to hold: a slow, a root, a stun, a taunt, a fumble or a throw lasts it
+    35 percent of its time, nothing holds it again for 1.5 s after one ends, and it is moved half as
+    far. Everyone sees it wherever it is, and it is told where the nearest of them is.
+  - **A catch feeds it**: 1 point and a quarter of its health back. After 32 s it tires, and nothing
+    heals it any more, so no hunter keeps the role for the round. One that has caught nobody for
+    25 s burns, 1.5 percent of its health a second, until it catches someone or falls.
+  - **The last hit makes the next one, always**: 3 points and the role to whoever brings it down, 1
+    point to each other champion that struck it in the last 10 s; it comes back as one of the hunted.
+    When the dark or its own burn takes it, that is the last champion standing that struck it, paid
+    alike; when nobody ever did, the one standing nearest, for nothing. It is never given to a
+    champion that is down.
+  - **The first is a bot**, the strongest dealt.
 - **Bots play every rule a person plays**, from the same public signals, and fight on sight.
 - Between people: with sides, people are dealt to the two sides in turn, newcomers last, so two
   people who enter together are never four against none.
-- **Level at the clock**, with sides: the round plays on until one side leads, a minute at most; the
-  fewer falls win past it.
+- **Level at the clock**, two sides or, in The Hunt, two champions: the round plays on until one
+  leads, a minute at most; the fewer falls win past it. Two level at fifteen play on alike.
 - **A side's bots** keep together, join an ally's fight they can help win and wait out one they
   cannot, so nobody comes back into a lost fight alone. Over the points they share themselves out,
   three on one at most, and leave one they hold in peace. They go with a person who is on the move
   and never wait on one who stands idle.
-- **The bots of The Hunt**: the hunted gather, keep away from the hunter while fewer than three, slow
-  it to get away, and go at it together or once it is under 40 percent. The hunter goes for the
-  one alone, leaves a crowd of five, and searches the yard when it sees nobody.
+- **The bots of The Hunt**: the hunted scatter from the one about to hunt, whoever stood round it,
+  keep 15 m away for its first 10 s, run when it comes, and gather. Four near one another then turn
+  on it, or fewer beside one it has just caught or once it is under 45 percent: four of them at first,
+  one more for every 20 s it hunts, six at the end, the others waiting for the next moment, never on
+  one spot. The hunter goes for the one alone and to where it is told the nearest is, and leaves a
+  crowd of six.
 - **The two sides are balanced once**, by the skills their bots are dealt, a person counted as a
   normal bot and a newcomer as a gentle one. Nobody plays better or worse for the score.
 - **The ladder**: a takedown and an assist pay as in the battle royale; the end pays 40 to the first
@@ -75,29 +91,38 @@ word, a plain word before a name.
 1. **One panel at the top, nothing under it.** The title; a blue number, the clock, a red number; the
    goal in one short line. Blue is you or your side, red is the best rival (with its name) or the
    other side. Last One Standing shows "5 left" in place of the two numbers. It is the largest
-   text on the screen, and its clock is the only clock.
+   text on the screen, and its clock is the only clock. Level at the clock, the title is what ends it:
+   "Next point wins". In The Hunt one wide red bar under the numbers is the hunter's health, with its
+   name; the hunter's own is blue.
 2. **The start.** The title and its line, large, in the middle for 3 seconds, as the countdown ends.
 3. **Labels in the world.** Whatever the game is about carries its word over it: `A`, `B`, `C`, `HUNTER`.
    The arrow at the screen's edge says the same word and the distance. Blue is yours, red theirs,
-   white nobody's; a point being taken shows its progress on its ring. The hunter is drawn 1.4 times
-   as big, bar and all, and swells as it takes the role; the ring round it fills during the first
-   one's warning.
+   white nobody's; a point being taken shows its progress on its ring. The hunter is a giant whoever
+   it is: 1.4 times as big, five meters tall at least, its bar 1.4 times as big; it swells as it
+   takes the role, and the ring round it fills during its warning. The hunter's own arrow says
+   `PREY`, toward the nearest of the others.
 4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost ("We took A"),
    the lead changing, a new hunter, the ring closing, 30 seconds left, the last five seconds counted.
    One line at a time.
-   A new hunter comes with what it is worth: "You are the hunter", large, over "Catch them: +1 each";
-   to the seven others "Wren is the hunter" over "Bring it down: +3". The panel's small line waits
-   meanwhile. A hunter that burns reads "Catch someone", the screen's edge red.
+   What is earned is said as it is earned: "+3 You are the hunter", large, over "Catch them: +1 each",
+   "+1 for your help". The seven others read "Wren is the hunter" over "Bring it down: +3" from its
+   naming until it starts. The panel's small line waits meanwhile, and the line stands clear of the
+   champion it names. "Run", and the edge beating red with the heart, each time the hunter comes for
+   the viewer. A hunter that burns reads "Catch someone".
 5. **Outside the yard:** the screen's edge red and "Get back inside". Nothing about it before.
 6. **Down:** who did it and "Back in 3". Out for the round, "Out" with the place and "Leave", and the
    rest of the round live, over the shoulder of the champion that did it, then of whoever takes that
    one down, else of the healthiest standing: what its team sees and no more
    (`server/bout_watch.ts`). The next round takes everyone back by itself.
 7. **The end:** "Victory", "Defeat" or "Wren wins" for 3 seconds, then one screen: the result, the
-   eight champions with their takedowns and falls (by side when there are sides), Play again,
-   Another game, Home. A round of Last One Standing ends on your own place and what it paid ("3rd",
+   eight champions with their takedowns and falls (by side when there are sides; in The Hunt their
+   points, catches and giants felled), Play again, Another game, Home. Pictured: the viewer's champion,
+   or the winner's where another won alone. A round of Last One Standing ends on your own place and what it paid ("3rd",
    "+5 points"), and the next one counts down over the first three and you, with their points.
-8. **On the map in the corner** a letter is a point's, on its ring; a champion is a dot, the hunter a big one.
+8. **On the map in the corner** a letter is a point's, on its ring; a champion is a dot, the hunter a
+   big one, and the hunter's nearest prey is a champion's dot, in sight or not.
+9. **Over the bar** only what the player answers at once: stunned, rooted, slowed, burning, and the
+   counter of a champion whose kit turns on it.
 
 Not shown in these games: the Dusk's line, the ladder points as they come, the hints, the first
 steps, the loot, the experience, the bag, a chip for a table, a round's card.
@@ -125,5 +150,8 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
   world's `selfTeam` follows the viewer's own, so whatever colors or picks by the viewer's team
   reads it live, never once at the start. Each scores for itself: no `ss`, `o` names a seat, the
   end's sides are null, and the snapshot's `winner`, a team, says nothing. `hu` says who hunts and
-  since when, who is about to and from when, and whether its health burns; the one goal in `g`
-  stands over it, held by its champion, a `target` until it hunts and a `carrier` from then on.
+  since when, who is about to and from when, and whether its health burns; `pr`, to that one alone,
+  where the nearest of the others stands, looked for every half second; `ch`, to one of the hunted,
+  that the hunter is after it (within 16 m and on its way, or it struck it in the last 3 s); the one
+  goal in `g` stands over it, held by its champion, a `target` until it hunts and a `carrier` from
+  then on.

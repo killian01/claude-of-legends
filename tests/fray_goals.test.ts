@@ -38,6 +38,9 @@ describe("a game's goals on the screen", () => {
       frayGoals('hunt', snapOf('hunt', named), SELF, 0, time)[0]?.coming;
     expect([6, 7.5, 9].map(coming)).toEqual([0, 0.5, 1]);
     expect(frayGoals('hunt', snap, SELF, 0, 60)[0]?.coming).toBeNull();
+    // The hunter alone is told where its nearest prey is.
+    const prey = frayGoals('hunt', snapOf('hunt', { pr: [1, 79, 5] }), SELF + 3, 1)[1];
+    expect(prey).toMatchObject({ word: 'PREY', tone: 'theirs', at: { x: 1, y: 79, z: 5 } });
     // Between two giants nobody carries the word.
     expect(
       frayGoals('hunt', snapOf('hunt', { g: [['carrier', 4, 79, 2, 2, null]] }), SELF, 0),

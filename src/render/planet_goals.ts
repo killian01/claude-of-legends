@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../sim/geo';
 import { FRAY_HEX, FRAY_INK, type FrayGoal } from '../ui/fray_goals';
+import type { DotLook } from '../ui/map_dot';
 import { loadStones, STONES_COLUMN_LIFT_M, STONES_SCALE, stonesCopy } from './point_stones';
 
 export const MAX_GOALS = 5;
@@ -26,6 +27,10 @@ export interface GoalDot {
   ring: boolean;
   // A point's letter, on its ring.
   letter: string | null;
+  // Else a champion's dot, the giant's or its prey's (ui/map_dot.ts).
+  look: DotLook;
+  giant: boolean;
+  unitId: number | null;
 }
 
 export function goalDots(goals: readonly FrayGoal[]): GoalDot[] {
@@ -33,8 +38,11 @@ export function goalDots(goals: readonly FrayGoal[]): GoalDot[] {
     at: g.at,
     radius: g.radius,
     color: FRAY_INK[g.tone],
-    ring: g.unitId === null,
-    letter: g.unitId === null ? g.word : null,
+    ring: g.kind === 'point',
+    letter: g.kind === 'point' ? g.word : null,
+    look: g.tone === 'mine' ? 'own' : 'enemy',
+    giant: g.kind === 'giant',
+    unitId: g.unitId,
   }));
 }
 
@@ -119,7 +127,8 @@ export class PlanetGoals {
   // One frame. The giant's rings stand where it is drawn, when `drawnAt`
   // knows it: the snapshot's point trails its walk.
   update(goals: readonly FrayGoal[], nowMs: number, drawnAt?: (id: number) => Vec3 | null): void {
-    const shown = goals.slice(0, MAX_GOALS);
+    // The hunter's prey has its arrow and its dot, and nothing at its feet.
+    const shown = goals.filter((g) => g.kind !== 'prey').slice(0, MAX_GOALS);
     const pulse = 0.5 + 0.5 * Math.sin((nowMs / 1000) * 2.2 * Math.PI);
     for (const [i, g] of shown.entries()) {
       const m = this.take(i);

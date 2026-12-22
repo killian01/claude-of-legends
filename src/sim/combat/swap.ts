@@ -9,8 +9,10 @@
 // body set down where a smaller one stood is eased off a wall by the usual
 // separation, as after any blink.
 
-import { copy } from '../geo';
+import { copy, lerp } from '../geo';
+import { landingOn } from '../ground';
 import type { CombatCtx } from '../sim_context';
+import type { Vec2 } from '../types';
 import type { Unit } from '../unit';
 import { cancelRecall, isUntargetable } from './status';
 
@@ -25,18 +27,23 @@ function tradeable(ctx: CombatCtx, u: Unit): boolean {
   return u.moveSpeed > 0;
 }
 
+function partWay(ctx: CombatCtx, from: Vec2, to: Vec2, share: number): Vec2 {
+  return copy(landingOn(ctx.ground, lerp(from, to, share), 6) ?? from);
+}
+
 // Trades the two units' places. Any flight either was on ends where it
 // stood (a trade is not a landing: no landing payload fires), both walks
 // are dropped so neither keeps walking a path laid from the old spot, and
 // a recall's channel is broken as any move breaks it: a held enemy does
 // not go home from where it was brought. A trade made is told as a 'swap'
-// event (the renderer's thread of light between the two spots). Returns
+// event (the renderer's thread of light between the two spots). A steady
+// champion traded by another goes part of the way alone (steady.ts). Returns
 // false, moving nobody and telling nothing, when either cannot be moved.
 export function tradePlaces(ctx: CombatCtx, a: Unit, b: Unit): boolean {
   if (a.id === b.id || !tradeable(ctx, a) || !tradeable(ctx, b)) return false;
   const was = copy(a.pos);
   a.pos = copy(b.pos);
-  b.pos = was;
+  b.pos = b.steady ? partWay(ctx, a.pos, was, b.steady.pushed) : was;
   a.path = [];
   b.path = [];
   a.activeDash = null;

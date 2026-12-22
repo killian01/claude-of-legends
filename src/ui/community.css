@@ -1,5 +1,4 @@
-.community,
-.co-strip {
+.community {
   --co-line: #cda96955;
   --co-gold: #f6d590;
   --co-text: #ecf0fb;
@@ -17,12 +16,10 @@
   z-index: 65;
 }
 .community [hidden],
-.co-strip:empty,
 .community .co-toast:empty {
   display: none;
 }
-.community button,
-.co-strip button {
+.community button {
   appearance: none;
   cursor: pointer;
   background: #192940;
@@ -38,28 +35,6 @@
   transition:
     background 0.16s,
     border-color 0.16s;
-}
-.co-strip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  padding: 6px 18px;
-  background: linear-gradient(95deg, #08101d, #101f34, #08101d);
-  border-block: 1px solid #7794bf27;
-  text-align: center;
-}
-.co-feed {
-  color: var(--co-muted);
-  font-size: 13px;
-}
-.co-strip button {
-  color: var(--co-gold);
-  background: none;
-  border: none;
-  padding: 4px;
-  min-height: 30px;
 }
 .community .co-launch,
 .community .co-toast {
@@ -93,6 +68,14 @@
   font:
     600 14px Arial,
     sans-serif;
+}
+/* The Commons' field stands where the button floats (ui/community.ts). */
+.co-aside .co-launch {
+  visibility: hidden;
+}
+.community.co-aside .co-toast {
+  position: fixed;
+  inset: 96px 22px auto auto;
 }
 .community-match {
   position: absolute;
@@ -346,8 +329,7 @@
   border-color: var(--co-gold);
   filter: brightness(1.16);
 }
-.community button.co-player:hover,
-.co-strip button:hover {
+.community button.co-player:hover {
   color: white;
   text-decoration: underline;
 }
@@ -447,9 +429,6 @@ button.community-link:focus-visible {
   .co-row button {
     padding-inline: 7px;
   }
-  .co-feed {
-    font-size: 12px;
-  }
 }
 @media (max-height: 500px) {
   .co-head {
@@ -497,13 +476,6 @@ button.community-link:focus-visible {
   bottom: auto;
   top: 0;
 }
-.co-strip [hidden] {
-  display: none;
-}
-.co-strip .co-feed,
-.co-strip .co-controls,
-.co-strip .co-upcoming,
-.co-strip .co-activity,
 .community button.co-activity,
 .co-buttons,
 .co-event-time,
@@ -515,18 +487,6 @@ button.community-link:focus-visible {
   align-items: center;
   gap: 10px;
 }
-.co-strip .co-feed[hidden],
-.co-strip .co-controls[hidden],
-.co-strip .co-upcoming[hidden] {
-  display: none;
-}
-.co-strip .co-feed {
-  min-width: 0;
-  max-width: 100%;
-}
-.co-slot {
-  min-width: 0;
-}
 .co-portrait {
   flex: none;
   object-fit: cover;
@@ -537,7 +497,6 @@ button.community-link:focus-visible {
   border: 1px solid var(--co-line);
   background: #13233b;
 }
-.co-strip .co-activity,
 .community button.co-activity {
   width: 100%;
   min-width: 0;
@@ -572,45 +531,8 @@ button.community-link:focus-visible {
   white-space: nowrap;
   font-size: 12px;
 }
-.co-strip .co-controls {
-  gap: 4px;
-}
-.co-strip .co-controls button {
-  width: 30px;
-  min-height: 30px;
-  border: 1px solid var(--co-line);
-  border-radius: 50%;
-  padding: 0;
-  font:
-    700 12px Arial,
-    sans-serif;
-}
-.co-strip .co-controls button:last-child {
-  font-size: 21px;
-}
-.co-strip button.co-upcoming {
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 3px 8px;
-  padding: 4px 12px;
-}
-.co-upcoming strong {
-  font:
-    700 15px Cinzel,
-    Georgia,
-    serif;
-}
-.co-upcoming span:last-child {
-  color: #ccd7e5;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.co-upcoming.is-live span:last-child,
 .co-event.is-live time {
   color: #86e6c1;
-}
-.co-upcoming .co-spark {
-  font-size: 19px;
 }
 .co-body .co-event-time,
 .co-versus {
@@ -808,37 +730,8 @@ button.community-link:focus-visible {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 850px) {
-  .co-strip {
-    padding: 6px 12px;
-    gap: 4px 12px;
-  }
-  .co-strip .co-activity-words {
-    display: grid;
-    gap: 2px;
-  }
-}
 @media (max-width: 520px) {
-  .co-strip .co-feed {
-    width: 100%;
-    justify-content: space-between;
-    gap: 5px;
-  }
-  .co-strip .co-controls button {
-    width: 31px;
-    height: 31px;
-  }
-  .co-strip .co-activity {
-    gap: 6px;
-    font-size: 12px;
-  }
-  .co-strip .co-activity time {
-    font-size: 11px;
-  }
   .co-result {
     gap: 7px;
-  }
-  .co-strip button.co-upcoming {
-    padding-inline: 0;
   }
 }

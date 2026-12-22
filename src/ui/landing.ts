@@ -40,6 +40,7 @@ import {
   LANDING_MODES,
   type LandingDoor,
   type LandingPlay,
+  placeDoor,
   WAYS_LABEL,
 } from './landing_modes';
 import { compactPresence, mountPresence } from './landing_presence';
@@ -474,12 +475,12 @@ export async function showLanding(
     const ownHost = el('div', 'own own-wait');
     ownBar.appendChild(ownHost);
     inner.appendChild(ownBar);
-    const activity = el('div', 'co-strip');
-    inner.append(progressPanel(pagePromise, resume.update), activity);
+    const chat = el('section', '');
+    inner.append(progressPanel(pagePromise, resume.update), chat);
     const social = mountCommunity(root, {
       guest: true,
       landed: pagePromise,
-      strip: activity,
+      commons: { host: chat, enter: (place) => play(placeDoor(place)) },
       join: (code) => finish({ kind: 'guest', play: { to: 'lobby', code } }),
       create: () => play(door('lobby')),
       play: (mode) => play(mode === 'thornfray' ? frayDoor() : door(mode)),

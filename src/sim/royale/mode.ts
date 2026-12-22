@@ -42,10 +42,10 @@ import { payAssists } from './assists';
 import { seatAtBout } from './bouts/arc';
 import { boutRanking, settleBout } from './bouts/end';
 import { startBout, stepBout } from './bouts/goals';
-import { hunterOf, hunterStale, stepHunter } from './bouts/hunter';
+import { catchHeal, hunterOf, hunterSpent, stepHunter } from './bouts/hunter';
 import { observeBout } from './bouts/observe';
 import { type Half, roundLandings, roundReturn, sideLandings } from './bouts/places';
-import { type BoutPlan, boutPlan, type Yard } from './bouts/plan';
+import { type BoutPlan, boutPlan, type Yard, yardGround } from './bouts/plan';
 import { drawAxis, type Side, sideLeads } from './bouts/sides';
 import { boutLookouts, stepSweep, unseen } from './bouts/sweep';
 import { burrTakedown, clearBurrs, observeBurr, stepBurrs } from './burr';
@@ -306,6 +306,7 @@ export class RoyaleMode {
     this.ground = royaleGround(ground);
     this.plan = this.bout ? boutPlan(this.bout.kind, this.bout.yard) : null;
     const plan = this.plan;
+    if (this.bout && plan) ground.enclose?.(yardGround(this.bout.kind, plan.yard));
     const landAt = this.bout ? countdownS(this.bout.index) : DROP_S;
     this.axis = plan && this.halved ? drawAxis(rng, plan.yard.center) : null;
     this.schedule = drawDusk(rng, this.layout, this.ground, landAt, plan?.dusk);
@@ -774,8 +775,8 @@ export class RoyaleMode {
         calm ||
         (ctx.time - u.lastDamagedAt > heal.afterS && ctx.time - u.lastDealtDamageAt > heal.afterS);
       if (!healing) continue;
-      // Nothing comes back to a hunter that has gone stale (bouts/hunter.ts).
-      if (this.bout && hunterOf(this, u) && hunterStale(this, ctx.time)) continue;
+      // Nothing comes back to a hunter that is spent (bouts/hunter.ts).
+      if (this.bout && hunterOf(this, u) && hunterSpent(this, ctx.time)) continue;
       if (u.pos.y !== undefined && !insideCap(this.state.dusk.now, u.pos as Vec3)) continue;
       u.hp = Math.min(u.maxHp, u.hp + u.maxHp * heal.share * DT);
     }
@@ -856,7 +857,10 @@ export class RoyaleMode {
         const share = streakShare(taker.killStreak);
         // The hunter's catch gives back its own share (bouts/hunter.ts).
         const hunter = this.bout ? hunterOf(this, taker) : null;
-        healShare(taker, hunter ? hunter.heal : takedownHealOf(taker, TAKEDOWN_HEAL) * share);
+        healShare(
+          taker,
+          hunter ? catchHeal(this, hunter, sim.time) : takedownHealOf(taker, TAKEDOWN_HEAL) * share,
+        );
         manaShare(taker, TAKEDOWN_MANA * share);
         // Respawn's Last light counts it double (last_light.ts).
         const score = pay.score * burr.factor * lastLightFactorIn(this, sim.time);

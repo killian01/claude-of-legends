@@ -658,17 +658,11 @@ export class PlanetStage {
     // What a Thornfray's game fights over, on the planet and the globe
     // alike.
     const goals = this.frayGoals(royale);
-    this.giant = goals.find((g) => g.unitId !== null && g.coming === null)?.unitId ?? null;
-    this.marks.goals.update(
-      goals,
-      now,
-      drawnAt
-        ? (id) => {
-            const p = drawnAt(id);
-            return p ? this.window.toSphere(p.x, p.z) : null;
-          }
-        : undefined,
-    );
+    this.goals = goals;
+    const hunter = goals.find((g) => g.kind === 'giant');
+    this.marked = hunter?.unitId ?? null;
+    this.giant = hunter?.coming === null ? this.marked : null;
+    this.updateGoals(now);
     // An own Grace just begun (an Arrival, a Respawn return): the champion
     // has come down, and lands with the drop's dust and thud.
     const graceUntil =
@@ -854,16 +848,41 @@ export class PlanetStage {
   // The game of a Thornfray played on it, null in a battle royale.
   setFrayGame(game: FrayGameId | null): void {
     this.frayGame = game;
-    this.giant = null;
+    this.giant = this.marked = null;
     this.marks.pads.visible = this.minimap.pads = game === null;
     if (game === 'points') this.marks.goals.wantStones();
   }
 
-  // The champion drawn as the giant (The Hunt's hunter), null for none.
+  // The champion drawn as the giant (The Hunt's hunter), null for none; and
+  // the one its word stands over, named already before it hunts.
   giant: number | null = null;
+  marked: number | null = null;
 
   get inFray(): boolean {
     return this.frayGame !== null;
+  }
+
+  // The goals as the last frame read them.
+  private goals: readonly FrayGoal[] = [];
+
+  private updateGoals(now: number): void {
+    const drawnAt = this.drawnAt;
+    this.marks.goals.update(
+      this.goals,
+      now,
+      drawnAt
+        ? (id) => {
+            const p = drawnAt(id);
+            return p ? this.window.toSphere(p.x, p.z) : null;
+          }
+        : undefined,
+    );
+  }
+
+  // Once this frame's bodies are placed: the rings stay under the giant's
+  // feet, not where they were a frame ago.
+  seatGiant(now: number): void {
+    if (this.goals.some((g) => g.kind === 'giant')) this.updateGoals(now);
   }
 
   private frayGoals(royale: RoyaleView | null): FrayGoal[] {

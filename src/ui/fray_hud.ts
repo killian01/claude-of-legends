@@ -12,20 +12,31 @@ import { requestGameFullscreen } from '../game/fullscreen';
 import { duckMusic, setHeartbeat, setMusicIntensity } from '../game/music';
 import { playSfx } from '../game/sfx';
 import type { FrayResult, FraySide, FrayStart } from '../net/fray_wire';
+import { markedHunter } from '../net/hunter_side';
 import type { SnapRoyale } from '../net/royale_wire';
 import { type BoutLine, boutLineOf } from '../net/thornfray_client';
-import { sendRoyaleCue } from '../render/royale_cues';
+import { royaleProjector, sendRoyaleCue } from '../render/royale_cues';
 import { boutKindOf } from '../sim/content/bouts';
 import { FRAY_GAMES, type FrayGame, frayGameOf } from '../sim/content/bouts/games';
 import type { IWorld } from '../world_api';
 import { setPortrait } from './champion_art';
-import { setClassName, setHidden, setText } from './dom_write';
+import { setClassName, setData, setHidden, setText } from './dom_write';
 import { frayEnd } from './fray_end_view';
 import { type FeedName, FrayFeed } from './fray_feed';
 import { frayGoals } from './fray_goals';
 import { FrayMarks } from './fray_marks';
-import { type FrayScreen, frayNumbers, frayScreen, lineHeld, secondsLeft } from './fray_screen';
+import { lineIsHigh } from './fray_place';
+import {
+  type FrayMoment,
+  type FrayScreen,
+  frayNumbers,
+  frayScreen,
+  lineHeld,
+  secondsLeft,
+} from './fray_screen';
+import { HuntCount } from './fray_tally';
 import { downLine, FrayLines, FrayWatch } from './fray_told';
+import type { EdgeRect } from './royale_edges';
 import type { RoyaleKill } from './royale_hud';
 import { heartbeat } from './royale_moments';
 import { outsideLight } from './royale_text';
@@ -60,6 +71,10 @@ class Panel {
   private readonly theirs = el('div', 'fray-n theirs');
   private readonly mineBar = el('i', '');
   private readonly theirsBar = el('i', '');
+  // The Hunt: the giant's health, in the two bars' place.
+  private readonly boss = el('div', 'fray-boss');
+  private readonly bossBar = el('i', '');
+  private readonly bossName = el('b', '');
   private readonly you = el('b', '');
   private readonly goal = el('span', '');
   private readonly rival = el('b', '');
@@ -71,7 +86,8 @@ class Panel {
     bars.append(this.mineBar, this.theirsBar);
     const foot = el('div', 'fray-foot');
     foot.append(this.you, this.goal, this.rival);
-    this.root.append(this.title, score, bars, foot);
+    this.boss.append(this.bossBar, this.bossName);
+    this.root.append(this.title, score, bars, this.boss, foot);
     this.root.hidden = true;
   }
 
@@ -82,6 +98,12 @@ class Panel {
     this.root.classList.toggle('hurry', p.hurry);
     this.root.classList.toggle('count', n === null);
     this.root.classList.toggle('quiet', p.quiet);
+    this.root.classList.toggle('hunt', p.boss !== null);
+    setHidden(this.boss, p.boss === null);
+    if (p.boss) {
+      setData(this.boss, 'tone', p.boss.tone);
+      setText(this.bossName, p.boss.name ?? '');
+    }
     setText(this.title, p.title);
     setText(this.clock, p.clock);
     setText(this.goal, p.goal);
@@ -96,6 +118,7 @@ class Panel {
     for (const [bar, f] of [
       [this.mineBar, n?.mineShare],
       [this.theirsBar, n?.theirsShare],
+      [this.bossBar, p.boss?.share],
     ] as const) {
       const value = (f ?? 0).toFixed(3);
       if (bar.style.getPropertyValue('--f') !== value) bar.style.setProperty('--f', value);
@@ -115,10 +138,15 @@ export class FrayHud {
   private readonly line = el('div', 'fray-line');
   private readonly lineText = el('b', '');
   private readonly lineSub = el('small', '');
+  private lineHigh = false;
   private readonly burn = el('div', 'fray-burn');
+  private readonly chase = el('div', 'fray-chase');
   private readonly shade = el('div', 'fray-shade');
   private readonly down = el('div', 'fray-down');
-  private readonly downFace = el('img', '');
+  // The eight's portraits, asked for as the round starts: one asked for at
+  // the fall came in after the card, and left it blank.
+  private readonly faces = new Map<string, HTMLImageElement>();
+  private downFace: HTMLImageElement | null = null;
   private readonly downWho = el('small', '');
   private readonly downText = el('b', '');
   private readonly downLeave = el('button', '');
@@ -133,6 +161,7 @@ export class FrayHud {
   private game: FrayGame;
   private scoreTo: number | null;
   private watch = new FrayWatch();
+  private count = new HuntCount();
   private readonly lines = new FrayLines();
   private killer: { name: string; championId: string | null } | null = null;
   // The joining card still covers the match: its first picture is to come.
@@ -150,9 +179,9 @@ export class FrayHud {
     this.start = start;
     this.game = frayGameOf(start.g) ?? FRAY_GAMES[0]!;
     this.scoreTo = scoreToOf(this.game);
-    this.downFace.alt = '';
+    this.warmFaces();
     this.call.append(this.callTitle, this.callLine, this.callTable, this.callCount);
-    this.down.append(this.downFace, this.downWho, this.downText, this.downLeave);
+    this.down.append(this.downWho, this.downText, this.downLeave);
     this.downLeave.type = 'button';
     this.downLeave.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.downLeave.addEventListener('click', (e) => {
@@ -161,12 +190,21 @@ export class FrayHud {
     });
     this.over.append(this.overText, this.overNote);
     this.line.append(this.lineText, this.lineSub);
-    for (const e of [this.call, this.line, this.burn, this.shade, this.down, this.over]) {
+    for (const e of [
+      this.call,
+      this.line,
+      this.burn,
+      this.chase,
+      this.shade,
+      this.down,
+      this.over,
+    ]) {
       e.hidden = true;
       e.setAttribute('role', 'status');
     }
     this.layer.append(
       this.burn,
+      this.chase,
       this.shade,
       this.feed.el,
       this.panel.root,
@@ -191,12 +229,28 @@ export class FrayHud {
     this.start = start;
     this.game = frayGameOf(start.g) ?? this.game;
     this.scoreTo = scoreToOf(this.game);
+    this.warmFaces();
     this.watch = new FrayWatch();
     this.lines.clear();
     this.killer = null;
     this.seenAt = this.host.world.time;
     this.heardCount = '';
     this.heardCall = this.heardOver = false;
+  }
+
+  private face(championId: string): HTMLImageElement {
+    let img = this.faces.get(championId);
+    if (!img) {
+      img = el('img', '');
+      img.alt = '';
+      setPortrait(img, championId, 0xd65c5c);
+      this.faces.set(championId, img);
+    }
+    return img;
+  }
+
+  private warmFaces(): void {
+    for (const row of this.start.t) this.face(row[2]);
   }
 
   private state(): SnapRoyale | null {
@@ -230,8 +284,10 @@ export class FrayHud {
     const side = this.side();
     const goals = frayGoals(this.start.g, snap, selfId, side, time);
     const playing = r.st === 'play' && !snap?.o;
+    const giant = this.giant(goals);
+    const chased = playing && !!own && !own.dead && snap?.chased === true;
     if (own && !own.dead) this.killer = null;
-    if (playing) this.tell(r, snap, side, goals);
+    if (playing) this.tell(r, snap, side, goals, chased);
     const base = {
       game: this.game,
       start: this.start,
@@ -250,13 +306,24 @@ export class FrayHud {
       killer: this.killer,
       outside: !!own && !own.dead && playing && outsideLight(own.pos, r.dusk) === true,
       burning: playing && snap?.hunter?.weak === true && snap.hunter.seat === this.start.s,
+      giant,
+      chased,
       told: null,
     };
     const held = lineHeld(frayScreen(base));
     this.draw(frayScreen({ ...base, told: this.lines.at(time, held) }));
     root.classList.toggle('counting', r.st === 'drop');
     setMusicIntensity(r.st === 'drop' ? 1 : secondsLeft(base) <= 30 ? 3 : 2);
-    setHeartbeat(!!own && playing && heartbeat(own.hp, own.maxHp, own.dead));
+    setHeartbeat(!!own && playing && (chased || heartbeat(own.hp, own.maxHp, own.dead)));
+  }
+
+  // The Hunt's giant, whole while it is only named.
+  private giant(goals: ReturnType<typeof frayGoals>): FrayMoment['giant'] {
+    const g = goals.find((x) => x.kind === 'giant');
+    if (!g || g.unitId === null) return null;
+    const u = this.host.world.units.get(g.unitId);
+    const share = u && g.coming === null && u.maxHp > 0 ? u.hp / u.maxHp : 1;
+    return { unitId: g.unitId, name: this.nameOf(g.unitId), share: u?.dead ? 0 : share };
   }
 
   private tell(
@@ -264,10 +331,12 @@ export class FrayHud {
     snap: BoutLine | null,
     side: FraySide | null,
     goals: ReturnType<typeof frayGoals>,
+    chased: boolean,
   ): void {
     const { world, selfId } = this.host;
     const n = frayNumbers({ game: this.game, start: this.start, snap, side });
-    const giant = goals.find((g) => g.unitId !== null)?.unitId ?? null;
+    const giant = goals.find((g) => g.kind === 'giant') ?? null;
+    const unitId = giant?.unitId ?? null;
     const fresh = this.watch.step({
       time: world.time,
       left: secondsLeft({ endsAt: r.end, time: world.time }),
@@ -278,7 +347,15 @@ export class FrayHud {
       leadBy: this.start.g === 'points' ? POINTS_LEAD : 1,
       closing: r.dusk.p >= 1 && r.dusk.sh === 1,
       goals,
-      hunter: giant === null ? null : { unitId: giant, name: this.nameOf(giant) },
+      hunter:
+        unitId === null
+          ? null
+          : {
+              unitId,
+              name: this.nameOf(unitId),
+              coming: giant?.coming !== null ? (snap?.hunter?.at ?? null) : null,
+            },
+      chased,
       selfId,
     });
     this.lines.say(fresh, world.time);
@@ -295,6 +372,7 @@ export class FrayHud {
     this.panel.draw(s.panel);
     this.marks.show(this.endEl ? [] : s.goals);
     setHidden(this.burn, !s.outside);
+    setHidden(this.chase, !s.chased);
     // Out for the round, the champion's person watches the rest of it.
     setHidden(this.shade, s.down === null || s.down.place !== null);
 
@@ -333,16 +411,22 @@ export class FrayHud {
 
     setHidden(this.line, s.line === null);
     if (s.line) {
-      const cls = `fray-line pop ${s.line.tone}${s.line.big ? ' big' : ''}`;
-      if (this.lineText.textContent !== s.line.text) {
+      const { text, sub, tone, big, about } = s.line;
+      if (this.lineText.textContent !== text) {
+        this.lineHigh = false;
         // The pop plays again for each new line.
         this.line.className = '';
-        this.lineText.textContent = s.line.text;
+        this.lineText.textContent = text;
         void this.line.offsetWidth;
       }
-      setText(this.lineSub, s.line.sub ?? '');
-      setHidden(this.lineSub, s.line.sub === null);
-      setClassName(this.line, cls);
+      setText(this.lineSub, sub ?? '');
+      setHidden(this.lineSub, sub === null);
+      const cls = `fray-line pop ${tone}${big ? ' big' : ''}`;
+      if (about !== null) {
+        setClassName(this.line, this.lineHigh ? `${cls} high` : cls);
+        this.lineHigh = this.clearOf(about);
+      }
+      setClassName(this.line, this.lineHigh ? `${cls} high` : cls);
     }
     const count = c?.count ?? (s.line && /^\d$/.test(s.line.text) ? s.line.text : '');
     if (count !== this.heardCount) {
@@ -353,10 +437,11 @@ export class FrayHud {
     setHidden(this.down, s.down === null);
     if (s.down) {
       const { who, championId, text, place, leave } = s.down;
-      setHidden(this.downFace, championId === null);
-      if (championId !== null && this.downFace.dataset.id !== championId) {
-        this.downFace.dataset.id = championId;
-        setPortrait(this.downFace, championId, 0xd65c5c);
+      const face = championId === null ? null : this.face(championId);
+      if (face !== this.downFace) {
+        this.downFace?.remove();
+        if (face) this.down.prepend(face);
+        this.downFace = face;
       }
       setHidden(this.downWho, who === null && place === null);
       setText(this.downWho, who ?? '');
@@ -387,6 +472,35 @@ export class FrayHud {
     announceVoice(won ? 'victory' : 'defeat', true);
   }
 
+  // Where the line stands: not over the champion it names, as the last
+  // picture showed it.
+  private clearOf(unitId: number): boolean {
+    const eye = royaleProjector();
+    const head = eye?.unit?.(unitId, true);
+    const feet = eye?.unit?.(unitId, false);
+    if (!eye || !head || !feet || head.behind || feet.behind) return this.lineHigh;
+    const k = Number(this.host.root.style.zoom) || 1;
+    const box = (high: boolean): EdgeRect => {
+      this.line.classList.toggle('high', high);
+      const { offsetTop: top, offsetWidth: w, offsetHeight: h } = this.line;
+      const mid = eye.view().width / 2;
+      return {
+        left: mid - (w * k) / 2,
+        right: mid + (w * k) / 2,
+        top: top * k,
+        bottom: (top + h) * k,
+      };
+    };
+    const half = Math.max(36, 0.35 * (feet.y - head.y));
+    const body = {
+      left: feet.x - half,
+      right: feet.x + half,
+      top: head.y - 40,
+      bottom: feet.y + 12,
+    };
+    return lineIsHigh(this.lineHigh, box(false), box(true), body);
+  }
+
   private nameOf(unitId: number): string {
     const row = this.start.t.find((t) => t[0] === unitId);
     return row?.[1] ?? this.host.world.seat?.(unitId)?.name ?? 'A rival';
@@ -410,6 +524,7 @@ export class FrayHud {
     const seat = (id: number) => this.start.t.find((t) => t[0] === id);
     if (k.n === undefined && !seat(k.unitId)) return false;
     const burned = k.killerId === 0 || k.killerId === k.unitId;
+    this.count.fell(k.unitId, k.killerId);
     this.feed.fall(
       burned ? null : this.feedName(k.killerId, k.kn),
       this.feedName(k.unitId, k.n),
@@ -428,6 +543,13 @@ export class FrayHud {
     return true;
   }
 
+  // Every world tick, once its deaths are in.
+  ticked(): void {
+    const tf = this.state()?.tf;
+    const mark = this.start.g === 'hunt' ? markedHunter(tf) : null;
+    this.count.hunts(mark?.hunting ? mark.unitId : null);
+  }
+
   seatLine(line: SeatLine): void {
     this.feed.seat(line);
   }
@@ -439,8 +561,13 @@ export class FrayHud {
   showResult(result: FrayResult): void {
     if (this.start.n > 1 && !this.endEl) this.sayEnd(result.won);
     this.endEl?.remove();
-    const own = this.host.world.units.get(this.host.selfId);
-    this.endEl = frayEnd(result, own?.skin ?? 0, (action) => {
+    const units = this.start.t.map((row) => row[0]);
+    const takedowns = [...result.table].sort((a, b) => a[0] - b[0]).map((row) => row[6]);
+    const page = {
+      skinOf: (seat: number) => this.host.world.units.get(units[seat] ?? -1)?.skin ?? 0,
+      tally: result.g === 'hunt' ? this.count.result(units, takedowns) : null,
+    };
+    this.endEl = frayEnd(result, page, (action) => {
       if (action !== 'menu') requestGameFullscreen();
       this.host.onExit(action);
     });

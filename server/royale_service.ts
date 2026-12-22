@@ -220,6 +220,14 @@ export class RoyaleService {
     return { playing, soloPlaying: into?.people ?? 0, joinable: !!into, endsInS };
   }
 
+  // Who plays in the match Play now would drop into, for the Commons
+  // (server/commons.ts); nobody when there is none or bots play it alone.
+  openToJoin(): number[] {
+    const id = chooseRoyaleMatch(this.candidates(), 'respawn');
+    const entry = id === null ? undefined : this.matches.get(id);
+    return entry ? [...entry.match.players.values()].map((p) => p.owner) : [];
+  }
+
   // The socket's message, when it is the battle royale's to answer: true
   // when it was.
   handle(client: RoyaleClient, msg: ClientMsg): boolean {

@@ -298,6 +298,27 @@ node scripts/feedback.mjs /var/lib/docker/volumes/claude-of-legends_game_data/_d
 node scripts/feedback.mjs <data dir> 7      the last 7 days only
 ```
 
+## Minding the chat
+
+The chat on the landing and the home (CONTEXT.md: Commons) hides by itself what
+three people report and mutes its writer. The rest is done on this machine, on
+the store of a running server; every open page follows within seconds. There is
+no route for it on the web.
+
+```bash
+D=/var/lib/docker/volumes/claude-of-legends_game_data/_data
+node scripts/chat_admin.mjs $D                 the last 40 messages, with their ids
+node scripts/chat_admin.mjs $D reports         what was reported or hidden, and the mutes
+node scripts/chat_admin.mjs $D hide 412        hides message 412 for everyone
+node scripts/chat_admin.mjs $D show 412        puts it back
+node scripts/chat_admin.mjs $D mute 412 24     its writer cannot write for 24 hours
+node scripts/chat_admin.mjs $D unmute 412      they can again
+```
+
+`mute` and `unmute` also take a writer as `list` prints them (`@57` an account,
+`@-31` a Guest). To close the chat to writing altogether, set `CHAT_WRITING=off`
+in `.env` and bring the server up again: the panel keeps showing what people do.
+
 One block per message, newest last, each headed by the day, whether it came
 from a visitor or an account, and the match behind it.
 
