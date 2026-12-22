@@ -20,6 +20,7 @@ import { assemblePlanet } from '../sim/content/planet';
 import { settle, type Vec3 } from '../sim/geo';
 import { SphereGround } from '../sim/ground';
 import { POINTS_GOAL_ID } from '../sim/royale/bouts/goal_points';
+import { HUNTER_GOAL_ID, setHunter } from '../sim/royale/bouts/hunter';
 import type { RegionId } from '../sim/royale/layout';
 import type { PlanetLayoutRecord } from '../sim/royale/planet_map';
 import { ROYALE_RULES_VERSION } from '../sim/royale/types';
@@ -55,11 +56,15 @@ export interface Scene {
   region?: RegionId;
   // Who holds each of the points, and who is taking it, how far.
   points?: [0 | 1 | null, 0 | 1 | null, number][];
+  // The Hunt: which of the cast is the giant.
+  giant?: number;
   // The light's cap: its middle, its radius along the ground at the scene's
   // start and at its end, and the seconds between.
   dusk?: { at: Spot; from: number; to?: number; seconds?: number };
-  // The Star Orchard alone: minions walk the lanes.
+  // The Star Orchard alone: minions walk the lanes; the forest's camps stand
+  // from the start.
   waves?: boolean;
+  camps?: boolean;
 }
 
 export interface PhotoSet {
@@ -87,6 +92,8 @@ async function orchardSet(scene: Scene): Promise<PhotoSet> {
   if (!scene.waves) {
     (sim as unknown as { nextWaveAt: number }).nextWaveAt = Number.POSITIVE_INFINITY;
   }
+  const { campStates } = sim as unknown as { campStates: { nextSpawnAt: number }[] };
+  for (const camp of campStates) camp.nextSpawnAt = scene.camps ? 0 : Number.POSITIVE_INFINITY;
   // The rings stay empty until the scene calls their creature.
   for (const ring of sim.ringStates) ring.nextRiseAt = Number.POSITIVE_INFINITY;
   const actors = scene.cast.map((a) =>
@@ -152,8 +159,23 @@ async function planetSet(scene: Scene): Promise<PhotoSet> {
   sim.isVisible = () => true;
   // The countdown or the drop, and the Grace after it, gone by unseen.
   while (mode.state.stage === 'drop' || sim.time < mode.state.dropEndsAt + 6) sim.tick();
+  const giant = scene.giant !== undefined ? unitIds[scene.giant] : undefined;
+  if (giant !== undefined) {
+    // Named here rather than drawn: the role and its slot, as the goal keeps
+    // them (royale/bouts/goal_hunter.ts).
+    const slot = mode.state.bout?.goals.find((g) => g.id === HUNTER_GOAL_ID);
+    if (slot && scene.giant !== undefined) slot.nums.splice(0, 5, scene.giant, 0, 1e6, 1, -1);
+    setHunter(mode, sim, giant);
+  }
   const goals = (): { at: Vec3; radius: number }[] =>
     mode.state.bout?.goals.find((g) => g.id === POINTS_GOAL_ID)?.prims.slice() ?? [];
+  const onWire = (shape: 'circle' | 'carrier', at: Vec3, radius: number, holder: number | null) =>
+    goalOnWire({ shape, at, radius, holder });
+  // The giant goes where its champion does.
+  const carried = () => {
+    const at = giant !== undefined ? sim.units.get(giant)?.pos : undefined;
+    return at && giant !== undefined ? [onWire('carrier', at as Vec3, 2, giant)] : null;
+  };
   const on = scene.on ?? [0, 80, 30];
   let spot: Vec3;
   if (typeof on === 'string') {
@@ -197,9 +219,8 @@ async function planetSet(scene: Scene): Promise<PhotoSet> {
               cs: unitIds.map(() => 0),
               pl: 1,
               ss: [0, 0],
-              g: goals().map((g) =>
-                goalOnWire({ shape: 'circle', at: g.at, radius: g.radius, holder: null }),
-              ),
+              ...(scene.giant !== undefined ? { hu: { s: scene.giant, at: 0 } } : {}),
+              g: carried() ?? goals().map((g) => onWire('circle', g.at, g.radius, null)),
               gp: goals().map((_, i) => {
                 const [held, taking, share] = scene.points?.[i] ?? [null, null, 0];
                 return [held, taking, share, 0] as const;

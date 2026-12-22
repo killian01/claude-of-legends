@@ -130,9 +130,10 @@ async function main() {
     process.exit(2);
   }
   mkdirSync(out, { recursive: true });
-  const browser = await openBrowser();
-  try {
-    for (const shot of shots) {
+  for (const shot of shots) {
+    // A browser each: a scene holds a map's textures, and lets go of them all.
+    const browser = await openBrowser();
+    try {
       const page = await openScene(browser, shot.scene, proof ? PROOF : FULL);
       const takes = shot.takes.map((take, n) => ({ ...take, n }));
       const wanted = proof
@@ -157,10 +158,9 @@ async function main() {
         await film(page, shot.clip, file, proof ? { every: 6, samples: 1 } : { samples });
         console.log(file);
       }
-      await page.close();
+    } finally {
+      await browser.close();
     }
-  } finally {
-    await browser.close();
   }
 }
 

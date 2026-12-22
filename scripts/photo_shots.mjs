@@ -1,36 +1,540 @@
 // The shots scripts/photo_shoot.mjs takes, each a scene of the match's own
 // sim and renderer (src/dev/photo.ts Scene) and the takes of it, the kept
-// one named by `keep`. Spots are meters: on the Star Orchard the map's own x
-// and z, on the planet across and ahead of the spot the scene stands on.
-// Heights are over the ground at the look. The Star Orchard's sun comes from
-// +x and +z: a body turned that way is lit, one seen from there reads whole.
+// one named by `keep`.
+//
+// Spots are meters: on the Star Orchard the map's own x and z, on the planet
+// across and ahead of the spot the scene stands on. Here they are laid out as
+// the picture shows them: `frame` turns "so far to the right, so far away"
+// from a spot, for a camera looking a given way, into the scene's own. Heights
+// are over the ground at the look. The sun comes from +x and +z on both maps,
+// so a camera looking toward -x has it over its shoulder.
 
-export const SHOTS = [
+const round = (n) => Math.round(n * 100) / 100;
+
+function frame([x, z], [dx, dz]) {
+  const n = Math.hypot(dx, dz);
+  const [ax, az] = [dx / n, dz / n];
+  const at = (right, away) => [
+    round(x + right * az + away * ax),
+    round(z - right * ax + away * az),
+  ];
+  const point = ([right, away, height]) => {
+    const [px, pz] = at(right, away);
+    return [px, height, pz];
+  };
+  // `lens` blurs what is off `focus`, or off the look without one.
+  const view = (eye, look, fov, lens = 0, focus = null) => ({
+    eye: point(eye),
+    look: point(look),
+    fov,
+    ...(lens ? { aperture: lens } : {}),
+    ...(focus ? { focus: point(focus) } : {}),
+  });
+  return { at, view };
+}
+
+// Each view at each moment, the moments first.
+const each = (times, views, more = {}) =>
+  times.flatMap((t) => views.map((view) => ({ t, view, ...more })));
+
+const OVER_SHOULDER = [-0.97, 0.23];
+
+// ---------------------------------------------------------------- places
+
+const lookout = frame([116, 80.8], [-0.89, -0.46]);
+const base = frame([24, 38], [-0.72, -0.69]);
+const clearing = frame([160.2, 133.8], [-0.75, 0.66]);
+const span = frame([113.5, 80.8], [-0.91, -0.41]);
+const spire = frame([0, 0], OVER_SHOULDER);
+const lake = frame([0, 0], OVER_SHOULDER);
+const LAKE = [0, 17, 78];
+
+const places = [
   {
     id: 'orchard-bridge',
     family: 'map',
     about:
-      'Ashvyn stands on a bridge between the forest and the lanes of the Star Orchard, the 5v5 map. Behind the trees, the blue base and the golden crescent over it.',
+      'Dain crosses a bridge of the Star Orchard, the 5v5 map: iron thorns on both sides, the forest ahead, and beyond it the blue base under its golden crescent.',
     scene: {
       place: 'orchard',
-      cast: [{ who: 'ashvyn', at: [113, 80.8], face: [100, 80.8] }],
+      cast: [{ who: 'dain', at: [115.4, 80.8], face: [100, 80.8] }],
+      script: [{ t: 0, who: 0, do: 'move', at: [106, 80.8] }],
     },
-    keep: 0,
+    keep: 4,
     takes: [
-      { t: 0.5, view: { eye: [125, 3.4, 81.4], look: [112, 4.8, 75.6], fov: 32 } },
-      { t: 0.5, view: { eye: [134, 5.5, 86], look: [112, 5, 79], fov: 22 } },
+      { t: 0.7, view: span.view([-1.4, -12, 3.4], [-1.6, 0, 4.4], 34) },
+      { t: 0.7, view: span.view([0, -11.6, 3], [-2.2, 0, 4.2], 36) },
+      { t: 0.7, view: span.view([1, -11, 3.6], [-1.6, 0, 4.2], 38) },
+      { t: 0.7, view: span.view([-1.4, -10.4, 2.6], [-1.4, 0, 4.4], 38) },
+      { t: 1, view: span.view([0.4, -12.6, 4.4], [-1.8, 0, 4], 34) },
+    ],
+  },
+  {
+    id: 'orchard-over-the-forest',
+    family: 'map',
+    about:
+      'Ashvyn looks over the forest of the Star Orchard, the 5v5 map, from a bridge. Beyond the lane wall stands the blue base, its crystal lit, under the golden crescent.',
+    scene: {
+      place: 'orchard',
+      cast: [{ who: 'ashvyn', at: [118, 80.8], face: [100, 80.8] }],
+      script: [{ t: 0, who: 0, do: 'move', at: [106, 80.8] }],
+    },
+    keep: 3,
+    takes: [
+      { t: 0.9, view: lookout.view([4.4, -19, 7.6], [-0.6, 0, 5.3], 25) },
+      { t: 0.9, view: lookout.view([1.5, -14, 5.2], [-1, 0, 4.9], 25) },
+      { t: 0.9, view: lookout.view([0.5, -9.5, 3.2], [-2.2, 0, 4.3], 34) },
+      { t: 0.9, view: lookout.view([3, -17, 6], [-1.2, 0, 5.4], 22.5) },
+      { t: 0.9, view: lookout.view([2.4, -9, 2.6], [-1.6, 0, 4.4], 36) },
+      { t: 1.3, view: lookout.view([1.5, -14, 4.6], [-1.6, 0, 5], 23) },
+      { t: 0.9, view: lookout.view([6.5, -18, 7.8], [-0.4, 0, 5], 27) },
     ],
   },
   {
     id: 'orchard-blue-base',
     family: 'map',
     about:
-      'Inside the blue base of the Star Orchard, the 5v5 map, at ground level: Ysmer walks in between its two guardians, toward the crystal of the Sanctum and the crescent behind it.',
+      'Inside the blue base of the Star Orchard, the 5v5 map, at ground level: Elowen by the fountain, under the golden crescent that defends it.',
     scene: {
       place: 'orchard',
-      cast: [{ who: 'ysmer', at: [46.9, 54.8], face: [36, 46] }],
+      cast: [{ who: 'elowen', at: base.at(-2.6, 0), face: base.at(4, 14) }],
+    },
+    keep: 5,
+    takes: [
+      { t: 0.5, view: base.view([1.5, -8.5, 1.5], [0.4, 0, 4.4], 44) },
+      { t: 0.5, view: base.view([-1.5, -9, 1.2], [1, 0, 4.6], 42) },
+      { t: 0.5, view: base.view([3.5, -7.5, 1.8], [-0.4, 0, 4.2], 46) },
+      { t: 0.5, view: base.view([0.5, -7, 1.1], [0.2, 0, 4.2], 50) },
+      { t: 0.5, view: frame([44, 54], [-0.6, -0.8]).view([4, -14, 1.3], [-1, 0, 4], 40) },
+      { t: 0.5, view: base.view([2.4, -10.5, 2.2], [0.2, 0, 4.4], 36) },
+    ],
+  },
+  {
+    id: 'orchard-forest',
+    family: 'map',
+    about:
+      'Sylra on a camp seal in the forest of the Star Orchard, the 5v5 map. Crystal rocks, blue trees and the black walls of the old garden close in around her, and the lanes run on both sides.',
+    scene: {
+      place: 'orchard',
+      shadow: 18,
+      cast: [{ who: 'sylra', at: clearing.at(0.4, 0), face: clearing.at(-3, -5) }],
     },
     keep: 0,
-    takes: [{ t: 0.5, view: { eye: [52, 1.6, 66], look: [34, 8, 42], fov: 50 } }],
+    takes: [
+      { t: 0.5, view: clearing.view([-4, -9.5, 1.8], [0.4, 0, 3], 46, 0.012, [0.4, 0, 3]) },
+      { t: 0.5, view: clearing.view([-4.6, -8.4, 1.3], [0.6, 0, 3], 50, 0.012, [0.4, 0, 3]) },
+      { t: 0.5, view: clearing.view([-2.6, -10.4, 2.4], [0.4, 0, 2.8], 44, 0.012, [0.4, 0, 3]) },
+      { t: 0.5, view: clearing.view([-5.4, -9.5, 2.2], [0.8, 0, 3], 46, 0.012, [0.4, 0, 3]) },
+      { t: 0.5, view: clearing.view([-3.4, -7.4, 1.6], [0.8, 0, 2.8], 52, 0.012, [0.4, 0, 3]) },
+    ],
+  },
+  {
+    id: 'planet-spire',
+    family: 'map',
+    about:
+      'The spire of the Sanctuary over Ostrand, on the small round planet of the battle royale and the Thornfray. The chests that glow around it are caches.',
+    scene: {
+      place: 'planet',
+      on: [0, 80, 0.01],
+      // His cape is his side's color: seen as a foe, it is red.
+      viewer: 1,
+      cast: [{ who: 'ostrand', at: spire.at(5.2, -12.5), face: spire.at(0, 0) }],
+    },
+    keep: 0,
+    takes: [
+      { t: 0.5, view: spire.view([1, -22, 1], [1.6, 0, 13], 58) },
+      { t: 0.5, view: spire.view([0, -24, 1.3], [1.8, 0, 13], 54) },
+      { t: 0.5, view: spire.view([1.5, -20, 0.8], [1.4, 0, 13.5], 62) },
+      { t: 0.5, view: spire.view([7.5, -20, 0.8], [1.6, 0, 13.4], 60) },
+      { t: 0.5, view: spire.view([9, -17.5, 1.4], [1.4, 0, 12], 64) },
+      { t: 0.5, view: spire.view([-3, -27, 1.8], [2.4, 0, 13], 48) },
+    ],
+  },
+  {
+    id: 'planet-nightfall',
+    family: 'map',
+    about:
+      'Night closes on the small round planet of the battle royale: the edge of the light crosses a lake and its bridge, and leaves Ysmer with her lantern on the dark side.',
+    scene: {
+      place: 'planet',
+      on: LAKE,
+      dusk: { at: lake.at(0, 12), from: 24 },
+      cast: [{ who: 'ysmer', at: lake.at(-1.6, -13.4), face: lake.at(6, -2) }],
+    },
+    keep: 2,
+    takes: [
+      { t: 0.5, view: lake.view([-6, -24, 7.4], [2.4, -4, 0.4], 44) },
+      { t: 0.5, view: lake.view([0, -30, 14], [1, -5, 0], 38) },
+      { t: 0.5, view: lake.view([3, -27, 9.5], [0.4, -5, 0.4], 38) },
+      { t: 0.5, view: lake.view([-3.5, -21, 3], [2, -2, 1.8], 46) },
+      { t: 0.5, view: lake.view([-9, -25, 10], [2, -5, 0], 42) },
+    ],
   },
 ];
+
+// ---------------------------------------------------------------- bodies
+
+const plaza = frame([113, 113], [-0.98, 0.1]);
+const lane = frame([156, 154], [-0.88, -0.47]);
+const court = frame([46.9, 54.8], [-0.95, -0.3]);
+const edge = frame([181, 97], [-0.9, 0.42]);
+const redCourt = frame([189, 182], [0.8, 0.6]);
+
+const bodies = [
+  {
+    id: 'ashvyn-full-draw',
+    family: 'body',
+    about:
+      'Ashvyn at full draw on the plaza of the Star Orchard: a bare skull under a violet hood, and an arrow of light on the Nightbow.',
+    scene: {
+      place: 'orchard',
+      shadow: 10,
+      cast: [
+        { who: 'ashvyn', at: plaza.at(0, 0), face: plaza.at(6, -5) },
+        { who: 'torv', team: 1, at: plaza.at(5.8, -4.8) },
+      ],
+      script: [{ t: 0.05, who: 0, do: 'attack', target: 1 }],
+    },
+    keep: 3,
+    takes: each(
+      [0.3, 0.35, 0.4],
+      [
+        plaza.view([1, -5, 2.3], [0.8, 0, 2.75], 36, 0.014, [0, 0, 3]),
+        plaza.view([2.6, -4.4, 2.5], [0.9, 0, 3.05], 36, 0.014, [0, 0, 3]),
+      ],
+    ),
+  },
+  {
+    id: 'dain-cinder-guard',
+    family: 'body',
+    about:
+      'Dain lands in Cinder Guard on a lane of the Star Orchard: slabs of burning stone tear up around him while his shield holds.',
+    scene: {
+      place: 'orchard',
+      shadow: 10,
+      cast: [
+        { who: 'dain', at: lane.at(2.4, 5), face: lane.at(-1, -3) },
+        { who: 'maera', at: lane.at(-0.7, -1) },
+      ],
+      script: [
+        { t: 0.05, who: 0, do: 'cast', key: 'W', at: lane.at(-0.3, -0.4) },
+        // The ally he leapt to steps out of the picture.
+        { t: 0.55, who: 1, do: 'place', at: [60, 20] },
+      ],
+    },
+    keep: 2,
+    takes: each(
+      [0.75, 1.15, 1.45],
+      [
+        lane.view([-1.4, -5.4, 2.1], [-0.2, 0, 2.75], 42, 0.014, [-0.2, 0, 3]),
+        lane.view([-0.6, -6.2, 1.6], [-0.2, 0, 2.6], 42, 0.014, [-0.2, 0, 3]),
+      ],
+    ),
+  },
+  {
+    id: 'ysmer-hangs-a-lantern',
+    family: 'body',
+    about:
+      'Ysmer hangs a burning lantern in the air of the blue base, on the Star Orchard. It stays lit for five seconds and heals the allies in its light.',
+    scene: {
+      place: 'orchard',
+      shadow: 10,
+      cast: [{ who: 'ysmer', at: court.at(0, 0), face: court.at(3, -5) }],
+      script: [{ t: 0.05, who: 0, do: 'cast', key: 'W', at: court.at(1.7, -1.2) }],
+    },
+    keep: 3,
+    takes: each(
+      [0.4, 0.5, 0.65],
+      [
+        court.view([3, -5, 2], [0.7, 0, 2.6], 42, 0.014, [0.2, 0, 3]),
+        court.view([3.8, -4.4, 2.2], [0.6, 0, 2.7], 42, 0.014, [0.2, 0, 3]),
+      ],
+    ),
+  },
+  {
+    id: 'sylra-levels-her-staff',
+    family: 'body',
+    about:
+      'Sylra levels her thorn staff at the edge of the forest of the Star Orchard, the green stone lit beside her face, as a Thorn Bolt leaves it.',
+    scene: {
+      place: 'orchard',
+      shadow: 10,
+      cast: [{ who: 'sylra', at: edge.at(0, 0), face: edge.at(-2, -6) }],
+      script: [{ t: 0.05, who: 0, do: 'cast', key: 'Q', at: edge.at(-3, -8) }],
+    },
+    keep: 4,
+    takes: each(
+      [0.22, 0.32, 0.45],
+      [
+        edge.view([-0.6, -5.2, 2.3], [0.3, 0, 2.95], 38, 0.014, [0, 0, 3]),
+        edge.view([0.8, -5, 2.5], [0.2, 0, 3], 38, 0.014, [0, 0, 3]),
+      ],
+    ),
+  },
+  {
+    id: 'elowen-over-the-lake',
+    family: 'body',
+    about:
+      'Elowen floats at the edge of a lake on the small round planet, arms open, her veil about to fall. The bridge behind her follows the curve of the ground.',
+    scene: {
+      place: 'planet',
+      on: LAKE,
+      shadow: 14,
+      cast: [{ who: 'elowen', at: lake.at(4, -17.2), face: lake.at(1, -25) }],
+      script: [{ t: 0.05, who: 0, do: 'cast', key: 'W', at: lake.at(-0.5, -25) }],
+    },
+    keep: 1,
+    takes: each(
+      [0.2, 0.3],
+      [
+        lake.view([3.4, -23.6, 2.9], [3.6, -17, 2.7], 42, 0.014, [4, -17.2, 3]),
+        lake.view([2, -23.2, 2.6], [3.2, -17, 2.55], 43, 0.014, [4, -17.2, 3]),
+        lake.view([5.4, -23.2, 3], [3.4, -17, 2.6], 42, 0.014, [4, -17.2, 3]),
+      ],
+    ),
+  },
+  {
+    id: 'korrath-behind-his-shield',
+    family: 'body',
+    about:
+      'Korrath guards the red base of the Star Orchard: a maul in one hand, and in the other a shield as tall as he is, a lion carved in it.',
+    scene: {
+      place: 'orchard',
+      shadow: 12,
+      cast: [{ who: 'korrath', team: 1, at: redCourt.at(2, 0), face: redCourt.at(4.8, -6) }],
+      script: [{ t: 0.05, who: 0, do: 'cast', key: 'Q', at: redCourt.at(4, -4.4) }],
+    },
+    keep: 1,
+    takes: each(
+      [0.36, 0.55, 0.9],
+      [
+        redCourt.view([4.4, -8, 1.6], [1.6, 0, 3.4], 42, 0.014, [2, 0, 3]),
+        redCourt.view([2.8, -8.4, 1.2], [1.3, 0, 3.4], 42, 0.014, [2, 0, 3]),
+      ],
+    ),
+  },
+];
+
+// ------------------------------------------------------------- creatures
+
+const south = frame([189.48, 46.91], [-0.95, -0.3]);
+const north = frame([40.13, 186.74], [-0.8, 0.6]);
+
+const creatures = [
+  {
+    id: 'pyrefang-over-ashvyn',
+    family: 'creature',
+    about:
+      'The Pyrefang, just risen on its ring at the elbow of the bottom lane of the Star Orchard, looks down at Ashvyn, who came to take it.',
+    scene: {
+      place: 'orchard',
+      shadow: 22,
+      cast: [{ who: 'ashvyn', at: south.at(8.4, -2.6), face: south.at(0, 0) }],
+      script: [
+        { t: 0, do: 'rise', creature: 'pyrefang' },
+        { t: 1.2, who: 0, do: 'attack', creature: 'pyrefang' },
+        { t: 2, who: 0, do: 'attack', creature: 'pyrefang' },
+      ],
+    },
+    keep: 4,
+    takes: [
+      { t: 1.52, ev: -0.5, view: south.view([1.8, -14.6, 1.5], [1.6, 0, 3.9], 46) },
+      { t: 1.57, ev: -0.4, view: south.view([1.8, -14.6, 1.5], [1.6, 0, 3.9], 46) },
+      { t: 1.75, view: south.view([4.2, -14.2, 1.2], [1.8, 0, 3.9], 46) },
+      { t: 2.35, view: south.view([1.8, -14.6, 1.5], [1.6, 0, 3.9], 46) },
+      { t: 2.5, view: south.view([4.2, -14.2, 1.2], [1.8, 0, 3.7], 44) },
+      { t: 2.8, view: south.view([4.2, -14.2, 1.2], [1.8, 0, 3.9], 46) },
+    ],
+  },
+  {
+    id: 'voidmaul-rises',
+    family: 'creature',
+    about:
+      'The Voidmaul tears its way up through its ring, at the elbow of the top lane of the Star Orchard. Dain, beside it, comes to its elbow.',
+    scene: {
+      place: 'orchard',
+      shadow: 22,
+      cast: [{ who: 'dain', at: north.at(7.4, -6.4), face: north.at(0, 0) }],
+      script: [{ t: 0, do: 'rise', creature: 'voidmaul' }],
+    },
+    keep: 3,
+    takes: each([0.95, 1.12, 2.35, 2.5, 2.7], [north.view([1, -17, 1.2], [1.2, 0, 4.9], 45)]),
+  },
+];
+
+// ----------------------------------------------------------------- modes
+
+const point = frame([0, 0], OVER_SHOULDER);
+const across = (cast) =>
+  cast.map(([who, at, face], i) => ({
+    who,
+    team: i % 2,
+    at: point.at(...at),
+    face: point.at(...face),
+  }));
+
+const modes = [
+  {
+    id: 'hold-the-points',
+    family: 'mode',
+    about:
+      'Hold the Points, one of the games of the Thornfray: four against four on the small round planet. The blue side holds the point, the red side is taking it.',
+    scene: {
+      place: 'planet',
+      game: 'points',
+      region: 'ruins',
+      on: 'point:1',
+      turn: 60,
+      shadow: 16,
+      points: [
+        [1, null, 0],
+        [0, 1, 0.45],
+        [0, null, 0],
+      ],
+      cast: across([
+        ['ashvyn', [-5.6, -2.2], [3, 0]],
+        ['korrath', [2.9, 0.2], [-2, -1.2]],
+        ['dain', [-1.9, -1.3], [3, 0]],
+        ['rhoka', [5.2, -3], [-2, -1.6]],
+        ['elowen', [-4.1, 2.2], [5, 2.4]],
+        ['sylra', [5.8, 2.4], [-4, 2]],
+        ['maera', [-7, 0.8], [3, 0]],
+        ['ostrand', [8, 0.4], [-2, -1]],
+      ]),
+      script: [
+        { t: 0, who: 2, do: 'attack', target: 1 },
+        { t: 0.05, who: 1, do: 'cast', key: 'Q', at: point.at(-1.9, -1.3) },
+        { t: 0.05, who: 3, do: 'attack', target: 2 },
+        { t: 0.1, who: 4, do: 'cast', key: 'Q', at: point.at(5.8, 2.4) },
+        { t: 0.15, who: 0, do: 'cast', key: 'Q', at: point.at(3, 0) },
+        { t: 0.2, who: 5, do: 'cast', key: 'Q', at: point.at(-4.1, 2.2) },
+        { t: 0.2, who: 6, do: 'attack', target: 1 },
+        { t: 0.3, who: 7, do: 'move', at: point.at(3, -1) },
+      ],
+    },
+    keep: 2,
+    takes: each(
+      [0.35, 0.45, 0.55, 0.65],
+      [point.view([0, -13, 2.2], [0, 2, 2.9], 40), point.view([-3, -12.4, 1.8], [0.4, 2, 3], 42)],
+    ),
+  },
+  {
+    id: 'team-takedowns',
+    family: 'mode',
+    about:
+      'Team Takedowns, one of the games of the Thornfray: four against four, about to meet in the ruins of the small round planet.',
+    scene: {
+      place: 'planet',
+      game: 'team_takedowns',
+      region: 'ruins',
+      on: [80, 0.5, 0.5],
+      turn: 90,
+      shadow: 16,
+      cast: across([
+        ['dain', [-3.6, -1], [0, -1]],
+        ['korrath', [4.6, 0.6], [0, 0.2]],
+        ['ashvyn', [-6, 0.2], [0, 0]],
+        ['rhoka', [4.2, -2.6], [0, -2.4]],
+        ['elowen', [-8, -0.6], [0, -0.6]],
+        ['ysmer', [6.7, -0.8], [0, -0.8]],
+        ['maera', [-6.6, -3.2], [0, -2.6]],
+        ['sylra', [9.2, 0.4], [0, 0.4]],
+      ]),
+      script: [
+        { t: 0, who: 0, do: 'move', at: point.at(1, -1) },
+        { t: 0, who: 1, do: 'move', at: point.at(-1, 0.4) },
+        { t: 0, who: 2, do: 'move', at: point.at(1, 0) },
+        { t: 0, who: 3, do: 'move', at: point.at(-1, -2.4) },
+        { t: 0, who: 4, do: 'move', at: point.at(1, -0.6) },
+        { t: 0, who: 5, do: 'move', at: point.at(-1, -0.8) },
+        { t: 0, who: 6, do: 'move', at: point.at(1, -2.6) },
+        { t: 0, who: 7, do: 'move', at: point.at(-1, 1) },
+      ],
+    },
+    keep: 1,
+    takes: each(
+      [0.3, 0.45, 0.6],
+      [point.view([0, -13, 1.2], [0, 2, 2.6], 42), point.view([0.4, -11.8, 0.7], [0, 2, 2.9], 48)],
+    ),
+  },
+];
+
+// ----------------------------------------------------------------- films
+
+const films = [
+  {
+    id: 'ashvyn-looses',
+    family: 'body',
+    about:
+      'Ashvyn draws the Nightbow on the plaza of the Star Orchard and looses again and again: an arrow, the fan of Shadow Volley, the Pinning Arrow.',
+    scene: {
+      place: 'orchard',
+      shadow: 12,
+      cast: [
+        { who: 'ashvyn', at: plaza.at(0, 0), face: plaza.at(6, -5) },
+        { who: 'torv', team: 1, at: plaza.at(5.8, -4.8) },
+      ],
+      script: [
+        { t: 0.05, who: 0, do: 'attack', target: 1 },
+        { t: 0.75, who: 0, do: 'cast', key: 'Q', at: plaza.at(5.8, -4.8) },
+        { t: 1.25, who: 0, do: 'attack', target: 1 },
+        { t: 2.1, who: 0, do: 'cast', key: 'E', at: plaza.at(5.8, -4.8) },
+        { t: 2.6, who: 0, do: 'attack', target: 1 },
+      ],
+    },
+    takes: [],
+    clip: {
+      from: 0.2,
+      seconds: 4.4,
+      path: [
+        { t: 0.2, view: plaza.view([2.6, -4.4, 2.5], [0.9, 0, 3], 38, 0.014, [0, 0, 3]) },
+        { t: 4.6, view: plaza.view([1.4, -5.8, 2.1], [1, 0, 2.8], 38, 0.014, [0, 0, 3]) },
+      ],
+    },
+  },
+  {
+    id: 'voidmaul-tears-through',
+    family: 'creature',
+    about:
+      'The Voidmaul rises: the ring of the top lane of the Star Orchard cracks open, light pours up through it, and the beast climbs out beside Dain.',
+    scene: {
+      place: 'orchard',
+      shadow: 22,
+      cast: [{ who: 'dain', at: north.at(7.4, -6.4), face: north.at(0, 0) }],
+      script: [{ t: 0, do: 'rise', creature: 'voidmaul' }],
+    },
+    takes: [],
+    clip: {
+      from: 0.55,
+      seconds: 4.2,
+      path: [
+        { t: 0.55, view: north.view([2.6, -15.5, 0.9], [1, 0, 3.9], 46) },
+        { t: 2.6, view: north.view([1, -17, 1.2], [1.2, 0, 4.9], 46) },
+        { t: 4.75, view: north.view([-2.4, -17.6, 1.6], [1, 0, 4.9], 46) },
+      ],
+    },
+  },
+  {
+    id: 'night-takes-the-lake',
+    family: 'map',
+    about:
+      'Night falls over the small round planet of the battle royale, sped up: the edge of the light runs across a lake and its bridge, past Ysmer and her lantern.',
+    scene: {
+      place: 'planet',
+      on: LAKE,
+      dusk: { at: lake.at(2, 14), from: 29, to: 14, seconds: 6 },
+      cast: [{ who: 'ysmer', at: lake.at(-1.6, -13.4), face: lake.at(6, -2) }],
+    },
+    takes: [],
+    clip: {
+      from: 0,
+      seconds: 6,
+      path: [
+        { t: 0, view: lake.view([3, -27, 9.5], [0.4, -5, 0.4], 38) },
+        { t: 6, view: lake.view([0.4, -29, 11.5], [0.8, -4.4, 0.2], 38) },
+      ],
+    },
+  },
+];
+
+export const SHOTS = [...places, ...bodies, ...creatures, ...modes, ...films];

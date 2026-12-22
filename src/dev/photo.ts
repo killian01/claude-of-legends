@@ -51,8 +51,10 @@ interface Scene extends SetScene {
   // The sun's shadows drawn for this far around the look, meters: finer on
   // a close picture.
   shadow?: number;
-  // Shown on asking: a spell's telegraph on the ground, a point's ring.
+  // A spell's telegraph on the ground is put away unless this asks for it.
   telegraphs?: boolean;
+  // The team the colors are seen from: its own blue, any other red.
+  viewer?: number;
 }
 
 interface Take {
@@ -78,6 +80,7 @@ Math.random = () => {
 
 // The renderer's own parts, reached past their privacy (compile-time only).
 interface Tracked {
+  kind: string;
   mesh: THREE.Object3D;
   overhead: THREE.Object3D;
   yaw: number;
@@ -171,7 +174,7 @@ actors.forEach((u, i) => {
 (Renderer.prototype as unknown as Insides).warmFights = () => {};
 const renderer = new Renderer(app, set.world, set.terrain);
 const r = renderer as unknown as Insides;
-renderer.setViewerTeam(0);
+renderer.setViewerTeam(scene.viewer ?? 0);
 renderer.setEdgePanGate(() => false);
 renderer.flashMarker = () => {};
 r.fct.spawn = () => {};
@@ -211,6 +214,12 @@ function drawWhole(stage: PlanetStage): void {
     b.index.needsUpdate = true;
   }
   stage.culler.update = () => {};
+  // The air around it, the same shell in finer facets: from this low its rim
+  // crosses the picture.
+  const air = stage.root.getObjectByName('atmosphere') as THREE.Mesh<THREE.SphereGeometry>;
+  const { radius } = air.geometry.parameters;
+  air.geometry.dispose();
+  air.geometry = new THREE.SphereGeometry(radius, 512, 256);
 }
 
 let view: View = { eye: [0, 3, -9], look: [0, 1.6, 0], fov: 40 };
@@ -271,11 +280,21 @@ function hideInterface(): void {
     const ring = t.mesh.getObjectByName('teamRing');
     if (ring) ring.visible = false;
     if (t.markAura) t.markAura.visible = false;
+    // The beacon over a ring's creature, which tells its aspect.
+    if (t.kind === 'creature') {
+      for (const o of t.mesh.children) if (o.userData.spin === true) o.visible = false;
+    }
     const ghost = t.mesh.userData.ghostMat as THREE.Material | undefined;
     if (ghost) ghost.visible = false;
   }
   for (const w of r.windups.values()) w.group.visible = scene.telegraphs === true;
   for (const o of [r.selfRing, r.targetReticle, r.hoverRing]) o.visible = false;
+  // A point stays lit, its light is the game; the giant's rings only name it.
+  const goals = r.scene.getObjectByName('planet-goals');
+  if (goals) goals.visible = scene.game === 'points';
+  // The launch pads' arcs, lines in the sky that say where they throw.
+  const marks = planet as unknown as { marks: { pads: THREE.Object3D } } | null;
+  if (marks) marks.marks.pads.visible = false;
   DUSK_UNIFORMS.colFadeR.value = 1e-4;
 }
 
