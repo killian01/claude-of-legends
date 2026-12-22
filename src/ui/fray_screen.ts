@@ -57,6 +57,9 @@ export interface FrayDown {
   text: string;
   // Out for the round, its place under the word.
   place: string | null;
+  // The way out of the match while the rest of the round plays: null where
+  // the champion comes back.
+  leave: string | null;
 }
 
 export interface FrayOver {
@@ -103,6 +106,7 @@ export interface FrayMoment {
 }
 
 export const BACK_INSIDE = 'Get back inside';
+export const LEAVE = 'Leave';
 
 const share = (n: number, of: number | null): number | null =>
   of === null || of <= 0 ? null : Math.max(0, Math.min(1, n / of));
@@ -185,10 +189,10 @@ function down(m: FrayMoment): FrayDown {
   const championId = m.killer?.championId ?? null;
   if (m.game.rounds > 1) {
     const place = m.snap && m.snap.pl > 0 ? ordinal(m.snap.pl) : null;
-    return { who, championId, text: 'Out', place };
+    return { who, championId, text: 'Out', place, leave: LEAVE };
   }
   const seconds = Math.max(1, Math.ceil(m.backAt - m.time));
-  return { who, championId, text: `Back in ${seconds}`, place: null };
+  return { who, championId, text: `Back in ${seconds}`, place: null, leave: null };
 }
 
 export function over(m: Pick<FrayMoment, 'game' | 'start' | 'snap' | 'side'>): FrayOver | null {
@@ -249,6 +253,7 @@ export function screenTexts(s: FrayScreen): string[] {
     s.down?.who ?? '',
     s.down?.text ?? '',
     s.down?.place ?? '',
+    s.down?.leave ?? '',
     s.over?.text ?? '',
     s.over?.note ?? '',
     ...s.goals.map((g) => g.word),

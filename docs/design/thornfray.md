@@ -70,7 +70,10 @@ word, a plain word before a name.
 4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost, the lead
    changing, a new hunter, 30 seconds left, the last five seconds counted. One line at a time.
 5. **Outside the yard:** the screen's edge red and "Get back inside". Nothing about it before.
-6. **Down:** who did it and "Back in 3".
+6. **Down:** who did it and "Back in 3". Out for the round, "Out" with the place and "Leave", and the
+   rest of the round live, over the shoulder of the champion that did it, then of whoever takes that
+   one down, else of the healthiest standing: what its team sees and no more
+   (`server/bout_watch.ts`). The next round takes everyone back by itself.
 7. **The end:** "Victory", "Defeat" or "Wren wins" for 3 seconds, then one screen: the result, the
    eight champions with their takedowns and falls (by side when there are sides), Play again,
    Another game, Home.

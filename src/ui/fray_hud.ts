@@ -113,6 +113,7 @@ export class FrayHud {
   private readonly downFace = el('img', '');
   private readonly downWho = el('small', '');
   private readonly downText = el('b', '');
+  private readonly downLeave = el('button', '');
   private readonly over = el('div', 'fray-over');
   private readonly overText = el('b', '');
   private readonly overNote = el('small', '');
@@ -143,7 +144,13 @@ export class FrayHud {
     this.scoreTo = scoreToOf(this.game);
     this.downFace.alt = '';
     this.call.append(this.callTitle, this.callLine, this.callCount);
-    this.down.append(this.downFace, this.downWho, this.downText);
+    this.down.append(this.downFace, this.downWho, this.downText, this.downLeave);
+    this.downLeave.type = 'button';
+    this.downLeave.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.downLeave.addEventListener('click', (e) => {
+      e.stopPropagation();
+      host.onExit('menu');
+    });
     this.over.append(this.overText, this.overNote);
     for (const e of [this.call, this.line, this.burn, this.shade, this.down, this.over]) {
       e.hidden = true;
@@ -314,7 +321,7 @@ export class FrayHud {
 
     setHidden(this.down, s.down === null);
     if (s.down) {
-      const { who, championId, text, place } = s.down;
+      const { who, championId, text, place, leave } = s.down;
       setHidden(this.downFace, championId === null);
       if (championId !== null && this.downFace.dataset.id !== championId) {
         this.downFace.dataset.id = championId;
@@ -323,6 +330,8 @@ export class FrayHud {
       setHidden(this.downWho, who === null && place === null);
       setText(this.downWho, who ?? '');
       setText(this.downText, place ? `${text} · ${place}` : text);
+      setHidden(this.downLeave, leave === null);
+      setText(this.downLeave, leave ?? '');
     }
 
     setHidden(this.over, s.over === null);

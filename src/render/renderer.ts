@@ -518,6 +518,7 @@ export class Renderer {
   // beat, game/death_beat.ts), while the world draws it; null for none.
   // Nothing else moves to it: the followed champion stays the viewer's.
   private watchId: number | null = null;
+  private sightId: number | null = null;
   // The followed champion as this frame draws it when the world draws it
   // ahead of its newest state (IWorld predictedPos: online, the own
   // champion walking the orders on their way); null draws it between its
@@ -1143,6 +1144,12 @@ export class Renderer {
   // free camera (a pan, a minimap look) still comes first.
   watchUnit(id: number | null): void {
     this.watchId = id;
+  }
+
+  // The champion whose sight this client is sent beside its own team's
+  // (game/crew_watch.ts): the fog opens around it too; null for none.
+  setSightOf(id: number | null): void {
+    this.sightId = id;
   }
 
   // A Thornfray's game, by id: how what it fights over is drawn.
@@ -3945,7 +3952,7 @@ export class Renderer {
       // A neutral body's nominal team gives nobody sight: without this a
       // ring's creature punched a hole in team 0's fog around its own
       // platform (the maintainer's complaint, ADR 0023).
-      if (u.team !== this.viewerTeam || u.dead || u.neutral) continue;
+      if ((u.team !== this.viewerTeam && u.id !== this.sightId) || u.dead || u.neutral) continue;
       const r = Math.max(4, u.sightRange) * scale;
       const x = u.pos.x * scale;
       const y = u.pos.z * scale;

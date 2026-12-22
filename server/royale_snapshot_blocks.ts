@@ -33,6 +33,7 @@ import {
   type RoyaleState,
 } from '../src/sim/royale/types';
 import type { Unit } from '../src/sim/unit';
+import { eyesOf } from './bout_watch';
 import {
   crewRankAndGap,
   type RankedSeat,
@@ -289,12 +290,13 @@ export const reprieveBlock: Builder<number> = () => undefined;
 // out (its untargetable status) and where it stands: what the shimmer
 // draws (render/planet_grace.ts). Every snapshot while any is graced, so
 // the mirror keeps nothing between sends.
-export const arrivalBlock: Builder<SnapGrace[]> = (sim, viewer) => {
+export const arrivalBlock: Builder<SnapGrace[]> = (sim, viewer, ctx) => {
   const r = sim.royale;
   if (r.arriving.size === 0) return undefined;
+  const eyes = eyesOf(viewer, ctx);
   const out: SnapGrace[] = [];
   for (const id of r.arriving) {
-    if (id !== viewer.unitId && !sim.isVisible(viewer.team, id)) continue;
+    if (id !== viewer.unitId && !sim.isVisible(eyes.team, id)) continue;
     const u = sim.units.get(id);
     if (!u || u.dead || u.pos.y === undefined) continue;
     let until = Number.NEGATIVE_INFINITY;
@@ -327,13 +329,14 @@ export function waitKiller(r: Pick<RoyaleState, 'burrs'>, u: Unit): number | nul
 // Death beat): its champion and where it stands, every snapshot of the
 // wait while it stands, so the mirror can draw it (a dead champion sees
 // nothing). Only the fallen seat is sent it, and nothing of it reaches any
-// observation: the bots see nothing new.
-export const watchBlock: Builder<SnapWatch> = (sim, viewer) => {
+// observation: the bots see nothing new. Out for a Thornfray's round, the
+// champion it watches instead (server/bout_watch.ts), whose sight the
+// snapshot is.
+export const watchBlock: Builder<SnapWatch> = (sim, viewer, ctx) => {
   const r = sim.royale;
-  if (r.variant !== 'respawn' || r.stage !== 'play') return undefined;
-  const me = sim.units.get(viewer.unitId);
-  if (!me) return undefined;
-  const id = waitKiller(r, me);
+  const wait = r.variant === 'respawn' && r.stage === 'play';
+  const me = wait ? sim.units.get(viewer.unitId) : undefined;
+  const id = ctx.watched?.unitId ?? (me ? waitKiller(r, me) : null);
   const k = id !== null ? sim.units.get(id) : undefined;
   if (!k || k.dead || k.kind !== 'champion' || !k.championId || k.pos.y === undefined) {
     return undefined;

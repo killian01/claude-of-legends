@@ -1022,9 +1022,16 @@ export function startPresentation(
   // mirror knows where they stand, and back on the champion at the return.
   // One life in Crews (game/crew_watch.ts): a champion out for good
   // watches a crewmate standing; in Solo there is none and it never moves.
+  // Out for a Thornfray's round, it watches the champion the server names,
+  // with that one's sight.
   const beat = options.royale === 'respawn' ? new BeatCamera(world, renderer, selfId) : null;
   const crewCam =
-    options.royale === 'one_life' ? new CrewCamera(world, renderer, selfId, selfTeam) : null;
+    options.royale === 'one_life'
+      ? new CrewCamera(world, renderer, selfId, selfTeam, (id) => {
+          renderer.setSightOf(id);
+          minimap.setSightOf(id);
+        })
+      : null;
 
   // The world's last two states are eased between over the match time
   // apart (game/tick_ease.ts): one tick, or more on a paced connection.
@@ -1234,6 +1241,7 @@ export function startPresentation(
       renderer.setFrayGame(start.g);
       // The last round's camera lets go: the new one starts on the champion.
       renderer.watchUnit(null);
+      crewCam?.reset();
       renderer.recenterCamera();
       startMusic();
     },

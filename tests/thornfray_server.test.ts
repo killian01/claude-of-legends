@@ -66,10 +66,35 @@ describe('a Thornfray on the real sim', () => {
     // Snapshots with the round's block, and those with its result.
     let blocks = 0;
     let results = 0;
+    // Snapshots to a person out for the round, whose champion watches
+    // another (server/bout_watch.ts): how many, the units seen in them, and
+    // those that did not hold exactly what the followed one's team sees.
+    let watching = 0;
+    let shown = 0;
+    const wrong: unknown[] = [];
+    const checkWatch = (msg: Msg<'snap'>): void => {
+      const sim = [...built.values()].at(-1)!.sim;
+      const self = msg.units.find((u) => u.d === 1)?.i ?? -1;
+      const out = sim.royale.eliminated.includes(self);
+      const wa = msg.royale?.wa;
+      if (!wa) {
+        const stands = [...sim.units.values()].some((u) => u.kind === 'champion' && !u.dead);
+        if (out && stands) wrong.push({ time: msg.time, self });
+        return;
+      }
+      watching++;
+      const team = sim.units.get(wa.i)?.team ?? -1;
+      const sees = [...sim.units.values()].filter((u) => sim.isVisible(team, u.id));
+      shown += sees.length;
+      const want = [self, ...sees.map((u) => u.id)].sort();
+      const got = msg.units.map((u) => u.i).sort();
+      if (!out || want.join() !== got.join()) wrong.push({ time: msg.time, self, wa, want, got });
+    };
     const service: ThornfrayService = new ThornfrayService({
       send: (to, msg) => {
         const box = inbox.get(to)!;
         box.push(msg);
+        if (msg.t === 'snap' && msg.royale?.st !== 'drop') checkWatch(msg);
         if (to === 1 && msg.t === 'snap' && msg.royale?.tf) {
           blocks++;
           if (msg.royale.tf.o) results++;
@@ -132,6 +157,10 @@ describe('a Thornfray on the real sim', () => {
     expect(of(1, 'match_start').map((m) => m.royale?.tf?.b)).toEqual([0, 1, 2]);
     expect(blocks).toBeGreaterThan(ROUNDS * 7);
     expect(results).toBe(ROUNDS);
+    // Out early, it watched for a while, and not only the one it follows.
+    expect(wrong).toEqual([]);
+    expect(watching).toBeGreaterThan(200);
+    expect(shown).toBeGreaterThan(watching);
     expect(ash.matchId).toBeNull();
     expect(seats.map((s) => [s.queue, s.how, s.dropIn])).toEqual([
       ['thornfray', 'ended', false],

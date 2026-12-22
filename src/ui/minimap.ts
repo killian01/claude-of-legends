@@ -21,6 +21,8 @@ const TEAM_COLORS = ['#4a7dd6', '#d65c5c'];
 export class Minimap {
   private readonly world: IWorld;
   private viewerTeam: TeamId;
+  // A champion whose sight is shown beside the viewer's team's.
+  private sightId: number | null = null;
   private readonly selfId: number;
   private readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D;
@@ -114,6 +116,11 @@ export class Minimap {
     this.viewerTeam = team;
   }
 
+  // The fog opens around this champion too (Renderer.setSightOf).
+  setSightOf(id: number | null): void {
+    this.sightId = id;
+  }
+
   setLaneGuide(guide: Pick<LaneGuide, 'lane' | 'arrived'> | null): void {
     this.laneGuide = guide;
   }
@@ -153,7 +160,7 @@ export class Minimap {
       f.globalCompositeOperation = 'destination-out';
       for (const u of this.world.units.values()) {
         // A neutral body carries a nominal team and gives nobody sight.
-        if (u.team !== this.viewerTeam || u.dead || u.neutral) continue;
+        if ((u.team !== this.viewerTeam && u.id !== this.sightId) || u.dead || u.neutral) continue;
         const r = Math.max(4, u.sightRange) * this.scale;
         const x = this.px(u.pos.x);
         const z = this.pz(u.pos.z);

@@ -185,7 +185,9 @@ export interface SnapRoyale {
   // is graced.
   ar?: SnapGrace[];
   // Respawn: the champion that took the recipient down, through the wait
-  // (CONTEXT.md: Death beat), while it stands; absent otherwise.
+  // (CONTEXT.md: Death beat), while it stands. Out for a Thornfray's round,
+  // the champion the recipient watches, whose sight the snapshot is
+  // (server/bout_watch.ts). Absent otherwise.
   wa?: SnapWatch;
   // A Thornfray's round (net/fray_wire.ts), sent when it changes (the
   // client keeps the last), each round starting over; absent in a battle

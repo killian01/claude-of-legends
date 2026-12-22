@@ -29,6 +29,7 @@ import { takesReturnPick } from '../src/sim/royale/return_pick';
 import { seatStrength } from '../src/sim/royale/strength';
 import type { RoyaleCrew } from '../src/sim/royale/types';
 import { hostile } from '../src/sim/unit';
+import { BoutWatch } from './bout_watch';
 import {
   freshStats,
   noteMoments,
@@ -168,6 +169,8 @@ export class RoyaleMatch {
   readonly bout: BoutHost | null;
   private readonly seats = new Map<number, SeatState>();
   private encounters?: RoyaleEncounters;
+  // A Thornfray's bout: whom each champion out for the round watches.
+  private readonly watch: BoutWatch | null;
   private readonly standIn: RoyaleBuild['standIn'];
   private readonly replay: RoyaleBuild['replay'];
   // Every event that steered the sim, as the 5v5 records them
@@ -199,6 +202,7 @@ export class RoyaleMatch {
     this.replay = build.replay;
     this.unitIds = [...build.unitIds];
     this.bout = build.bout ?? null;
+    this.watch = this.bout ? new BoutWatch() : null;
     this.points = new RoyalePoints(
       this.sim,
       variant,
@@ -560,6 +564,7 @@ export class RoyaleMatch {
   tick(): readonly RoyaleSimEvent[] {
     this.events = this.sim.tick();
     this.encounters?.note(this.events, this.sim.tickCount);
+    this.watch?.note(this.events);
     for (const p of this.players.values()) {
       const u = this.sim.units.get(p.unitId);
       if (!u) continue;
@@ -606,6 +611,7 @@ export class RoyaleMatch {
     p.cachesSent = true;
     if (this.over && !this.places) this.places = this.finalPlaces();
     const finalPlace = this.places?.get(p.unitId);
+    const watched = this.watch?.of(this.sim, p.unitId);
     const snapshot = buildRoyaleSnapshot(
       this.sim,
       { unitId: p.unitId, team: p.team, known: p.known, seat: p },
@@ -618,6 +624,7 @@ export class RoyaleMatch {
         ...(finalPlace !== undefined ? { finalPlace } : {}),
         ...(p.window ? { windowBase: p.window.base } : {}),
         ...(this.bout ? { bout: this.bout } : {}),
+        ...(watched ? { watched } : {}),
       },
     );
     if (p.credit && snapshot.t === 'snap' && snapshot.royale?.score !== undefined) {

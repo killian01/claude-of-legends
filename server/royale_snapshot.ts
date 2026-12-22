@@ -15,6 +15,7 @@ import type { SeatLabel, SnapCache, SnapDusk, SnapRoyale, WirePoint } from '../s
 import { heartwoodOf } from '../src/sim/content/grafts';
 import type { Vec3 } from '../src/sim/geo';
 import { type DuskState, MARK_SHOWN_S } from '../src/sim/royale/types';
+import { eyesOf, type Watched } from './bout_watch';
 import { crewPlaceOf, placeOf } from './royale_ranking';
 import type { BoutHost, RoyaleSim, RoyaleSimEvent } from './royale_sim';
 import { addRoyaleBlocks, cacheKindOf, openingDuration } from './royale_snapshot_blocks';
@@ -57,6 +58,11 @@ export interface RoyaleSnapContext {
   // A Thornfray's bout (ADR 0035): its ranking, its goals and how it was
   // decided, for the tf block.
   bout?: BoutHost;
+  // The recipient is out for the round and watches this champion
+  // (server/bout_watch.ts): the snapshot is what that one's team sees, the
+  // recipient's own body, score and place aside. Absent for anyone who
+  // stands, and in a battle royale.
+  watched?: Watched;
 }
 
 const point = (p: Vec3): WirePoint => [round2(p.x), round2(p.y), round2(p.z)];
@@ -182,7 +188,8 @@ function royaleEvents(
   ctx: RoyaleSnapContext,
 ): SnapEvent[] {
   const self = viewer.unitId;
-  const sees = (id: number): boolean => id === self || sim.isVisible(viewer.team, id);
+  const eyes = eyesOf(viewer, ctx);
+  const sees = (id: number): boolean => id === self || sim.isVisible(eyes.team, id);
   const isChampion = (id: number): boolean => sim.units.get(id)?.kind === 'champion';
   const out: SnapEvent[] = personalCombat(events, self, sees);
   for (const ev of events) {
@@ -406,6 +413,7 @@ export function buildRoyaleSnapshot(
 ): ServerMsg {
   const { team, known } = viewer;
   const self = viewer.unitId;
+  const eyes = eyesOf(viewer, ctx);
   // During the drop the champions are in the air: nobody's position but
   // the recipient's own reaches the wire, only the picks (royaleBlock).
   const dropping = sim.royale.stage === 'drop';
@@ -414,7 +422,7 @@ export function buildRoyaleSnapshot(
   const knownBefore = new Set(known);
   for (const u of sim.units.values()) {
     if (dropping && u.kind === 'champion' && u.id !== self) continue;
-    if (!sim.isVisible(team, u.id)) continue;
+    if (u.id !== self && !sim.isVisible(eyes.team, u.id)) continue;
     visibleNow.add(u.id);
     const rec = unitRecord(u, sim.time, team, known);
     if (rec.k === 'champion') {
@@ -441,15 +449,16 @@ export function buildRoyaleSnapshot(
   // Fog-scoped by who cast it, not by team: only the recipient's own
   // champion's bolts and zones skip the sight test. A neutral's carries a
   // nominal team (0) a seat of the free-for-all may hold too.
-  const seesUnit = (id: number): boolean => sim.isVisible(team, id);
+  const seesUnit = (id: number): boolean => sim.isVisible(eyes.team, id);
   const projectiles: SnapMobile[] = [];
   for (const p of sim.projectiles.values()) {
-    if (p.sourceId !== self && !sim.isPointVisible(team, p.pos.x, p.pos.z, p.pos.y)) continue;
+    const own = p.sourceId === eyes.unitId;
+    if (!own && !sim.isPointVisible(eyes.team, p.pos.x, p.pos.z, p.pos.y)) continue;
     projectiles.push(projectileRecord(p, seesUnit));
   }
   const zones: SnapMobile[] = [];
   for (const z of sim.zones.values()) {
-    if (!sim.zoneSeen(team, z)) continue;
+    if (!sim.zoneSeen(eyes.team, z)) continue;
     zones.push(zoneRecord(z));
   }
   const walls: SnapWall[] = [];

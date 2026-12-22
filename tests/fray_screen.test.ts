@@ -109,16 +109,23 @@ describe('the middle of the screen', () => {
     const s = frayScreen(
       momentOf('points', { dead: true, backAt: 62.4, killer, told, outside: true }),
     );
-    expect(s.down).toEqual({ who: 'Wren', championId: 'dain', text: 'Back in 3', place: null });
+    expect(s.down).toEqual({
+      who: 'Wren',
+      championId: 'dain',
+      text: 'Back in 3',
+      place: null,
+      leave: null,
+    });
     expect(s.line).toBeNull();
     expect(s.outside).toBe(false);
-    // Out for the round where there is one life.
+    // Out for the round where there is one life, the way out beside it.
     const snap = snapOf('last_standing', { pl: 6 });
     expect(frayScreen(momentOf('last_standing', { dead: true, snap })).down).toEqual({
       who: null,
       championId: null,
       text: 'Out',
       place: '6th',
+      leave: 'Leave',
     });
   });
 
