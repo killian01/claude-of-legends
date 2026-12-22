@@ -34,6 +34,9 @@ plays for the pick while the bank has no recording of it.
 - Casts are keyed `cast_<id>`; plus `cast`, the shared whoosh of sigils.
 - Combat: `hit` (a body thud), `impact` (your damage landing), `towershot`.
 
+A few of the longest palette casts that no roster champion uses hold two
+takes instead of three, which keeps the bank inside its size budget.
+
 Repeated strikes alternate takes with a small pitch variation.
 Single-take cues and releases timed to a cast animation stay at their
 authored pitch. Ascendants use a lower version of their own call.
@@ -95,6 +98,7 @@ shots and movement on the isolated stage. Examples of timed effects follow.
 | Spell | Cast (palette id) | Hit (bank id) |
 |---|---|---|
 | Dain, Blazing Jab (Q) | `firefist` airs the fist and a short flare | `firefist_hit` layers two impacts with embers |
+| Dain, Cinder Guard (W) | `cinder_guard` curls fire round the leap (0.43 s) | `guard_land` drops him, flings the wall of flame and grinds four slabs up inside 220 ms, then the ground breathes embers every 300 ms (1.25 s). A break plays `cinder_break`: the slabs crack, fly and come down from 400 to 575 ms of the 900 ms throw. Held out, `guard_sink` settles them quietly over 0.42 s |
 | Dain, Emberfall (R) | `emberfall` layers a descending whistle over a growing roar of air for 1.28 s before the 1.30 s detonation | `emberfall_impact` sustains the eruption for 1.95 s |
 | Sylra, Overgrowth (R) | `wildroot` gathers over 1.20 s ahead of the 1.25 s detonation | `wildroot_burst` splinters and settles over 2.35 s |
 | Ashvyn, Eclipse Rain (R) | `eclipse` releases the string at 320 ms | `eclipse_break` lands at 500 ms, then `moon_rain` follows selected individual arrows |

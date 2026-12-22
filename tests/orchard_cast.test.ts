@@ -193,6 +193,7 @@ describe('visible spells', () => {
     const aura = new Embers(holder);
     aura.sync(unit, 1, v);
     aura.sync({ ...unit, fire: [4, 4] }, 1.2, v);
+    expect(v.onSound).toHaveBeenLastCalledWith('guard_land', at.x, at.z);
     aura.tick(74, 1.3);
     expect(holder.getObjectByName('fist')!.position.toArray()).toEqual(left.position.toArray());
     expect(v.rings.spawn).toHaveBeenCalledWith(
@@ -208,13 +209,17 @@ describe('visible spells', () => {
     expect(holder.getObjectByName('guard')).toBeDefined();
     aura.sync(unit, 4, v);
     expect(v.rings.spawn).toHaveBeenCalledTimes(1);
+    // Held out, the slabs sink: a quiet end, never the break.
+    expect(v.onSound).toHaveBeenLastCalledWith('guard_sink', at.x, at.z);
     aura.sync({ ...unit, fire: [9, 0] }, 6, v);
     aura.sync(unit, 7, v);
     expect(v.rings.spawn).toHaveBeenCalledTimes(3);
+    expect(v.onSound).toHaveBeenLastCalledWith('cinder_break', at.x, at.z);
     aura.sync({ ...unit, fire: [12, 12] }, 9, v);
     holder.visible = false;
     aura.sync(unit, 9.2, v);
     expect(v.rings.spawn).toHaveBeenCalledTimes(4);
+    expect(v.onSound).toHaveBeenCalledTimes(5);
     expect(holder.children).toEqual([left]);
   });
 

@@ -67,7 +67,11 @@ export type SfxName =
   // A made spell's hit, played by its effect file on its beat
   // (render/vfx): Blazing Jab's fist bursting where Dain stops.
   | 'cinder_land'
+  // Cinder Guard's beats (vfx/embers.ts): the landing, the slabs broken
+  // and flung, or sunk back when the guard is held out.
+  | 'guard_land'
   | 'cinder_break'
+  | 'guard_sink'
   | 'jade_step'
   | 'shell_chord'
   | 'grove_impact'
@@ -323,7 +327,9 @@ const MIN_INTERVAL_MS: Partial<Record<SfxName, number>> = {
   emberfall_impact: 400,
   wildroot_burst: 400,
   cinder_land: 160,
+  guard_land: 160,
   cinder_break: 160,
+  guard_sink: 160,
   jade_step: 185,
   shell_chord: 750,
   grove_impact: 125,
@@ -579,12 +585,16 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       tone(b, { freq: 220 * j, slideTo: 110, dur: 0.07, type: 'sine', vol: 0.4 });
       break;
     case 'cinder_land':
+    case 'guard_land':
       noise(b, { dur: 0.27, freq: 2900 * j, slideTo: 510, q: 0.72, vol: 0.31, verb: 0.24 });
       tone(b, { freq: 171, slideTo: 59, dur: 0.18, type: 'sine', vol: 0.52 });
       break;
     case 'cinder_break':
       noise(b, { dur: 0.23, freq: 4900 * j, slideTo: 620, q: 1.25, vol: 0.39, verb: 0.22 });
       tone(b, { freq: 226, slideTo: 48, dur: 0.2, type: 'sine', vol: 0.46 });
+      break;
+    case 'guard_sink':
+      noise(b, { dur: 0.33, freq: 390 * j, slideTo: 105, type: 'lowpass', vol: 0.3 });
       break;
     case 'warden_swing':
     case 'jade_step':

@@ -67,7 +67,6 @@ LENGTHS = {
     "emberfall_impact": 1.95,
     "wildroot_burst": 2.35,
     "cinder_land": 0.42,
-    "cinder_break": 0.54,
     "grove_impact": 0.26,
     "jade_step": 0.47,
     "voidmaul_lift": 1.42,
@@ -486,19 +485,15 @@ class Voice(Sound):
             "firefist_hit",
             "emberfall_impact",
             "cinder_land",
-            "cinder_break",
         ):
             if name in (
                 "cast_explosion",
                 "firefist_hit",
                 "emberfall_impact",
                 "cinder_land",
-                "cinder_break",
             ):
                 self.drum(0, 1.53)
                 self.wood(0.002, 1, 1.81)
-                if name == "cinder_break":
-                    self.steel(0.008, 0.96)
                 if name == "firefist_hit":
                     self.wood(0.036, 0.83, 0.88)
                 if name == "emberfall_impact":
@@ -634,6 +629,8 @@ def render(name, take):
             target = -22
         if name.endswith("_tail"):
             target = -23
+        if name == "guard_sink":
+            target = -25
         if name in ("earthbreak_land", "horizon_blast", "wave_break", "stomp_wave"):
             target = -17.5
         if name in ("cast_piercing_round", "cast_horizon_shot"):
