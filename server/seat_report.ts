@@ -12,6 +12,7 @@
 
 import type { DrawnQualityWire } from '../src/net/protocol';
 import type { RoyaleVariant } from '../src/net/royale_wire';
+import type { FrayGameId } from '../src/sim/content/bouts/games';
 import { DT } from '../src/sim/types';
 import type { SeatStats } from './match';
 import type { HumanMoments } from './royale_encounters';
@@ -64,6 +65,9 @@ export interface SeatReport {
   variant?: RoyaleVariant;
   // A battle royale's crew size in Crews (ADR 0034); absent in Solo.
   crew?: 3 | 5;
+  // Which of the Thornfray's games (content/bouts/games.ts); absent on
+  // every other seat.
+  game?: FrayGameId;
   // A Thornfray's bouts played so far, by their replay ids, in order
   // (ADR 0035); absent on every other seat.
   replays?: number[];
@@ -219,6 +223,7 @@ export interface SeatReportInput {
   queue: SeatQueue;
   variant?: RoyaleVariant;
   crew?: 3 | 5;
+  game?: FrayGameId;
   replays?: readonly number[];
   guest: boolean;
   dropIn: boolean;
@@ -256,6 +261,7 @@ export function buildSeatReport(i: SeatReportInput): SeatReport {
     queue: i.queue,
     ...(i.variant !== undefined ? { variant: i.variant } : {}),
     ...(i.crew !== undefined ? { crew: i.crew } : {}),
+    ...(i.game !== undefined ? { game: i.game } : {}),
     ...(i.replays !== undefined ? { replays: [...i.replays] } : {}),
     guest: i.guest,
     dropIn: i.dropIn,

@@ -50,7 +50,7 @@ function moments(r) {
   if (r.v < 2) return '';
   const at = (label, s) => (s === null || s === undefined ? '' : ` ${label}@${s}s`);
   const fps = r.fps === null ? '' : ` fps ${r.fps} (low ${r.fpsLow})`;
-  const mode = r.variant ? ` ${r.variant}` : ` ${r.queue}`;
+  const mode = r.variant ? ` ${r.variant}` : ` ${r.queue}${r.game ? ` ${r.game}` : ''}`;
   return ` |${mode}${at('hit', r.firstHitS)}${at('hurt', r.firstHurtS)}${at('takedown', r.firstTakedownS)}${at('cache', r.firstCacheS)}${at('died', r.diedS)}${fps}${drawn(r)}`;
 }
 function drawn(r) {
@@ -175,7 +175,7 @@ if (drewAny.length > 0) {
   const queues = new Map();
   const doors = new Map();
   for (const r of played) {
-    const k = r.variant ?? r.queue ?? '?';
+    const k = r.variant ?? r.game ?? r.queue ?? '?';
     if (!queues.has(k)) queues.set(k, []);
     queues.get(k).push(r.loadS);
     if (typeof r.doorS === 'number') {
