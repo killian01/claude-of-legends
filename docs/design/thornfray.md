@@ -39,6 +39,16 @@ every seat no person takes.
   taken falls back at the same pace when it leaves, and waits while both sides stand in it. A point
   taken is held until the other side takes it, and gives one a second. A seat's own count is the
   points it took.
+- **The Hunt**: each for itself, one hunter against the seven hunted, who cannot hurt each other and
+  share what they see. The first hunter is named at the landing, one of the people playing, and
+  hunts 3 s later. While it hunts a champion has five times its health and deals twice its damage,
+  is 15 percent faster and 1.4 times as big, and everyone sees it wherever it is.
+  - A champion caught is 1 point and gives the hunter a tenth of its health back.
+  - The hunter brought down is 3 points and the role, at full health, to whoever did it, and 1 point
+    to each other champion that struck it in the last 10 s. When nobody did it, the role goes to
+    the last one standing that struck it, else to the one with the fewest points.
+  - A fallen hunter comes back as one of the hunted. One that has caught nobody for 25 s burns, 1.5
+    percent of its health a second, until it catches someone or falls.
 - **Bots play every rule a person plays**, from the same public signals, and fight on sight.
 - Between people: with sides, people are dealt to the two sides in turn, newcomers last, so two
   people who enter together are never four against none.
@@ -48,6 +58,9 @@ every seat no person takes.
   cannot, so nobody comes back into a lost fight alone. Over the points they share themselves out,
   three on one at most, and leave one they hold in peace. They go with a person who is on the move
   and never wait on one who stands idle.
+- **The bots of The Hunt**: the hunted gather, keep away from the hunter while fewer than three, slow
+  it to get away, and go at it together or once it is under 40 percent. The hunter goes for the
+  one alone, leaves a crowd of five, and searches the yard when it sees nobody.
 - **The two sides are balanced once**, by the skills their bots are dealt, a person counted as a
   normal bot and a newcomer as a gentle one. Nobody plays better or worse for the score.
 - **The ladder**: a takedown and an assist pay as in the battle royale; the end pays 40 to the first
@@ -95,7 +108,14 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
   `FrayResult` every seat's takedowns and falls. `g` and `gp` name the points in one order, A, B, C;
   a point's holder is in `gp`, its `g` naming none. The clock is the mode block's (`end`), the champions
   left its `alive`. `src/net/thornfray_client.ts` reads them.
-- A side is the unit's team, 0 or 1 (in The Hunt the hunter is team 1): `match_start` says the
-  viewer's own (`team`) and that there are two (`teams`), and each row of `FrayStart` its seat's.
-  Hostility, sight and the colors follow from it. With sides `pl` and the end's table rank the
-  leading side's four first, and `won` is the side's.
+- A side is the unit's team, 0 or 1: `match_start` says the viewer's own (`team`) and that there are
+  two (`teams`), and each row of `FrayStart` its seat's. Hostility, sight and the colors follow from
+  it. Four against four, `pl` and the end's table rank the leading side's four first, and `won` is
+  the side's.
+- In The Hunt the hunter is team 1 and **a champion's team changes while the round runs**: the
+  snapshot sends its identity again (`k` with `t`, its team, and `r`, its body), and the mirror
+  world's `selfTeam` follows the viewer's own, so whatever colors or picks by the viewer's team
+  reads it live, never once at the start. Each scores for itself: no `ss`, `o` names a seat, the
+  end's sides are null, and the snapshot's `winner`, a team, says nothing. `hu` says who hunts and
+  since when, who is about to and from when, and whether its health burns; the one goal in `g`
+  stands over it, held by its champion, a `target` until it hunts and a `carrier` from then on.

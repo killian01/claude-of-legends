@@ -69,7 +69,8 @@ export function stepLurk(u: Unit, time: number, map: GameMap): void {
   const spec = passiveOf(u)?.lurk;
   const st = u.lurk;
   if (!spec || !st) return;
-  if (u.dead) {
+  // Nor does one everyone sees hide (Unit.seenByAll).
+  if (u.dead || u.seenByAll) {
     restart(st, u.pos, time, -2);
     return;
   }

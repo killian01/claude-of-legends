@@ -110,6 +110,19 @@ export function boutStartOf(royale: unknown): FrayStart | null {
   return { g, b, n, s, t };
 }
 
+// Who hunts and since when; with `at` still to come, who is about to.
+// `weak`: its health burns until it catches someone.
+export interface HunterLine {
+  seat: number;
+  at: number;
+  weak: boolean;
+}
+
+function hunterOf(v: unknown): HunterLine | null {
+  if (!obj(v) || !int(v.s) || !num(v.at)) return null;
+  return { seat: v.s, at: v.at, weak: v.w === 1 };
+}
+
 // The snapshot's block of the round as the mirror keeps it (the mode
 // block's tf), its goals read back.
 export interface BoutLine {
@@ -119,6 +132,9 @@ export interface BoutLine {
   goals: WireGoal[];
   // Each goal's claim, in the goals' order; empty when none is told.
   claims: SnapClaim[];
+  // The Hunt: who hunts, or is about to; absent while nobody does, and
+  // everywhere else.
+  hunter?: HunterLine;
   o: FraySnap['o'] | null;
 }
 
@@ -143,12 +159,14 @@ export function boutLineOf(view: { tf?: unknown } | null | undefined): BoutLine 
   if (!cs) return null;
   const goals = rows(tf.g ?? [], goalOffWire) ?? [];
   const claims = rows(tf.gp ?? [], claimOf) ?? [];
+  const hunter = hunterOf(tf.hu);
   return {
     cs,
     pl: tf.pl,
     ss: scores(tf.ss),
     goals,
     claims: claims.length === goals.length ? claims : [],
+    ...(hunter ? { hunter } : {}),
     o: outcomeOf(tf.o),
   };
 }

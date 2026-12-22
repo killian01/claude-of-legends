@@ -148,6 +148,7 @@ function materializeUnit(s: SnapUnit): Unit {
     outOfCombatBonus: 0,
     hpScale: 1,
     dmgScale: 1,
+    seenByAll: false,
     // The battle royale's Heartwood the record carries (hw), all the
     // mirror knows of a champion's Grafts.
     grafts: s.hw ? [s.hw] : [],
@@ -247,6 +248,8 @@ export class ClientWorld implements IWorld {
       expires: number;
     }
   >();
+  // The viewer's side now: match_start's, then its own champion's, which
+  // moves in The Hunt.
   selfTeam: TeamId = 0;
   // The match's team count (ADR 0030), told by match_start.
   teamCount = TWO_TEAMS;
@@ -758,7 +761,12 @@ export class ClientWorld implements IWorld {
         unit.hp = s.h;
         unit.maxHp = s.m;
         if (s.l !== undefined) unit.level = s.l;
+        // An identity sent again: a champion that changed sides (The Hunt)
+        // is on its new team, in its new body.
+        if (s.t !== undefined) unit.team = s.t;
+        if (s.r !== undefined) unit.radius = s.r;
       }
+      if (s.i === this.selfUnitId && s.t !== undefined) this.selfTeam = s.t;
       // The seat's name and bot mark, with the identity block: sent again
       // when the seat changes hands.
       if (s.k !== undefined && s.n !== undefined) {
@@ -869,6 +877,8 @@ export class ClientWorld implements IWorld {
       if (existing) {
         existing.pos.x = p.x;
         existing.pos.z = p.z;
+        // A bolt goes with its caster when they change sides.
+        existing.team = p.t;
         if (p.y !== undefined) existing.pos.y = p.y;
         // A bolt born in the fog can come into sight with its victim later.
         if (existing.homingTargetId === null && p.h !== undefined) existing.homingTargetId = p.h;
@@ -913,6 +923,7 @@ export class ClientWorld implements IWorld {
         // misplace any future moving zone.
         existingZone.pos.x = z.x;
         existingZone.pos.z = z.z;
+        existingZone.team = z.t;
         if (z.y !== undefined) existingZone.pos.y = z.y;
       } else {
         this.zones.set(z.i, {
@@ -947,7 +958,9 @@ export class ClientWorld implements IWorld {
     const seenW = new Set<number>();
     for (const w of msg.walls ?? []) {
       seenW.add(w.i);
-      if (!this.walls.has(w.i)) {
+      const standing = this.walls.get(w.i);
+      if (standing) standing.team = w.t;
+      else {
         this.walls.set(w.i, {
           id: w.i,
           sourceId: 0,

@@ -125,6 +125,9 @@ export interface Unit {
   // x * 1 is the number it always was. The damage step (combat/damage.ts)
   // multiplies a champion's hit on a champion by it, after the passives.
   dmgScale: number;
+  // Seen by every team wherever it stands, fog and brush alike (vision.ts):
+  // the hunter of The Hunt (royale/bouts/hunter.ts), false everywhere else.
+  seenByAll: boolean;
   // The battle royale's Grafts this champion holds (CONTEXT.md: Graft;
   // content/grafts.ts), in the order taken, a Sprout once per stack; empty
   // everywhere else, where every graft hook and multiplier is skipped. The
@@ -315,6 +318,7 @@ function baseUnit(id: number, team: TeamId, kind: UnitKind, pos: Vec2): Unit {
     outOfCombatBonus: 0,
     hpScale: 1,
     dmgScale: 1,
+    seenByAll: false,
     grafts: [],
     graftHits: 0,
     graftShieldAt: 0,

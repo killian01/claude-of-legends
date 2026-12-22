@@ -42,6 +42,7 @@ import { payAssists } from './assists';
 import { seatAtBout } from './bouts/arc';
 import { boutRanking, settleBout } from './bouts/end';
 import { startBout, stepBout } from './bouts/goals';
+import { hunterOf, hunterStale, stepHunter } from './bouts/hunter';
 import { observeBout } from './bouts/observe';
 import { type Half, roundLandings, roundReturn, sideLandings } from './bouts/places';
 import { type BoutPlan, boutPlan, type Yard } from './bouts/plan';
@@ -306,7 +307,7 @@ export class RoyaleMode {
     this.plan = this.bout ? boutPlan(this.bout.kind, this.bout.yard) : null;
     const plan = this.plan;
     const landAt = this.bout ? countdownS(this.bout.index) : DROP_S;
-    this.axis = plan && this.sided ? drawAxis(rng, plan.yard.center) : null;
+    this.axis = plan && this.halved ? drawAxis(rng, plan.yard.center) : null;
     this.schedule = drawDusk(rng, this.layout, this.ground, landAt, plan?.dusk);
     this.lookouts = plan ? boutLookouts(plan.yard, this.layout, this.ground) : [];
     const drawn = plan ? { caches: [], unused: [] } : drawCacheSpots(this.layout.cacheSpots, rng);
@@ -355,7 +356,7 @@ export class RoyaleMode {
         index: b.index,
         seats: [],
         counts: [],
-        scores: this.sided ? [0, 0] : null,
+        scores: this.halved ? [0, 0] : null,
         takedowns: [],
         falls: [],
         reached: [],
@@ -372,6 +373,11 @@ export class RoyaleMode {
   // Whether this is a round with sides (BoutKind.sides).
   get sided(): boolean {
     return this.bout?.kind.sides !== undefined;
+  }
+
+  // Whether its sides are four against four on two halves, scoring together.
+  private get halved(): boolean {
+    return this.bout?.kind.sides === 'halves';
   }
 
   // The half of the yard a side lands and comes back on, null without sides.
@@ -393,19 +399,25 @@ export class RoyaleMode {
     return this.hpBefore.get(unitId) ?? 0;
   }
 
+  // What a champion's health and damage are scaled by on the planet, times a
+  // bout's own health (BoutKind.health) when its kind names one.
+  ownScales(u: Unit): { hp: number; dmg: number } {
+    const tuning = planetTuning(u.championId);
+    const hp = ROYALE_HP_SCALE * tuning.hp;
+    const health = this.bout?.kind.health;
+    return { hp: health !== undefined ? hp * health : hp, dmg: tuning.dmg };
+  }
+
   // A champion seated for the mode: no gold, the planet's health and
   // damage (the planet's share times the champion's own tuning, content/
   // royale_tuning.ts), landing at level 3 with Q, W and E, the out of
   // combat speed, its build fixed.
   seat(u: Unit, kitBuild?: readonly string[], skill?: RoyaleSkillId): void {
-    const tuning = planetTuning(u.championId);
+    const own = this.ownScales(u);
     u.gold = 0;
     u.outOfCombatBonus = OUT_OF_COMBAT_SPEED;
-    u.hpScale = ROYALE_HP_SCALE * tuning.hp;
-    // A bout's own health (BoutKind.health), when its kind names one.
-    const health = this.bout?.kind.health;
-    if (health !== undefined) u.hpScale *= health;
-    u.dmgScale = tuning.dmg;
+    u.hpScale = own.hp;
+    u.dmgScale = own.dmg;
     landingLevels(u);
     this.builds.set(u.id, seatBuild(u.championId, kitBuild));
     if (skill) this.skills.set(u.id, skill);
@@ -584,7 +596,7 @@ export class RoyaleMode {
   // A round's landing (bouts/places.ts): inside its yard, each side on its
   // own half. No escorts: eight seats in a cap that small find each other.
   private roundDrop(sim: Sim, seats: readonly number[], yard: DuskCap): Map<number, Vec3> {
-    if (!this.sided) return roundLandings(seats, sim.rng, yard, this.layout, this.ground);
+    if (!this.halved) return roundLandings(seats, sim.rng, yard, this.layout, this.ground);
     const out = new Map<number, Vec3>();
     for (const side of [0, 1] as const satisfies readonly Side[]) {
       const own = seats.filter((id) => sim.units.get(id)!.team === side);
@@ -762,6 +774,8 @@ export class RoyaleMode {
         calm ||
         (ctx.time - u.lastDamagedAt > heal.afterS && ctx.time - u.lastDealtDamageAt > heal.afterS);
       if (!healing) continue;
+      // Nothing comes back to a hunter that has gone stale (bouts/hunter.ts).
+      if (this.bout && hunterOf(this, u) && hunterStale(this, ctx.time)) continue;
       if (u.pos.y !== undefined && !insideCap(this.state.dusk.now, u.pos as Vec3)) continue;
       u.hp = Math.min(u.maxHp, u.hp + u.maxHp * heal.share * DT);
     }
@@ -776,6 +790,7 @@ export class RoyaleMode {
   // return every tick and hold the burn off for good, and a Korrath who
   // stood in the dark outlived the light.
   stepDusk(ctx: CombatCtx, sim: Sim): void {
+    if (this.bout) stepHunter(this, ctx);
     const before = this.state.dusk.phase;
     const d = duskAt(this.schedule, ctx.time);
     this.state.dusk = d;
@@ -839,7 +854,9 @@ export class RoyaleMode {
         if (burr.pieces > 0) this.tally.burrTakedowns++;
         this.lootPieces(sim, taker, 1 + pay.pieces + burr.pieces, 'takedown');
         const share = streakShare(taker.killStreak);
-        healShare(taker, takedownHealOf(taker, TAKEDOWN_HEAL) * share);
+        // The hunter's catch gives back its own share (bouts/hunter.ts).
+        const hunter = this.bout ? hunterOf(this, taker) : null;
+        healShare(taker, hunter ? hunter.heal : takedownHealOf(taker, TAKEDOWN_HEAL) * share);
         manaShare(taker, TAKEDOWN_MANA * share);
         // Respawn's Last light counts it double (last_light.ts).
         const score = pay.score * burr.factor * lastLightFactorIn(this, sim.time);

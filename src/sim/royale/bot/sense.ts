@@ -47,8 +47,12 @@ export interface Sense {
   // read in place of the fifty seat tunings (content/bots/bout_skills.ts),
   // BOUT_BOTS when the policy was given none; null on the planet.
   readonly bout: BoutBots | null;
-  // In a round with sides (ObsBout.side): four against four.
+  // In a round with sides (ObsBout.side).
   readonly sided: boolean;
+  // In The Hunt: the hunter's unit id, null while nobody hunts, and whether
+  // it is the bot itself.
+  readonly hunter: number | null;
+  readonly hunting: boolean;
 }
 
 export function p3(u: { x: number; z: number; y?: number }): Vec3 {
@@ -71,6 +75,10 @@ export function buildSense(
   const neutrals = obs.units
     .filter((u) => u.kind === 'camp' || u.kind === 'creature' || u.kind === 'warden')
     .sort(byDist);
+  const hunter =
+    r.bout?.side !== undefined && bout?.errand === 'hunter'
+      ? (r.bout.goals?.find((g) => g.shape === 'carrier')?.holder ?? null)
+      : null;
   return {
     obs,
     s,
@@ -92,5 +100,7 @@ export function buildSense(
     burr: r.burr && r.burr.until >= obs.time ? r.burr : null,
     bout: r.bout ? (bout ?? BOUT_BOTS) : null,
     sided: r.bout?.side !== undefined,
+    hunter,
+    hunting: hunter === s.id,
   };
 }

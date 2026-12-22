@@ -11,6 +11,7 @@ import type { GoalClaim, GoalPrimitive } from '../src/sim/content/bouts/types';
 import type { Vec3 } from '../src/sim/geo';
 import type { Projectile } from '../src/sim/projectiles';
 import type { BoutOutcome } from '../src/sim/royale/bouts/end';
+import type { HunterShown } from '../src/sim/royale/bouts/hunter';
 import type { BoutResult } from '../src/sim/royale/bouts/ledger';
 import type { RegionId } from '../src/sim/royale/layout';
 import type { RoyaleCrew, RoyaleEvent, RoyaleState } from '../src/sim/royale/types';
@@ -108,6 +109,9 @@ export interface BoutHost {
   // Each goal's claim, in the primitives' order; none where no side holds
   // them.
   claims(): readonly GoalClaim[];
+  // Who hunts, or is about to, in a round with a hunter (null while nobody
+  // does); null in every other.
+  hunter(): HunterShown | null;
   outcome(): BoutOutcome | null;
   result(): BoutResult;
 }

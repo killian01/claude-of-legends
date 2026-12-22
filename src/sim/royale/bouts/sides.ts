@@ -1,8 +1,9 @@
-// The two sides of a round that has them (BoutKind.sides; CONTEXT.md:
-// Side): which side a seat plays on, which is its unit's team for the whole
-// match, 0 or 1, so hostility, sight and the colors follow from it. In
-// halves the seats are dealt to the two sides in turn: people hold the
-// first seats, so two people who enter together face each other and are
+// The two sides of a round that has them (BoutKind.sides; CONTEXT.md: Side):
+// a side is its units' team, 0 or 1, so hostility, sight and the colors
+// follow from it. With a hunter everyone starts on side 0 and the team moves
+// as the round goes (hunter.ts); in halves it is the seat's for the whole
+// match. In halves the seats are dealt to the two sides in turn: people hold
+// the first seats, so two people who enter together face each other and are
 // never four against none. The yard is cut in two through its heart by an
 // axis drawn at the start: side 0 lands and comes back on the half the axis
 // points to, side 1 on the other. Pure.
@@ -19,15 +20,17 @@ export function otherSide(side: Side): Side {
   return side === 0 ? 1 : 0;
 }
 
-// A seat's side, null in a round where each plays alone.
+// The side a seat scores for, the whole match: null in a round where each
+// scores alone, a hunter's round among them.
 export function sideOfSeat(kind: Pick<BoutKind, 'sides'>, seat: number): Side | null {
-  if (kind.sides === undefined) return null;
+  if (kind.sides !== 'halves') return null;
   return seat % 2 === 0 ? 0 : 1;
 }
 
-// A seat's team in the sim: its side, or in a round where each plays alone
-// a team of its own.
+// A seat's team as the round starts: its side, the hunted's in a hunter's
+// round, or where each plays alone a team of its own.
 export function teamOfSeat(kind: Pick<BoutKind, 'sides'>, seat: number): number {
+  if (kind.sides === 'hunter') return 0;
   return sideOfSeat(kind, seat) ?? seat;
 }
 
