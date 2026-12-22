@@ -103,3 +103,108 @@ export function findBlockedWord(texts: readonly string[]): string | null {
   }
   return null;
 }
+
+// Shapes from other alphabets that read as Latin letters.
+const LOOK_ALIKE: Readonly<Record<string, string>> = {
+  а: 'a',
+  в: 'b',
+  с: 'c',
+  ԁ: 'd',
+  е: 'e',
+  ё: 'e',
+  һ: 'h',
+  н: 'h',
+  і: 'i',
+  ї: 'i',
+  ӏ: 'l',
+  к: 'k',
+  м: 'm',
+  п: 'n',
+  о: 'o',
+  р: 'p',
+  ѕ: 's',
+  т: 't',
+  ц: 'u',
+  у: 'y',
+  х: 'x',
+  ѵ: 'v',
+  α: 'a',
+  β: 'b',
+  ε: 'e',
+  η: 'n',
+  ι: 'i',
+  κ: 'k',
+  ν: 'v',
+  ο: 'o',
+  ρ: 'p',
+  τ: 't',
+  υ: 'u',
+  χ: 'x',
+  ı: 'i',
+  ł: 'l',
+  ø: 'o',
+  ђ: 'h',
+};
+
+// Terms no ordinary word contains, read inside a longer one in a line of
+// chat, and the ones ordinary words do contain, read at a word's start.
+const LINE_INSIDE = /fuck|bitch|whore|slut|bullshit|dipshit|cocksuck|dickhead/;
+const LINE_START = /^(?:shit(?!ak|tah)|cunt|nazi|retard(?:s|ed)?$|rap(?:ed|ing|ists|es)$)/;
+// Terms read across one space, where no two ordinary words make them.
+const SPLIT_TERMS: ReadonlySet<string> = new Set([
+  ...SUBSTRING_TERMS,
+  'fuck',
+  'fucker',
+  'bitch',
+  'cunt',
+  'slut',
+]);
+
+function wordBlocked(squeezed: string): boolean {
+  if (squeezed.length < 3) return false;
+  // "fuuuuck": a letter held down reads as one, or as two.
+  const once = squeezed.replace(/(.)\1{2,}/g, '$1');
+  const twice = squeezed.replace(/(.)\1{2,}/g, '$1$1');
+  for (const w of new Set([squeezed, once, twice])) {
+    if (WORD_TERMS.includes(w) || LINE_INSIDE.test(w) || LINE_START.test(w)) return true;
+    let read = w;
+    for (const host of INNOCENT_HOSTS) read = read.split(host).join('|');
+    if (SUBSTRING_TERMS.some((t) => read.includes(t))) return true;
+  }
+  return /fuck|bitch/.test(squeezed.replace(/(.)\1+/g, '$1'));
+}
+
+// Whether a line of public chat holds a blocked term. Longer and freer than
+// a name, so it is read word by word (the substring terms too, or "each
+// inkling" would trip one), with the ways round a filter read through:
+// letters of other alphabets, accents, a letter held down, marks between
+// the letters, letters spaced out, a word cut in two, words run together.
+export function lineBlocked(text: string): boolean {
+  const cased = [...text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '')]
+    .map((ch) => {
+      const twin = LOOK_ALIKE[ch.toLowerCase()];
+      return twin === undefined ? ch : ch === ch.toLowerCase() ? twin : twin.toUpperCase();
+    })
+    .join('');
+  const words = cased.split(/\s+/).filter(Boolean);
+  let spaced = '';
+  let before = '';
+  for (const word of [...words, '']) {
+    const whole = squeeze(word);
+    if (whole.length === 1) spaced += whole;
+    else {
+      if (spaced.length >= 4 && WORD_TERMS.some((t) => t.length > 3 && spaced.includes(t)))
+        return true;
+      if (wordBlocked(spaced)) return true;
+      spaced = '';
+    }
+    if (SPLIT_TERMS.has(before + whole)) return true;
+    before = whole;
+    const parts = word
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .split(/[^A-Za-z0-9@$]+/)
+      .map(squeeze);
+    if (wordBlocked(whole) || parts.some(wordBlocked)) return true;
+  }
+  return false;
+}
