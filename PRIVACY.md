@@ -34,7 +34,7 @@ when the landing opens, gives you your seat back if the page reloads
 mid-match, puts you back on your side of a private lobby after its match,
 and keeps your line when you come back. It lasts a year, and is set again
 on each visit and each time you press Play, or open or join a private
-lobby. Until you exchange a friend request, complete a public match, score a point or choose a name (on the ladder, on the
+lobby. Until you exchange a friend request, write in the chat, complete a public match, score a point or choose a name (on the ladder, on the
 invitation to a lobby or in the lobby: it is one name), the server keeps
 what it points at, a handed-out name like `Wanderer 4821`, in memory only,
 for a day after you last used it, and a restart forgets it. Once you do,
@@ -131,8 +131,9 @@ The panel lists recent teammates and opponents. Each pair can see their
 head-to-head totals and last five outcomes from public 5v5 matches and
 accepted challenges. These records expire 90 days after the last encounter.
 We keep up to 20 public finishes per player for up to 90 days. The profile
-shows the last five. The home feed shows public scores, personal bests,
-first victories and event badges from the last 48 hours.
+shows the last five. The panel's Events tab shows public scores, personal
+bests, first victories and event badges from the last 48 hours; the chat
+below shows them for seven days.
 
 Friend requests and friendships last until declined, cancelled or removed.
 Friends can see each other's online status. Recent activity and pending
@@ -153,6 +154,38 @@ account number and the event time until delivery or cancellation. Ten
 minutes before the event the bot uses your linked Discord identity to
 send one direct message. It never includes game chat or other players'
 names. You can cancel from Events before the ten-minute window.
+
+## The chat on the site
+
+The chat on the landing and the home (`server/commons.ts`) is public:
+anyone who opens the site can read it, without an account. It shows your
+name, a picture of a champion you play, what you write there, and what you
+do in public: a match won or played, a personal best, a badge, a private
+lobby opened (never its code). While you wait for a 5v5 or a Thornfray, are
+open to a 5v5, or play in a battle royale or a 5v5 that others may still
+join, it can show your name with a button to join you. That last part is
+held in memory only.
+
+What is written is kept for seven days in `community.sqlite3`, with your
+internal player number and the time, and then deleted. So are the lines
+about what you did. A Guest who writes is kept on disk like one who played
+(above). Your lines go when your account or your Guest does, and a new
+account takes over the lines of the Guest it was made from.
+
+You can report or block whoever wrote a message. A report keeps who made
+it, about which message, and when. A message reported by three people from
+three connections is hidden from everyone and its writer cannot write for
+an hour; five hidden in a week make it seven days. A hidden message, with
+its reports, stays on this machine for 30 days so the maintainer can review
+it (`scripts/chat_admin.mjs`), then it is deleted. People who block each
+other never see each other's lines.
+
+Links, email addresses and phone numbers are refused, to keep yours out of
+a public page. To slow down floods the server counts messages per player
+and per internet address, and compares the addresses reports come from.
+Those addresses stay in memory, for about a day at most, and are never
+written with a message or a report. The web server's own log (below) has its
+ordinary line for each request, never what was written.
 
 ## What a private lobby holds
 

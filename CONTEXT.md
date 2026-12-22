@@ -543,6 +543,17 @@ and, once a Guest holds something kept, the account, offered as keeping all of i
 device. The Guest is handed out as the landing opens, so the panel always has someone to show.
 _Avoid_: dashboard, profile (that is the screen that shows an account), account box, stats card
 
+**Commons**:
+The public chat of the landing and the home (`server/commons.ts`), titled Chat on the page: one
+list, the newest at the bottom, of what people write and of what they do. A row somebody wrote is a
+message, or a call: "wants to play Team Takedowns", with a Join for ten minutes that opens that
+game for whoever presses it. A row about what somebody did (a match won, a best, a lobby opened) is
+an action, and a run of one person's actions folds into one. Somebody in a place a newcomer may
+enter right now (a queue, a Thornfray's gathering, a battle royale under way, open to a 5v5)
+carries a Join as long as it lasts. Guests write there as accounts do. It names people and never
+counts them. A message three people report is hidden, and its writer muted for an hour.
+_Avoid_: feed, wall, shoutbox, global chat, lobby (that is the private one), plaza (that is the map's)
+
 **News**:
 The section of the home that says what changed on the server: an update, an event, a
 decision, written by hand in the repository (`src/ui/news_entries.ts`), newest first, with

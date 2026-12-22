@@ -97,6 +97,8 @@ services:
       ART_HISTORY_CAP: "${ART_HISTORY_CAP:-}"
       ASSET_MAX_IMAGE_KB: "${ASSET_MAX_IMAGE_KB:-}"
       ASSET_MAX_MODEL_KB: "${ASSET_MAX_MODEL_KB:-}"
+      # The site's chat: "off" closes it to writing (.env.example).
+      CHAT_WRITING: "${CHAT_WRITING:-}"
       # Bots on the account (ADR 0013): the two abuse rails, how long an
       # absent owner still gets coached, and the Arena's cadence.
       BOT_CAP: "${BOT_CAP:-}"
