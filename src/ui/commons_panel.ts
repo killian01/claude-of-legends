@@ -16,6 +16,7 @@ import {
 import type { Community, Gathering } from '../net/social';
 import { openFrayGames } from '../sim/content/bouts/games';
 import { CHAMPIONS } from '../sim/content/champions';
+import { facePlace } from './champion_face';
 import {
   afterRead,
   type CommonsState,
@@ -68,14 +69,18 @@ function button(label: string, cls: string, run: () => void): HTMLButtonElement 
 }
 
 function facePicture(face: Face): HTMLElement {
-  const mark = (): HTMLElement => el('span', 'cm-face', face.avatar ?? '♜');
-  if (!face.champion || !Object.hasOwn(CHAMPIONS, face.champion)) return mark();
-  const img = el('img', 'cm-face');
+  const round = el('span', 'cm-face', face.champion ? '' : (face.avatar ?? '♜'));
+  if (!face.champion || !Object.hasOwn(CHAMPIONS, face.champion)) return round;
+  const img = el('img', '');
   img.alt = '';
   img.decoding = 'async';
-  img.onerror = () => img.replaceWith(mark());
+  img.loading = 'lazy';
+  img.onerror = () => img.remove();
+  const { width, left, top } = facePlace(face.champion);
+  img.style.cssText = `width:${width}%;left:${left}%;top:${top}%`;
   img.src = versioned(`/portraits/${face.champion}.webp`);
-  return img;
+  round.append(img);
+  return round;
 }
 
 export function commonsPanel(host: HTMLElement, opts: CommonsOptions) {
@@ -234,7 +239,8 @@ export function commonsPanel(host: HTMLElement, opts: CommonsOptions) {
     const age = el('time', '', elapsed(row.at));
     age.dateTime = new Date(row.at).toISOString();
     age.title = new Date(row.at).toLocaleString();
-    node.append(facePicture(row.face), words, acts, age);
+    words.append(' ', age);
+    node.append(facePicture(row.face), words, acts);
     if (row.line !== undefined) {
       const { line } = row;
       const more = button('', 'cm-more', () => {
@@ -317,7 +323,7 @@ export function commonsPanel(host: HTMLElement, opts: CommonsOptions) {
           ? 'Loading'
           : state.writing
             ? 'Nobody wrote yet. Say hello.'
-            : 'Nobody played yet today.';
+            : 'Nothing yet.';
       list.append(empty);
     }
     if (end) toEnd();

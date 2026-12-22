@@ -28,7 +28,7 @@ describe('what may be written in the Commons', () => {
       'salut les gars, une partie ?',
       'oui.ca va, trop bien.de rien',
       'привет, кто играет?',
-      '你好 👋🔥',
+      '你好 \u{1F44B}\u{1F525}',
       'Dain is 2.5x better, v1.2',
       'GG',
       'WAIT WHAT GG',
@@ -124,6 +124,6 @@ describe('what may be written in the Commons', () => {
 
   it('hears the same thing said twice', () => {
     expect(foldLine('Hello!!')).toBe(foldLine('  hel lo'));
-    expect(foldLine('👋')).not.toBe(foldLine('🔥'));
+    expect(foldLine('\u{1F44B}')).not.toBe(foldLine('\u{1F525}'));
   });
 });
