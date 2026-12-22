@@ -9,10 +9,10 @@
 // the match is the browser's own sim, and the dev server hands the page a
 // probe to it (`__practice`), which this gives gold, levels and a place on
 // the lane to. Writes shop.png and fight-NN.png and prints what the slot said
-// in each. The news picture (src/ui/news_art/throngbreaker.webp) is cut from
-// shop.png taken with --size 960x760 --frames 0:
-//   ffmpeg -i <outDir>/shop.png -vf "crop=1510:850:205:188,scale=1280:720:flags=lanczos" \
-//     -c:v libwebp -quality 84 src/ui/news_art/throngbreaker.webp
+// in each. The news picture (src/ui/news_art/throngbreaker.webp) is news.png,
+// the item's page from its painting to Fray, taken with --scale 4 --frames 0:
+//   ffmpeg -i <outDir>/news.png -vf "scale=1280:720:flags=lanczos" \
+//     -c:v libwebp -quality 88 src/ui/news_art/throngbreaker.webp
 // Chrome's profile goes to /dev/shm.
 
 import { mkdirSync } from 'node:fs';
@@ -137,6 +137,39 @@ try {
       }),
     ),
   );
+
+  if (!touch) {
+    // The page alone, 16:9, whole from the painting to Fray. The list beside
+    // it is scrolled to the gap at the end of a section, so that no other
+    // item's card is cut by the left edge.
+    const clip = await page.evaluate(() => {
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+      const grid = document.querySelector('.hud-shop-grid');
+      const panel = box('.hud-shop-detail');
+      const top = box('.hud-detail-head img').top;
+      const bottom = box('.hud-detail-passive').bottom;
+      const height = bottom - top + 20;
+      const width = (height * 16) / 9;
+      const x = panel.right - 1 - width;
+      const y = top - 10;
+      const cut = () =>
+        [...grid.querySelectorAll('.hud-card')].some((c) => {
+          const r = c.getBoundingClientRect();
+          return r.right > x && r.bottom > y && r.top < y + height;
+        });
+      for (grid.scrollTop = 0; cut(); grid.scrollTop += 4) {
+        if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 1) break;
+      }
+      return { x, y, width, height, cut: cut() };
+    });
+    console.log('news', JSON.stringify(clip));
+    await sleep(1000);
+    const { x, y, width: w, height: h } = clip;
+    await page.screenshot({
+      path: join(outDir, 'news.png'),
+      clip: { x, y, width: w, height: h },
+    });
+  }
 
   if (frames === 0) {
     await browser.close();
