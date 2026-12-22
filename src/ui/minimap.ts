@@ -300,6 +300,8 @@ export class Minimap {
       g.strokeStyle = own ? '#b0f2ff' : blue ? '#84caff' : '#ff8271';
       g.lineWidth = 1.5;
       g.stroke();
+      // In a Thornfray's game the letters are the points': a champion is a dot.
+      if (this.world.royaleView?.()?.tf) continue;
       g.fillStyle = '#ffffff';
       g.fillText((u.championId?.[0] ?? '?').toUpperCase(), x, z + 0.5);
     }

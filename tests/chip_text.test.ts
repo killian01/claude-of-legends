@@ -12,6 +12,7 @@ import {
   aspectGlyph,
   boonChipFace,
   favorChipFace,
+  onePerKind,
   statusChip,
   statusKey,
   statusWord,
@@ -191,5 +192,14 @@ describe('a status an aura keeps renewing', () => {
     expect(watch.held(key)).toBe(false);
     watch.step(new Map([[key, AURA_WINDOW_S + 2]]));
     expect(watch.held(key)).toBe(false);
+  });
+});
+
+describe('one chip per kind', () => {
+  it('keeps the strongest slow and the longest of the rest', () => {
+    const slow = (pct: number, until: number) => ({ kind: 'slow', pct, until }) as never;
+    const root = (until: number) => ({ kind: 'root', until }) as never;
+    const left = onePerKind([slow(0.25, 9), root(2), slow(0.35, 3), root(4), slow(0.25, 5)]);
+    expect(left).toEqual([slow(0.35, 3), root(4)]);
   });
 });

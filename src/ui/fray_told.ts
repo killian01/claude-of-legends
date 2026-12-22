@@ -32,6 +32,11 @@ export interface FrayTick {
   theirs: number | null;
   // Red's name, null where red is the other side.
   rival: string | null;
+  // How far apart the two must be for the lead to be told, their numbers
+  // rising a point at a time where every second counts.
+  leadBy: number;
+  // The ground's edge is closing in.
+  closing: boolean;
   goals: readonly FrayGoal[];
   // The giant's name, null when the round has none.
   hunter: { unitId: number; name: string } | null;
@@ -67,6 +72,7 @@ export class FrayWatch {
   private lead = 0;
   private leadAt = Number.NEGATIVE_INFINITY;
   private saidLeft = false;
+  private closing = false;
   private left: number | null = null;
 
   step(t: FrayTick): FrayTold[] {
@@ -81,10 +87,10 @@ export class FrayWatch {
       const was = this.holders.get(g.key);
       this.holders.set(g.key, g.tone);
       if (was === undefined || was === g.tone) continue;
-      if (g.tone === 'mine') out.push(told(`You took ${g.word}`, 'mine', 'objective_won', 4));
+      if (g.tone === 'mine') out.push(told(`We took ${g.word}`, 'mine', 'objective_won', 4));
       else if (g.tone === 'theirs')
         out.push(told(`They took ${g.word}`, 'theirs', 'objective_lost', 4));
-      else if (was === 'mine') out.push(told(`You lost ${g.word}`, 'theirs', 'objective_lost', 4));
+      else if (was === 'mine') out.push(told(`We lost ${g.word}`, 'theirs', 'objective_lost', 4));
     }
     if (t.hunter && t.hunter.unitId !== this.hunter) {
       const first = this.hunter === null;
@@ -97,6 +103,8 @@ export class FrayWatch {
         out.push(told(`${t.hunter.name} is the hunter`, 'theirs', sfx, 6, 2.4));
       }
     }
+    if (t.closing && !this.closing) out.push(told('The ring is closing', 'none', 'gong', 4));
+    this.closing = t.closing;
     const lead = this.leadLine(t);
     if (lead) out.push(lead);
     if (!this.saidLeft && this.left !== null && this.left > LEFT_S && t.left <= LEFT_S) {
@@ -109,12 +117,13 @@ export class FrayWatch {
 
   private leadLine(t: FrayTick): FrayTold | null {
     if (t.mine === null || t.theirs === null) return null;
-    const now = Math.sign(t.mine - t.theirs);
+    const apart = t.mine - t.theirs;
+    const now = Math.abs(apart) < t.leadBy ? 0 : Math.sign(apart);
     if (now === 0 || now === this.lead || t.time - this.leadAt < LEAD_QUIET_S) return null;
     this.lead = now;
     this.leadAt = t.time;
     return now > 0
-      ? told('You lead', 'mine', 'objective_won', 2, HOLD_S, 0.6)
+      ? told(t.rival === null ? 'We lead' : 'You lead', 'mine', 'objective_won', 2, HOLD_S, 0.6)
       : told(
           `${t.rival ?? 'They'} ${t.rival ? 'leads' : 'lead'}`,
           'theirs',

@@ -23,6 +23,8 @@ export interface GoalDot {
   radius: number;
   color: string;
   ring: boolean;
+  // A point's letter, on its ring.
+  letter: string | null;
 }
 
 export function goalDots(goals: readonly FrayGoal[]): GoalDot[] {
@@ -31,6 +33,7 @@ export function goalDots(goals: readonly FrayGoal[]): GoalDot[] {
     radius: g.radius,
     color: FRAY_INK[g.tone],
     ring: g.unitId === null,
+    letter: g.unitId === null ? g.word : null,
   }));
 }
 

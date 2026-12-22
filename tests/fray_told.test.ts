@@ -19,6 +19,8 @@ const tick = (over: Partial<FrayTick> = {}): FrayTick => ({
   mine: null,
   theirs: null,
   rival: null,
+  leadBy: 1,
+  closing: false,
   goals: [],
   hunter: null,
   selfId: SELF,
@@ -44,10 +46,10 @@ describe('what a game tells', () => {
     const w = new FrayWatch();
     expect(w.step(tick({ goals: goalsWith(null) }))).toEqual([]);
     expect(w.step(tick({ goals: goalsWith(0) }))).toMatchObject([
-      { text: 'You took A', tone: 'mine', sfx: 'objective_won' },
+      { text: 'We took A', tone: 'mine', sfx: 'objective_won' },
     ]);
     expect(w.step(tick({ goals: goalsWith(null) }))).toMatchObject([
-      { text: 'You lost A', tone: 'theirs', sfx: 'objective_lost' },
+      { text: 'We lost A', tone: 'theirs', sfx: 'objective_lost' },
     ]);
     expect(texts(w.step(tick({ goals: goalsWith(1) })))).toEqual(['They took A']);
     // Theirs let go: the ring says it.
@@ -57,15 +59,33 @@ describe('what a game tells', () => {
   it('says the lead when it changes hands, never a see-saw', () => {
     const w = new FrayWatch();
     expect(w.step(tick({ time: 1, mine: 0, theirs: 0 }))).toEqual([]);
-    expect(texts(w.step(tick({ time: 2, mine: 1, theirs: 0 })))).toEqual(['You lead']);
+    expect(texts(w.step(tick({ time: 2, mine: 1, theirs: 0 })))).toEqual(['We lead']);
     expect(w.step(tick({ time: 3, mine: 1, theirs: 1 }))).toEqual([]);
     expect(w.step(tick({ time: 4, mine: 1, theirs: 2, rival: 'Wren' }))).toEqual([]);
     const later = 2 + LEAD_QUIET_S;
     expect(texts(w.step(tick({ time: later, mine: 1, theirs: 2, rival: 'Wren' })))).toEqual([
       'Wren leads',
     ]);
-    expect(texts(w.step(tick({ time: later + 20, mine: 3, theirs: 2 })))).toEqual(['You lead']);
+    expect(texts(w.step(tick({ time: later + 20, mine: 3, theirs: 2, rival: 'Wren' })))).toEqual([
+      'You lead',
+    ]);
     expect(texts(w.step(tick({ time: later + 40, mine: 3, theirs: 9 })))).toEqual(['They lead']);
+  });
+
+  it('holds the lead back until it is wide enough to be one', () => {
+    const w = new FrayWatch();
+    expect(w.step(tick({ time: 1, mine: 9, theirs: 0, leadBy: 10 }))).toEqual([]);
+    expect(texts(w.step(tick({ time: 2, mine: 12, theirs: 2, leadBy: 10 })))).toEqual(['We lead']);
+    expect(w.step(tick({ time: 20, mine: 12, theirs: 21, leadBy: 10 }))).toEqual([]);
+  });
+
+  it('says each time the ring starts to close, once', () => {
+    const w = new FrayWatch();
+    expect(w.step(tick({}))).toEqual([]);
+    expect(texts(w.step(tick({ closing: true })))).toEqual(['The ring is closing']);
+    expect(w.step(tick({ closing: true }))).toEqual([]);
+    expect(w.step(tick({}))).toEqual([]);
+    expect(texts(w.step(tick({ closing: true })))).toEqual(['The ring is closing']);
   });
 
   it('says the new hunter, the viewer first of all', () => {

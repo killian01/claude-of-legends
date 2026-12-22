@@ -23,6 +23,8 @@ function allLines() {
     mine: 0,
     theirs: 0,
     rival: 'Woadlantern',
+    leadBy: 1,
+    closing: false,
     goals: momentOf('points').goals.map((g) => ({ ...g, tone: 'none' as const })),
     hunter: null,
     selfId: SELF,
@@ -36,6 +38,7 @@ function allLines() {
     { ...base, own: 1, time: 30, goals: as('none') },
     { ...base, own: 1, time: 40, goals: as('theirs'), hunter: { unitId: 14, name: 'Wren' } },
     { ...base, own: 1, left: 30, hunter: { unitId: SELF, name: 'Me' } },
+    { ...base, own: 1, left: 30, closing: true },
   ]
     .flatMap((t) => w.step(t))
     .concat(downLine('Woadlantern'));
@@ -47,6 +50,7 @@ function toldLines(id: FrayGameId) {
   return allLines().filter(({ text }) => {
     if (text.endsWith('the hunter')) return id === 'hunt';
     if (/ [ABC]$/.test(text)) return id === 'points';
+    if (text.startsWith('The ring')) return id === 'last_standing';
     if (text.startsWith('+') || /leads?$/.test(text)) return gameOf(id).rounds === 1;
     return true;
   });
@@ -89,7 +93,7 @@ describe('the words on the screen', () => {
 
   it('tells every kind of line', () => {
     expect(allLines().map((t) => t.text)).toEqual(
-      expect.arrayContaining(['+1', 'You took A', 'You lost A', 'They took A', '30 seconds left']),
+      expect.arrayContaining(['+1', 'We took A', 'We lost A', 'They took A', '30 seconds left']),
     );
     expect(allLines().some((t) => t.text === 'You are the hunter')).toBe(true);
   });
