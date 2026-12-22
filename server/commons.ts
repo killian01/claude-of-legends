@@ -45,6 +45,9 @@ export const REPORTS_PER_DAY = 20;
 const LOBBY_GAP_MS = 10 * MINUTE;
 // People open to a 5v5, and places in all, shown at once.
 const DUELS_SHOWN = 6;
+// The last lines a whole list is picked among; a page further behind than
+// that starts over.
+const ROWS_READ = 200;
 
 export interface CommonsPerson {
   id: number;
@@ -122,8 +125,9 @@ export class CommonsService {
   private readonly boot = randomBytes(3).toString('hex');
   // Since when each person was seen in an open place.
   private stands = new Map<string, number>();
-  // The connections each message's reports came from, never written.
-  private readonly reportedFrom = new Map<number, Map<number, string>>();
+  // The connections each message's reports came from, for a day and never
+  // written.
+  private readonly reportedFrom = new Map<number, Map<number, { place: string; at: number }>>();
   private readonly reported = new Map<number, number[]>();
   // The connection each writer last wrote from, never written either.
   private readonly wroteFrom = new Map<number, { place: string; at: number }>();
@@ -250,7 +254,7 @@ export class CommonsService {
     const since = now - LINE_KEPT_MS;
     const lines = new Map<number, Line>();
     for (const l of [
-      ...this.rows<Line>(`${VISIBLE} AND at>? ORDER BY id DESC LIMIT 200`, since),
+      ...this.rows<Line>(`${VISIBLE} AND at>? ORDER BY id DESC LIMIT ${ROWS_READ}`, since),
       ...this.rows<Line>(
         `${VISIBLE} AND at>? AND kind IN ('say','call') ORDER BY id DESC LIMIT ${MESSAGES_KEPT * 3}`,
         since,
@@ -303,7 +307,11 @@ export class CommonsService {
     const [wasLast, wasMarks, wasState] = (since ?? '').split('.');
     const from = Number(wasLast);
     const full =
-      wasMarks !== marks || wasLast === '' || !Number.isInteger(from) || from < 0 || from > last;
+      wasMarks !== marks ||
+      wasLast === '' ||
+      !Number.isInteger(from) ||
+      from > last ||
+      last - from > ROWS_READ;
     if (!full && from === last && wasState === state) return null;
     return {
       cursor: `${last}.${marks}.${state}`,
@@ -433,8 +441,8 @@ export class CommonsService {
   }
 
   // Three people on three connections hide a message for everyone. The
-  // connections are only ever in memory, so the reports a restart forgot
-  // the connections of count as one.
+  // connections are only ever in memory: the reports whose own are forgotten
+  // count as one.
   report(id: number, line: unknown, place: string, now: number): void {
     check(this.deps.find(id), 'Reload the page to report.');
     const l = this.line(line);
@@ -444,14 +452,14 @@ export class CommonsService {
     check(mine.length < REPORTS_PER_DAY, 'That is all for today. Block them instead.');
     this.reported.set(id, [...mine, now]);
     this.run('INSERT OR IGNORE INTO commons_reports VALUES(?,?,?)', l.id, id, now);
-    const from = this.reportedFrom.get(l.id) ?? new Map<number, string>();
-    from.set(id, place);
+    const from = this.reportedFrom.get(l.id) ?? new Map<number, { place: string; at: number }>();
+    from.set(id, { place, at: now });
     this.reportedFrom.set(l.id, from);
     const people = this.rows<{ owner: number }>(
       'SELECT owner FROM commons_reports WHERE line=?',
       l.id,
     );
-    const known = new Set(people.flatMap((p) => from.get(p.owner) ?? []));
+    const known = new Set(people.flatMap((p) => from.get(p.owner)?.place ?? []));
     const places = known.size + (people.some((p) => !from.has(p.owner)) ? 1 : 0);
     if (people.length >= REPORTS_TO_HIDE && places >= REPORTS_TO_HIDE) this.hide(l, now);
     // The reader's own list loses it at once.
@@ -556,7 +564,9 @@ export class CommonsService {
     for (const [id, at] of this.reported)
       if (now - (at.at(-1) ?? 0) >= DAY) this.reported.delete(id);
     for (const [id, w] of this.wroteFrom) if (now - w.at >= DAY) this.wroteFrom.delete(id);
-    for (const id of this.reportedFrom.keys())
-      if (!this.one('SELECT 1 FROM commons WHERE id=?', id)) this.reportedFrom.delete(id);
+    for (const [id, from] of this.reportedFrom) {
+      for (const [who, r] of from) if (now - r.at >= DAY) from.delete(who);
+      if (from.size === 0) this.reportedFrom.delete(id);
+    }
   }
 }

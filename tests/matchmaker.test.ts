@@ -875,8 +875,10 @@ describe('a lobby that outlives its match', () => {
     expect(mm.removeEverywhere(2, 0, 'leave')).toBe(true);
     expect(view(sent.get(4))?.players.filter((p) => p.playing)).toHaveLength(1);
     expect(mm.lobbyInvite(code)?.phase).toBe('queue');
+    expect(mm.queuedAccounts()).toEqual([101]);
     mm.removeEverywhere(1, 0, 'leave');
     expect(mm.queuedCount).toBe(0);
+    expect(mm.queuedAccounts()).toEqual([]);
     expect(mm.lobbyInvite(code)?.phase).toBeUndefined();
     // The one waiting hosts now.
     expect(view(sent.get(4))?.host).toBe(true);

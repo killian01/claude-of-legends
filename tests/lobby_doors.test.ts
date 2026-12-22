@@ -46,11 +46,13 @@ function world(opts: MatchmakerOptions = {}) {
   );
   const guard = new CodeGuard();
   const forgeLeft: number[] = [];
+  const opened: number[] = [];
   const deps = {
     lobbies: mm,
     guard,
     leaveOthers: (cid: number) => forgeLeft.push(cid),
     send,
+    opened: (accountId: number) => opened.push(accountId),
   };
   const client = (id: number, accountId: number, key = 'home'): LobbyDoorClient => {
     accounts.set(id, accountId);
@@ -60,7 +62,7 @@ function world(opts: MatchmakerOptions = {}) {
     if (!isLobbyDoor(msg)) throw new Error(`not a lobby door: ${msg.t}`);
     lobbyDoor(msg, c, atCapacity, deps, now);
   };
-  return { mm, guard, sent, matches, forgeLeft, client, door };
+  return { mm, guard, sent, matches, forgeLeft, opened, client, door };
 }
 
 const last = (msgs: ServerMsg[] | undefined, t: string): ServerMsg | undefined =>
@@ -83,8 +85,9 @@ describe('the lobby doors', () => {
   });
 
   it('open a lobby, leaving the other queue, and remember its code as issued', () => {
-    const { guard, sent, forgeLeft, client, door } = world();
+    const { guard, sent, forgeLeft, opened, client, door } = world();
     door({ t: 'create_lobby' }, client(1, 101), 5);
+    expect(opened).toEqual([101]);
     const lobby = last(sent.get(1), 'lobby');
     expect(lobby).toMatchObject({ t: 'lobby', code: 'QWERTY', host: true });
     expect(forgeLeft).toEqual([1]);
@@ -92,8 +95,9 @@ describe('the lobby doors', () => {
   });
 
   it('refuse a new lobby at a full server, and open nothing', () => {
-    const { mm, sent, client, door } = world();
+    const { mm, sent, opened, client, door } = world();
     door({ t: 'create_lobby' }, client(1, 101), 0, true);
+    expect(opened).toEqual([]);
     expect(last(sent.get(1), 'error')).toEqual({ t: 'error', message: CAPACITY_MESSAGE });
     expect(mm.lobbyCount).toBe(0);
   });

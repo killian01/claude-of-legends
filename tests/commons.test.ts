@@ -258,8 +258,11 @@ describe('reading the Commons', () => {
         null,
         w.at() + i,
       );
-    const { rows } = w.whole(1);
+    const { rows, cursor } = w.whole(1);
     expect(rows).toHaveLength(ROWS_KEPT);
+    // A page left open for days starts over rather than reading them all.
+    for (let i = 0; i < 201; i++) w.s.openedLobby(1, w.at() + i * 11 * 60_000);
+    expect(w.since(1, cursor)?.full).toBe(true);
     expect(rows.filter((r) => r.kind === 'say')).toHaveLength(MESSAGES_KEPT);
     expect(rows.map((r) => r.id)).toEqual([...rows.map((r) => r.id)].sort((a, b) => a - b));
   });
@@ -380,6 +383,20 @@ describe('reports and mutes', () => {
     expect(w.texts(-5)).toEqual(['hm']);
     w.report(-6, id);
     expect(w.texts(-5)).toEqual([]);
+  });
+
+  it('forgets after a day where a report came from', () => {
+    const w = setup();
+    w.say(1, 'hm');
+    const { id } = w.last(2);
+    w.report(2, id);
+    w.report(3, id);
+    w.pass(DAY);
+    w.s.prune(w.at());
+    w.report(4, id);
+    expect(w.texts(-5)).toEqual(['hm']);
+    w.report(-5, id);
+    expect(w.texts(-6)).toEqual([]);
   });
 
   it('refuses a report of oneself, of a result, of nothing, and one after another', () => {
