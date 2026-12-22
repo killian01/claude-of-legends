@@ -54,7 +54,12 @@ export async function openScene(browser, scene, size = FULL) {
   await page.setViewport({ width: size[0], height: size[1] });
   const hash = encodeURIComponent(JSON.stringify(scene));
   await page.goto(`http://localhost:${PORT}/photo.html#${hash}`, { waitUntil: 'load' });
-  await page.waitForFunction('window.__photoReady === true', { timeout: 600_000 });
+  const ready = (timeout) => page.waitForFunction('window.__photoReady === true', { timeout });
+  // A load that stalled is asked for once more.
+  await ready(180_000).catch(async () => {
+    await page.reload({ waitUntil: 'load' });
+    await ready(300_000);
+  });
   return page;
 }
 
@@ -109,6 +114,7 @@ export async function film(page, clip, file, options = {}) {
       type: 'image/jpeg',
     });
     if (!mpeg.stdin.write(frame)) await new Promise((r) => mpeg.stdin.once('drain', r));
+    if (i % fps === 0) console.log(`${file}: ${i} of ${frames} frames`);
   }
   mpeg.stdin.end();
   await done;

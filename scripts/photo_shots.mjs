@@ -304,14 +304,22 @@ const bodies = [
       cast: [{ who: 'korrath', team: 1, at: redCourt.at(2, 0), face: redCourt.at(4.8, -6) }],
       script: [{ t: 0.05, who: 0, do: 'cast', key: 'Q', at: redCourt.at(4, -4.4) }],
     },
-    keep: 1,
-    takes: each(
-      [0.36, 0.55, 0.9],
-      [
-        redCourt.view([4.4, -8, 1.6], [1.6, 0, 3.4], 42, 0.014, [2, 0, 3]),
-        redCourt.view([2.8, -8.4, 1.2], [1.3, 0, 3.4], 42, 0.014, [2, 0, 3]),
-      ],
-    ),
+    keep: 6,
+    takes: [
+      ...each(
+        [0.36, 0.55, 0.9],
+        [
+          redCourt.view([4.4, -8, 1.6], [1.6, 0, 3.4], 42, 0.014, [2, 0, 3]),
+          redCourt.view([2.8, -8.4, 1.2], [1.3, 0, 3.4], 42, 0.014, [2, 0, 3]),
+        ],
+      ),
+      // Dark iron against the night: closer, and a longer exposure.
+      {
+        t: 0.36,
+        ev: 0.7,
+        view: redCourt.view([2.9, -8.4, 1.3], [1.9, 0, 3.05], 35, 0.014, [2, 0, 3]),
+      },
+    ],
   },
 ];
 
@@ -357,8 +365,11 @@ const creatures = [
       cast: [{ who: 'dain', at: north.at(7.4, -6.4), face: north.at(0, 0) }],
       script: [{ t: 0, do: 'rise', creature: 'voidmaul' }],
     },
-    keep: 3,
-    takes: each([0.95, 1.12, 2.35, 2.5, 2.7], [north.view([1, -17, 1.2], [1.2, 0, 4.9], 45)]),
+    keep: 4,
+    takes: each(
+      [0.95, 1.12, 2.35, 2.5, 2.55, 2.6, 2.65, 2.7],
+      [north.view([1, -17, 1.2], [1.2, 0, 4.9], 45)],
+    ),
   },
 ];
 
