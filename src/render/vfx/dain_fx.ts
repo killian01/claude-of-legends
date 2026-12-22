@@ -403,8 +403,7 @@ export function blazingJab(
   fromX = x,
   fromZ = z,
 ): void {
-  // The gather: light drawn to the fist and a puff of sparks off it (all a
-  // jab shows while its file is still loading).
+  // The gather: light drawn to the fist and a puff of sparks off it.
   // Where he left: the last place he was drawn, unless that is further than
   // the dash covers in a tick (he was moved some other way first).
   if (Math.hypot(x - fromX, z - fromZ) > 1.5) {
@@ -417,10 +416,8 @@ export function blazingJab(
   fx.glowFlash(fx0, fy0, fz0, 1.6, CORE, 0.18);
   fx.sparkBurst(fx0, fy0, fz0, FLAME, 10, 5, { life: 0.35, size: 0.3 });
   fx.lightPulse(fx0, fz0, FLAME, 12, 300);
-  if (!jabTemplate) {
-    void preloadDainEffects();
-    return;
-  }
+  // Without its file the parts below are missing, and the hit still lands.
+  if (!jabTemplate) void preloadDainEffects();
 
   // The path: trail and furrow from where he left, turned and stretched to
   // where he is each frame.
