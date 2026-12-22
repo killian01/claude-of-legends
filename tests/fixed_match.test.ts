@@ -63,4 +63,5 @@ describe('a recorded 5v5', () => {
 // from 62 to 54 base damage. The extended Orchard courts shift the map
 // by 40 m, move the spawns and Sanctums and place the guardians 10 m
 // from each Sanctum. Their plinths change the bots' opening paths.
-const PINNED = 2698965335;
+// The Opening march (src/sim/opening_march.ts) quickens the first minute's walk.
+const PINNED = 1425501877;

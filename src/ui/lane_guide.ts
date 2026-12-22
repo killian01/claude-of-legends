@@ -12,6 +12,7 @@
 import { CAMP_FIRST_SPAWN_S } from '../sim/content/camps';
 import type { GameMap, LaneId } from '../sim/content/map';
 import { laneOf } from '../sim/lanes';
+import { MARCH_S } from '../sim/opening_march';
 import type { TeamId, Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import { laneTitle, laneWords } from './lane_select';
@@ -69,7 +70,10 @@ export function laneCall(
     ? { title: laneTitle(where), line: 'You are in it. Hold it with your team.', walk: false }
     : {
         title: laneTitle(where),
-        line: `Head for your first tower. ${tap} to walk there.`,
+        line:
+          at.time < MARCH_S
+            ? `You walk faster until your first blow. ${tap} to set off.`
+            : `Head for your first tower. ${tap} to walk there.`,
         walk: true,
       };
 }

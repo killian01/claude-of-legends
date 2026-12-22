@@ -3,6 +3,7 @@
 // passives compose these helpers through the hooks in passive_types.ts.
 
 import { favorBonus, outOfCombat } from '../favors';
+import { marchShare } from '../opening_march';
 import type { CombatCtx } from '../sim_context';
 import type { DamageType } from '../types';
 import type { Unit } from '../unit';
@@ -218,7 +219,9 @@ export function unrootedMoveSpeed(u: Unit, time: number): number {
   // and so does a mode's own out of combat share (Unit.outOfCombatBonus,
   // zero outside the battle royale: adding it leaves the sum as it was).
   const swift = outOfCombat(u, time) ? favorBonus(u.favors, 'swiftness') + u.outOfCombatBonus : 0;
-  return u.moveSpeed * (1 - slowPct(u, time)) * (1 + moveSpeedBonusPct(u, time) + swift);
+  // Added last, so a unit without a march sums to the same bits as ever.
+  const share = 1 + moveSpeedBonusPct(u, time) + swift + marchShare(u, time);
+  return u.moveSpeed * (1 - slowPct(u, time)) * share;
 }
 
 // Sight multiplier from blinds: the strongest (smallest factor) wins.

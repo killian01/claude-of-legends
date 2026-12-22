@@ -52,6 +52,7 @@ import { stepMovement } from './movement';
 import { NavGrid } from './navgrid';
 import { ringGoal } from './oathfield';
 import { initialObjectiveState, onWardenSlain, stepObjectives, wardenPitOf } from './objectives';
+import { MARCH_SPEED } from './opening_march';
 import { passiveOf, runGraftTakedown, stepPassives } from './passives';
 import { playbookPolicy } from './playbook/interpreter';
 import type { LanePreference, PlaybookDef } from './playbook/types';
@@ -207,6 +208,9 @@ export interface SimOptions {
   // Strikeposts standing in the team's base and nothing else on the move,
   // no waves, no camps, no ring creatures, no Warden.
   range?: { team: TeamId };
+  // The Opening march (opening_march.ts): champions and lane minions walk
+  // faster until their first blow, for the first minute.
+  openingMarch?: boolean;
 }
 
 // A team's fading memory of one enemy champion (Sim.lastSeen): where it
@@ -431,6 +435,7 @@ export class Sim {
     const pos = at ?? this.spawnPoint(team);
     const champ = createChampion(this.nextId++, team, pos, def);
     champ.skin = clampSkin(championId, skin);
+    if (this.options.openingMarch) champ.marchBonus = MARCH_SPEED;
     this.units.set(champ.id, champ);
     this.assignLanes(team);
     return champ;
@@ -1168,7 +1173,8 @@ export class Sim {
       this.hasLanes &&
       this.time >= this.nextWaveAt
     ) {
-      spawnWave(ctx, this.map, this.waveCount++, this.options.strictNavigation);
+      const march = this.options.openingMarch ? MARCH_SPEED : 0;
+      spawnWave(ctx, this.map, this.waveCount++, this.options.strictNavigation, march);
       this.nextWaveAt += WAVE_EVERY;
     }
     if (this.winner === null && !range) {

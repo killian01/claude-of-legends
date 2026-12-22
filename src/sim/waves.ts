@@ -49,6 +49,7 @@ export function spawnWave(
   map: GameMap,
   waveIndex: number,
   snapToTerrain = false,
+  marchBonus = 0,
 ): void {
   const scale = waveScale(ctx.time);
   const siegeWave =
@@ -72,7 +73,11 @@ export function spawnWave(
         };
         const id = ctx.allocId();
         const spawn = snapToTerrain ? ctx.nav.nearestWalkable(pos.x, pos.z) : pos;
-        if (spawn) ctx.units.set(id, createMinion(id, team, variant, lane, spawn, scale));
+        if (spawn) {
+          const minion = createMinion(id, team, variant, lane, spawn, scale);
+          minion.marchBonus = marchBonus;
+          ctx.units.set(id, minion);
+        }
         slot += 1;
       };
       for (let i = 0; i < CASTERS_PER_WAVE; i++) spawnAt('caster');

@@ -75,6 +75,13 @@ order; none for a seat in the forest. What the HUD tells the player and what a b
 dealt at setup; a stand-in on a dropped seat and a newcomer who drops in keep the seat's.
 _Avoid_: position, role, current lane
 
+**Opening march**:
+The first minute of a 5v5, in which champions and lane minions walk 60 percent faster until
+their first blow, given or taken (`src/sim/opening_march.ts`). The same for both teams, people
+and bots alike; a blow or the minute's end puts the unit back on its own pace for good. The
+Range has none, and neither has a battle royale or a bout.
+_Avoid_: homeguard, sprint, speed boost, early game buff
+
 **Bot lane**:
 The lane the marksman and the support call home, drawn along the bottom and the right of
 the screen for both teams, as the top lane is drawn along the left and the top. Always said
