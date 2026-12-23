@@ -232,6 +232,8 @@ def make_rod(texture):
         True,
     )
     tags = Metal()
+    # A swivelling collar supports the links even with the shaft horizontal.
+    tags.turn([(-3, 17, DARK), (-2, 48, RUST), (3, 48, IRON)], 12)
     for i, count in enumerate([4, 6, 3, 5, 4, 7, 5]):
         a = tau * i / 7 + 0.18
         outward = radial(a)
@@ -307,7 +309,7 @@ def attach(rig, folder):
     parent(tags, "Tags", grip + Vector((0, -240, 0)), pi / 2)
     eye = Metal()
     eye.turn([(-5, 0.1, GLINT), (-1, 5, GLINT), (2, 5, GLINT), (5, 0.1, GLINT)])
-    parent(eye.make("ColdEye", True, False), "Head", (18, -60, 915), pi / 2)
+    parent(eye.make("ColdEye", True, False), "Head", (18, -90, 915), pi / 2)
     clasp = Metal()
     clasp.turn([(-6, 1, IRON), (0, 14, DARK), (3, 13, EDGE), (5, 9, IRON), (9, 0.1, EDGE)], 6)
-    parent(clasp.make("Mantle", smooth=False), "Spine", (4, -97, 635), pi / 2)
+    parent(clasp.make("Mantle", smooth=False), "Spine", (4, -73, 635), pi / 2)

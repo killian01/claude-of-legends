@@ -173,6 +173,8 @@ export interface ChampionVisualDef {
   };
   // Node names removed from the clone (baked accessories we replace or drop).
   hide?: readonly string[];
+  // Thin cloth with a visible lining shares its texture on both faces.
+  doubleSidedMeshes?: readonly string[];
   // Mesh names tinted with the skin body color (team color on default skins):
   // capes and cloth, so allegiance reads on the body and not only the ring.
   teamMeshes?: readonly string[];

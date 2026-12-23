@@ -70,7 +70,7 @@ export function measureScene(scene: THREE.Object3D): THREE.Box3 {
 // emissives. Applies the def's recolor/tint/opacity while it walks.
 export function toLambert(
   scene: THREE.Group,
-  def: Pick<ChampionVisualDef, 'recolor' | 'tint' | 'opacity' | 'fades'>,
+  def: Pick<ChampionVisualDef, 'recolor' | 'tint' | 'opacity' | 'fades' | 'doubleSidedMeshes'>,
 ): void {
   scene.traverse((child) => {
     const mesh = child as THREE.Mesh;
@@ -86,6 +86,7 @@ export function toLambert(
         map: src.map ?? null,
         vertexColors: src.vertexColors ?? false,
       });
+      if (def.doubleSidedMeshes?.includes(mesh.name)) out.side = THREE.DoubleSide;
       out.name = mat.name;
       const recolor = def.recolor?.[mat.name];
       if (recolor !== undefined) out.color.setHex(recolor);

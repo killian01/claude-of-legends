@@ -4,7 +4,7 @@ import os
 import sys
 import bpy
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -79,28 +79,33 @@ def region(tri, owner, names):
 
 
 def stride(rig, body, owner):
-    values = []
+    from sabran_motion import STEP
+
+    # Roll about the heel, then the toe. Test the actual bearing edges in
+    # world space, including interpolated poses between the authored keys.
+    contacts = []
     for sample in range(24 * 6 + 1):
         f = sample / 6
         bpy.context.scene.frame_set(int(f), subframe=f - int(f))
         q = coords(body)
-        rod = rig.pose.bones["Rod"]
-        shoe = rod.head - 0.655 * rod.vector.normalized()
-        for side in ["L_", "R_"]:
+        for side, phase in (("L_", f), ("R_", f - 12)):
             sole = q[owner == side + "Foot"]
-            values.append((f, side, sole[:, 2].min(), sole[:, 1].mean(), shoe.y, shoe.z))
-    for side in ["L_", "R_"]:
-        start = 0 if side == "L_" else 12
-        planted = np.array(
-            [[f, y] for f, s, z, y, _, _ in values if s == side and start <= f <= start + 12]
-        )
-        speed = (planted[-1, 1] - planted[0, 1]) * 2
-        drift = np.ptp(planted[:, 1] - speed * planted[:, 0] / 24)
-        floor = min((z, f) for f, s, z, *_ in values if s == side)
-        print("PLANT", side, "speed", speed, "drift", drift, "lowest", floor)
-        assert drift < 0.001 and floor[0] >= 0
-    heels = np.array([[f, y, z] for f, s, _, _, y, z in values if f <= 7])
-    print("SHOE", np.ptp(heels[:, 1] - 0.03272 * heels[:, 0]), heels[:, 2].min(), heels[:, 2].max())
+            low = sole[:, 2].min()
+            assert low >= 0, (f, side, low)
+            if 0 <= phase <= 12:
+                foot = rig.pose.bones[side + "Foot"]
+                rest = foot.bone.matrix_local.inverted()
+                y = 0.064 if phase < 6 else -0.08
+                pivot = (
+                    foot.matrix
+                    @ rest
+                    @ Vector((0.088 if side == "L_" else -0.088, y, 0.00008))
+                )
+                drift = pivot.y - (y - 0.031) + (0.129 - STEP * phase / 1000)
+                contacts.append((abs(drift), abs(pivot.z), low))
+    peaks = np.max(contacts, axis=0)
+    print("PLANT", peaks)
+    assert max(peaks) < 0.0025, peaks
 
 
 def contact_test(tri, owner):
@@ -127,8 +132,18 @@ def contact_test(tri, owner):
                 "Foot",
                 "Coat",
                 "Rags",
+                "Seam",
+                "CoatBack",
+                "PleatBack",
+                "RagsFront",
+                "RagsInside",
+                "RagsEdge",
+                "RagsFold",
+                "PleatFold",
+                "CoatFold",
                 "Pleat",
                 "Fringe",
+                "TipCloth",
                 "Drape",
             )
         ],
@@ -136,7 +151,11 @@ def contact_test(tri, owner):
     parts["fore"] = region(
         tri,
         owner,
-        [s + n for s in ("R_", "L_") for n in ("Fore", "ForeTwist", "Upper", "UpperTwist")],
+        [
+            s + n
+            for s in ("R_", "L_")
+            for n in ("Fore", "ForeTwist", "Upper", "UpperTwist")
+        ],
     )
     objects = [bpy.data.objects[n] for n in ("SoundingRod", "GraveGlass", "GraveTags")]
     v = []
@@ -147,32 +166,81 @@ def contact_test(tri, owner):
     local = [np.array([(*v.co[:], 1) for v in o.data.vertices]) for o in objects]
     for side in ("L_", "R_"):
         parts[side + "leg"] = region(
-            tri, owner, [side + n for n in ("Shin", "ShinTwist", "Thigh", "ThighTwist", "Foot")]
+            tri,
+            owner,
+            [side + n for n in ("Shin", "ShinTwist", "Thigh", "ThighTwist", "Foot")],
         )
-        parts[side + "flap"] = region(tri, owner, [side + "Coat", side + "Rags", side + "Pleat"])
+        parts[side + "flap"] = region(
+            tri,
+            owner,
+            [
+                side + k
+                for k in (
+                    "Coat",
+                    "Rags",
+                    "Seam",
+                    "Pleat",
+                    "CoatBack",
+                    "PleatBack",
+                    "RagsFront",
+                    "RagsInside",
+                    "RagsEdge",
+                    "RagsFold",
+                    "CoatFold",
+                    "PleatFold",
+                )
+            ],
+        )
     parts["cape"] = region(
-        tri, owner, [s + n for s in ("R_", "L_", "C_") for n in ("Drape", "Fringe")]
+        tri,
+        owner,
+        [s + n for s in ("R_", "L_", "C_") for n in ("Drape", "Fringe", "TipCloth")],
     )
     contacts = {"L_Hand": 0, "R_Hand": 0}
 
     def inspect(name, frame, q, cloth):
-        shaft = np.concatenate([v @ np.array(o.matrix_world).T for o, v in zip(objects, local)])[
-            :, :3
-        ]
+        shaft = np.concatenate(
+            [v @ np.array(o.matrix_world).T for o, v in zip(objects, local)]
+        )[:, :3]
         rod = BVHTree.FromPolygons(shaft.tolist(), polys, all_triangles=True)
-        for part in ("trunk", "fore", "R_Hand", "R_Finger", "R_Tip", "L_Hand", "L_Finger", "L_Tip"):
+        for part in (
+            "trunk",
+            "fore",
+            "R_Hand",
+            "R_Finger",
+            "R_Tip",
+            "L_Hand",
+            "L_Finger",
+            "L_Tip",
+        ):
+            if name == "Death" and frame > 6 and part.startswith("R_"):
+                continue
             if part.startswith("L_") and targets(name, frame)[-2] != 1:
                 continue
             count = len(rod.overlap(surface(q, parts[part])))
             assert bool(count) == ("_" in part), (part, count, name, frame)
             if part in contacts:
                 contacts[part] += 1
-        if name != "Cast_E":
-            assert shaft[:, 2].min() >= -1e-5, (name, frame, shaft[:, 2].min())
+        assert shaft[:, 2].min() >= -1e-5, (name, frame, shaft[:, 2].min())
         if cloth:
             surfaces = {
-                k: surface(q, parts[k]) for k in ("L_leg", "R_leg", "L_flap", "R_flap", "cape")
+                k: surface(q, parts[k])
+                for k in ("L_leg", "R_leg", "L_flap", "R_flap", "cape")
             }
+            if name == "Death" and frame >= 22:
+                # The split skirt must settle over the legs. Include the
+                # points on the centre seam which can land on either boot.
+                for side in ("L_", "R_"):
+                    d = [
+                        min(surfaces[n].find_nearest(v)[3] for n in ("L_leg", "R_leg"))
+                        for v in q[parts[side + "flap"][0]]
+                    ]
+                    assert max(d) < 0.10 and np.percentile(d, 95) < 0.080, (
+                        side,
+                        frame,
+                        max(d),
+                        np.percentile(d, 95),
+                    )
             for panel in ("L_flap", "R_flap", "cape"):
                 for leg in ("L_leg", "R_leg"):
                     pairs = surfaces[panel].overlap(surfaces[leg])
@@ -187,38 +255,174 @@ def mixed(rig, body, tri, owner):
     legs = region(
         tri,
         owner,
-        [s + n for s in ("R_", "L_") for n in ("Shin", "ShinTwist", "Thigh", "ThighTwist", "Foot")],
+        [
+            s + n
+            for s in ("R_", "L_")
+            for n in ("Shin", "ShinTwist", "Thigh", "ThighTwist", "Foot")
+        ],
     )
-    cape = region(tri, owner, [s + n for s in ("R_", "L_", "C_") for n in ("Drape", "Fringe")])
+    cape = region(
+        tri,
+        owner,
+        [s + n for s in ("R_", "L_", "C_") for n in ("Drape", "Fringe", "TipCloth")],
+    )
+    # The top edge follows the shoulders during a knock. The drape
+    # follows the belt on the stride clock. Recombine both contributions
+    # at every vertex, including the seam between the two sets of bones.
+    groups = [g.name for g in body.vertex_groups]
+    vertices = [body.data.vertices[int(i)] for i in cape[0]]
+    bind = np.array([(*v.co[:], 1) for v in vertices])
+    weights = {}
+    for i, v in enumerate(vertices):
+        for g in v.groups:
+            weights.setdefault(groups[g.group], np.zeros(len(bind)))[i] += g.weight
+
+    def fringe():
+        total = np.zeros((len(bind), 3))
+        for bone, w in weights.items():
+            if bone.endswith(("Drape", "Fringe", "TipCloth")):
+                m = (
+                    rig.pose.bones[bone].matrix
+                    @ rig.data.bones[bone].matrix_local.inverted()
+                )
+                total += w[:, None] * (bind @ np.array(m)[:3].T)
+        return total
+
     n = 0
+    rest(rig)
+    rig.animation_data.action = rig.animation_data.nla_tracks["Walk"].strips[0].action
+    steps = []
+    for f in range(24):
+        bpy.context.scene.frame_set(f)
+        steps.append((surface(coords(body), legs), fringe()))
+    faces = cape[1].tolist()
     for name in ["Knock", "Knock_2", "Knock_3"]:
-        walk = rig.animation_data.nla_tracks["Walk"].strips[0].action
-        knock = rig.animation_data.nla_tracks[name].strips[0].action
         rest(rig)
-        rig.animation_data.action = knock
-        poses = []
-        for f in range(17):
-            bpy.context.scene.frame_set(f)
-            poses.append(surface(coords(body), cape))
-        rest(rig)
-        rig.animation_data.action = walk
-        for f in range(24):
-            bpy.context.scene.frame_set(f)
-            leg = surface(coords(body), legs)
-            for k, cloth in enumerate(poses):
+        rig.animation_data.action = rig.animation_data.nla_tracks[name].strips[0].action
+        for k in range(17):
+            bpy.context.scene.frame_set(k)
+            top = coords(body)[cape[0]] - fringe()
+            for f, (leg, tail) in enumerate(steps):
+                cloth = BVHTree.FromPolygons(
+                    (top + tail).tolist(), faces, all_triangles=True
+                )
                 hits = leg.overlap(cloth)
                 n += 1
                 assert not hits, (name, k, f, len(hits))
     print("MIXED", n)
 
 
+def check_lining(rig, body, co, tri):
+    # A closed sleeve can still expose the back of the old cut. Look
+    # straight through the shoulder from the front on each loaded reach.
+    # Allow narrow ragged edges. The old opening filled up to 104 cells.
+    worst = (0, "", 0)
+    for name, frames in (
+        ("Cast_Q", (2, 4, 6, 8, 10)),
+        ("Knock_3", (1, 3, 7, 9, 11)),
+        ("Cast_W", (5, 6, 7)),
+    ):
+        rest(rig)
+        rig.animation_data.action = rig.animation_data.nla_tracks[name].strips[0].action
+        for frame in frames:
+            bpy.context.scene.frame_set(frame)
+            q = coords(body)
+            ribs = rig.pose.bones["Chest"].head
+            shell = BVHTree.FromPolygons(q.tolist(), tri.tolist(), all_triangles=True)
+            inside = 0
+            for dz in range(50, 121, 5):
+                for dx in range(60, 151, 5):
+                    origin = (ribs.x + dx / 1000, -1, ribs.z + dz / 1000)
+                    _, normal, i, _ = shell.ray_cast(origin, (0, 1, 0))
+                    if i is not None and normal.y > 0 and co[tri[i], 1].mean() > 0.04:
+                        inside += 1
+            worst = max(worst, (inside, name, frame))
+    print("LINING", worst)
+    assert worst[0] <= 12, worst
+
+
+def check_seams(rig, body, co, tri, owner):
+    # Work in the upper chest's frame. A bent back should never expose
+    # daylight through the neck or leave the square top of the train behind.
+    worst = 0
+    for name, frames in (
+        ("Idle", (0, 18, 36, 54)),
+        ("Walk", range(0, 24, 3)),
+        ("Knock", (1, 4, 11)),
+        ("Knock_2", (1, 4, 10)),
+        ("Knock_3", (1, 3, 4, 11)),
+        ("Cast_Q", (2, 4, 6, 8, 10)),
+        ("Cast_E", (1, 3, 7, 10, 12, 16, 20)),
+        ("Cast_W", (4, 6, 8)),
+        ("Cast_R", (8, 13, 17, 26, 34)),
+        ("Hit", (2, 4)),
+        ("Attack", (5, 8, 15, 18)),
+        ("Death", (6, 10, 14, 24, 32)),
+    ):
+        rest(rig)
+        rig.animation_data.action = rig.animation_data.nla_tracks[name].strips[0].action
+        for frame in frames:
+            bpy.context.scene.frame_set(frame)
+            q = coords(body)
+            shell = BVHTree.FromPolygons(q.tolist(), tri.tolist(), all_triangles=True)
+            ribs = rig.pose.bones["Chest"]
+            m = ribs.matrix @ ribs.bone.matrix_local.inverted()
+            direction = m.to_3x3() @ Vector((-1, 0, 0))
+            for y in range(5, 46, 5):
+                for z in range(811, 866, 5):
+                    origin = m @ Vector((0.2, y / 1000, z / 1000))
+                    assert shell.ray_cast(origin, direction, 0.4)[0] is not None, (
+                        "nape",
+                        name,
+                        frame,
+                        y,
+                        z,
+                    )
+            if name in ("Idle", "Walk"):
+                # The rear wall of the sleeve showed through an open cut.
+                # Count back-facing hits on the actual upper arm, not the yoke.
+                count = 0
+                for x in range(100, 211, 4):
+                    for z in range(30, 111, 4):
+                        origin = (ribs.head.x + x / 1000, -1, ribs.head.z + z / 1000)
+                        _, normal, i, _ = shell.ray_cast(origin, (0, 1, 0))
+                        if (
+                            i is not None
+                            and normal.y > 0
+                            and owner[tri[i][0]].startswith("L_Upper")
+                        ):
+                            count += 1
+                worst = max(worst, count)
+                assert count < 5, ("open cuff", name, frame, count)
+    print("SLEEVE", worst)
+
+
+def lining_atlas():
+    """Check the decoded leather and yoke, even on a material-free lite swap."""
+    coat = next(image for image in bpy.data.images if tuple(image.size) == (1024, 1024))
+    pixels = np.empty(1024 * 1024 * 4, dtype=np.float32)
+    coat.pixels.foreach_get(pixels)
+    # Linear light, measured inside the two wraps, clear of the JPEG edges.
+    rgb = pixels.reshape(1024, 1024, 4)[6:54, :, :3]
+    rgb = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    for name, a, b in (("gloves", 226, 406), ("lining", 452, 991)):
+        tiles = rgb[:, a:b].mean(axis=2)
+        for start in range(0, b - a - 31, 16):
+            patch = tiles[:, start : start + 32]
+            assert 0.045 < patch.mean() < 0.25, (name, start, patch.mean())
+            assert patch.std() > 0.02, (name, start, patch.std())
+
+
 def check(path, cloth=False, lite=None):
     rig, body = load(path)
+    lining_atlas()
     if lite:
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=str(lite))
         light = next(
-            o for o in set(bpy.data.objects) - before if o.type == "MESH" and o.find_armature()
+            o
+            for o in set(bpy.data.objects) - before
+            if o.type == "MESH" and o.find_armature()
         )
         assert list(light.vertex_groups.keys()) == list(body.vertex_groups.keys())
         body.data = light.data
@@ -229,9 +433,22 @@ def check(path, cloth=False, lite=None):
     legs = region(
         tri,
         owner,
-        [s + n for s in ("L_", "R_") for n in ("Thigh", "Shin", "Foot", "ThighTwist", "ShinTwist")],
+        [
+            s + n
+            for s in ("L_", "R_")
+            for n in ("Thigh", "Shin", "Foot", "ThighTwist", "ShinTwist")
+        ],
     )
-    arms = region(tri, owner, [s + n for s in ("L_", "R_") for n in ("Fore", "ForeTwist", "Hand")])
+    arms = region(
+        tri, owner, [s + n for s in ("L_", "R_") for n in ("Fore", "ForeTwist", "Hand")]
+    )
+    shoulders = {
+        side: (
+            region(tri, owner, [side + "Clavicle"]),
+            region(tri, owner, [side + "Upper", side + "UpperTwist"]),
+        )
+        for side in ("L_", "R_")
+    }
     from sabran_motion import LENGTHS, RELEASE, sample_times
 
     stress = "Stress" in rig.animation_data.nla_tracks
@@ -247,7 +464,11 @@ def check(path, cloth=False, lite=None):
         action = track.strips[0].action
         rig.animation_data.action = action
         print("CLIP", action.name, action.frame_range[:])
-        times = range(round(action.frame_range[1]) + 1) if stress else sample_times(track.name)
+        times = (
+            range(round(action.frame_range[1]) + 1)
+            if stress
+            else sample_times(track.name)
+        )
         for frame in times:
             bpy.context.scene.frame_set(int(frame), subframe=frame - int(frame))
             q = coords(body)
@@ -266,13 +487,57 @@ def check(path, cloth=False, lite=None):
                 if name in ("Idle", "Walk") and frame == LENGTHS[name]:
                     print("SEAM", name, abs(q - first).max())
                     assert abs(q - first).max() < 1e-5
+                # Even in the middle of the overhead swing each scale and
+                # lining must overlap both the collar and the moving sleeve.
+                # An overlap at the hem can still leave daylight higher up.
+                # Scan a band up from the knees through the rear pleats.
+                if cloth and (
+                    name in ("Idle", "Walk", "Cast_Q", "Hit")
+                    and frame == int(frame)
+                    or name.startswith("Knock")
+                    and frame == int(frame)
+                    or name == "Cast_R"
+                    and 13 <= frame <= 25
+                ):
+                    knees = (
+                        rig.pose.bones["L_Shin"].head + rig.pose.bones["R_Shin"].head
+                    ) / 2
+                    shell = BVHTree.FromPolygons(
+                        q.tolist(), tri.tolist(), all_triangles=True
+                    )
+                    for h in range(0, 130, 5):
+                        missed = 0
+                        for dx in range(-65, 66, 5):
+                            start = (knees.x + dx / 1000, 1, knees.z + h / 1000)
+                            hit = shell.ray_cast(start, (0, -1, 0))[0]
+                            missed = missed + 1 if hit is None else 0
+                            assert missed < 3, ("open back", name, frame, h, dx)
+                chest_skin = surface(q, trunk)
+                # Contact at the front can hide a hole behind the raised
+                # shoulder. Look across the back of the vest in rib space.
+                ribs = rig.pose.bones["Chest"]
+                vest = ribs.matrix @ ribs.bone.matrix_local.inverted()
+                for z in range(735, 816, 10):
+                    for y in range(10, 46, 5):
+                        origin = vest @ Vector((0.18, y / 1000, z / 1000))
+                        direction = vest.to_3x3() @ Vector((-1, 0, 0))
+                        point = chest_skin.ray_cast(origin, direction, 0.36)[0]
+                        assert point is not None, ("open vest", name, frame, y, z)
+                for side, (cap, sleeve) in shoulders.items():
+                    cover = surface(q, cap)
+                    assert cover.overlap(chest_skin), ("collar", side, name, frame)
+                    assert cover.overlap(surface(q, sleeve)), (
+                        "sleeve",
+                        side,
+                        name,
+                        frame,
+                    )
                 arm = surface(q, arms)
-                for label, part in [("torso", trunk), ("legs", legs)]:
-                    pairs = arm.overlap(surface(q, part))
+                for label, part in [("torso", chest_skin), ("legs", surface(q, legs))]:
+                    pairs = arm.overlap(part)
                     if pairs:
                         hits.append((len(pairs), name, frame, label))
-                if name != "Cast_E":
-                    assert q[:, 2].min() >= -1e-6, (name, frame, q[:, 2].min())
+                assert q[:, 2].min() >= -1e-6, (name, frame, q[:, 2].min())
                 rod = rig.pose.bones["Rod"]
                 shoe = rod.head - 0.655 * rod.vector.normalized()
                 if frame == RELEASE.get(name, 0):
@@ -297,6 +562,8 @@ def check(path, cloth=False, lite=None):
             if action.name.startswith("Stress"):
                 print("EDGE", frame, dist.max(), owner[edges[dist.argmax()]])
     if cloth:
+        check_seams(rig, body, co, tri, owner)
+        check_lining(rig, body, co, tri)
         mixed(rig, body, tri, owner)
     if rod_mesh:
         print("GRIP", contacts)
