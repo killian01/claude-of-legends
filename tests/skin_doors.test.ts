@@ -9,7 +9,9 @@ import type { MatchPick } from '../server/match';
 import { Matchmaker } from '../server/matchmaker';
 import { royaleSeats } from '../server/royale_seats';
 import { skinDoor } from '../server/skin_door';
+import { repaintSkin, zoneRecord } from '../server/snapshot';
 import { earnedSkinIndex } from '../src/sim/content/skins';
+import type { Unit } from '../src/sim/unit';
 import { thornfrayHarness } from './thornfray_harness';
 
 const door = skinDoor((owner) =>
@@ -107,5 +109,18 @@ describe('house bots', () => {
       }
     expect(earned / bots).toBeGreaterThan(0.05);
     expect(earned / bots).toBeLessThan(0.12);
+  });
+});
+
+describe('the wire', () => {
+  const caster = (championId: string, skin: number) => ({ championId, skin }) as unknown as Unit;
+
+  it('names a skin only when it repaints what the caster throws', () => {
+    expect(repaintSkin(caster('dain', 4))).toBe(4);
+    expect(repaintSkin(caster('dain', 1))).toBeUndefined();
+    expect(repaintSkin(undefined)).toBeUndefined();
+    const zone = { id: 4, team: 0, pos: { x: 1, z: 3 }, radius: 2, vfx: null } as never;
+    expect(zoneRecord(zone, repaintSkin(caster('dain', 4))).sk).toBe(4);
+    expect('sk' in zoneRecord(zone, repaintSkin(caster('dain', 0)))).toBe(false);
   });
 });
