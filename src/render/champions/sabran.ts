@@ -36,9 +36,8 @@ export const SABRAN_VISUAL: ChampionVisualDef = {
   authoredTiming: {
     attackRelease: 8 / 24,
     knockRelease: 2 / 24,
-    castFade: { R: 1 / 60 },
     resumeStride: { E: 18 / 24 },
-    spellRelease: { Q: 6 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
+    spellRelease: { Q: 6 / 24, W: 2 / 24, E: 2 / 24, R: 0.55 },
   },
   runSpeed: 3.65,
   muzzle: { side: -0.214, y: 3.735, forward: 2.879 },

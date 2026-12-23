@@ -11,6 +11,8 @@ it.each([false, true])('keeps the wet sleeves and legs full, lite %s', async (li
     ['Idle', 0],
     ['Walk', 6],
     ['Cast_R', 6],
+    ['Cast_R', 9],
+    ['Cast_R', 17.2],
     ['Death', 25],
   ] as const) {
     mixer.stopAllAction();
@@ -53,7 +55,7 @@ it('distributes roll along the links and keeps it off the hinges', async () => {
       mixer.setTime(0);
       const start = twist.quaternion.clone();
       let travel = 0;
-      for (let f = 1; f < 30; f++) {
+      for (let f = 1; f < clip.duration * 24; f++) {
         mixer.setTime(f / 24);
         travel = Math.max(travel, start.angleTo(twist.quaternion));
         if (link === 'Shin' || link === 'Fore') {

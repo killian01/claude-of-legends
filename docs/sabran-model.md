@@ -28,7 +28,7 @@ before enabling play. No clip moves the champion across the map.
 | Cast_Q | 20 | 6 (0.25 s) | Fold over both hands, shoe starts a 7 unit crack that opens in 0.25 s |
 | Cast_W | 18 | 2 | Rotate over the lead foot, level the glass, bolt travels 9 |
 | Cast_E | 24 | 2 | Sink by the shoe, emerge from the exchanged wight's ground within 12 |
-| Cast_R | 30 | 2 | Heave high with both hands, drive down into a crouch, ring centred on caster for the six rises |
+| Cast_R | 41.2 | 13.2 (0.55 s) | Gather from idle, hold overhead, drive down into a crouch and recover over 28 frames |
 | Hit | 10 | 2 | Recoil at damage, catch weight on rod |
 | Death | 32 | 32 | Knees give way on death, settle on the back, rod to the right |
 
@@ -77,8 +77,11 @@ blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/build_sabran_b
 Look at the bare body with `scripts/body_stills.py`. Repeat the last command
 with each of `rig`, `skin`, `motion`, `rod`, `cloth`, `export` in order,
 reviewing the result of each. The actions live on separate muted NLA tracks.
-For R the NLA track includes eleven extra samples through the downward arc.
-The exporter places them between frames 1 and 2. Use the GLB to review time.
+R uses four IK samples per frame on the lift, eight on the plunge and
+two as the knees straighten during recovery. W and E have
+twelve steps in the first frame to keep the glass on its arc and start
+the shoe at rest. The exporter restores the authored timestamps for these
+samples, including the fractional frame on R. Use the GLB to review time.
 The checker reads the exported file back. Each export retains the pre-pack
 file in `$OUT/dense`. Use the same Blender flags for the following checks.
 
@@ -111,7 +114,7 @@ need a PC. No browser map on the shared machine.
   the heel on the full mesh's support surface as the foot rolls in Death.
 * There are 61 bones, 26 mirrored pairs, up to four normalized weights.
   The 120 stress sections span 97.90 to 100.12 percent of bind area.
-  Across 323 poses per mesh, 7,752 cuts span 92.31 to 100.33 percent
+  Across 393 poses per mesh, 9,432 cuts span 92.31 to 100.34 percent
   on full and 92.41 to 100.82 percent on light. The narrowest is the
   right forearm at 48 percent on the third Knock at frame 1.
 * The free panel test includes triangles with all three dominant owners
@@ -138,17 +141,18 @@ need a PC. No browser map on the shared machine.
   Sample the actual iron between keys. A small arc in the return used to
   go through the floor. Attack now clears by at least 0.0199 units.
 * The shaft is a rigid child of the right palm, 1.096 source units long.
-  Right palm, fingers and tips contact on 323 samples. The left joins on 39
+  Right palm, fingers and tips contact on 393 samples. The left joins on 71
   fully braced samples of Q and R. The end of the cage is above the glass.
   Measure the exit independently at Rod local (0, 0.345, 0). GraveGlass
   has its own origin there. W and Attack first draws agree with that point
   within 0.000001 over four facings, moving, turning, on a hill and on a
   simultaneous note. Test the glass again after changing the grip.
-* The raised wrists on R are at 4.97 and 5.03 units. The shoe holds at
-  4.77 through frame 1, then plants on frame 2. Blending into this pose
-  takes 1/60 s. The immediate release leaves two full-height draws at
-  60 Hz. The hips fall 0.68 units into the strike. The mantle flies back
-  and the hems spread, peaking at frame 5. The first Knock lifts the shoe
+* R uses the ordinary 0.08 s fade. The left hand closes on frame 3.
+  The raised wrists reach 4.96 and 5.03 units. The shoe holds at 4.77
+  from frame 8 to 10.2, then plants on frame 13.2. The hips fall 0.68
+  units into the strike. The mantle flies back and the hems spread,
+  peaking three frames after impact. At 576 Hz both soles stay above
+  ground with ankle drift below 0.0007 world units. The first Knock lifts the shoe
   to 0.984 units. The tag ring swings about its own pin.
 * The exposed oak is roughly 14 mm in radius in source coordinates.
   Between the iron bands at the grip it narrows to 11.5 mm. A chain of
@@ -159,11 +163,11 @@ need a PC. No browser map on the shared machine.
 
 | Export | Bytes | Gzip | JSON | Tracks | JPEG bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Dense | 3450848 | 1669385 | 515800 | 2196 | 671113 |
-| Packed | 2658028 | 1466099 | 192612 | 757 | 671113 |
+| Dense | 3622556 | 1753755 | 516328 | 2196 | 671113 |
+| Packed | 2729556 | 1514239 | 192900 | 757 | 671113 |
 | Light, both | 585692 | 197429 | 15720 | 0 | 0 |
 
-Maximum scaled matrix difference was 0.000000865 at 60 Hz including last
+Maximum scaled matrix difference was 0.00000402 at 60 Hz including last
 keys and the three fades. The shot file adds 34,564 bytes when enabled.
 The walking cage tips inward on the plant and forward on the return.
 The plate anchor is 7.30. At the centered match camera, the lowest safe

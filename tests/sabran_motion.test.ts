@@ -22,7 +22,7 @@ it('names all twelve gestures and their contacts', async () => {
     Cast_Q: 20,
     Cast_W: 18,
     Cast_E: 24,
-    Cast_R: 30,
+    Cast_R: 0.55 * 24 + 28,
     Hit: 10,
     Death: 32,
   };
@@ -36,26 +36,32 @@ it('names all twelve gestures and their contacts', async () => {
     Q: kit?.abilities.Q.windup ?? 0.25,
     W: 2 / 24,
     E: 2 / 24,
-    R: 2 / 24,
+    R: 0.55,
   });
+  expect(timing.castFade?.R).toBeUndefined();
   expect(def.runSpeed).toBe(walk.speed);
   expect(wind).toBe(0.35);
 });
+
+function soleVertices(mesh: THREE.SkinnedMesh) {
+  const index = mesh.geometry.getAttribute('skinIndex');
+  const soles = Array.from({ length: index.count }, (_, i) => i).filter((i) =>
+    mesh.skeleton.bones[index.getX(i)]!.name.endsWith('_Foot'),
+  );
+  expect(soles.length).toBeGreaterThan(100);
+  return soles;
+}
 
 it.each([false, true])(
   'plants each sole and carries the shoe at ground speed, lite %s',
   async (lite) => {
     const { rig, template, point, root } = await sabranPose(lite);
     const mesh = rig.getObjectByName('Sexton') as THREE.SkinnedMesh;
-    const index = mesh.geometry.getAttribute('skinIndex');
+    const soles = soleVertices(mesh);
     const mixer = new THREE.AnimationMixer(rig);
     const action = mixer.clipAction(template.clips.get('Walk')!).setLoop(THREE.LoopOnce, 1);
     action.clampWhenFinished = true;
     action.play();
-    const soles = Array.from({ length: index.count }, (_, i) => i).filter((i) =>
-      mesh.skeleton.bones[index.getX(i)]!.name.endsWith('_Foot'),
-    );
-    expect(soles.length).toBeGreaterThan(100);
     const v = new THREE.Vector3();
     let min = Infinity;
     for (let f = 0; f <= 144; f++) {
@@ -190,25 +196,60 @@ it('keeps the actual shoe and cage clear between keys, except during Hollow Step
 });
 
 it.each([false, true])(
-  'holds the rod over the hood before the plunge, moving %s',
+  'gathers, lifts, holds and plants on the R beat, moving %s',
   async (moving) => {
-    const { visual, point, root } = await sabranPose();
+    const { visual, point } = await sabranPose();
     const input = { ...walk, moving };
     visual.update(300, input);
     visual.playCast('R');
-    for (let i = 0; i < 2; i++) {
+    const shoe = () => point('Rod', 0, -0.655).y;
+    let low = 0;
+    let raised = 0;
+    for (let i = 1; i <= 33; i++) {
       visual.update(1000 / 60, input);
-      root.updateMatrixWorld(true);
-      for (const hand of ['L_Hand', 'R_Hand']) expect(point(hand).y).toBeGreaterThan(4.8);
-      expect(point('Rod', 0, -0.655).y).toBeGreaterThan(4.6);
+      if (i === 7) {
+        low = point('Pelvis').y;
+        expect(shoe()).toBeLessThan(0.2);
+      }
+      if (i === 14) expect(shoe()).toBeGreaterThan(1.5);
+      if (i >= 20 && i <= 25) {
+        raised = point('Pelvis').y;
+        expect(raised).toBeGreaterThan(low + 0.3);
+        for (const hand of ['L_Hand', 'R_Hand']) expect(point(hand).y).toBeGreaterThan(4.8);
+        expect(shoe()).toBeGreaterThan(4.6);
+      }
+      if (i === 32) expect(shoe()).toBeGreaterThan(0.05);
     }
-    const raised = point('Pelvis').y;
-    visual.update(50, input);
     expect(point('Pelvis').y).toBeLessThan(raised - 0.6);
-    expect(Math.abs(point('Rod', 0, -0.655).y)).toBeLessThan(0.002);
+    expect(Math.abs(shoe())).toBeLessThan(0.002);
     visual.dispose();
   },
 );
+
+it('starts the casts at rest and lifts straight into the two quick releases', async () => {
+  const { rig, template, point } = await sabranPose();
+  const mixer = new THREE.AnimationMixer(rig);
+  const start = (name: string) => {
+    mixer.stopAllAction();
+    mixer.clipAction(template.clips.get(name)!).play();
+    mixer.setTime(0);
+    return ['Pelvis', 'L_Hand', 'R_Hand', 'Rod', 'GraveGlass'].map((node) => point(node));
+  };
+  const idle = start('Idle');
+  for (const name of ['Cast_R', 'Cast_E', 'Cast_W']) {
+    for (const [i, p] of start(name).entries())
+      expect(p.distanceTo(idle[i]!), name).toBeLessThan(0.001);
+    if (name === 'Cast_R') continue;
+    let height = 0;
+    for (let i = 1; i <= 12; i++) {
+      mixer.setTime(i / (12 * 24));
+      const shoe = point('Rod', 0, -0.655);
+      expect(shoe.y, name).toBeGreaterThan(height);
+      expect(Math.abs(shoe.x), name).toBeLessThan(1.1);
+      height = shoe.y;
+    }
+  }
+});
 
 it('keeps the cage below the health strip even facing straight away', async () => {
   const { rig, template, root } = await sabranPose();
@@ -241,18 +282,42 @@ it('keeps the cage below the health strip even facing straight away', async () =
   }
 });
 
-it('seats the supporting palm along the shaft through the whole plunge', async () => {
-  const { rig, template, root, visual } = await sabranPose();
-  const hand = rig.getObjectByName('L_Hand')!;
-  const rod = rig.getObjectByName('Rod')!;
-  const mixer = new THREE.AnimationMixer(rig);
-  mixer.clipAction(template.clips.get('Cast_R')!).play();
-  const seat = (frame: number) => {
-    mixer.setTime(frame / 24);
-    root.updateMatrixWorld(true);
-    return hand.worldToLocal(rod.localToWorld(new THREE.Vector3(0, -0.084, 0)));
-  };
-  const palm = seat(2);
-  for (let i = 0; i < 24; i++) expect(seat(1 + i / 24).distanceTo(palm)).toBeLessThan(0.008);
-  visual.dispose();
-});
+it.each([false, true])(
+  'pins the supporting palm and both soles through R, lite %s',
+  async (lite) => {
+    const { rig, template, root, visual } = await sabranPose(lite);
+    const mesh = rig.getObjectByName('Sexton') as THREE.SkinnedMesh;
+    const soles = soleVertices(mesh);
+    const vertex = new THREE.Vector3();
+    let lowest = Infinity;
+    const hand = rig.getObjectByName('L_Hand')!;
+    const rod = rig.getObjectByName('Rod')!;
+    const mixer = new THREE.AnimationMixer(rig);
+    const clip = template.clips.get('Cast_R')!;
+    mixer.clipAction(clip).play();
+    const seat = (frame: number) => {
+      mixer.setTime(frame / 24);
+      root.updateMatrixWorld(true);
+      return hand.worldToLocal(rod.localToWorld(new THREE.Vector3(0, -0.084, 0)));
+    };
+    const palm = seat(13.2);
+    const feet = ['L_Foot', 'R_Foot'].map((n) => rig.getObjectByName(n)!);
+    const planted = feet.map((foot) => foot.getWorldPosition(new THREE.Vector3()));
+    for (let i = 0; i < clip.duration * 24 * 24; i++) {
+      const frame = i / 24;
+      const grip = seat(frame);
+      if (frame >= 3 && frame <= 30.2) expect(grip.distanceTo(palm)).toBeLessThan(0.003);
+      for (const j of soles)
+        lowest = Math.min(
+          lowest,
+          mesh.getVertexPosition(j, vertex).applyMatrix4(mesh.matrixWorld).y,
+        );
+      for (const [j, foot] of feet.entries())
+        expect(foot.getWorldPosition(new THREE.Vector3()).distanceTo(planted[j]!)).toBeLessThan(
+          0.001,
+        );
+    }
+    expect(lowest).toBeGreaterThan(0);
+    visual.dispose();
+  },
+);
