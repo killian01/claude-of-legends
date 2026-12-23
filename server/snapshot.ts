@@ -17,6 +17,7 @@ import { visibleTrail } from '../src/net/visible_dash';
 import { stampWight } from '../src/net/wight_wire';
 import { unrootedMoveSpeed } from '../src/sim/combat/status';
 import { isFray } from '../src/sim/content/item_passives';
+import { earnedLook } from '../src/sim/content/skins';
 import { hasAnyFavor } from '../src/sim/favors';
 import type { Projectile } from '../src/sim/projectiles';
 import type { Sim, SimEvent } from '../src/sim/sim';
@@ -114,6 +115,7 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
   };
   if (u.pos.y !== undefined) snap.y = round2(u.pos.y);
   if (u.kind === 'champion') snap.l = u.level;
+  if (u.stature > 0) snap.sta = u.stature;
   if (u.dead) snap.d = 1;
   const fire = emberTimes(u, time);
   if (fire) snap.fire = fire;
@@ -160,7 +162,16 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
 // A projectile's record, y on the sphere; the homing victim only when the
 // viewer sees it (a homing target in the fog would name a unit the team has
 // no sight of).
-export function projectileRecord(p: Projectile, seesUnit: (id: number) => boolean): SnapMobile {
+// The skin a cast is painted with, when its caster wears one that repaints.
+export function repaintSkin(caster: Unit | undefined): number | undefined {
+  return caster?.championId && earnedLook(caster.championId, caster.skin) ? caster.skin : undefined;
+}
+
+export function projectileRecord(
+  p: Projectile,
+  seesUnit: (id: number) => boolean,
+  casterSkin?: number,
+): SnapMobile {
   const rec: SnapMobile = {
     i: p.id,
     x: round2(p.pos.x),
@@ -171,11 +182,12 @@ export function projectileRecord(p: Projectile, seesUnit: (id: number) => boolea
   if (p.pos.y !== undefined) rec.y = round2(p.pos.y);
   if (p.vfx) rec.v = p.vfx;
   if (p.sourceId) rec.s = p.sourceId;
+  if (casterSkin !== undefined) rec.sk = casterSkin;
   if (p.homingTargetId !== null && seesUnit(p.homingTargetId)) rec.h = p.homingTargetId;
   return rec;
 }
 
-export function zoneRecord(z: Zone): SnapMobile {
+export function zoneRecord(z: Zone, casterSkin?: number): SnapMobile {
   const rec: SnapMobile = {
     i: z.id,
     x: round2(z.pos.x),
@@ -186,6 +198,7 @@ export function zoneRecord(z: Zone): SnapMobile {
   if (z.pos.y !== undefined) rec.y = round2(z.pos.y);
   if (z.vfx) rec.v = z.vfx;
   if (z.vfx === 'ashvyn_R') rec.until = round2(z.until);
+  if (casterSkin !== undefined) rec.sk = casterSkin;
   return rec;
 }
 
@@ -318,14 +331,14 @@ export function buildSnapshot(
   const projectiles: SnapMobile[] = [];
   for (const p of sim.projectiles.values()) {
     if (p.team !== team && !sim.isPointVisible(team, p.pos.x, p.pos.z, p.pos.y)) continue;
-    projectiles.push(projectileRecord(p, seesUnit));
+    projectiles.push(projectileRecord(p, seesUnit, repaintSkin(sim.units.get(p.sourceId))));
   }
   const zones: SnapMobile[] = [];
   for (const z of sim.zones.values()) {
     // An enemy pod only while a reveal zone of the team covers it (the
     // one rule, Sim.zoneSeen, the bots' observation reads too).
     if (!sim.zoneSeen(team, z)) continue;
-    zones.push(zoneRecord(z));
+    zones.push(zoneRecord(z, repaintSkin(sim.units.get(z.sourceId))));
   }
   // Walls are terrain: both teams always see them (they block everyone's
   // pathing), so they never fog-scope.

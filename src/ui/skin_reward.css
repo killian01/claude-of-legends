@@ -1,0 +1,126 @@
+/* The end of a match: the earned skin's bar, and the moment it is earned
+   (src/ui/skin_reward.ts). */
+.skin-reward {
+  width: min(320px, 100%);
+  margin: 6px auto;
+  text-align: left;
+  color: #e9edf7;
+  pointer-events: auto;
+}
+.skin-reward-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.skin-reward-head b {
+  color: var(--skin-light);
+}
+.skin-reward-track {
+  height: 8px;
+  margin-top: 3px;
+  border-radius: 4px;
+  background: #0009;
+  border: 1px solid #ffffff26;
+  overflow: hidden;
+}
+.skin-reward-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--skin-deep), var(--skin-main), var(--skin-light));
+  box-shadow: 0 0 10px var(--skin-main);
+  transition: width 1.1s ease-out;
+}
+.skin-earned {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 5vw, 64px);
+  padding: 16px;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 38% 50%, var(--skin-deep), transparent 62%), rgb(5, 8, 16);
+  color: #f3f5fb;
+  animation: skin-earned-in 0.35s ease-out;
+}
+@keyframes skin-earned-in {
+  from {
+    opacity: 0;
+  }
+}
+.skin-earned .result-hero {
+  position: relative;
+  flex: none;
+  width: auto;
+  height: min(78vh, 560px);
+  aspect-ratio: 3 / 4;
+  margin: 0;
+  border: 2px solid var(--skin-light);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 46px var(--skin-main);
+}
+.skin-earned .result-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.skin-earned-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 340px;
+}
+.skin-earned-words small {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--skin-light);
+}
+.skin-earned-words h2 {
+  margin: 0;
+  font-family: Cinzel, serif;
+  font-size: clamp(30px, 6vw, 56px);
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: 0 0 24px var(--skin-main);
+}
+.skin-earned-words p {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.skin-earned-play,
+.skin-earned-later {
+  min-width: 200px;
+  min-height: 44px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.skin-earned-play {
+  border: 1px solid #fff;
+  background: linear-gradient(135deg, #ffe6ac, #dcaa50);
+  color: #1c1405;
+  font-weight: 700;
+  font-size: 16px;
+}
+.skin-earned-later {
+  border: 1px solid #ffffff40;
+  background: transparent;
+  color: #c9d2e4;
+}
+@media (max-width: 620px) {
+  .skin-earned {
+    flex-direction: column;
+    gap: 14px;
+    text-align: center;
+  }
+  .skin-earned .result-hero {
+    height: 52vh;
+  }
+  .skin-earned-words {
+    align-items: center;
+  }
+}

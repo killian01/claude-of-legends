@@ -10,6 +10,7 @@ import { schoolColorOf } from './ability_vfx';
 import { MUZZLE_BLEND_MS } from './champions/launch';
 import { championVisualDef } from './champions/manifest';
 import { disposeDeep } from './dispose';
+import type { Paint } from './dye';
 import { buildPostMesh } from './post_shapes';
 import { genericDetonate, genericImpact, type SpellVisual, spellVisualOf } from './vfx/catalog';
 import { lookVisual } from './vfx/looks';
@@ -48,6 +49,8 @@ export function previewSpell(
   onSound?: VfxSystem['onSound'],
   weaponExit?: () => THREE.Vector3 | null,
   chargePoint?: () => THREE.Vector3 | null,
+  // The earned skin's recolour (src/render/dye.ts), for the skin on show.
+  paint: Paint | null = null,
 ) {
   const { reach, radius } = pickAim(c, key);
   const ability = c.abilities[key];
@@ -59,6 +62,7 @@ export function previewSpell(
   const scene = new THREE.Scene();
   const fx = new VfxSystem(scene, undefined, 0);
   fx.setReducedEffects(reduced);
+  if (paint) fx.paintAs(paint);
   if (onSound) fx.onSound = onSound;
   const target = new THREE.Group();
   // The charge lands at the centre of its burst. Put the dummy just

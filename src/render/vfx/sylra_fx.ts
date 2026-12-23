@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CHAMPION_VISUALS } from '../champions/manifest';
 import { ornament } from '../figures/spellwork';
-import { flatDisc, flatRing, zoneBorder } from './shapes';
+import { asSignal, flatDisc, flatRing, zoneBorder } from './shapes';
 import type { VfxSystem } from './system';
 
 const SAP = 0x39c768;
@@ -422,8 +422,8 @@ const telegraphs = new WeakMap<THREE.Object3D, OvergrowthTelegraph>();
 export function buildOvergrowthTelegraph(radius: number, hostile: boolean): THREE.Group {
   const root = new THREE.Group();
   root.name = 'Sylra_Overgrowth';
-  root.add(flatRing(radius - 0.5, radius + 0.12, 0x0a0a0a, 0.5, 0.09));
-  const rim = flatRing(radius - 0.3, radius, hostile ? 0xff7a4a : SAP, 0.9, 0.1);
+  root.add(asSignal(flatRing(radius - 0.5, radius + 0.12, 0x0a0a0a, 0.5, 0.09)));
+  const rim = asSignal(flatRing(radius - 0.3, radius, hostile ? 0xff7a4a : SAP, 0.9, 0.1));
   root.add(rim);
   root.userData.rim = rim;
   root.add(flatDisc(radius, SAP, 0.12, 0.08));

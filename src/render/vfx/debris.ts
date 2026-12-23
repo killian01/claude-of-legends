@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import type { GroundHeight } from '../terrain';
-import { type ChartRemap, framed, type SpawnFrame } from './chart_shift';
+import { type ChartRemap, framed, type SpawnFrame, tinted } from './chart_shift';
 
 const CAP = 64;
 const GRAVITY = 26;
@@ -86,7 +86,7 @@ export class DebrisField {
     const size = opts?.size ?? 0.22;
     const life = opts?.life ?? 1.4;
     ({ x, z } = framed(this.frame, x, z));
-    tmpColor.set(color);
+    tmpColor.set(tinted(this.frame, color));
     for (let i = 0; i < count; i++) {
       if (this.count >= CAP) break;
       const idx = this.count++;

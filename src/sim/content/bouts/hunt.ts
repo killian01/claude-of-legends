@@ -10,18 +10,20 @@ import { hunterGoal } from '../../royale/bouts/goal_hunter';
 import { hunterScorer } from '../../royale/bouts/score_hunter';
 import { HUNT_BOTS } from '../bots/bout_skills';
 import { HUNTER } from './hunter';
+import { STATURE } from './stature';
 import type { BoutKind } from './types';
 
 // 2: the role goes round the champions that struck, and the hunted are told
 // it comes from further away.
 export const HUNT: BoutKind = {
   id: 'hunt',
-  version: 2,
+  version: 3,
   base: 'respawn',
   playS: 240,
   scoreTo: 15,
   sides: 'hunter',
   hunter: HUNTER,
+  stature: STATURE,
   yard: { radius: 40 },
   edge: { burn: 0.08 },
   goals: [hunterGoal(HUNTER)],

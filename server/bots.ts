@@ -15,6 +15,7 @@ import { clampSkin } from '../src/sim/content/skins';
 import type { PlaybookDef } from '../src/sim/playbook/types';
 import { validatePlaybook } from '../src/sim/playbook/validate';
 import type { BotRow, BotStore } from './bot_store';
+import { refuseEarned, type Wearable } from './skin_door';
 import { findBlockedWord } from './word_filter';
 
 // Bots are unlimited in spirit; this is a hard abuse rail, not a product
@@ -39,6 +40,8 @@ export interface BotDeps {
   // holds, or the Academy would be the way around the shop. Absent means
   // no wall, which is what the tests and the offline surfaces want.
   collectionOf?: (accountId: number) => readonly string[];
+  // The skin its owner may dress a bot in. Absent, nothing earned is worn.
+  wearable?: Wearable;
 }
 
 export type BotOutcome<T = unknown> = ({ ok: true } & T) | { ok: false; error: string };
@@ -158,7 +161,7 @@ export function createBot(
     name: name.name,
     championId,
     sigils: sigils.sigils,
-    skin: clampSkin(championId, input.skin),
+    skin: (deps.wearable ?? refuseEarned)(accountId, championId, clampSkin(championId, input.skin)),
     playbook: NEW_BOT_PLAYBOOK,
     version: 1,
     deposited: false,
@@ -195,7 +198,14 @@ export function saveBot(
     if (!checked.ok) return checked;
     sigils = checked.sigils;
   }
-  const skin = input.skin !== undefined ? clampSkin(bot.championId, input.skin) : bot.skin;
+  const skin =
+    input.skin !== undefined
+      ? (deps.wearable ?? refuseEarned)(
+          accountId,
+          bot.championId,
+          clampSkin(bot.championId, input.skin),
+        )
+      : bot.skin;
   let playbook = bot.playbook;
   let version = bot.version;
   const at = (deps.now ?? Date.now)();

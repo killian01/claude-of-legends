@@ -244,6 +244,9 @@ export interface SnapUnit {
   // The battle royale: the Heartwood Graft a champion carries (CONTEXT.md:
   // Graft), shown on it to everyone who sees it; every record while held.
   hw?: string;
+  // A Thornfray: what a champion's takedowns made of it, in steps and halves
+  // of one (CONTEXT.md: Stature); every record while it has any.
+  sta?: number;
 }
 
 // A ring's clock on the wire (ADR 0022): the ring, the live creature's id
@@ -277,6 +280,9 @@ export interface SnapMobile {
   // Shooter's unit id (projectiles only), so renderers can spawn the bolt
   // at the weapon's muzzle. Cosmetic: hit tests stay on the sim positions.
   s?: number;
+  // The caster's skin, only when it is one that repaints spells (the earned
+  // skin), so a bolt or a field reads right with its caster out of sight.
+  sk?: number;
   // The unit a homing bolt flies at (projectiles only), when that unit is in
   // the recipient's sight: what lets the renderer tell a tower's shot and
   // draw its authored missile rather than a plain bolt. Cosmetic.

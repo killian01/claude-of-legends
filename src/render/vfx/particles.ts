@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { GroundHeight } from '../terrain';
-import { type ChartRemap, framed, type SpawnFrame } from './chart_shift';
+import { type ChartRemap, framed, type SpawnFrame, tinted } from './chart_shift';
 import { SPRITE, spriteAtlas } from './sprites';
 
 const CAP = 2048;
@@ -224,11 +224,11 @@ export class ParticleCloud {
     s.life = Math.max(0.01, p.life);
     s.size0 = p.size0;
     s.size1 = p.size1 ?? p.size0;
-    tmpColor.set(p.color0);
+    tmpColor.set(tinted(this.frame, p.color0));
     s.r0 = tmpColor.r;
     s.g0 = tmpColor.g;
     s.b0 = tmpColor.b;
-    tmpColor.set(p.color1 ?? p.color0);
+    tmpColor.set(tinted(this.frame, p.color1 ?? p.color0));
     s.r1 = tmpColor.r;
     s.g1 = tmpColor.g;
     s.b1 = tmpColor.b;

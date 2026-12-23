@@ -49,6 +49,7 @@ import {
 } from './lobby';
 import type { MatchPick } from './match';
 import { packGroups } from './party';
+import { refuseEarned } from './skin_door';
 
 export {
   DROP_GRACE_MS,
@@ -254,6 +255,9 @@ export interface MatchmakerOptions {
   // for a client, means no wall: the practice match and the tests pick
   // freely.
   resolvePlayable?: (clientId: number) => readonly string[] | null;
+  // The skin this client may wear of the one asked for (server/skin_door.ts).
+  // Absent, nothing earned is worn.
+  resolveSkin?: (clientId: number, championId: string, skin: number) => number;
   // Whose seat a client is: the account's id, negative for a Guest
   // (server/guests.ts). Asked once per seat as its select starts, when
   // every seat's socket is still open, and carried on the pick, so a seat
@@ -990,6 +994,12 @@ export class Matchmaker {
     this.broadcastSelect(session, entry.team);
   }
 
+  private skinFor(clientId: number, championId: string, skin: number): number {
+    return this.opts.resolveSkin
+      ? this.opts.resolveSkin(clientId, championId, skin)
+      : refuseEarned(clientId, championId, skin);
+  }
+
   pick(
     clientId: number,
     championId: string,
@@ -1062,7 +1072,7 @@ export class Matchmaker {
     entry.locked = {
       championId: champ,
       sigils: valid ? [sigils[0], sigils[1]] : DEFAULT_SIGILS,
-      skin: clampSkin(champ, skin),
+      skin: this.skinFor(clientId, champ, clampSkin(champ, skin)),
       ...(forged ? { forged } : {}),
       ...(seat
         ? {

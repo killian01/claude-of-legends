@@ -21,6 +21,7 @@ import type { BoutHost, RoyaleSim, RoyaleSimEvent } from './royale_sim';
 import { addRoyaleBlocks, cacheKindOf, openingDuration } from './royale_snapshot_blocks';
 import {
   projectileRecord,
+  repaintSkin,
   round2,
   type SeatAck,
   selfRecord,
@@ -459,12 +460,12 @@ export function buildRoyaleSnapshot(
   for (const p of sim.projectiles.values()) {
     const own = p.sourceId === eyes.unitId;
     if (!own && !sim.isPointVisible(eyes.team, p.pos.x, p.pos.z, p.pos.y)) continue;
-    projectiles.push(projectileRecord(p, seesUnit));
+    projectiles.push(projectileRecord(p, seesUnit, repaintSkin(sim.units.get(p.sourceId))));
   }
   const zones: SnapMobile[] = [];
   for (const z of sim.zones.values()) {
     if (!sim.zoneSeen(eyes.team, z)) continue;
-    zones.push(zoneRecord(z));
+    zones.push(zoneRecord(z, repaintSkin(sim.units.get(z.sourceId))));
   }
   const walls: SnapWall[] = [];
   for (const w of sim.walls.values()) walls.push(wallRecord(w));

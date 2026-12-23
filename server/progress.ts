@@ -1,3 +1,4 @@
+import { countTakedowns } from '../src/net/earned_skins';
 import {
   daily,
   daybreak,
@@ -24,6 +25,9 @@ export interface Finish {
   kills?: number;
   assists?: number;
   points: number;
+  // Takedowns the skin count does not have yet, when part of them was counted
+  // as the seat was left (server/skin_count.ts). Absent, all of them.
+  uncounted?: number;
 }
 
 // Seed existing accounts once, before the next match enters the log.
@@ -39,6 +43,7 @@ export function history(records: readonly MatchRecord[], owner: number): Progres
     if (row.team === match.winner) c.wins++;
     milestones(progress, row.team === match.winner, row.kills, row.assists);
     c.best.classic = Math.max(c.best.classic ?? 0, row.kills + row.assists);
+    c.takedowns = (c.takedowns ?? 0) + row.kills + row.assists;
   }
   return progress;
 }
@@ -68,8 +73,10 @@ export function earnSoloCrest(
 export function complete(progress: Progress, match: Finish, now: number): void {
   const { champion, mode, takedowns, points } = match;
   if (!Object.hasOwn(CHAMPIONS, champion)) return;
-  progress.champions[champion] ??= { games: 0, wins: 0, best: {} };
-  const c = progress.champions[champion];
+  // Before this match enters games and bests, which seed the count of a
+  // record older than it.
+  countTakedowns(progress, champion, match.uncounted ?? takedowns, now, mode);
+  const c = progress.champions[champion]!;
   c.games++;
   if (match.won) c.wins++;
   const previous = c.best[mode] ?? 0;

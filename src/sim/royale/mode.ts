@@ -25,6 +25,7 @@ import { dealDamage } from '../combat/damage';
 import { addStatus, cancelRecall } from '../combat/status';
 import { ROYALE_SKILL_RANK, type RoyaleSkillId } from '../content/bots/royale_skills';
 import { countdownS } from '../content/bouts/match';
+import { statureShares } from '../content/bouts/stature';
 import type { BoutKind } from '../content/bouts/types';
 import { duskBurnOf, quakestepLanding, recoveryOf, takedownHealOf } from '../content/grafts';
 import { FEVERTIDE_RELEASED, RING_RISE_AT_S, WARDEN_RISE_AT_S } from '../content/royale_events';
@@ -47,6 +48,7 @@ import { observeBout } from './bouts/observe';
 import { type Half, roundLandings, roundReturn, sideLandings } from './bouts/places';
 import { type BoutPlan, boutPlan, type Yard, yardGround } from './bouts/plan';
 import { drawAxis, type Side, sideLeads } from './bouts/sides';
+import { statureOnDeath } from './bouts/stature';
 import { boutLookouts, stepSweep, unseen } from './bouts/sweep';
 import { burrTakedown, clearBurrs, observeBurr, stepBurrs } from './burr';
 import { drawCacheSpots, openingBy, stepCaches } from './caches';
@@ -401,12 +403,18 @@ export class RoyaleMode {
   }
 
   // What a champion's health and damage are scaled by on the planet, times a
-  // bout's own health (BoutKind.health) when its kind names one.
-  ownScales(u: Unit): { hp: number; dmg: number } {
+  // bout's own health (BoutKind.health) when its kind names one, and by what
+  // its takedowns made of it (bouts/stature.ts), its body too.
+  ownScales(u: Unit): { hp: number; dmg: number; body: number } {
     const tuning = planetTuning(u.championId);
     const hp = ROYALE_HP_SCALE * tuning.hp;
     const health = this.bout?.kind.health;
-    return { hp: health !== undefined ? hp * health : hp, dmg: tuning.dmg };
+    const grown = statureShares(this.bout?.kind.stature, u.stature, hunterOf(this, u) !== null);
+    return {
+      hp: (health !== undefined ? hp * health : hp) * grown.health,
+      dmg: tuning.dmg * grown.damage,
+      body: grown.body,
+    };
   }
 
   // A champion seated for the mode: no gold, the planet's health and
@@ -840,6 +848,7 @@ export class RoyaleMode {
       // The Wrath passes to a taker who dealt the fall, not the world.
       const world = this.duskHit.has(victim.id) || this.impactHit.has(victim.id);
       wrathOnDeath(this, sim, victim, world ? null : taker);
+      if (this.bout) statureOnDeath(this, sim, victim, taker);
       if (taker) {
         this.tally.takedowns++;
         if (this.tally.firstTakedownAt === null) this.tally.firstTakedownAt = sim.time;
@@ -860,12 +869,14 @@ export class RoyaleMode {
         if (burr.pieces > 0) this.tally.burrTakedowns++;
         this.lootPieces(sim, taker, 1 + pay.pieces + burr.pieces, 'takedown');
         const share = streakShare(taker.killStreak);
-        // The hunter's catch gives back its own share (bouts/hunter.ts).
+        // The hunter's catch gives back its own share (bouts/hunter.ts), and
+        // where a takedown makes a champion stronger a share of what it is
+        // missing (bouts/stature.ts).
         const hunter = this.bout ? hunterOf(this, taker) : null;
-        healShare(
-          taker,
-          hunter ? catchHeal(this, hunter, sim.time) : takedownHealOf(taker, TAKEDOWN_HEAL) * share,
-        );
+        const saves = this.bout?.kind.stature?.heal;
+        if (hunter) healShare(taker, catchHeal(this, hunter, sim.time));
+        else if (saves !== undefined) healShare(taker, (1 - taker.hp / taker.maxHp) * saves);
+        else healShare(taker, takedownHealOf(taker, TAKEDOWN_HEAL) * share);
         manaShare(taker, TAKEDOWN_MANA * share);
         // Respawn's Last light counts it double (last_light.ts).
         const score = pay.score * burr.factor * lastLightFactorIn(this, sim.time);

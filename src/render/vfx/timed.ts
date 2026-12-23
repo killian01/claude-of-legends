@@ -5,6 +5,8 @@
 // effects that are geometry of their own. Presentation only.
 
 import type * as THREE from 'three';
+import type { Paint } from '../dye';
+import { dyeEffect } from '../dye_object';
 import { framed, type SpawnFrame } from './chart_shift';
 
 interface TimedEffect {
@@ -12,6 +14,8 @@ interface TimedEffect {
   bornAt: number;
   durationMs: number;
   tick?: (ageMs: number) => void;
+  // The paint it was made under, which its ticks spawn under too.
+  paint?: Paint | null;
 }
 
 // Releases what an effect owns: its materials, and any geometry it did not
@@ -49,8 +53,7 @@ export class TimedEffects {
       object.position.z = at.z;
     }
     this.scene.add(object);
-    this.live.push({ object, bornAt: now, durationMs, tick });
-    tick?.(0);
+    this.start({ object, bornAt: now, durationMs, tick, paint: this.frame?.paint });
   }
 
   // Adds the object to a moving parent (a champion's body) in the parent's
@@ -63,8 +66,29 @@ export class TimedEffects {
     now = performance.now(),
   ): void {
     parent.add(object);
-    this.live.push({ object, bornAt: now, durationMs, tick });
-    tick?.(0);
+    this.start({ object, bornAt: now, durationMs, tick, paint: this.frame?.paint });
+  }
+
+  private start(effect: TimedEffect): void {
+    this.live.push(effect);
+    this.run(effect, 0);
+  }
+
+  // One tick under the effect's own paint; what the tick added is painted.
+  private run(effect: TimedEffect, age: number): void {
+    const { paint, object } = effect;
+    if (!paint || !this.frame) {
+      effect.tick?.(age);
+      return;
+    }
+    const before = this.frame.paint;
+    this.frame.paint = paint;
+    try {
+      effect.tick?.(age);
+      dyeEffect(object, paint);
+    } finally {
+      this.frame.paint = before;
+    }
   }
 
   get count(): number {
@@ -81,7 +105,7 @@ export class TimedEffects {
         disposeEffect(effect.object);
         continue;
       }
-      effect.tick?.(age);
+      this.run(effect, age);
     }
   }
 

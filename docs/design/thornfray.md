@@ -21,7 +21,21 @@ every seat no person takes.
 
 - **Nothing to collect and nothing to choose once it starts.** Everyone lands at the same level
   (11) with the same number of pieces of their own build (8), and keeps both. No caches, no loot, no experience, no
-  Grafts, no prize, no landing pick, no return pick, no Seedfalls, no pads, no creatures.
+  Grafts, no prize, no landing pick, no return pick, no Seedfalls, no pads, no creatures. What sets one
+  champion over another is what it does there:
+- **A takedown makes you stronger, at once** (CONTEXT.md: Stature). One step: 7 percent more damage to
+  champions, 3 percent more health, given with it, a body 4 percent larger, and the blow gives back a
+  fifth of the health missing, so a kill saves a life. A hand in one (a blow in the last 10 s) is half
+  a step. Five steps at most. Three in a row take two or three attacks off the nineteen it takes to bring
+  a champion down. By itself, with nothing to pick up, and the same in the four games.
+  - **It can be lost.** A fall leaves half of it, in whole steps.
+  - **Bring down someone stronger and you take their place**: as strong as they were, and a step more.
+    So the strongest is the one everybody wants to bring down, and a side that is behind has a way back.
+  - It lasts the round. In Last One Standing, where a fall is out, nothing is ever lost. Nothing moves
+    once the round is decided.
+  - **In The Hunt** a catch is a step for the giant too, and what a champion has it keeps as it takes the
+    role and as it loses it. To the giant, several champions strong already, a step is worth half as
+    much; past its 32 s it brings no health with it.
 - **The yard** is a 40 m cap of the planet. Outside it burns. In the respawn games the edge never
   moves, and a walk between two places inside never leads outside; in Last One Standing it closes.
   The few pockets by the edge that can only be reached from outside are no ground during a round:
@@ -79,7 +93,10 @@ every seat no person takes.
   on it, or fewer beside one it has just caught or once it is under 45 percent: four of them at first,
   one more for every 20 s it hunts, six at the end, the others waiting for the next moment, never on
   one spot. The hunter goes for the one alone and to where it is told the nearest is, and leaves a
-  crowd of six.
+  crowd of six. More of them go at once at a giant that has grown: one more for every two steps.
+- **Bots and stature**: they weigh everyone by it, go for the strongest of two enemies as near, join a
+  strong ally's fight sooner and follow the strongest bot of their side; with more of it a bot takes a
+  worse fight, and leaves a losing one with more health left.
 - **The two sides are balanced once**, by the skills their bots are dealt, a person counted as a
   normal bot and a newcomer as a gentle one. Nobody plays better or worse for the score.
 - **The ladder**: a takedown and an assist pay as in the battle royale; the end pays 40 to the first
@@ -104,7 +121,14 @@ word, a plain word before a name.
    it is: 1.4 times as big, five meters tall at least, its bar 1.4 times as big; it swells as it
    takes the role, and the ring round it fills during its warning. The hunter's own arrow says
    `PREY`, toward the nearest of the others.
-4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost ("We took A"),
+   **Who is strong is seen on the champion** and never written beside it (`src/render/planet_stature.ts`):
+   a crown of thorns of golden light round its feet, a thorn for each half step, all of it longer and
+   brighter with each, a light behind the body from the third step on, and a body that grows. Gold is no
+   side's color. A thorn snaps out as it is earned, in a ring of sparks. On its bar the steps stand in
+   gold where the level would, which is the same for all eight and is not shown, over a mark for each.
+4. **Every score is told.** Your own takedown: "+1 Stronger", the word in the same gold, and a sound;
+   "Stronger" alone where a takedown is no point; without the word for one already as strong as it
+   gets. A hand in one is seen at the feet and not said, and so is what a fall takes. A point taken or lost ("We took A"),
    the lead changing, a new hunter, the ring closing, 30 seconds left, the last five seconds counted.
    One line at a time.
    What is earned is said as it is earned: "+3 You are the giant", large, over "Catch them: +1 each",
@@ -158,3 +182,6 @@ steps, the loot, the experience, the bag, a chip for a table, a round's card.
   that the hunter is after it (within 22 m and on its way, or it struck it in the last 3 s); the one
   goal in `g` stands over it, held by its champion, a `target` until it hunts and a `carrier` from
   then on.
+- Stature is the kind's `stature` (`src/sim/content/bouts/stature.ts`), moved in the deaths by
+  `src/sim/royale/bouts/stature.ts` and kept on the champion (`Unit.stature`). Every record of a champion
+  that has any carries it (`sta`, in steps and halves), and its identity goes again as its body grows.

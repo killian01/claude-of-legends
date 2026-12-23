@@ -27,7 +27,12 @@
 // the fight block takes the enemies near the bot alone, and the errand goes
 // with the side (side_calls.ts).
 
-import { HUNT_NERVE, SIDE_EYE_M } from '../../content/bots/bout_skills';
+import {
+  HUNT_NERVE,
+  SIDE_EYE_M,
+  STATURE_CARE,
+  STATURE_NERVE,
+} from '../../content/bots/bout_skills';
 import {
   CALL_HP,
   CALM_NERVE,
@@ -445,7 +450,8 @@ export function corneredLightOf(sense: Sense): number {
 }
 
 // The odds a fight must show for this bot to start it: its skill's, less
-// in the last light and in The Hunt (bout_skills.ts HUNT_NERVE); in One
+// in the last light, in The Hunt and with its stature (bout_skills.ts
+// HUNT_NERVE, STATURE_NERVE); in One
 // life, unless it was struck, more in the calm (the first minute a loot,
 // not a cull) and by the field's pace.
 export function nerveOf(sense: Sense, cornered: boolean): number {
@@ -453,7 +459,8 @@ export function nerveOf(sense: Sense, cornered: boolean): number {
   const base =
     sense.skill.fightOdds -
     (cornered ? LAST_LIGHT_NERVE : 0) -
-    (sense.hunter !== null ? HUNT_NERVE : 0);
+    (sense.hunter !== null ? HUNT_NERVE : 0) -
+    (sense.s.stature ?? 0) * STATURE_NERVE;
   if (r.variant !== 'one_life' || sense.struck) return base;
   const calm = r.dusk.phase === 0 ? calmOf(sense) : 0;
   return base + calm + paceNerve(r, sense.obs.time, paceOf(sense));
@@ -689,7 +696,8 @@ export function decide(
     // hit is answered rather than run from.
     const cornered = lightsOut || sense.now.radius <= corneredLightOf(sense);
     const nerve = nerveOf(sense, cornered);
-    const backOff = cornered ? skill.retreatHp / 2 : skill.retreatHp;
+    const retreatHp = skill.retreatHp + (sense.s.stature ?? 0) * STATURE_CARE;
+    const backOff = cornered ? retreatHp / 2 : retreatHp;
     // Every skill takes a fight its odds reach its nerve on, in either
     // variant and from the landing on: an even duel is fought, a weaker
     // enemy hunted, a low one finished, a hit answered, a leaving one

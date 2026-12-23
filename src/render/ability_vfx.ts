@@ -11,6 +11,7 @@ import type { Projectile } from '../sim/projectiles';
 import type { SpellLook } from '../sim/spell_look';
 import { LEFT_VFX_SUFFIX, type Zone } from '../sim/zones';
 import type { IWorld } from '../world_api';
+import type { Paint } from './dye';
 import { zoneBorder } from './vfx/shapes';
 
 interface School {
@@ -94,13 +95,23 @@ export function spellColorsOf(
   world: IWorld,
   teamTint: number,
   projectilePalette?: School,
+  paint: Paint | null = null,
 ): { main: number; glow: number } {
   const spec = resolveSpec(vfx, world);
-  if (!spec) return { main: teamTint, glow: teamTint };
+  const towardTeam = (color: number): number =>
+    new THREE.Color(color).lerp(new THREE.Color(teamTint), 0.35).getHex();
+  if (!spec) {
+    // An attack wears the team's colour; an earned skin's wears its own,
+    // still a third the team's.
+    if (!paint) return { main: teamTint, glow: teamTint };
+    return { main: paint.keep(towardTeam(paint.main)), glow: paint.keep(paint.light) };
+  }
   const school = projectilePalette ?? resolveLook(vfx, world)?.palette ?? schoolOf(spec);
+  if (!paint) return { main: towardTeam(school.main), glow: school.glow };
+  // Dyed before the team's third, which stays on top of the skin's colour.
   return {
-    main: new THREE.Color(school.main).lerp(new THREE.Color(teamTint), 0.35).getHex(),
-    glow: school.glow,
+    main: paint.keep(towardTeam(paint.hex(school.main))),
+    glow: paint.keep(paint.hex(school.glow)),
   };
 }
 
@@ -129,22 +140,21 @@ export function buildProjectileMesh(
   p: Pick<Projectile, 'radius' | 'vfx'>,
   world: IWorld,
   teamLight: number,
+  paint: Paint | null = null,
 ): THREE.Object3D {
   const spec = resolveSpec(p.vfx, world);
   if (!spec) {
+    const color = spellColorsOf(p.vfx, world, teamLight, undefined, paint).main;
     return new THREE.Mesh(
       new THREE.SphereGeometry(Math.max(0.25, p.radius), 10, 8),
-      new THREE.MeshLambertMaterial({
-        color: teamLight,
-        emissive: teamLight,
-        emissiveIntensity: 0.5,
-      }),
+      new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.5 }),
     );
   }
   // Blend a third of the team color into the school color: friend and foe
   // casting the same spell must read differently (player review).
   const school = schoolOf(spec);
-  const main = new THREE.Color(school.main).lerp(new THREE.Color(teamLight), 0.35);
+  const main = new THREE.Color(paint?.hex(school.main) ?? school.main);
+  main.lerp(new THREE.Color(teamLight), 0.35);
   const holder = new THREE.Group();
   const r = Math.max(0.32, p.radius * 0.85);
   const coreMat = new THREE.MeshLambertMaterial({
@@ -161,7 +171,7 @@ export function buildProjectileMesh(
   holder.add(core);
   const glowMat = new THREE.SpriteMaterial({
     map: glowTexture(),
-    color: school.glow,
+    color: paint?.hex(school.glow) ?? school.glow,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     transparent: true,
@@ -181,10 +191,14 @@ export function buildZoneMesh(
   world: IWorld,
   teamColor: number,
   hostile: boolean,
+  paint: Paint | null = null,
 ): THREE.Group {
   const spec = resolveSpec(z.vfx, world);
   const main = new THREE.Color(teamColor);
-  if (spec) main.lerp(new THREE.Color(schoolOf(spec).main), 0.65);
+  if (spec) {
+    const school = schoolOf(spec).main;
+    main.lerp(new THREE.Color(paint?.hex(school) ?? school), 0.65);
+  }
   const holder = new THREE.Group();
   const fillMat = new THREE.MeshBasicMaterial({
     color: main,

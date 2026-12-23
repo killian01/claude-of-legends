@@ -5,7 +5,7 @@
 // lifetime and number; these read the zone's radius and age.
 
 import * as THREE from 'three';
-import { basicMat, flatDisc, flatRing } from './shapes';
+import { asSignal, basicMat, flatDisc, flatRing } from './shapes';
 import { SPRITE } from './sprites';
 import type { VfxSystem } from './system';
 
@@ -191,8 +191,8 @@ export function buildPod(radius: number, hostile: boolean): THREE.Object3D {
     leaf.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9);
     holder.add(leaf);
   }
-  holder.add(flatRing(radius - 0.06, radius, hostile ? 0xff7a3a : SOUR.glow, 0.45, 0.06));
-  if (hostile) holder.add(flatDisc(radius, 0xff7a3a, 0.1, 0.05));
+  holder.add(asSignal(flatRing(radius - 0.06, radius, hostile ? 0xff7a3a : SOUR.glow, 0.45, 0.06)));
+  if (hostile) holder.add(asSignal(flatDisc(radius, 0xff7a3a, 0.1, 0.05)));
   holder.userData.bulb = bulb;
   return holder;
 }
@@ -211,7 +211,7 @@ export function buildCloud(radius: number, hostile: boolean): THREE.Object3D {
   holder.add(flatDisc(radius, SOUR.deep, 0.28, 0.07));
   const inner = flatDisc(radius * 0.75, SOUR.main, 0.22, 0.09);
   holder.add(inner);
-  holder.add(flatRing(radius - 0.22, radius, hostile ? 0xc8e04a : SOUR.glow, 0.7, 0.1));
+  holder.add(asSignal(flatRing(radius - 0.22, radius, hostile ? 0xc8e04a : SOUR.glow, 0.7, 0.1)));
   holder.userData.inner = inner;
   return holder;
 }

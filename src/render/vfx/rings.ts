@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import type { GroundHeight } from '../terrain';
-import { framed, type SpawnFrame } from './chart_shift';
+import { framed, type SpawnFrame, tinted } from './chart_shift';
 
 const POOL = 14;
 
@@ -112,7 +112,7 @@ export class ShockRings {
     slot.mesh.position.z = z;
     if (this.groundHeight) slot.mesh.position.y = 0.06 + this.groundHeight(x, z);
     slot.mesh.scale.setScalar(Math.max(0.1, radius));
-    (slot.mat.uniforms.uColor!.value as THREE.Color).set(color);
+    (slot.mat.uniforms.uColor!.value as THREE.Color).set(tinted(this.frame, color));
     slot.mat.uniforms.uWidth!.value = opts?.width ?? 0.26;
     slot.mat.uniforms.uSeed!.value = Math.random() * 6.28;
   }

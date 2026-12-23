@@ -41,6 +41,9 @@ export interface Actor {
   // Where it looks: a spot, or the way it faces when `turned` is given.
   face?: Spot;
   skin?: number;
+  // What its takedowns made of it, in steps, in a Thornfray's game
+  // (CONTEXT.md: Stature).
+  stature?: number;
 }
 
 export interface Scene {
@@ -161,6 +164,10 @@ async function planetSet(scene: Scene): Promise<PhotoSet> {
   sim.isVisible = () => true;
   // The countdown or the drop, and the Grace after it, gone by unseen.
   while (mode.state.stage === 'drop' || sim.time < mode.state.dropEndsAt + 6) sim.tick();
+  scene.cast.forEach((a, i) => {
+    const u = sim.units.get(unitIds[i]!);
+    if (u && a.stature !== undefined) u.stature = a.stature;
+  });
   const giant = scene.giant !== undefined ? unitIds[scene.giant] : undefined;
   if (giant !== undefined) {
     // Named here rather than drawn: the role and its slot, as the goal keeps

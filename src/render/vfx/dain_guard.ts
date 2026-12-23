@@ -7,6 +7,7 @@
 // so what burns is what is drawn. The sim owns the shield, its burn and its
 // burst; this is visual only.
 import * as THREE from 'three';
+import { redye } from '../dye_object';
 import { cinderGuardTemplate, setOpacity, softRim } from './dain_fx';
 import { ramp, setMorphPose } from './sylra_fx';
 import type { VfxSystem } from './system';
@@ -87,7 +88,8 @@ export function coverFire(material: THREE.MeshBasicMaterial): void {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <alphatest_fragment>',
       'diffuseColor.rgb *= diffuseColor.a;\n' +
-        `diffuseColor.a = ${FIRE_COVER} * min(1.0, diffuseColor.r);\n` +
+        // The brightest channel, so blue fire covers as orange does.
+        `diffuseColor.a = ${FIRE_COVER} * min(1.0, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));\n` +
         '#include <alphatest_fragment>',
     );
   };
@@ -143,11 +145,9 @@ export function heatRock(root: THREE.Object3D, heat: number): void {
   root.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!(mesh as { isMesh?: boolean }).isMesh) return;
-    (mesh.material as THREE.MeshBasicMaterial).color.setRGB(
-      1 + 4 * heat,
-      1 + 1.6 * heat,
-      1 + 0.5 * heat,
-    );
+    const material = mesh.material as THREE.MeshBasicMaterial;
+    material.color.setRGB(1 + 4 * heat, 1 + 1.6 * heat, 1 + 0.5 * heat);
+    redye(material, material.color);
   });
 }
 

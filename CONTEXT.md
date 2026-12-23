@@ -234,6 +234,10 @@ _Avoid_: client authority, rollback, netcode
 A purely cosmetic appearance variant of a champion, chosen at champion select and visible to everyone. Never affects gameplay, stats, or the Policy observation.
 _Avoid_: costume, chroma
 
+**Earned skin**:
+The one Skin of each champion that is locked until it is earned: it repaints the body and every spell, attack and effect of the champion's caster, never a team colour or a danger ring. Earned by playing that champion: its takedowns (kills and assists) add up over every match the server runs, 50 for a person's first earned skin and 200 for each one after; in Respawn and in Thornfray, where everybody comes back within seconds, three of them make one (src/net/earned_skins.ts). A locked one asked for at any door falls back to the default.
+_Avoid_: reward skin, unlockable, prestige skin
+
 **River**:
 The open diagonal corridor between the two halves, running from the point where the top lane crosses it to the point where the bot lane does. Neutral ground: it holds the two Warden pits, and it is the road between the lanes, so rotating from one lane to another goes along it instead of back through your own base. No jungle wall may stand in it.
 _Avoid_: stream, channel, mid river (it is one river, end to end)
@@ -1501,6 +1505,15 @@ have not been it before the others. Holding it is "the role" in docs and code, o
 in it a turn. Game text calls it the giant, everywhere, which is what a player sees.
 _Avoid_: hunter in game text; boss, chaser, monster, king; prey for the hunted in game text (the
 giant's own arrow says `PREY`, nothing else)
+
+**Stature**:
+What a champion's takedowns make of it in a Thornfray's round, in steps, five at most: more damage
+to champions, more health and a larger body with each. A takedown is a step, a hand in one half a
+step; bringing down someone stronger puts the one who did it a step over what the fallen had, and
+a fall leaves half. Everyone sees it: thorns of golden light at the champion's feet, one for each
+half step, and a mark a step on its bar. Game text only ever says "Stronger".
+_Avoid_: power, might (the favor), level (a champion's, which never moves here), rank, streak, buff,
+stack; the word itself in game text
 
 **Yard**:
 The part of the Wanderseed a bout is played on: a cap forty meters round one region's heart, drawn

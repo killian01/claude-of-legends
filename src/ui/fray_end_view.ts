@@ -8,6 +8,7 @@ import { setPortrait } from './champion_art';
 import { END_ROOT } from './end_layout';
 import { END_WAYS, type FrayEndGroup, type FrayEndSeat, frayEndModel } from './fray_end';
 import { resultHero } from './result_hero';
+import { skinRewardBar } from './skin_reward';
 import './fray_end.css';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') => {
@@ -48,6 +49,9 @@ export function frayEnd(
   if (m.hero) head.append(resultHero(m.hero.championId, page.skinOf(m.hero.seat), m.hero.won));
   const words = el('div', 'fray-end-words');
   words.append(el('small', '', m.title), el('h2', '', m.text), el('p', '', m.line));
+  const own = m.groups.flatMap((g) => g.seats).find((s) => s.self);
+  if (own)
+    words.append(skinRewardBar({ championId: own.championId, onPlayNow: () => onExit('again') }));
   const ways = el('div', 'fray-end-ways');
   for (const action of ['again', 'other', 'menu'] as const) {
     const b = el('button', action === 'again' ? 'primary' : '', END_WAYS[action]);

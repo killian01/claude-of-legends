@@ -33,6 +33,7 @@ export function thornfrayHarness(
     open?: boolean;
     // Whether a line holds a seat in another mode.
     elsewhere?: (owner: number) => boolean;
+    wearable?: (owner: number, championId: string, skin: number) => number;
   } = {},
 ) {
   const sent: { to: number; msg: ServerMsg }[] = [];
@@ -72,6 +73,7 @@ export function thornfrayHarness(
     now: () => now,
     log: (line) => logs.push(line),
     finishProgress: (owner, result) => finishes.push({ owner, ...result }),
+    wearable: opts.wearable,
     started: (...start) => starts.push(start),
     ...(opts.elsewhere ? { seatedElsewhere: opts.elsewhere } : {}),
   });

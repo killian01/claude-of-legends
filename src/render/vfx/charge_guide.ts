@@ -3,6 +3,7 @@ import type { CastSpec } from '../../sim/combat/casting';
 import type { Vec2 } from '../../sim/types';
 import type { GroundHeight } from '../terrain';
 import { AUTHORED, BARROW_DRAWN_M } from './sabran_fx';
+import { asSignal } from './shapes';
 
 // Only the central disc launches an opponent. Keep both radii fixed
 // throughout the charge. The bright arc at the rim is the clock.
@@ -173,7 +174,8 @@ export function buildChargeGuide(
   hostile: boolean,
   ground: GroundHeight,
 ) {
-  const group = new THREE.Group();
+  // A warning, read by its colour: no skin repaints it.
+  const group = asSignal(new THREE.Group());
   // Sabran's Q splits the ground from the staff to the aim: a foe reads the
   // line, not a circle round the caster.
   if (tag === 'sabran_Q' && spec.kind === 'crack') {

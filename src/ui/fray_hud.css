@@ -331,6 +331,16 @@
 .fray-line b {
   font-weight: inherit;
 }
+/* What it made of the viewer, in the gold of the light at its feet
+   (render/planet_stature.ts): after a plus, or alone. */
+.fray-line em {
+  font-style: normal;
+  font-size: 0.72em;
+  color: #ffc84a;
+}
+.fray-line b:not(:empty) + em {
+  margin-left: 0.4em;
+}
 /* What it is worth, under it. */
 .fray-line small {
   display: block;

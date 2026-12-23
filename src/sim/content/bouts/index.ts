@@ -14,6 +14,21 @@ import type { BoutKind, BoutKindId } from './types';
 
 export const BOUT_KINDS: readonly BoutKind[] = [TEAM_TAKEDOWNS, HUNT, POINTS, LAST_STANDING];
 
+// The kinds as they were before their takedowns made a champion stronger
+// (stature.ts), so a round recorded then still plays: never one a match is
+// built on. Each is the kind of today with what has changed since put back;
+// tests/thornfray_bout_versions.test.ts holds the rounds they play.
+function before(kind: BoutKind, version: number): BoutKind {
+  const { stature: _stature, ...rest } = kind;
+  return { ...rest, version };
+}
+export const EARLIER_KINDS: readonly BoutKind[] = [
+  before(TEAM_TAKEDOWNS, 1),
+  before(HUNT, 2),
+  before(POINTS, 1),
+  before(LAST_STANDING, 1),
+];
+
 export function boutKindOf(
   id: BoutKindId,
   kinds: readonly BoutKind[] = BOUT_KINDS,
@@ -25,4 +40,16 @@ export function boutKindOf(
 // word moves it by itself.
 export function boutFingerprint(kind: BoutKind): string {
   return fingerprintOf(kind);
+}
+
+// The kind a round was recorded under: its id, its version and its data's
+// fingerprint, each as the record says; undefined when this build has none.
+export function kindRecorded(
+  bout: { kind?: unknown; version?: unknown; fingerprint?: unknown },
+  kinds: readonly BoutKind[] = [...BOUT_KINDS, ...EARLIER_KINDS],
+): BoutKind | undefined {
+  return kinds.find(
+    (k) =>
+      k.id === bout.kind && k.version === bout.version && boutFingerprint(k) === bout.fingerprint,
+  );
 }

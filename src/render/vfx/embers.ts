@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
 import { type EmberTimes, emberTimes } from '../../net/ember';
 import type { Unit } from '../../sim/unit';
+import type { Paint } from '../dye';
+import { dyeEffect } from '../dye_object';
 import { ornament } from '../figures/spellwork';
 import { CinderFists, flurryBlow } from './dain_flurry';
 import { CinderWard, guardLanding } from './dain_guard';
@@ -38,9 +40,26 @@ export class Embers {
   private fistEnd = 0;
   private readonly hands: (THREE.Object3D | undefined)[] = [];
   private visible = false;
-  constructor(private readonly holder: THREE.Object3D) {}
+  constructor(
+    private readonly holder: THREE.Object3D,
+    private readonly paint: Paint | null = null,
+  ) {}
 
   sync(u: Readonly<Unit> & { fire?: EmberTimes }, time: number, fx: VfxSystem) {
+    const { paint } = this;
+    if (!paint) {
+      this.follow(u, time, fx);
+      return;
+    }
+    // What the sync hangs on his body is painted; the body itself is not.
+    const had = new Set(this.holder.children);
+    fx.paintAs(paint);
+    this.follow(u, time, fx);
+    fx.paintAs(null);
+    for (const child of this.holder.children) if (!had.has(child)) dyeEffect(child, paint);
+  }
+
+  private follow(u: Readonly<Unit> & { fire?: EmberTimes }, time: number, fx: VfxSystem) {
     if (!this.holder.visible || u.dead) {
       this.clear();
       return;

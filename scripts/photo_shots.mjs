@@ -205,6 +205,43 @@ const bodies = [
     ),
   },
   {
+    id: 'dain-blue-ember',
+    family: 'body',
+    about:
+      'Dain in Blue Ember, the skin his takedowns earn: both fists burning blue on a lane of the Star Orchard.',
+    scene: {
+      place: 'orchard',
+      shadow: 10,
+      cast: [{ who: 'dain', skin: 4, at: lane.at(0, 0), face: lane.at(-0.6, -5) }],
+      script: [{ t: 0.05, who: 0, do: 'cast', key: 'E', at: lane.at(0, -3) }],
+    },
+    keep: 4,
+    takes: each(
+      [0.4, 0.75, 1.1],
+      [
+        lane.view([-0.8, -7.4, 2.4], [0, 0, 2.3], 38, 0.012, [0, 0, 2.4]),
+        lane.view([-2.4, -6.6, 1.7], [0, 0, 2.4], 38, 0.012, [0, 0, 2.4]),
+      ],
+    ),
+  },
+  {
+    id: 'dain-blue-emberfall',
+    family: 'body',
+    about:
+      'Emberfall in Blue Ember: the comet Dain calls down falls burning blue, over the warning ring that keeps the colour of his side.',
+    scene: {
+      place: 'orchard',
+      shadow: 16,
+      cast: [{ who: 'dain', skin: 4, at: lane.at(-2.6, -1.5), face: lane.at(1.6, 3) }],
+      script: [{ t: 0.05, who: 0, do: 'cast', key: 'R', at: lane.at(1.6, 3) }],
+    },
+    keep: 3,
+    takes: each(
+      [0.8, 1.15, 1.45, 1.7, 2],
+      [lane.view([-1, -13, 4.6], [0.4, 0, 3], 44), lane.view([-4.2, -11, 3.4], [0.2, 0, 3.2], 46)],
+    ),
+  },
+  {
     id: 'dain-cinder-guard',
     family: 'body',
     about:
@@ -427,6 +464,46 @@ const modes = [
     takes: each(
       [0.35, 0.45, 0.55, 0.65],
       [point.view([0, -13, 2.2], [0, 2, 2.9], 40), point.view([-3, -12.4, 1.8], [0.4, 2, 3], 42)],
+    ),
+  },
+  {
+    id: 'thornfray-stronger',
+    family: 'mode',
+    about:
+      'A champion that took three others down, in Team Takedowns, one of the games of the Thornfray: Ostrand stands over them in a crown of thorns of golden light, as strong as anyone gets.',
+    scene: {
+      place: 'planet',
+      game: 'team_takedowns',
+      region: 'ruins',
+      on: [80, 0.5, 0.5],
+      turn: 90,
+      shadow: 14,
+      cast: across([
+        ['ostrand', [0, 0], [1.2, -8]],
+        ['fenn', [-2.9, -2], [0, 0]],
+        ['maera', [-4.2, 5.6], [0, 0]],
+        ['ashvyn', [3.4, -1.2], [0, 0]],
+        ['sylra', [5, 6.4], [0, 0]],
+        ['nisk', [0.6, -3.4], [0, 0]],
+      ]).map((a, i) => ({ ...a, stature: [4.5, 0, 0.5, 0, 2, 0][i] })),
+      script: [
+        { t: 0.1, who: 1, do: 'fall' },
+        { t: 0.2, who: 3, do: 'fall' },
+        { t: 0.3, who: 5, do: 'fall' },
+        { t: 1.6, who: 0, do: 'grow', steps: 5 },
+      ],
+    },
+    keep: 0,
+    takes: each(
+      [2.4],
+      [
+        point.view([3.8, -8.6, 2.6], [0, 0, 1.7], 45),
+        point.view([3.2, -9.8, 2.4], [0.2, 0, 1.9], 42),
+        point.view([4.6, -8.8, 3.2], [0.1, 0, 1.7], 43),
+        point.view([-3.4, -9, 2.4], [0, 0, 1.8], 44),
+        point.view([1.6, -10.8, 2.2], [0, 0, 2], 40),
+        point.view([3, -9, 4], [0.1, -0.2, 1.6], 42),
+      ],
     ),
   },
   {

@@ -176,6 +176,7 @@ function materializeUnit(s: SnapUnit): Unit {
     marchBonus: 0,
     hpScale: 1,
     dmgScale: 1,
+    stature: s.sta ?? 0,
     seenByAll: false,
     steady: null,
     // The battle royale's Heartwood the record carries (hw), all the
@@ -492,6 +493,7 @@ export class ClientWorld implements IWorld {
       body.pos.z = rec.z;
       body.hp = rec.h;
       body.maxHp = rec.m;
+      body.stature = rec.sta ?? 0;
       return;
     }
     if (body) return;
@@ -832,6 +834,7 @@ export class ClientWorld implements IWorld {
       unit.dead = s.d === 1;
       if (unit.kind === 'champion') unit.respawnAt = s.backAt ?? 0;
       if (unit.kind === 'champion') unit.grafts = s.hw ? [s.hw] : [];
+      if (unit.kind === 'champion') unit.stature = s.sta ?? 0;
       unit.play = s.p ?? null;
       unit.coachOrder = s.co ?? null;
       if (unit.championId === 'dain') unit.fire = s.fire;
@@ -968,6 +971,7 @@ export class ClientWorld implements IWorld {
           aftershock: null,
           splashOnHit: null,
           vfx: p.v ?? null,
+          ...(p.sk === undefined ? {} : { casterSkin: p.sk }),
         });
       }
     }
@@ -1009,6 +1013,7 @@ export class ClientWorld implements IWorld {
           insideIds: new Set(),
           leaveZone: null,
           vfx: z.v ?? null,
+          ...(z.sk === undefined ? {} : { casterSkin: z.sk }),
         });
       }
     }

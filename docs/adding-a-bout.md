@@ -37,6 +37,7 @@ from this data (`boutFingerprint`), so any change to a number moves it by itself
   against it. `'hunter'`, with `hunter` for its numbers, for one against the rest
   (`src/sim/royale/bouts/hunter.ts`): each scores alone. Absent for each alone and against all.
 - `health`: every seat's health as a share of the planet's, absent for the planet's.
+- `stature`: what a takedown makes of a champion, `STATURE` (`stature.ts`) in every game.
 - `yard`: the chord radius (40 m) and the regions it may stand in, absent for all six. The Lakes'
   and the Groves' hearts are water and thicket, and the Sanctuary's and the Open ground's stand on
   the poles' landmarks: a kind that stands something at fixed points keeps to the Ruins and the
@@ -98,30 +99,41 @@ node scripts/thornfray_report.mjs --game <id> --seeds 12
 
 A match's length, what decided its rounds, its takedowns, its margin, the place of each bot skill,
 the share of the time in reach of an enemy spent fighting, and with sides the share of the time an
-ally is in reach and of the falls with none; `--standin` adds a seat that gives no order, which
-should end among the last. With eight house bots, on seeds 1 to 24 (Last One Standing 1 to 12):
+ally is in reach and of the falls with none; how often whoever led at half of it won, and whoever had
+the first two takedowns; how strong the champions stand. `--standin` adds a seat that gives no order,
+which should end among the last; `--plain` plays the games with nobody made stronger by a takedown.
+With eight house bots, on seeds 1 to 24:
 
 | | Team Takedowns | The Hunt | Hold the Points | Last One Standing |
 |---|---|---|---|---|
-| A match | 3:00 to 4:40, median 3:57 | 2:46 to 4:23, median 4:08 | 3:47 to 4:43, median 4:15 | 3:56 to 5:29, median 5:05 |
-| Decided by | its count, 24 of 24 | its count 14, its clock 10 of 24 | its count, 24 of 24 | one standing, 36 of 36 |
-| First fall (median) | 8 s | 10 s | 10 s | 17 s |
-| A round | 51.8 takedowns | 27.1 takedowns | 51.6 takedowns | 7 takedowns |
-| The margin (median) | 6 of 30 | 2 of 15 | 83 of 400 | 1 point |
-| An ally within 14 m | 90.6 percent of the time | | 71.0 percent | |
-| Falls with no ally there | 12.6 percent | | 31.0 percent | |
-| Fighting, an enemy in reach | 89.4 percent | 88.0 percent | 87.0 percent | 88.5 percent |
-| A seat that gives no order | place 7.3 on average | place 8.0 | place 7.9 | place 5.9 |
+| A match | 2:36 to 4:00, median 3:18 | 2:27 to 5:09, median 4:02 | 3:34 to 4:42, median 4:09 | 3:44 to 5:26, median 4:25 |
+| Decided by | its count, 24 of 24 | its count 12, its clock 12 of 24 | its count, 24 of 24 | one standing, 72 of 72 |
+| First fall (median) | 8 s | 10 s | 10 s | 16 s |
+| A round | 49.4 takedowns | 26.0 takedowns | 56.3 takedowns | 7 takedowns |
+| The margin (median) | 9 of 30 | 2 of 15 | 87 of 400 | 2 points |
+| Won by who led at half time | 81 percent | 50 percent | 79 percent | 29 percent |
+| Won by who had the first two takedowns | 12 of 15 | 2 of 18 | 4 of 10 | 1 of 6 |
+| Strength standing, the strongest's | 2.7 steps, 4.5 | 1.3 steps, 4.2 | 2.5 steps, 4.4 | 0.9 steps, 2.1 |
+| An ally within 14 m | 90.6 percent of the time | | 70.6 percent | |
+| Falls with no ally there | 12.5 percent | | 34.3 percent | |
+| Fighting, an enemy in reach | 88.4 percent | 87.5 percent | 86.6 percent | 88.4 percent |
+| A seat that gives no order | place 7.4 on average | place 8.0 | place 7.8 | place 5.5 |
 
-A round of The Hunt: 5 to 7 hunters, median 6, from 3 to 6 different seats, median 5. A turn lasts
-37 s in the middle, 56 s at most, and catches 3.6; 99 percent of them catch someone, 94 within 10 s,
-and five or more stand within 10 m of the hunter 17 percent of the time. The winner has 12 to 15
-points. No bot stands idle for 12 s while one hunts, ends a round with no blow dealt or goes into the
-dark. With `--slow`, every hunter a slow person that only walks to the nearest and attacks, 84
-percent of the turns catch someone.
+With `--plain`, where a takedown makes nobody stronger, the same seeds: Team Takedowns 3:57 in the
+middle with a margin of 6, won by who led at half time 91 percent of the time, by who had the first two
+takedowns 11 times in 14; The Hunt 4:09, 63 percent; Hold the Points 4:15 with a margin of 83, 75
+percent; Last One Standing 5:01, 36 percent.
 
-A round of Hold the Points: 16.8 points taken, 21.7 attacks on a held one of which 7.4 fail, 0.1
-seconds idle on one in peace over the eight bots, and a side all on one point 2.2 percent of the
+A round of The Hunt: 4 to 8 hunters, median 7, from as many different seats. A turn lasts 30 s in the
+middle, 60 s at most, and catches 3.2; the first giant, whom nobody has grown to meet, falls after 32 s
+in the middle, 57 at most, and always falls. 97 percent of the turns catch someone, 90 within 10 s, and
+five or more stand within 10 m of the hunter 27 percent of the time. The winner has 11 to 17 points. No
+bot stands idle for 12 s while one hunts, ends a round with no blow dealt or goes into the dark. With
+`--slow`, every hunter a slow person that only walks to the nearest and attacks, 85 percent of the
+turns catch someone.
+
+A round of Hold the Points: 17.8 points taken, 21.4 attacks on a held one of which 6.2 fail, 0.8
+seconds idle on one in peace over the eight bots, and a side all on one point 1.9 percent of the
 time.
 
 ### 8. Release

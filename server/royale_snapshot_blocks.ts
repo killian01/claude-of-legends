@@ -349,6 +349,7 @@ export const watchBlock: Builder<SnapWatch> = (sim, viewer, ctx) => {
     at: [round2(k.pos.x), round2(k.pos.y), round2(k.pos.z)],
     h: Math.round(k.hp),
     m: Math.round(k.maxHp),
+    ...(k.stature > 0 ? { sta: k.stature } : {}),
   };
 };
 

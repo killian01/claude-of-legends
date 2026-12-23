@@ -41,11 +41,24 @@ import { buildSet, type Scene as SetScene, type Spot } from './photo_sets';
 interface Beat {
   t: number;
   who?: number;
-  do: 'cast' | 'attack' | 'move' | 'face' | 'stop' | 'place' | 'rise' | 'raise' | 'hurt' | 'fall';
+  do:
+    | 'cast'
+    | 'attack'
+    | 'move'
+    | 'face'
+    | 'stop'
+    | 'place'
+    | 'rise'
+    | 'raise'
+    | 'hurt'
+    | 'fall'
+    | 'grow';
   key?: AbilityKey;
   at?: Spot;
   target?: number;
   creature?: 'pyrefang' | 'voidmaul';
+  // 'grow': the stature it has from then on, in steps.
+  steps?: number;
 }
 
 interface Scene extends SetScene {
@@ -92,6 +105,7 @@ interface Tracked {
   yaw: number;
   prev: Spot2;
   curr: Spot2;
+  deadUntil: number;
   markAura: THREE.Object3D | null;
   rootMark: THREE.Object3D | null;
 }
@@ -434,10 +448,18 @@ function play(b: Beat): void {
     sim.orderStop(u.id);
   } else if (b.do === 'hurt') {
     u.lastDamagedAt = sim.time;
+  } else if (b.do === 'grow') {
+    u.stature = b.steps ?? 0;
   } else if (b.do === 'fall') {
-    // Struck down where it stands, by its target or by nobody.
-    const by = target ?? u;
-    dealDamage((sim as unknown as { ctx(): CombatCtx }).ctx(), by.id, u, 1e6, 'true');
+    // Struck down by the target it names, as a match would have it; with
+    // none, down for the rest of the scene. Either way it is left where it
+    // lies.
+    if (target) {
+      dealDamage((sim as unknown as { ctx(): CombatCtx }).ctx(), target.id, u, 1e6, 'true');
+    } else {
+      Object.assign(u, { dead: true, hp: 0, path: [], respawnAt: Number.POSITIVE_INFINITY });
+      facing.delete(u.id);
+    }
   } else if (b.at) {
     const p = set.toSim(b.at);
     if (b.do === 'face') facing.set(u.id, b.at);
@@ -468,6 +490,10 @@ function tick(live: boolean): void {
   const casts: { unitId: number; key?: AbilityKey }[] = [];
   const events = sim.tick();
   for (const ev of events) if (ev.type === 'cast') casts.push({ unitId: ev.unitId, key: ev.key });
+  for (const u of actors) {
+    const t = u.dead ? r.tracked.get(u.id) : undefined;
+    if (t && t.deadUntil > 0) t.deadUntil = Number.POSITIVE_INFINITY;
+  }
   renderer.onSimTick();
   try {
     renderer.onCombatNotes({

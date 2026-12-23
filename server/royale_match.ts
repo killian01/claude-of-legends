@@ -24,6 +24,7 @@ import {
   type RoyaleRecord,
 } from '../src/net/replay';
 import type { RoyaleResult, RoyaleVariant, SeatLabel } from '../src/net/royale_wire';
+import { earnedSkinIndex } from '../src/sim/content/skins';
 import { crewSeats } from '../src/sim/royale/crews';
 import { takesReturnPick } from '../src/sim/royale/return_pick';
 import { seatStrength } from '../src/sim/royale/strength';
@@ -61,6 +62,7 @@ import type {
   RoyaleSimFactory,
 } from './royale_sim';
 import { buildRoyaleSnapshot, CACHES_EVERY_TICKS } from './royale_snapshot';
+import { SkinCount } from './skin_count';
 
 // The scoreboard follows the champion even while a bot is playing it.
 // For Solo Respawn progression, count only the changes while connected.
@@ -125,6 +127,8 @@ export interface RoyalePlayer {
 interface SeatState {
   unitId: number;
   team: number;
+  // Its body as the clients were last told it (followSides).
+  radius: number;
   name: string;
   championId: string;
   // A bot plays it now.
@@ -165,6 +169,8 @@ export interface RoyaleMatchOptions {
 export class RoyaleMatch {
   readonly sim: RoyaleSim;
   readonly players = new Map<number, RoyalePlayer>();
+  // What the seats still owe the earned skins' takedown count.
+  readonly skinCount = new SkinCount();
   readonly points: RoyalePoints;
   // The unit each seat became, in seat order.
   readonly unitIds: readonly number[];
@@ -224,6 +230,7 @@ export class RoyaleMatch {
         championId: s.championId,
         bot: s.clientId === null,
         heldFor: null,
+        radius: this.sim.units.get(unitId)?.radius ?? 0,
       });
     });
     seats.forEach((s, i) => {
@@ -392,14 +399,17 @@ export class RoyaleMatch {
 
   // The champions that changed sides this tick (src/sim/change_side.ts, The
   // Hunt): the seat and the person on it go with them, so that person's
-  // orders and sight are their new side's from here on.
+  // orders and sight are their new side's from here on. A champion whose body
+  // grew or shrank (royale/bouts/stature.ts) is told again too.
   private followSides(): void {
     for (const s of this.seats.values()) {
-      const team = this.sim.units.get(s.unitId)?.team;
-      if (team === undefined || team === s.team) continue;
-      s.team = team;
-      for (const p of this.players.values()) if (p.unitId === s.unitId) p.team = team;
+      const u = this.sim.units.get(s.unitId);
+      if (!u || (u.team === s.team && u.radius === s.radius)) continue;
+      s.radius = u.radius;
       this.reidentify(s.unitId);
+      if (u.team === s.team) continue;
+      s.team = u.team;
+      for (const p of this.players.values()) if (p.unitId === s.unitId) p.team = u.team;
     }
   }
 
@@ -436,7 +446,14 @@ export class RoyaleMatch {
     // The person plays the sigils and skin they chose, not the bot's: the
     // seat is one playing their champion whenever the match has one
     // (chooseBotSeat, royaleSeats deals every champion to the bots).
-    const kit = { sigils: [...person.pick.sigils] as [string, string], skin: person.pick.skin };
+    // A seat of another champion never dresses them in its earned skin.
+    const seated = this.sim.units.get(unitId)?.championId ?? s.championId;
+    const borrowed =
+      seated !== person.pick.championId && person.pick.skin === earnedSkinIndex(seated);
+    const kit = {
+      sigils: [...person.pick.sigils] as [string, string],
+      skin: borrowed ? 0 : person.pick.skin,
+    };
     this.sim.setLoadout(unitId, kit.sigils, kit.skin);
     this.record({ k: this.sim.tickCount, u: unitId, e: 'kit', kit });
     if (this.sim.royale.stage === 'play') {
@@ -446,6 +463,8 @@ export class RoyaleMatch {
     s.bot = false;
     s.name = person.name;
     this.reidentify(unitId);
+    // A fresh seat's score starts from nothing again.
+    this.skinCount.seated(person.owner, 0);
     return this.seat(person, unitId, true);
   }
 

@@ -51,6 +51,7 @@ import type { HeartwoodNote } from './planet_graft_aura';
 import { PlanetMarks } from './planet_marks';
 import { PlanetMinimap } from './planet_minimap';
 import { PlanetSky } from './planet_sky';
+import type { StatureNote } from './planet_stature';
 import type { PlanetGround } from './planet_terrain';
 import { PlanetCuller } from './planet_tiles';
 import type { ChartRemap } from './vfx/chart_shift';
@@ -883,6 +884,19 @@ export class PlanetStage {
   // feet, not where they were a frame ago.
   seatGiant(now: number): void {
     if (this.goals.some((g) => g.kind === 'giant')) this.updateGoals(now);
+  }
+
+  // The champions in sight that have any stature, once this frame's bodies
+  // are placed: where each is drawn, in the renderer's space, how far off the
+  // ground and how tall.
+  seatStature(
+    drawn: readonly (Omit<StatureNote, 'at'> & { x: number; z: number })[],
+    now: number,
+  ): void {
+    const notes = this.dropping
+      ? []
+      : drawn.map(({ x, z, ...n }) => ({ ...n, at: this.window.toSphere(x, z) }));
+    this.marks.stature.update(notes, now);
   }
 
   private frayGoals(royale: RoyaleView | null): FrayGoal[] {

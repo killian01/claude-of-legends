@@ -1,0 +1,61 @@
+/* The earned skin's chip (src/ui/skin_row.ts): its own colour around it, and
+   while locked a padlock, the count and a thin line filling under it. */
+.menu .menu-skin.earned {
+  border-color: var(--skin-glow);
+  box-shadow: inset 0 0 8px -2px var(--skin-glow);
+}
+.menu .menu-skin.earned.picked {
+  border-color: var(--skin-glow);
+  box-shadow:
+    0 0 0 1px var(--skin-glow),
+    inset 0 0 12px -2px var(--skin-glow);
+}
+.menu .menu-skin.earned.locked {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 6px;
+  padding-right: 8px;
+  background:
+    linear-gradient(var(--skin-glow), var(--skin-glow)) left bottom / var(--skin-part) 3px no-repeat,
+    #0f1930;
+}
+.menu .menu-skin.earned.locked.picked {
+  background:
+    linear-gradient(var(--skin-glow), var(--skin-glow)) left bottom / var(--skin-part) 3px no-repeat,
+    #1d3a63;
+}
+.menu-skin-count {
+  grid-column: 1 / -1;
+  font-size: 9px;
+  color: #9fb4d1;
+  text-align: left;
+}
+/* A padlock drawn in two boxes. */
+.menu-skin-lock {
+  position: relative;
+  width: 8px;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 1px;
+  background: #d8c9a0;
+}
+.menu-skin-lock::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  bottom: 6px;
+  width: 4px;
+  height: 4px;
+  border: 1px solid #d8c9a0;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+/* Beside the chip where there is room, under it where there is none. */
+.menu-skin-hint {
+  flex: 1 1 90px;
+  align-self: center;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #e8d9a8;
+}

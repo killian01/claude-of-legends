@@ -1,4 +1,5 @@
 import type { ScoreRow } from '../sim/types';
+import type { SkinStep } from './earned_skins';
 import type { MissionState } from './missions';
 
 export type Mode = 'classic' | 'respawn' | 'one_life' | 'thornfray';
@@ -7,6 +8,10 @@ export interface ChampionProgress {
   games: number;
   wins: number;
   best: Partial<Record<Mode, number>>;
+  // The count toward the champion's earned skin, over every mode, and what is
+  // left over where several takedowns make one (src/net/earned_skins.ts).
+  takedowns?: number;
+  spare?: number;
 }
 
 // A transient hint for this owner's disconnected Solo seat. It never
@@ -32,6 +37,10 @@ export interface Progress {
   missions?: MissionState;
   milestones?: string[];
   champions: Record<string, ChampionProgress>;
+  // The champions whose earned skin is this owner's, and what the last match
+  // did to the count.
+  skins?: string[];
+  skinStep?: SkinStep & { at: number };
   last?: {
     champion: string;
     mode: Mode;

@@ -112,7 +112,9 @@ class Bombardment extends THREE.Group {
       pose.rotation.set(0, arrow.yaw, -arrow.pitch, 'YXZ');
       pose.scale.set(size, size * 1.85, size * 1.85);
       const heat = 1 - clamp(since / 190);
-      this.arrows.setColorAt(this.arrows.count, tint.setRGB(0.87 + heat, 0.68 + heat, 1.36 + heat));
+      tint.setRGB(0.87 + heat, 0.68 + heat, 1.36 + heat);
+      fx.painting?.color(tint);
+      this.arrows.setColorAt(this.arrows.count, tint);
       place(this.arrows);
 
       if (!reduced && since < 85) {

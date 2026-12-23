@@ -14,6 +14,8 @@ export interface FrayTold {
   text: string;
   // What it is worth, in small under it; null for a line that says it all.
   sub: string | null;
+  // What it made of the viewer, in gold after it, or alone (STRONGER).
+  also: string | null;
   // Said large: something won, a new role of the viewer's own, a danger.
   big: boolean;
   // The champion it names, which the line stands clear of.
@@ -54,6 +56,10 @@ export interface FrayTick {
   hunter: { unitId: number; name: string; coming?: number | null } | null;
   // The giant is after the viewer.
   chased?: boolean;
+  // What the viewer's takedowns made of it (CONTEXT.md: Stature), in steps;
+  // and whom it took down since the last tick, where that is no point.
+  stature?: number;
+  downed?: string | null;
   selfId: number;
 }
 
@@ -73,10 +79,11 @@ const told = (
   rank: number,
   holdS = HOLD_S,
   gain = 1,
-  more: Partial<Pick<FrayTold, 'sub' | 'big' | 'about' | 'until' | 'role'>> = {},
+  more: Partial<Pick<FrayTold, 'sub' | 'also' | 'big' | 'about' | 'until' | 'role'>> = {},
 ): FrayTold => ({
   text,
   sub: null,
+  also: null,
   big: text.startsWith('+'),
   about: null,
   ...more,
@@ -98,9 +105,21 @@ export const RUN = 'Run';
 export const CHASE_GAP_S = 3;
 const HUNTER_S = 2.6;
 
-// The own takedown where it is no point: what it did.
-export function downLine(name: string): FrayTold {
-  return told(`${name} is down`, 'mine', null, 1, 1.4);
+// What a takedown makes of whoever landed it (CONTEXT.md: Stature), said with
+// it: a champion as strong as it gets is told nothing of it.
+export const STRONGER = 'Stronger';
+// Heard under the takedown's own sound.
+const STRONGER_SFX: SfxName = 'levelup';
+const STRONGER_GAIN = 0.55;
+// The growth and the takedown it came of are of one snapshot, or of the two
+// halves of one tick.
+const GREW_S = 0.25;
+
+// The own takedown where it is no point: what it made of the viewer, in one
+// word, or when it is as strong as it gets who is down.
+export function downLine(name: string, also: string | null = null): FrayTold {
+  if (also === null) return told(`${name} is down`, 'mine', null, 1, 1.4);
+  return told('', 'mine', STRONGER_SFX, 5, PLUS_S, STRONGER_GAIN, { also, big: true });
 }
 
 export class FrayWatch {
@@ -114,9 +133,16 @@ export class FrayWatch {
   private saidLeft = false;
   private closing = false;
   private left: number | null = null;
+  private stature: number | null = null;
+  private grewAt = Number.NEGATIVE_INFINITY;
 
   step(t: FrayTick): FrayTold[] {
     const out: FrayTold[] = [];
+    const stature = t.stature ?? 0;
+    if (this.stature !== null && stature > this.stature) this.grewAt = t.time;
+    this.stature = stature;
+    const also = t.time - this.grewAt < GREW_S ? STRONGER : null;
+    if (t.downed) out.push(downLine(t.downed, also));
     const gain = this.own !== null && t.own !== null ? Math.max(0, t.own - this.own) : 0;
     this.own = t.own;
     // The hunter fell: what the viewer has of it is said with it.
@@ -128,8 +154,11 @@ export class FrayWatch {
       const helped = passed && this.hunter !== t.selfId && gain < felled;
       const line = helped ? `+${gain} for your help` : `+${gain}`;
       // Clear of the next giant, often right where the last one fell.
-      const more = { about: passed ? (t.hunter?.unitId ?? null) : null };
-      out.push(told(line, 'mine', null, passed ? 7 : 5, helped ? HELP_S : PLUS_S, 1, more));
+      const about = passed ? (t.hunter?.unitId ?? null) : null;
+      const more = { about, also: helped ? null : also };
+      const sfx = more.also ? STRONGER_SFX : null;
+      const holdS = helped ? HELP_S : PLUS_S;
+      out.push(told(line, 'mine', sfx, passed ? 7 : 5, holdS, STRONGER_GAIN, more));
     }
     for (const g of t.goals) {
       if (g.kind !== 'point') continue;

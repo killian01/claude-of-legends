@@ -4,6 +4,7 @@ import {
   plateFills,
   plateHalfWidth,
   plateScale,
+  plateSteps,
   plateTicks,
   separatePlates,
 } from '../src/render/champion_plate';
@@ -37,6 +38,18 @@ describe('champion overhead', () => {
     // A giant's: few enough to be told apart.
     expect(plateTicks(9_999)).toHaveLength(19);
     expect(plateTicks(14_480)).toHaveLength(7);
+  });
+});
+
+describe('the steps on a bar in a Thornfray', () => {
+  it('fill one after the other over the width of the health, a half step half of one', () => {
+    expect(plateSteps(0)).toEqual([]);
+    const [first, second, third, fourth, fifth] = plateSteps(2.5);
+    expect([first!.filled, second!.filled]).toEqual([first!.width, first!.width]);
+    expect(third!.filled).toBeCloseTo(first!.width / 2, 9);
+    expect([fourth!.filled, fifth!.filled]).toEqual([0, 0]);
+    expect(fifth!.x + fifth!.width).toBeCloseTo(76, 9);
+    expect(plateSteps(5).every((p) => p.filled === p.width)).toBe(true);
   });
 });
 

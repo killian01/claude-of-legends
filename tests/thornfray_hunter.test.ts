@@ -8,6 +8,7 @@ import { ROYALE_SKILL_RANK } from '../src/sim/content/bots/royale_skills';
 import { HUNT } from '../src/sim/content/bouts/hunt';
 import { HUNTER } from '../src/sim/content/bouts/hunter';
 import { OVERTIME_S, RESULT_S } from '../src/sim/content/bouts/match';
+import { STATURE, statureShares } from '../src/sim/content/bouts/stature';
 import { copy, dist, heading, type Vec3 } from '../src/sim/geo';
 import { boutOutcome, boutRanking, boutResult } from '../src/sim/royale/bouts/end';
 import { boutPrimitives } from '../src/sim/royale/bouts/goals';
@@ -179,7 +180,9 @@ describe('the hunter', () => {
     strikeDown(sim, at(hunted[0]!).id, u.id);
     sim.tick();
     expect(counts(sim)[h]).toBe(HUNTER.points.caught);
-    expect(u.hp - before).toBeCloseTo(u.maxHp * HUNTER.heal, 0);
+    // And the health of the step it gained (tests/thornfray_stature.test.ts).
+    const step = u.maxHp * (1 - 1 / statureShares(STATURE, 1, true).health);
+    expect(u.hp - before).toBeCloseTo(u.maxHp * HUNTER.heal + step, 0);
     expect(turn(sim)).toMatchObject({ seat: h, hunting: true });
     // Back in five seconds, still hunted, away from it.
     wait(sim, RESPAWN_S + 0.2);
@@ -281,9 +284,11 @@ describe('the hunter', () => {
       expect(counts(sim)[h]).toBe(points + HUNTER.points.caught);
       return (u.hp - hp) / u.maxHp;
     };
-    expect(caught(hunted[0]!)).toBeCloseTo(HUNTER.heal, 2);
+    // With the health of the step each is worth while it is fed.
+    const step = 1 - 1 / statureShares(STATURE, 1, true).health;
+    expect(caught(hunted[0]!)).toBeCloseTo(HUNTER.heal + step, 2);
     wait(sim, HUNTER.tiresS / 2);
-    expect(caught(hunted[1]!)).toBeCloseTo(HUNTER.heal, 2);
+    expect(caught(hunted[1]!)).toBeCloseTo(HUNTER.heal + step, 2);
     wait(sim, HUNTER.tiresS / 2);
     expect(caught(hunted[2]!)).toBeLessThan(0.01);
     // Out of any fight, its health does not come back by itself either.

@@ -151,6 +151,7 @@ import {
 } from './opening_shop';
 import { packChip } from './pack_chip';
 import { resultHero } from './result_hero';
+import { skinRewardBar } from './skin_reward';
 import { HIDE_ARM_S, type HideArm, pressHide, STEPS_HIDE_SURE } from './steps_hide';
 import { thumbClusterCss } from './thumb_cluster';
 
@@ -1455,6 +1456,8 @@ export class Hud {
   private readonly deathTitle: HTMLElement;
   private readonly deathSub: HTMLElement;
   private readonly endOverlay: HTMLElement;
+  // The end screen's Play again, for "Play it now" (src/ui/skin_reward.ts).
+  private playAgain: () => void = () => {};
   private readonly endHead: HTMLElement;
   private readonly endTitle: HTMLElement;
   private readonly endSub: HTMLElement;
@@ -2419,6 +2422,7 @@ export class Hud {
       'hud-menu-btn primary',
       again === 'lobby' ? 'Back to the lobby' : 'Play again',
     );
+    this.playAgain = () => endAgain.click();
     endAgain.addEventListener('click', () => {
       // The rematch may reuse the last pick and skip the lock-in click, so
       // this click is the gesture that takes the next match fullscreen.
@@ -4526,6 +4530,11 @@ export class Hud {
         );
         this.endHead.prepend(resultHero(me.championId, u.skin, winner === this.selfTeam));
         this.endHead.querySelector('.end-lines')?.before(honors);
+        // Only a match the server ran counts for the earned skin.
+        if (this.mode === 'online')
+          honors.after(
+            skinRewardBar({ championId: me.championId, onPlayNow: () => this.playAgain() }),
+          );
       }
       // The place the match left the player on the ladder, when it scored.
       if (this.scores()) this.endLadder.refresh();

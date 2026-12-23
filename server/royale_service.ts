@@ -16,7 +16,7 @@
 import { randomBytes } from 'node:crypto';
 import { validSoloKey } from '../src/game/solo_invite';
 import type { Place } from '../src/net/commons';
-import type { SoloResume } from '../src/net/progress';
+import type { Mode, SoloResume } from '../src/net/progress';
 import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol';
 import type { RoyaleResult, RoyaleVariant } from '../src/net/royale_wire';
 import type { SoloCrestAward } from '../src/net/solo_crests';
@@ -40,6 +40,7 @@ import {
   type SeatSystem,
   type SeenQuality,
 } from './seat_report';
+import { dressed, type Wearable } from './skin_door';
 import { pacedEvents, type SnapPace } from './snap_pace';
 import { SoloRematches } from './solo_again';
 import { type SoloChoice, SoloRooms } from './solo_room';
@@ -116,6 +117,10 @@ export interface RoyaleDeps {
   // escorts the mode deals differently (RoyalePerson.newcomer). Unset, no
   // one is.
   newcomer?(owner: number): boolean;
+  // The skin an owner may wear (server/skin_door.ts); absent, nothing earned.
+  wearable?: Wearable;
+  // Takedowns of a seat left early, toward its champion's skin.
+  countTakedowns?(owner: number, championId: string, takedowns: number, mode: Mode): void;
   appendSeat(rec: SeatReport): void;
   // The seat's line is written: what the connection measured for it is
   // the next seat's to start over (server/seat_report.ts).
@@ -244,7 +249,7 @@ export class RoyaleService {
       return true;
     }
     if (msg.t === 'solo_continue') {
-      const pair = this.rematches.ready(client, msg.ticket, royalePick(msg, ROYALE_ROSTER));
+      const pair = this.rematches.ready(client, msg.ticket, this.asked(client, msg));
       if (pair) this.launchPair(pair, 'rematch');
       return true;
     }
@@ -260,7 +265,7 @@ export class RoyaleService {
         this.deps.send(client.id, { t: 'error', message: 'The battle royale is not open yet.' });
       } else if (client.matchId === null) {
         this.deps.leaveQueues(client.id);
-        this.rooms.host(client, royalePick(msg, ROYALE_ROSTER));
+        this.rooms.host(client, this.asked(client, msg));
       }
       return true;
     }
@@ -343,6 +348,11 @@ export class RoyaleService {
     };
   }
 
+  // The pick a message asks for, in what its owner may wear.
+  private asked(client: RoyaleClient, msg: Parameters<typeof royalePick>[0]): RoyalePick {
+    return dressed(this.deps.wearable, client.accountId, royalePick(msg, ROYALE_ROSTER));
+  }
+
   private pickOf(client: RoyaleClient): RoyalePick {
     return this.picks.get(client.id) ?? royalePick({}, ROYALE_ROSTER);
   }
@@ -416,7 +426,7 @@ export class RoyaleService {
       send(client.id, { t: 'error', message: 'You are already in another match.' });
       return;
     }
-    const pick = royalePick(msg, ROYALE_ROSTER);
+    const pick = this.asked(client, msg);
     this.deps.leaveQueues(client.id);
     if (
       variant === 'respawn' &&
@@ -698,6 +708,7 @@ export class RoyaleService {
   // nothing is held.
   private walkOut(client: RoyaleClient, entry: RoyaleEntry, how: SeatEnd): void {
     this.report(client, entry, how);
+    this.countSeat(client, entry);
     const left = entry.match.leave(client.id, false);
     entry.rally.step();
     this.unseat(client.id);
@@ -713,6 +724,7 @@ export class RoyaleService {
     const entry = this.entryOf(client.id);
     if (!entry) return;
     this.report(client, entry, 'closed');
+    this.countSeat(client, entry);
     // A One life result already told: nothing to come back to.
     const told = entry.match.players.get(client.id)?.resultSent === true;
     // Its page already said Leave from another socket: nothing to hold.
@@ -975,13 +987,31 @@ export class RoyaleService {
     if (m.variant === 'respawn') this.close(entry, true);
   }
 
-  private finishSeat(m: RoyaleMatch, p: RoyalePlayer, result: RoyaleResult): void {
+  // The person's own takedowns in a seat, as its end card counts them.
+  private tally(m: RoyaleMatch, p: RoyalePlayer, result: RoyaleResult): number {
     const credit = m.soloCredit(p);
     // Keep the seat's score and place on the ranking. The record and
     // missions use only the person's own score if a stand-in scored.
     if (credit && credit.takedowns < (result.window?.score ?? result.score))
       result.creditedScore = credit.takedowns;
-    const takedowns = respawnSeatTally(result);
+    return respawnSeatTally(result);
+  }
+
+  // A seat left before its end still counts toward the skin.
+  private countSeat(client: RoyaleClient, entry: RoyaleEntry): void {
+    if (!this.deps.countTakedowns) return;
+    const p = entry.match.players.get(client.id);
+    const result = entry.match.resultFor(client.id);
+    if (!p || !result) return;
+    const champion = entry.match.sim.units.get(p.unitId)?.championId;
+    if (!champion || !(entry.match.soloCredit(p)?.eligible ?? p.stats.orders > 0)) return;
+    const fresh = entry.match.skinCount.take(p.owner, this.tally(entry.match, p, result));
+    if (fresh > 0) this.deps.countTakedowns(p.owner, champion, fresh, entry.match.variant);
+  }
+
+  private finishSeat(m: RoyaleMatch, p: RoyalePlayer, result: RoyaleResult): void {
+    const credit = m.soloCredit(p);
+    const takedowns = this.tally(m, p, result);
     if (result.v === 'respawn') this.noteBest(m.id, p.owner, result, takedowns);
     this.deps.send(p.clientId, result);
     const u = m.sim.units.get(p.unitId);
@@ -993,6 +1023,7 @@ export class RoyaleService {
         kills: credit?.kills ?? u.kills,
         assists: credit?.assists ?? u.assists,
         takedowns,
+        ...m.skinCount.rest(p.owner, takedowns),
         points: credit?.points ?? p.stats.points,
       });
   }
