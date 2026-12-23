@@ -41,25 +41,37 @@ export interface WightModel {
   geometry: THREE.BufferGeometry;
   map: THREE.Texture | null;
   anim: WightAnim;
+  // The same body in about a third of the triangles, for a small screen.
+  light?: THREE.BufferGeometry;
 }
 
 // The model's parts read off the loaded file.
 export function wightModel(root: THREE.Object3D): WightModel {
   let found: WightModel | null = null;
+  let light: THREE.BufferGeometry | undefined;
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && /Low$/.test(mesh.name)) light = withParts(mesh.geometry);
+  });
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (found || !mesh.isMesh) return;
     const json = (mesh.userData.siltwight ?? mesh.parent?.userData.siltwight) as string | undefined;
     const part = mesh.geometry.getAttribute('_wight');
     if (!json || !part) return;
-    const geometry = mesh.geometry.clone();
-    geometry.setAttribute('wPart', geometry.getAttribute('_wight'));
-    geometry.deleteAttribute('_wight');
+    const geometry = withParts(mesh.geometry);
     const material = mesh.material as THREE.MeshStandardMaterial;
-    found = { geometry, map: material.map ?? null, anim: readAnim(json) };
+    found = { geometry, light, map: material.map ?? null, anim: readAnim(json) };
   });
   if (!found) throw new Error('the Siltwight file holds no wight');
   return found;
+}
+
+function withParts(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geometry = source.clone();
+  geometry.setAttribute('wPart', geometry.getAttribute('_wight'));
+  geometry.deleteAttribute('_wight');
+  return geometry;
 }
 
 let model: WightModel | null = null;
@@ -290,6 +302,9 @@ export class SiltwightField {
   private readonly anim: WightAnim;
   private readonly animTexture: THREE.DataTexture;
   private readonly live = new Map<number, Wight>();
+  // The whole body and the light one, the same instances drawn with either.
+  private readonly whole: THREE.BufferGeometry;
+  private readonly slight: THREE.BufferGeometry;
   private fallen: Wight[] = [];
 
   constructor(
@@ -307,11 +322,17 @@ export class SiltwightField {
       THREE.FloatType,
     );
     this.animTexture.needsUpdate = true;
-    const geometry = source.geometry.clone();
     this.frames = dynamic(WIGHT_ROOM, 4);
     this.glow = dynamic(WIGHT_ROOM, 4);
-    geometry.setAttribute('wFrames', this.frames);
-    geometry.setAttribute('wGlow', this.glow);
+    const dressed = (from: THREE.BufferGeometry) => {
+      const copy = from.clone();
+      copy.setAttribute('wFrames', this.frames);
+      copy.setAttribute('wGlow', this.glow);
+      return copy;
+    };
+    const geometry = dressed(source.geometry);
+    this.whole = geometry;
+    this.slight = source.light ? dressed(source.light) : geometry;
     this.body = instanced(geometry, bodyMaterial(source.map, this.animTexture), WIGHT_ROOM, false);
     this.halo = instanced(new THREE.PlaneGeometry(1, 1), haloMaterial(), WIGHT_ROOM, true);
     const bar = new THREE.PlaneGeometry(1, 1);
@@ -328,6 +349,11 @@ export class SiltwightField {
 
   get standing(): number {
     return this.live.size;
+  }
+
+  // Which body is drawn: the light one on a phone or a low quality rung.
+  set coarse(on: boolean) {
+    this.body.geometry = on ? this.slight : this.whole;
   }
 
   has(id: number): boolean {
@@ -495,6 +521,8 @@ export class SiltwightField {
 
   dispose(): void {
     this.root.removeFromParent();
+    this.whole.dispose();
+    this.slight.dispose();
     for (const mesh of [this.body, this.halo, this.bars]) {
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();

@@ -34,6 +34,8 @@ export interface WightPlace {
 
 export class WightLayer {
   private field: SiltwightField | null = null;
+  // Set by the renderer: the light body is enough for this screen.
+  coarse = false;
 
   constructor(
     private readonly scene: THREE.Object3D,
@@ -110,7 +112,9 @@ export class WightLayer {
   }
 
   draw(now: number): void {
-    this.field?.draw(now);
+    if (!this.field) return;
+    this.field.coarse = this.coarse;
+    this.field.draw(now);
   }
 
   dispose(): void {

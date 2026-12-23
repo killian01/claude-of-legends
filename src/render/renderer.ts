@@ -471,6 +471,8 @@ export class Renderer {
   private readonly vfx: VfxSystem;
   // The Siltwights, drawn together (wight_layer.ts).
   private readonly wights: WightLayer;
+  // A phone: the dead are drawn light on it whatever its rung.
+  private smallScreen = false;
   // The towers' shots: the gather, the departure, the missile and the
   // impact of the authored animation (src/render/tower_shot.ts).
   private readonly towerShots: TowerShotFx;
@@ -777,6 +779,7 @@ export class Renderer {
       this.dial.lean.effectLights ? undefined : 0,
     );
     this.wights = new WightLayer(this.scene, this.vfx);
+    this.smallScreen = hints.coarsePointer;
     const applyEffects = () => {
       const { reducedEffects } = getSettings();
       this.vfx.setReducedEffects(reducedEffects);
@@ -4470,6 +4473,7 @@ export class Renderer {
       this.planet.setFadeTargets(fadeAt, this.followId);
       this.planet.seatGiant(now);
     }
+    this.wights.coarse = this.smallScreen || !this.dial.rung.shadows;
     this.wights.draw(now);
     this.placeIndicators(now, alpha);
     this.updateAimPreview();

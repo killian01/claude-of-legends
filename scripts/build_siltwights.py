@@ -15,7 +15,9 @@ carries each part's matrix for every frame of the five clips, which
 src/render/siltwights.ts puts in a small texture and reads in the vertex
 shader, so a hundred wights cost no skeleton each.
 
-The file holds one mesh with:
+The file holds two meshes of the same body, the whole one (`Siltwight`) and a
+light one (`SiltwightLow`, about a third the triangles) for phones and the low
+quality rungs, each with:
 
 - position, normal (flat), uv into one 256 painted texture;
 - `_wight`, a vector per vertex: its part, whether it glows (1 the shard,
@@ -29,6 +31,7 @@ turned into Blender's on the way out.
 """
 
 import base64
+import json
 import math
 import os
 import random
@@ -38,7 +41,8 @@ import sys
 import bpy
 from mathutils import Matrix, Vector, noise
 
-rng = random.Random(20261223)
+SEED = 20261223
+rng = random.Random(SEED)
 FPS = 24
 SCALE_STEP = 4096
 TEX = 256
@@ -216,6 +220,9 @@ def paint_texture():
 # ------------------------------------------------------------- the shapes
 
 TRIS = []  # (positions, region, part, glow, variant)
+# Set while the light body is built: fewer faces on every shape, and the
+# details a few pixels cannot show left out.
+LOW = False
 
 
 def tri(a, b, c, region, part, glow=0, variant=0):
@@ -242,6 +249,12 @@ def frame_of(direction):
 
 def sweep(points, radii, sides, region, part, amp=0.0, caps=True, glow=0, variant=0):
     """A closed tube along `points`, `radii[i]` thick at each, its faces out."""
+    if LOW:
+        keep = sorted({0, len(points) // 2, len(points) - 1})
+        points = [points[i] for i in keep]
+        radii = [radii[i] * 1.12 if radii[i] > 0.005 else radii[i] for i in keep]
+        sides = 3
+        caps = caps and max(radii) > 0.04
     rings = []
     for i, p in enumerate(points):
         ahead = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
@@ -323,6 +336,12 @@ def ball(center, scale, subdiv, region, part, amp=0.0, shape=None, glow=0, varia
     """An icosphere, squashed to `scale`, then bent by `shape(unit_point)`.
     `region` is a matter, or a function of a face's unit middle that names one."""
     faces = [tuple(ICO_V[i] for i in f) for f in ICO_F]
+    if LOW:
+        if subdiv == 0 and max(scale) < 0.13:
+            matter = region(Vector((0, 1, 0))) if callable(region) else region
+            gem(center, scale * 1.1, matter, part, amp=amp, glow=glow, variant=variant)
+            return
+        subdiv = max(0, subdiv - 1)
     for _ in range(subdiv):
         out = []
         for a, b, c in faces:
@@ -372,7 +391,7 @@ def hanging(top, length, width, part, region='weed', sway=0.035, variant=0):
     """A strand of weed (or a rag) that hangs from `top`, kinked as wet things are."""
     pts = [top]
     widths = [width]
-    steps = 3
+    steps = 2 if LOW else 3
     p = top.copy()
     for i in range(1, steps + 1):
         p = p + V(rng.uniform(-sway, sway), -length / steps, rng.uniform(-sway, sway))
@@ -406,6 +425,9 @@ def build_skull():
     for side in (-1, 1):
         # The sockets, deep and dark, and the ember of the river in each.
         socket = centre + V(side * 0.06, -0.012, 0.127)
+        if LOW:
+            gem(socket + V(0, -0.004, 0.02), V(0.042, 0.036, 0.03), 'glow', 'head', glow=2)
+            continue
         gem(socket, V(0.062, 0.056, 0.03), 'dark', 'head')
         gem(socket + V(0, -0.004, 0.028), V(0.036, 0.03, 0.02), 'glow', 'head', glow=2)
         # The brow's shelf over it.
@@ -421,7 +443,7 @@ def build_skull():
     nose = centre + V(0, -0.055, 0.15)
     tri(nose + V(0, 0.028, 0.004), nose + V(-0.022, -0.018, 0.008), nose + V(0.022, -0.018, 0.008),
         'dark', 'head')
-    for k in range(-2, 3):
+    for k in () if LOW else range(-2, 3):
         t = centre + V(k * 0.028, -0.1, 0.132 - abs(k) * 0.011)
         tri(t + V(-0.014, 0.012, 0), t + V(0.014, 0.012, 0), t + V(0, -0.026, 0.004),
             'bone', 'head')
@@ -436,12 +458,13 @@ def build_skull():
         'bone',
         'jaw',
     )
-    for k in (-2, -1, 1, 2):
+    for k in () if LOW else (-2, -1, 1, 2):
         t = front + V(k * 0.028, 0.022, -abs(k) * 0.01)
         tri(t + V(-0.012, -0.008, 0), t + V(0.012, -0.008, 0), t + V(0, 0.022, 0.002),
             'bone', 'jaw')
     # River hair: a few wet strands down the back of the skull.
-    for x, z in ((-0.13, 0.11), (-0.08, 0.04), (0.06, 0.03), (0.14, 0.12)):
+    hair = ((-0.13, 0.11), (-0.08, 0.04), (0.06, 0.03), (0.14, 0.12))
+    for x, z in hair[::3] if LOW else hair:
         hanging(V(x, 1.12, z), rng.uniform(0.2, 0.34), 0.05, 'head', sway=0.02)
 
 
@@ -450,7 +473,7 @@ def build_torso():
     spine = [V(0, 0.56, -0.07), V(0, 0.68, -0.1), V(0, 0.81, -0.085), V(0, 0.91, -0.01),
              NECK + V(0, 0.04, 0.02)]
     sweep(spine, [0.05, 0.045, 0.055, 0.05, 0.04], 5, 'silt', 'chest', amp=0.014)
-    for p in spine[1:4]:
+    for p in () if LOW else spine[1:4]:
         # Each vertebra's spur out of the back.
         tip = p + V(0, 0.035, -0.085)
         for a, b in ((V(-0.025, 0, 0), V(0.025, 0, 0)), (V(0, 0.028, 0), V(-0.025, 0, 0)),
@@ -459,6 +482,8 @@ def build_torso():
     # The ribs, open round the shard.
     for i, (y, wide, deep) in enumerate(((0.89, 0.17, 0.13), (0.815, 0.2, 0.15),
                                          (0.735, 0.19, 0.145), (0.66, 0.15, 0.115))):
+        if LOW and i == 3:
+            continue
         for side in (-1, 1):
             back = V(side * 0.035, y + 0.02, -0.07)
             out = V(side * wide, y - 0.005, 0.02)
@@ -473,11 +498,12 @@ def build_torso():
     for side in (-1, 1):
         ball(V(side * 0.2, 0.915, -0.005), V(0.095, 0.06, 0.085), 0, 'silt', 'chest', amp=0.025)
     # A torn mantle of rag down the back.
-    for x, length, width in ((-0.16, 0.34, 0.12), (-0.05, 0.46, 0.13), (0.06, 0.38, 0.13),
-                             (0.17, 0.3, 0.1)):
+    mantle = ((-0.16, 0.34, 0.12), (-0.05, 0.46, 0.13), (0.06, 0.38, 0.13), (0.17, 0.3, 0.1))
+    for x, length, width in ((-0.09, 0.4, 0.2), (0.1, 0.34, 0.18)) if LOW else mantle:
         hanging(V(x, 0.93, -0.085), length, width, 'chest', region='rag', sway=0.04)
-    hanging(V(-0.16, 0.74, 0.13), 0.2, 0.05, 'chest')
-    hanging(V(0.17, 0.82, 0.12), 0.24, 0.045, 'chest')
+    if not LOW:
+        hanging(V(-0.16, 0.74, 0.13), 0.2, 0.05, 'chest')
+        hanging(V(0.17, 0.82, 0.12), 0.24, 0.045, 'chest')
 
 
 def splinter(low, top, wide, part, at=0.4, variant=0):
@@ -501,24 +527,26 @@ def build_shard():
 
 def build_hips_and_legs():
     ball(V(0, 0.545, -0.065), V(0.125, 0.08, 0.095), 0, 'silt', 'pelvis', amp=0.02)
-    for side in (-1, 1):
+    for side in () if LOW else (-1, 1):
         sweep([V(side * 0.02, 0.56, -0.07), V(side * 0.14, 0.59, -0.04), HIP_L if side < 0 else HIP_R],
               [0.03, 0.038, 0.035], 4, 'bone', 'pelvis')
     # What is left of its clothes, round the hips.
-    for k in range(9):
-        a = 2 * math.pi * k / 9 + 0.2
+    rags = 5 if LOW else 9
+    for k in range(rags):
+        a = 2 * math.pi * k / rags + 0.2
         x, z = math.sin(a) * 0.14, math.cos(a) * 0.11 - 0.06
-        hanging(V(x, 0.57, z), rng.uniform(0.18, 0.31), 0.095, 'rags', region='rag', sway=0.025)
+        hanging(V(x, 0.57, z), rng.uniform(0.18, 0.31), 0.14 if LOW else 0.095, 'rags', region='rag', sway=0.025)
     for letter, hip, knee, ankle in (('l', HIP_L, KNEE_L, ANKLE_L), ('r', HIP_R, KNEE_R, ANKLE_R)):
         bone(hip, knee, 0.034, 0.056, 5, 'silt', f'thigh_{letter}', amp=0.014)
         bone(knee, ankle, 0.027, 0.047, 5, 'silt', f'shin_{letter}', amp=0.011)
-        gem(knee + V(0, 0, 0.035), V(0.045, 0.045, 0.034), 'bone', f'shin_{letter}')
+        if not LOW:
+            gem(knee + V(0, 0, 0.035), V(0.045, 0.045, 0.034), 'bone', f'shin_{letter}')
         # A broad muddy foot with the toes showing.
         heel = V(ankle.x, 0.035, ankle.z - 0.02)
         toe = V(ankle.x * 1.08, 0.025, ankle.z + 0.15)
         sweep([heel, V(heel.x, 0.045, heel.z + 0.07), toe], [0.042, 0.052, 0.03], 4, 'silt',
               f'shin_{letter}', amp=0.012)
-        for k in (-1, 0, 1):
+        for k in () if LOW else (-1, 0, 1):
             t = toe + V(k * 0.028, 0, 0)
             tri(t + V(-0.014, 0, 0), t + V(0.0, 0.018, 0), t + V(k * 0.012, -0.015, 0.075),
                 'bone', f'shin_{letter}')
@@ -540,18 +568,22 @@ def build_arms():
         # A great clawed hand: the palm and four hooked fingers, pale.
         palm = wrist + V(side * 0.005, -0.04, 0.035)
         ball(palm, V(0.062, 0.055, 0.042), 0, 'bone', fore, amp=0.01)
-        for k, spread in enumerate((-0.075, -0.026, 0.026, 0.075)):
+        fingers = (-0.07, 0.0, 0.07) if LOW else (-0.075, -0.026, 0.026, 0.075)
+        for k, spread in enumerate(fingers):
             base = palm + V(spread * 0.6, -0.025, 0.02)
             mid = base + V(spread * 0.5, -0.075, 0.035 + 0.006 * k)
             tip = mid + V(spread * 0.2, -0.062, -0.012)
             sweep([base, mid, tip], [0.022, 0.017, 0.003], 3, 'bone', fore, caps=False)
         thumb = palm + V(-side * 0.05, 0.0, 0.02)
-        sweep([thumb, thumb + V(-side * 0.05, -0.05, 0.04), thumb + V(-side * 0.045, -0.11, 0.05)],
-              [0.022, 0.015, 0.003], 3, 'bone', fore, caps=False)
+        if not LOW:
+            sweep([thumb, thumb + V(-side * 0.05, -0.05, 0.04),
+                   thumb + V(-side * 0.045, -0.11, 0.05)],
+                  [0.022, 0.015, 0.003], 3, 'bone', fore, caps=False)
         # Weed hanging from the arm.
         hanging(elbow + d * 0.25, 0.3, 0.075, fore)
-        hanging(elbow + d * 0.62, 0.24, 0.062, fore)
-        hanging(shoulder.lerp(elbow, 0.55), 0.22, 0.055, f'upper_{letter}')
+        if not LOW:
+            hanging(elbow + d * 0.62, 0.24, 0.062, fore)
+            hanging(shoulder.lerp(elbow, 0.55), 0.22, 0.055, f'upper_{letter}')
 
 
 def build_mourner():
@@ -571,6 +603,8 @@ def build_mourner():
              for u, v in profile]
     back = [rough(foot + across * (u * half_w) + axis * v - deep * half_d, 0.012)
             for u, v in profile]
+    if LOW:
+        profile = [profile[i] for i in (0, 2, 4, 6, 8)]
     n = len(profile)
     for k in range(n):
         j = (k + 1) % n
@@ -578,15 +612,16 @@ def build_mourner():
     for k in range(1, n - 1):
         tri(front[0], front[k], front[k + 1], 'slab', 'slab', variant=1)
         tri(back[0], back[k + 1], back[k], 'slab', 'slab', variant=1)
-    for k in range(3):
+    for k in range(1 if LOW else 3):
         hanging(foot + axis * (0.2 + 0.17 * k) + across * rng.uniform(-0.12, 0.12) - deep * 0.06,
                 0.2, 0.06, 'slab', variant=1)
 
 
 def build_mound():
     # The earth it breaks out of: clods thrown up in a ring, shown while it climbs.
-    for k in range(9):
-        a = 2 * math.pi * k / 9 + rng.uniform(-0.2, 0.2)
+    clods = 5 if LOW else 9
+    for k in range(clods):
+        a = 2 * math.pi * k / clods + rng.uniform(-0.2, 0.2)
         r = rng.uniform(0.26, 0.4)
         size = rng.uniform(0.045, 0.085)
         gem(V(math.sin(a) * r, size * 0.35, math.cos(a) * r), V(size, size * 0.8, size),
@@ -839,7 +874,20 @@ def to_blender(p):
     return (p.x, -p.z, p.y)
 
 
-def make_object(image, anim):
+def paint_material(image):
+    mat = bpy.data.materials.new('siltwight')
+    mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    tex = nodes.new('ShaderNodeTexImage')
+    tex.image = image
+    bsdf = nodes['Principled BSDF']
+    bsdf.inputs['Roughness'].default_value = 0.8
+    mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    mat.use_backface_culling = False
+    return mat
+
+
+def make_object(name, mat, anim=None):
     verts, faces, uvs, info = [], [], [], []
     for points, region, part, glow, variant in TRIS:
         a, b, c = points
@@ -869,7 +917,7 @@ def make_object(image, anim):
             info.append((float(part), float(glow), float(variant)))
         faces.append((base, base + 1, base + 2))
 
-    mesh = bpy.data.meshes.new('siltwight')
+    mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     layer = mesh.uv_layers.new(name='UVMap')
     for i, loop in enumerate(mesh.loops):
@@ -878,22 +926,12 @@ def make_object(image, anim):
     for i, item in enumerate(info):
         attr.data[i].vector = item
 
-    mat = bpy.data.materials.new('siltwight')
-    mat.use_nodes = True
-    nodes = mat.node_tree.nodes
-    tex = nodes.new('ShaderNodeTexImage')
-    tex.image = image
-    bsdf = nodes['Principled BSDF']
-    bsdf.inputs['Roughness'].default_value = 0.8
-    mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
-    mat.use_backface_culling = False
     mesh.materials.append(mat)
 
-    obj = bpy.data.objects.new('Siltwight', mesh)
+    obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
-    import json
-
-    obj['siltwight'] = json.dumps(anim)
+    if anim:
+        obj['siltwight'] = json.dumps(anim)
     return obj, len(faces)
 
 
@@ -904,14 +942,20 @@ def main():
     out = argv[0]
     blend = argv[argv.index('--blend') + 1] if '--blend' in argv else None
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    build_all()
+    global LOW
     anim = bake()
-    image = paint_texture()
-    obj, count = make_object(image, anim)
-    mourner = sum(1 for t in TRIS if t[4] == 1)
-    mound = sum(1 for t in TRIS if PARTS[t[2]] == 'mound')
-    print(f'siltwight: {count} triangles ({mourner} only a Mourner shows, {mound} the mound), '
-          f'{anim["frames"]} frames, {len(PARTS)} parts')
+    mat = paint_material(paint_texture())
+    for name, low in (('Siltwight', False), ('SiltwightLow', True)):
+        LOW = low
+        TRIS.clear()
+        rng.seed(SEED)
+        noise.seed_set(SEED)
+        build_all()
+        _, count = make_object(name, mat, None if low else anim)
+        mourner = sum(1 for t in TRIS if t[4] == 1)
+        mound = sum(1 for t in TRIS if PARTS[t[2]] == 'mound')
+        print(f'{name}: {count} triangles ({mourner} only a Mourner shows, {mound} the mound), '
+              f'{anim["frames"]} frames, {len(PARTS)} parts')
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     if blend:
         os.makedirs(os.path.dirname(os.path.abspath(blend)), exist_ok=True)

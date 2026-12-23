@@ -48,11 +48,17 @@ function matrix(frame: number, part: string): number[] {
 }
 
 describe('the Siltwight file', () => {
-  it('is one small mesh, one small picture, and every part a vertex can name', () => {
-    expect(file.json.meshes).toHaveLength(1);
+  it('is one small body twice, one small picture, and every part a vertex can name', () => {
+    // Whole, and light for a small screen: about a third of the triangles.
+    expect(file.json.meshes).toHaveLength(2);
+    const faces = file.json.meshes.map(
+      (m: { primitives: { attributes: { POSITION: number } }[] }) =>
+        file.json.accessors[m.primitives[0]!.attributes.POSITION].count / 3,
+    );
+    expect(faces[1]).toBeLessThan(faces[0] * 0.45);
     expect(file.json.meshes[0].primitives).toHaveLength(1);
     expect(file.json.images).toHaveLength(1);
-    expect(file.size).toBeLessThan(320_000);
+    expect(file.size).toBeLessThan(360_000);
     const info = floats(primitive.attributes._WIGHT);
     let plain = 0;
     let mourner = 0;
