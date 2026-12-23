@@ -10,7 +10,8 @@
 // probe to it (`__practice`), which this gives gold, levels and a place on
 // the lane to. Writes shop.png and fight-NN.png and prints what the slot said
 // in each. The news picture (src/ui/news_art/throngbreaker.webp) is news.png,
-// the item's page from its painting to Fray, taken with --scale 4 --frames 0:
+// the shop with the item's card lit among the legendaries and its page beside
+// them, taken with --scale 3 --frames 0:
 //   ffmpeg -i <outDir>/news.png -vf "scale=1280:720:flags=lanczos" \
 //     -c:v libwebp -quality 88 src/ui/news_art/throngbreaker.webp
 // Chrome's profile goes to /dev/shm.
@@ -139,28 +140,41 @@ try {
   );
 
   if (!touch) {
-    // The page alone, 16:9, whole from the painting to Fray. The list beside
-    // it is scrolled to the gap at the end of a section, so that no other
-    // item's card is cut by the left edge.
-    const clip = await page.evaluate(() => {
-      const box = (sel) => document.querySelector(sel).getBoundingClientRect();
-      const grid = document.querySelector('.hud-shop-grid');
-      const panel = box('.hud-shop-detail');
-      const top = box('.hud-detail-head img').top;
-      const bottom = box('.hud-detail-passive').bottom;
-      const height = bottom - top + 20;
-      const width = (height * 16) / 9;
-      const x = panel.right - 1 - width;
-      const y = top - 10;
-      const cut = () =>
-        [...grid.querySelectorAll('.hud-card')].some((c) => {
-          const r = c.getBoundingClientRect();
-          return r.right > x && r.bottom > y && r.top < y + height;
-        });
-      for (grid.scrollTop = 0; cut(); grid.scrollTop += 4) {
-        if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 1) break;
+    // The whole shop, 16:9, a little of the map around it: the item's lit
+    // card among the other legendaries, its page beside them. The HUD behind
+    // it and the shelves above the legendaries step out of the picture, so
+    // nothing in it is cut.
+    await page.evaluate(() => {
+      const { sim } = window.__practice;
+      for (const u of sim.units.values())
+        if (u.kind === 'champion' && u.id !== window.__match.selfId)
+          u.pos = { x: sim.map.size / 2, z: sim.map.size / 2 };
+      const shop = document.querySelector('.hud-shop.open');
+      for (let el = shop; el.parentElement && el !== document.body; el = el.parentElement)
+        for (const other of el.parentElement.children)
+          if (other !== el && !other.contains(document.querySelector('canvas')))
+            other.style.visibility = 'hidden';
+      const card = [...shop.querySelectorAll('.hud-card')].find((c) =>
+        c.textContent?.includes('Throngbreaker'),
+      );
+      let shelf = card;
+      while (!/LEGENDARY UPGRADES/i.test(shelf.previousElementSibling?.textContent ?? ''))
+        shelf = shelf.parentElement;
+      for (let el = shelf.previousElementSibling.previousElementSibling; el; ) {
+        const above = el.previousElementSibling;
+        el.style.display = 'none';
+        el = above;
       }
-      return { x, y, width, height, cut: cut() };
+    });
+    await sleep(500);
+    const clip = await page.evaluate(() => {
+      const r = document.querySelector('.hud-shop.open').getBoundingClientRect();
+      const pad = 10;
+      const width = Math.max(r.width + 2 * pad, ((r.height + 2 * pad) * 16) / 9);
+      const height = (width * 9) / 16;
+      const x = Math.max(0, r.x + r.width / 2 - width / 2);
+      const y = Math.max(0, r.y + r.height / 2 - height / 2);
+      return { x, y, width, height };
     });
     console.log('news', JSON.stringify(clip));
     await sleep(1000);
