@@ -35,7 +35,7 @@ describe('the rows of the Commons', () => {
     expect(at({ place: 'classic', kind: 'played' })).toBe('Ash played a 5v5');
     expect(at({ place: 'respawn', mark: 'first' })).toBe('Ash first victory in Battle Royale');
     expect(at({ place: 'respawn', kind: 'played', mark: 'best', n: 14, champion: 'sylra' })).toBe(
-      'Ash new best: 14 with Sylra',
+      'Ash new best: 14 with Sylra, played Battle Royale',
     );
     expect(at({ place: 'points', mark: 'Briarheart' })).toBe(
       'Ash earned Briarheart, won Hold the Points',
@@ -46,42 +46,41 @@ describe('the rows of the Commons', () => {
     expect(placeName('thornfray')).toBe('Thornfray');
   });
 
-  it('says a match began until it says how it went', () => {
-    const start = row('Ash', { place: 'classic', kind: 'started' });
-    expect(said(state([start, row('Ash', { place: 'classic', kind: 'played' })]))).toEqual([
-      'Ash played a 5v5',
+  it('gives every match its own row, one played as much as one won', () => {
+    const evening = state([
+      row('Ash', { place: 'hunt', kind: 'started' }),
+      row('Ash', { place: 'hunt', kind: 'played' }),
+      row('Ash', { place: 'points', kind: 'started' }),
+      row('Ash', { place: 'points' }),
+      row('Ash', { place: 'last_standing', kind: 'started' }),
     ]);
-    expect(said(state([start, row('Ash', { place: 'hunt', kind: 'started' })]))).toEqual([
-      'Ash started 2 matches',
+    expect(said(evening)).toEqual([
+      'Ash played The Hunt',
+      'Ash won Hold the Points',
+      'Ash started Last One Standing',
     ]);
-    // Somebody else's row in between leaves both.
+    // Each row stays where it is while others come.
+    const keys = shownRows(evening, T).map((r) => r.key);
+    const later = state([...evening.rows, row('Rain', { place: 'classic' })]);
     expect(
-      said(state([start, row('Rain', { place: 'hunt' }), row('Ash', { place: 'classic' })])),
-    ).toEqual(['Ash started a 5v5', 'Rain won The Hunt', 'Ash won a 5v5']);
+      shownRows(later, T)
+        .map((r) => r.key)
+        .slice(0, 3),
+    ).toEqual(keys);
   });
 
-  it('folds a run of one person into one row, the rarest first', () => {
-    const run = state([
-      row('Ash', { place: 'hunt', kind: 'played' }),
-      row('Ash', { place: 'hunt', mark: 'best', n: 3 }),
-      row('Ash', { place: 'hunt', mark: 'best', n: 9 }),
-      row('Rain', { place: 'classic' }),
-      row('Ash', { place: 'respawn', kind: 'played' }),
-      row('Ash', { place: 'classic', kind: 'played' }),
-      row('Rain', { place: 'classic' }),
-      row('Rain', { place: 'classic' }),
-    ]);
-    expect(said(run)).toEqual([
-      'Ash new best: 9, won 2 matches in The Hunt',
-      'Rain won a 5v5',
-      'Ash played 2 matches',
-      'Rain won 2 matches in 5v5',
-    ]);
-    const shown = shownRows(run, T);
-    // The newest time of the run, and a key that holds while it grows.
-    expect(shown[0]!.at).toBe(run.rows[2]!.at);
-    const grown = state([...run.rows, row('Rain', { place: 'points' })]);
-    expect(shownRows(grown, T).map((r) => r.key)).toEqual(shown.map((r) => r.key));
+  it('says a match began until it says how it went', () => {
+    const start = row('Ash', { place: 'classic', kind: 'started' });
+    const other = row('Rain', { place: 'hunt' });
+    const won = row('Ash', { place: 'classic' });
+    expect(said(state([start, other]))).toEqual(['Ash started a 5v5', 'Rain won The Hunt']);
+    expect(said(state([start, other, won]))).toEqual(['Rain won The Hunt', 'Ash won a 5v5']);
+    // A match left before its end keeps its start, whatever is played after.
+    const next = row('Ash', { place: 'hunt', kind: 'started' });
+    expect(said(state([start, next]))).toEqual(['Ash started a 5v5', 'Ash started The Hunt']);
+    // The same game entered again at once is one row, the last.
+    const again = row('Ash', { place: 'classic', kind: 'started' });
+    expect(shownRows(state([start, again]), T).map((r) => r.at)).toEqual([again.at]);
   });
 
   it('never folds what somebody wrote', () => {
@@ -135,10 +134,14 @@ describe('the rows of the Commons', () => {
     ]);
   });
 
-  it('says what somebody does now in place of what they did just before', () => {
+  it('says a match is on in place of its start, and leaves the ones before', () => {
     const won = row('Ash', { place: 'hunt' });
-    const s = state([won], [{ ref: won.ref, name: 'Ash', at: won.at + 5, place: 'hunt' }]);
-    expect(said(s)).toEqual(['Ash is waiting in The Hunt [Join]']);
+    const start = row('Ash', { place: 'respawn', kind: 'started' });
+    const s = state(
+      [won, start],
+      [{ ref: won.ref, name: 'Ash', at: start.at + 5, place: 'respawn', playing: true }],
+    );
+    expect(said(s)).toEqual(['Ash won The Hunt', 'Ash is playing Battle Royale [Join]']);
   });
 
   it('adds what is new to what it holds, and starts over when told to', () => {

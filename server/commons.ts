@@ -42,9 +42,9 @@ export const BAR_MS = 7 * DAY;
 export const REPORT_GAP_MS = 10_000;
 export const REPORTS_PER_DAY = 20;
 // A lobby opened again within this is not told again, nor the same game
-// entered again.
+// entered again: a page reloaded, not another match.
 const LOBBY_GAP_MS = 10 * MINUTE;
-const STARTED_GAP_MS = 15 * MINUTE;
+const STARTED_GAP_MS = MINUTE;
 // People open to a 5v5, and places in all, shown at once.
 const DUELS_SHOWN = 6;
 // The last lines a whole list is picked among; a page further behind than

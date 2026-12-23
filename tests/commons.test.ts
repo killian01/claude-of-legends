@@ -327,13 +327,14 @@ describe('reading the Commons', () => {
     expect(w.whole(2).rows[1]?.n).toBeUndefined();
   });
 
-  it('tells of a match as it starts, once in a while for the same game', () => {
+  it('tells of each match as it starts, once however often its page loads', () => {
     const w = setup();
     w.s.started(1, 'classic', 'fenn', T);
-    w.s.started(1, 'classic', 'fenn', T + 60_000);
-    w.s.started(1, 'hunt', 'dain', T + 2 * 60_000);
-    w.s.started(1, 'classic', 'vesk', T + 16 * 60_000);
-    w.pass(16 * 60_000);
+    // The page reloaded, not another match.
+    w.s.started(1, 'classic', 'fenn', T + 20_000);
+    w.s.started(1, 'hunt', 'dain', T + 30_000);
+    w.s.started(1, 'classic', 'vesk', T + 3 * 60_000);
+    w.pass(3 * 60_000);
     expect(w.whole(2).rows).toMatchObject([
       { kind: 'started', place: 'classic', champion: 'fenn' },
       { kind: 'started', place: 'hunt', champion: 'dain' },
