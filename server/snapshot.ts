@@ -14,6 +14,7 @@ import type {
   SnapWall,
 } from '../src/net/protocol';
 import { visibleTrail } from '../src/net/visible_dash';
+import { stampWight } from '../src/net/wight_wire';
 import { unrootedMoveSpeed } from '../src/sim/combat/status';
 import { isFray } from '../src/sim/content/item_passives';
 import { hasAnyFavor } from '../src/sim/favors';
@@ -120,6 +121,7 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
   if (trail) snap.trail = trail;
   const cc = ccChips(u, time);
   if (cc.length > 0) snap.st = cc;
+  if (u.kind === 'wight') stampWight(u, snap, !known.has(u.id));
   // Windup telegraph: while a champion charges a cast, everyone who can
   // see the champion also sees what is coming and where.
   if (u.pendingSpell) {

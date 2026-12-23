@@ -7,6 +7,7 @@
 import type { GameMap } from './content/map';
 import type { CombatCtx } from './sim_context';
 import type { Unit } from './unit';
+import { crumblePack } from './wights/hooks';
 
 export const RECALL_CHANNEL_S = 8;
 
@@ -28,6 +29,8 @@ export function stepRecalls(ctx: CombatCtx, map: GameMap): void {
     u.statuses = u.statuses.filter((s) => s.kind !== 'recall');
     const fountain = map.fountains.find((f) => f.team === u.team);
     if (!fountain) continue;
+    // The dead do not follow home.
+    if (u.pack) crumblePack(ctx, u.id);
     u.pos = { x: fountain.x, z: fountain.z };
     u.path = [];
     u.attackTargetId = null;

@@ -21,12 +21,14 @@ import {
 import type { StrikepostDef, StrikepostKind } from './content/strikeposts';
 import type { VoidmaulAttackKind } from './content/voidmaul_slam';
 import { WARDEN_BODY, WARDEN_GOLD_BOUNTY } from './content/warden';
+import type { PackSpec } from './content/wights';
 import type { DashState } from './dashes';
 import { type FavorStacks, NO_FAVORS } from './favors';
-import { copy } from './geo';
+import { basis, copy } from './geo';
 import { type LurkState, newLurkState } from './lurk';
 import type { LanePreference } from './playbook/types';
 import type { AbilityKey, TeamId, Vec2 } from './types';
+import { newPackState, type PackState, type WightState } from './wights/state';
 
 export type UnitKind =
   | 'champion'
@@ -36,7 +38,9 @@ export type UnitKind =
   | 'warden'
   | 'camp'
   | 'creature'
-  | 'post';
+  | 'post'
+  // A summoned body (ADR 0038): a Siltwight or a Mourner.
+  | 'wight';
 
 export type MinionVariant = 'melee' | 'caster' | 'siege' | 'vanguard';
 
@@ -106,6 +110,18 @@ export interface Unit {
   // hides in while hidden (-1 for hidden in the open). Null for every
   // champion whose passive declares no lurk.
   lurk: LurkState | null;
+  // The pack of a champion whose passive raises one (wights/), null for
+  // every other unit.
+  pack: PackState | null;
+  // A summoned body's summoner (ADR 0038), 0 for every unit nobody
+  // summoned; then when it climbed out, whether it stands as a Mourner,
+  // the unit direction it faces (null on every other unit) and the pack's
+  // own state on it.
+  ownerId: number;
+  bornAt: number;
+  mourner: boolean;
+  facing: Vec2 | null;
+  wight: WightState | null;
   // Last time ANY damage landed (Shieldskin-style passives).
   lastDamagedAt: number;
   // Per intruder, so one diver cannot soak the entire terrace defence.
@@ -320,6 +336,12 @@ function baseUnit(id: number, team: TeamId, kind: UnitKind, pos: Vec2): Unit {
     passiveStacks: 0,
     actedAt: -999,
     lurk: null,
+    pack: null,
+    ownerId: 0,
+    bornAt: 0,
+    mourner: false,
+    facing: null,
+    wight: null,
     lastDamagedAt: -999,
     lastDealtDamageAt: -999,
     outOfCombatBonus: 0,
@@ -416,6 +438,32 @@ export function createChampion(id: number, team: TeamId, pos: Vec2, def: Champio
   u.sigils = ['riftstep', 'mend'];
   u.sigilCooldowns = [0, 0];
   u.lurk = def.passive.lurk ? newLurkState(pos) : null;
+  u.pack = def.passive.pack ? newPackState(def.passive.pack) : null;
+  return u;
+}
+
+// A summoned body (ADR 0038): its summoner's team, its own small stats; its
+// health and strike are set by the rise (wights/rise.ts).
+export function createWight(
+  id: number,
+  owner: Unit,
+  pos: Vec2,
+  spec: PackSpec,
+  time: number,
+): Unit {
+  const u = baseUnit(id, owner.team, 'wight', pos);
+  u.ownerId = owner.id;
+  u.bornAt = time;
+  u.radius = spec.radius;
+  u.moveSpeed = spec.moveSpeed;
+  u.sightRange = spec.sightRange;
+  u.stats.attackRange = spec.strikeRange;
+  u.stats.attackSpeed = 1 / spec.strikeEvery;
+  // Staggered, so a pack does not strike as one.
+  u.attackReadyAt = time + spec.riseS + (id % 8) * 0.1;
+  u.goldBounty = spec.bounty;
+  u.facing = owner.pack?.heading ? copy(owner.pack.heading) : basis(pos).east;
+  u.wight = { fused: false, preyId: null, via: null, returnUntil: null };
   return u;
 }
 

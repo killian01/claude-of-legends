@@ -10,6 +10,7 @@
 import type { GameMap, WardenPit } from './content/map';
 import { CREATURE_CALM_REGEN_PER_S } from './content/rings';
 import { copy, dist, type Vec3 } from './geo';
+import { nearestNeutralFoe } from './neutral_foe';
 import type { Rng } from './rng';
 import type { CombatCtx } from './sim_context';
 import { DT, type Vec2 } from './types';
@@ -77,21 +78,6 @@ function pitOf(map: GameMap, state: ObjectiveState): Vec2 {
   return wardenPitOf(map, state);
 }
 
-function nearestHostileChampion(ctx: CombatCtx, w: Unit, range: number): Unit | null {
-  let best: Unit | null = null;
-  let bestD = Number.POSITIVE_INFINITY;
-  for (const u of ctx.units.values()) {
-    if (u.kind !== 'champion' || u.dead || ctx.dead.has(u.id)) continue;
-    if (!hostile(w, u)) continue;
-    const d = dist(u.pos, w.pos);
-    if (d <= range && d < bestD) {
-      bestD = d;
-      best = u;
-    }
-  }
-  return best;
-}
-
 export function stepObjectives(ctx: CombatCtx, map: GameMap, state: ObjectiveState): void {
   if (state.wardenId === null) {
     if (ctx.time >= state.nextSpawnAt) {
@@ -140,11 +126,12 @@ export function stepObjectives(ctx: CombatCtx, map: GameMap, state: ObjectiveSta
     const target = w.attackTargetId !== null ? ctx.units.get(w.attackTargetId) : undefined;
     const targetOk =
       target &&
+      target.kind !== 'wight' &&
       !target.dead &&
       !ctx.dead.has(target.id) &&
       dist(target.pos, pit) <= WARDEN_LEASH_RANGE;
     if (!targetOk) {
-      const next = nearestHostileChampion(ctx, w, WARDEN_LEASH_RANGE);
+      const next = nearestNeutralFoe(ctx, w, WARDEN_LEASH_RANGE);
       w.attackTargetId = next ? next.id : null;
     }
   } else {

@@ -54,6 +54,9 @@ export interface Zone {
   // trapSeen says (an enemy only under its own reveal zone). Absent on
   // every other zone.
   trap?: TrapState;
+  // Drawn and nothing else: no rule reads it, and no observation carries
+  // it (the struck ground of a knock, wights/step.ts).
+  drawnOnly?: boolean;
 }
 
 function unitsInside(ctx: CombatCtx, z: Zone, enemies: boolean): Unit[] {

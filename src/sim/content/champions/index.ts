@@ -18,6 +18,7 @@ import { MAERA } from './maera';
 import { NISK } from './nisk';
 import { OSTRAND } from './ostrand';
 import { RHOKA } from './rhoka';
+import { SABRAN } from './sabran';
 import { SYLRA } from './sylra';
 import { TORV } from './torv';
 import { VESK } from './vesk';
@@ -122,6 +123,7 @@ const ALL: readonly ChampionDef[] = [
   NISK,
   OSTRAND,
   YSMER,
+  SABRAN,
 ];
 
 const RELEASED: readonly ChampionDef[] = ALL.filter((c) => c.released !== false);
