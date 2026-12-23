@@ -2527,7 +2527,8 @@ export class Renderer {
     const color = TEAM_TINT[this.look(u.team)];
     const holder = new THREE.Group();
     // A wight has no body of its own: the whole pack is one instanced field.
-    if (kind === 'wight') return { holder, barY: 1.2 };
+    // The bar's height clears a Mourner's head.
+    if (kind === 'wight') return { holder, barY: 1.7 };
     if (kind === 'minion') {
       const built = buildMinionMesh(u, color);
       enableShadows(built.holder);
@@ -3022,8 +3023,7 @@ export class Renderer {
         holder.add(overhead);
         const plate = u.kind === 'champion' ? new ChampionPlate(barY, this.viewHeight) : null;
         if (plate) overhead.add(plate.sprite);
-        const bar =
-          plate || u.kind === 'wight' ? null : buildUnitBar(overhead, u, barY, this.viewHeight);
+        const bar = plate ? null : buildUnitBar(overhead, u, barY, this.viewHeight);
         holder.position.set(u.pos.x, this.groundHeight(u.pos.x, u.pos.z), u.pos.z);
         holder.userData.unitId = id;
         holder.userData.team = u.team;

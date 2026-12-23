@@ -39,13 +39,16 @@ export interface UnitBar {
 // face the camera with the same center, even while the holder turns.
 function smallBar(holder: THREE.Group, unit: Readonly<Unit>, barY: number): UnitBar {
   const camp = unit.kind === 'camp';
-  const width = camp ? campBarWidth(unit) : Math.min(2.2, 1.2 + unit.maxHp / 900);
+  // One of the dead: a thin short line, so a whole pack leaves its summoner
+  // readable.
+  const wight = unit.kind === 'wight';
+  const width = camp ? campBarWidth(unit) : wight ? 0.7 : Math.min(2.2, 1.2 + unit.maxHp / 900);
   const back = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x08111f, depthWrite: false }));
   const fill = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false }));
   if (camp) fill.material.color.set(objectiveColor(unit, false));
   back.position.y = fill.position.y = barY;
-  back.scale.set(width + 0.14, 0.34, 1);
-  fill.scale.set(width, 0.24, 1);
+  back.scale.set(width + (wight ? 0.08 : 0.14), wight ? 0.13 : 0.34, 1);
+  fill.scale.set(width, wight ? 0.08 : 0.24, 1);
   fill.renderOrder = 1;
   holder.add(back, fill);
   return {
@@ -68,7 +71,9 @@ export function buildUnitBar(
   barY: number,
   height: number,
 ): UnitBar {
-  if (unit.kind === 'minion' || unit.kind === 'camp') return smallBar(holder, unit, barY);
+  if (unit.kind === 'minion' || unit.kind === 'camp' || unit.kind === 'wight') {
+    return smallBar(holder, unit, barY);
+  }
   const epic = unit.kind === 'warden' || unit.kind === 'creature';
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH * 2;

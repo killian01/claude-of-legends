@@ -1,8 +1,10 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { aspectColor, WRATH_COLOR } from '../src/render/aspect_colors';
 import { objectiveColor } from '../src/render/health_bar';
 import { POST_CSS } from '../src/render/post_look';
-import { objectiveFace, waveColor } from '../src/render/unit_bar';
+import { buildUnitBar, objectiveFace, waveColor } from '../src/render/unit_bar';
+import type { Unit } from '../src/sim/unit';
 
 describe('objective health', () => {
   it('uses the same point count as the target frame, including on the last hit', () => {
@@ -52,5 +54,27 @@ describe('wave health', () => {
     expect(waveColor(false, 51, 20, 60)).not.toBe(0xffd94a);
     expect(waveColor(true, 50, 20, 60)).not.toBe(0xffd94a);
     expect(waveColor(false, 1, 0, 0)).not.toBe(0xffd94a);
+  });
+});
+
+describe('the health of the dead', () => {
+  const bar = (kind: 'wight' | 'minion', hp: number) => {
+    const holder = new THREE.Group();
+    const unit = { kind, hp, maxHp: 200, stats: { armor: 0 } } as unknown as Unit;
+    buildUnitBar(holder, unit, 1.2, 800).update(unit, true, 0, false, 0);
+    return holder.children as THREE.Sprite[];
+  };
+
+  it('shows no bar over one at full health, a sixteen strong pack would hide its summoner', () => {
+    expect(bar('wight', 200).some((s) => s.visible)).toBe(false);
+  });
+
+  it('shows one thinner and narrower than a minion has once it is hurt', () => {
+    const [back, fill] = bar('wight', 120);
+    const [minion] = bar('minion', 120);
+    expect(back!.visible && fill!.visible).toBe(true);
+    expect(back!.scale.y).toBeLessThan(minion!.scale.y / 2);
+    expect(back!.scale.x).toBeLessThan(minion!.scale.x);
+    expect(fill!.scale.x).toBeLessThan(back!.scale.x);
   });
 });
