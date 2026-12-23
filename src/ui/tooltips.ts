@@ -26,12 +26,36 @@ function ensureTip(): HTMLDivElement {
   if (tip) return tip;
   tip = document.createElement('div');
   tip.style.cssText =
-    'position:fixed;z-index:30;max-width:300px;background:rgba(10,14,6,0.97);' +
+    'position:fixed;z-index:30;background:rgba(10,14,6,0.97);' +
     'border:1px solid #7ca050;border-radius:6px;padding:8px 10px;color:#e4efce;' +
     'font-family:system-ui,sans-serif;font-size:12px;line-height:1.45;' +
     'pointer-events:none;display:none;';
   document.body.appendChild(tip);
   return tip;
+}
+
+// How wide a tip may grow on a screen too short for it at its usual width.
+const TIP_WIDTH = 300;
+const TIP_WIDTH_SHORT = 520;
+const EDGE = 8;
+
+interface Size {
+  width: number;
+  height: number;
+}
+
+// Over the anchor, else under it, and wholly on the screen either way; a tip
+// taller than the screen keeps its top in sight.
+export function placeTip(
+  anchor: { left: number; top: number; width: number; bottom: number },
+  tipSize: Size,
+  view: Size,
+): { x: number; y: number } {
+  const centred = anchor.left + anchor.width / 2 - tipSize.width / 2;
+  const x = Math.max(EDGE, Math.min(view.width - tipSize.width - EDGE, centred));
+  const over = anchor.top - tipSize.height - EDGE;
+  const under = Math.min(anchor.bottom + EDGE, view.height - tipSize.height - EDGE);
+  return { x, y: over >= EDGE ? over : Math.max(EDGE, under) };
 }
 
 // For screen teardown: a hovered anchor removed from the DOM never fires
@@ -63,14 +87,19 @@ function showTooltip(el: HTMLElement, lines: () => readonly string[]): void {
   if (t.parentElement !== host) host.appendChild(t);
   t.style.display = 'block';
   const rect = turned ? rectOnStage(el, el.getBoundingClientRect()) : el.getBoundingClientRect();
-  const tipRect = turned
-    ? { width: t.offsetWidth, height: t.offsetHeight }
-    : t.getBoundingClientRect();
-  const viewWidth = turned && stage ? stage.el.clientWidth : window.innerWidth;
-  let x = rect.left + rect.width / 2 - tipRect.width / 2;
-  x = Math.max(8, Math.min(viewWidth - tipRect.width - 8, x));
-  let y = rect.top - tipRect.height - 8;
-  if (y < 8) y = rect.bottom + 8;
+  const view =
+    turned && stage
+      ? { width: stage.el.clientWidth, height: stage.el.clientHeight }
+      : { width: window.innerWidth, height: window.innerHeight };
+  // Measured from the corner, so no edge narrows it, and widened where a
+  // short screen cannot hold it.
+  t.style.left = '0px';
+  t.style.top = '0px';
+  t.style.maxWidth = `${TIP_WIDTH}px`;
+  if (t.offsetHeight > view.height - 2 * EDGE) {
+    t.style.maxWidth = `${Math.min(TIP_WIDTH_SHORT, view.width - 2 * EDGE)}px`;
+  }
+  const { x, y } = placeTip(rect, { width: t.offsetWidth, height: t.offsetHeight }, view);
   t.style.left = `${x}px`;
   t.style.top = `${y}px`;
 }
