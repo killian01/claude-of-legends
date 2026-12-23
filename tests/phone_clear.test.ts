@@ -29,6 +29,10 @@ describe("a phone's match", () => {
       read('community.css'),
     );
     expect(Number(rule?.[1])).toBeGreaterThan(175);
+    // The battle royale's stands off the map's side of the screen.
+    expect(read('community.css')).toMatch(
+      /\.hud\.compact\.thumbs\.royale \.co-quick \{[^}]*right: auto;\s*left: 12px;/,
+    );
   });
 
   it('holds a line that can wait while an enemy champion is near, not a far or a fallen one', () => {

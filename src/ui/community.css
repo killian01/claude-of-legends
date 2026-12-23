@@ -417,6 +417,13 @@ button.community-link:focus-visible {
   top: 180px;
   right: 12px;
 }
+/* Under the battle royale's map come the takedowns: there it stands under
+   Center, in the left column. */
+.hud.compact.thumbs.royale .co-quick {
+  top: 204px;
+  right: auto;
+  left: 12px;
+}
 @media (max-width: 600px) {
   .community {
     right: 10px;
