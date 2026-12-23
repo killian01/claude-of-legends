@@ -4493,6 +4493,7 @@ export class Renderer {
       this.planet.seatGiant(now);
     }
     this.wights.coarse = this.smallScreen || !this.dial.rung.shadows;
+    this.wights.focus = this.dial.rung.shadows ? null : this.camFocus;
     this.wights.draw(now);
     this.placeIndicators(now, alpha);
     this.updateAimPreview();

@@ -11,6 +11,7 @@ import {
   type WightAnim,
   type WightDoing,
 } from '../src/render/siltwight_clips';
+import { markWhole, WHOLE_NEAREST } from '../src/render/siltwight_flat';
 import {
   MOURNER_SIZE,
   PLAIN_SIZE,
@@ -183,11 +184,55 @@ describe('the field of the dead', () => {
     for (let i = 0; i < 40; i++) field.show(i, { ...at(i), look: i % 2 ? 1 : 0 }, false, 100);
     field.draw(100);
     const [body, halo, bars] = meshes(field);
-    expect(meshes(field)).toHaveLength(3);
+    // The fourth holds the flat cut-outs, none on this screen.
+    expect(meshes(field)).toHaveLength(4);
+    expect(meshes(field)[3]?.visible).toBe(false);
     expect(body?.count).toBe(40);
     expect(halo?.count).toBe(40);
     // Nobody hurt: the third call is not made.
     expect(bars?.visible).toBe(false);
+  });
+
+  it('on a low rung, draws the nearest 24 whole and the rest as flat cut-outs', () => {
+    const field = new SiltwightField(standIn());
+    for (let i = 0; i < 40; i++) field.show(i, at(i), false, 100);
+    field.focus = { x: 0, z: 2 };
+    field.draw(100);
+    const [body, halo, , flat] = meshes(field);
+    expect(body?.count).toBe(WHOLE_NEAREST);
+    expect(flat?.count).toBe(40 - WHOLE_NEAREST);
+    // Every one of them keeps its light.
+    expect(halo?.count).toBe(40);
+    // The whole ones are those near the view: the wights stand a meter apart
+    // from x 0 on.
+    const m = new THREE.Matrix4();
+    const where = new THREE.Vector3();
+    for (let i = 0; i < 40 - WHOLE_NEAREST; i++) {
+      flat?.getMatrixAt(i, m);
+      expect(where.setFromMatrixPosition(m).x).toBeGreaterThanOrEqual(WHOLE_NEAREST);
+    }
+    field.focus = null;
+    field.draw(116);
+    expect(body?.count).toBe(40);
+    expect(flat?.visible).toBe(false);
+  });
+
+  it('keeps one already whole until another is well nearer', () => {
+    const dead = [
+      { x: 10, z: 0, whole: true },
+      { x: 9.8, z: 0, whole: false },
+    ];
+    markWhole(dead, { x: 0, z: 0 }, 1);
+    expect(dead.map((w) => w.whole)).toEqual([true, false]);
+    dead[1]!.x = 6;
+    markWhole(dead, { x: 0, z: 0 }, 1);
+    expect(dead.map((w) => w.whole)).toEqual([false, true]);
+  });
+
+  it('shows the warm-up the whole body and the cut-out alike', () => {
+    const field = new SiltwightField(standIn());
+    field.sample(100);
+    for (const mesh of meshes(field)) expect(mesh.visible).toBe(true);
   });
 
   it('draws a Mourner half as large again, with its own parts', () => {

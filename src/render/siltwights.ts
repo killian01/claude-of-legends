@@ -2,14 +2,16 @@
 // them, of both sides, is one instance of one model
 // (scripts/build_siltwights.py) drawn in one call, its climb, walk, strike
 // and crumble read from a small texture in the vertex shader, so none has a
-// skeleton. A second call lays the glow of their shards and a third their
-// health bars. A wight keeps being drawn here while it crumbles, after the
+// skeleton. A second call lays the glow of their shards, a third their
+// health bars, and on a low quality rung a fourth the flat cut-outs of the
+// far ones (siltwight_flat.ts). A wight keeps being drawn here while it crumbles, after the
 // sim has let it go. Presentation only.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   BLEND_MS,
+  clipMs,
   gone,
   type Pose,
   poseOf,
@@ -19,6 +21,7 @@ import {
   type WightAnim,
   type WightDoing,
 } from './siltwight_clips';
+import { flatGeometry, flatMaterial, markWhole } from './siltwight_flat';
 import { toonifyMaterials } from './toon';
 import type { ChartRemap } from './vfx/chart_shift';
 
@@ -116,6 +119,8 @@ interface Wight extends WightDoing, Omit<WightShown, 'moving' | 'speed' | 'dtMs'
   // The clip it showed last and the frame it left, to ease into the next.
   pose: Pose | null;
   left: { frame: number; at: number } | null;
+  // Drawn with its body, not as a flat cut-out.
+  whole?: boolean;
 }
 
 // What the field tells of, for the earth thrown up and the bone that falls.
@@ -296,6 +301,11 @@ export class SiltwightField {
   private readonly body: THREE.InstancedMesh;
   private readonly halo: THREE.InstancedMesh;
   private readonly bars: THREE.InstancedMesh;
+  private readonly flat: THREE.InstancedMesh;
+  private readonly cards: THREE.InstancedBufferAttribute;
+  // Set on a low quality rung: where the view looks. Past the nearest to it
+  // the dead are flat cut-outs.
+  focus: { x: number; z: number } | null = null;
   private readonly frames: THREE.InstancedBufferAttribute;
   private readonly glow: THREE.InstancedBufferAttribute;
   private readonly fills: THREE.InstancedBufferAttribute;
@@ -341,7 +351,11 @@ export class SiltwightField {
     this.bars = instanced(bar, barMaterial(), WIGHT_ROOM, true);
     this.halo.renderOrder = 2;
     this.bars.renderOrder = 3;
-    this.root.add(this.body, this.halo, this.bars);
+    const card = flatGeometry();
+    this.cards = dynamic(WIGHT_ROOM, 4);
+    card.setAttribute('wCard', this.cards);
+    this.flat = instanced(card, flatMaterial(), WIGHT_ROOM, false);
+    this.root.add(this.body, this.halo, this.bars, this.flat);
     // Placed every frame from where the match draws each wight.
     this.root.userData.chartFixed = true;
     for (const o of this.root.children) o.userData.chartFixed = true;
@@ -431,8 +445,10 @@ export class SiltwightField {
     let n = 0;
     let lights = 0;
     let bars = 0;
-    for (const w of [...this.live.values(), ...this.fallen]) {
-      if (n >= WIGHT_ROOM) break;
+    let flats = 0;
+    const dead = [...this.live.values(), ...this.fallen].slice(0, WIGHT_ROOM);
+    markWhole(dead, this.focus);
+    for (const w of dead) {
       const pose = poseOf(this.anim, w, now);
       if (w.pose && w.pose.clip !== pose.clip) w.left = { frame: w.pose.a, at: now };
       w.pose = pose;
@@ -453,15 +469,29 @@ export class SiltwightField {
         turn.setFromAxisAngle(up, w.yaw),
         size.set(s.wide * own, s.tall * own, s.wide * own),
       );
-      this.body.setMatrixAt(n, at);
-      this.frames.setXYZW(n, a, b, mix, w.mourner ? 1 : 0);
       const light = shardLight(this.anim, w.diedAt, now);
       tint.setHex(DEAD_LIGHT[w.look] ?? 0x46c4ff);
       const breathe = 0.88 + 0.12 * Math.sin(now / 240 + w.seed * 6.3);
-      this.glow.setXYZW(n, tint.r, tint.g, tint.b, light * breathe);
-      n++;
       // Under the ground there is nothing to light yet.
       const out = w.roseAt === null ? 1 : Math.min(1, (now - w.roseAt) / 450);
+      if (w.whole) {
+        this.body.setMatrixAt(n, at);
+        this.frames.setXYZW(n, a, b, mix, w.mourner ? 1 : 0);
+        this.glow.setXYZW(n, tint.r, tint.g, tint.b, light * breathe);
+        n++;
+      } else {
+        // A card stands up out of the ground and sinks back as it crumbles.
+        const down = w.diedAt === null ? 0 : (now - w.diedAt) / clipMs(this.anim, 'crumble');
+        const stands = (0.2 + 0.8 * out) * Math.max(0.05, 1 - down);
+        const step = w.moving ? Math.abs(Math.sin(w.walked * 5)) * 0.07 : 0;
+        // Upright where the body crouches: held under a standing height.
+        at.makeScale(s.wide * own * 0.92, s.tall * own * stands * 0.8, 1);
+        at.setPosition(w.x, w.y + step, w.z);
+        this.flat.setMatrixAt(flats, at);
+        tint.multiplyScalar(Math.max(0.15, light));
+        this.cards.setXYZW(flats, tint.r, tint.g, tint.b, w.mourner ? 1 : 0);
+        flats++;
+      }
       const fallen = w.diedAt !== null;
       const power = light * breathe;
       if (power > 0.02) {
@@ -491,7 +521,8 @@ export class SiltwightField {
     this.body.count = n;
     this.halo.count = lights;
     this.bars.count = bars;
-    for (const mesh of [this.body, this.halo, this.bars]) {
+    this.flat.count = flats;
+    for (const mesh of [this.body, this.halo, this.bars, this.flat]) {
       mesh.visible = mesh.count > 0;
       if (mesh.count === 0) continue;
       mesh.instanceMatrix.needsUpdate = true;
@@ -499,6 +530,7 @@ export class SiltwightField {
     }
     if (n > 0) this.frames.needsUpdate = this.glow.needsUpdate = true;
     if (bars > 0) this.fills.needsUpdate = true;
+    if (flats > 0) this.cards.needsUpdate = true;
   }
 
   // Shown once with everything in it, for the warm-up to compile.
@@ -517,13 +549,18 @@ export class SiltwightField {
     };
     this.show(-1, one, false, now);
     this.draw(now);
+    // The cut-out too, standing with it: its program links with the rest.
+    this.flat.setMatrixAt(0, at.makeTranslation(1.2, 0, 0));
+    this.cards.setXYZW(0, 1, 1, 1, 1);
+    this.flat.count = 1;
+    this.flat.visible = true;
   }
 
   dispose(): void {
     this.root.removeFromParent();
     this.whole.dispose();
     this.slight.dispose();
-    for (const mesh of [this.body, this.halo, this.bars]) {
+    for (const mesh of [this.body, this.halo, this.bars, this.flat]) {
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();
       mesh.dispose();

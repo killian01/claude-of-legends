@@ -36,6 +36,8 @@ export class WightLayer {
   private field: SiltwightField | null = null;
   // Set by the renderer: the light body is enough for this screen.
   coarse = false;
+  // Set on a low quality rung: where the view looks, for the flat cut-outs.
+  focus: { x: number; z: number } | null = null;
 
   constructor(
     private readonly scene: THREE.Object3D,
@@ -114,6 +116,7 @@ export class WightLayer {
   draw(now: number): void {
     if (!this.field) return;
     this.field.coarse = this.coarse;
+    this.field.focus = this.focus;
     this.field.draw(now);
   }
 
