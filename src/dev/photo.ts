@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { attacksFrom } from '../game/attack_notes';
 import { swapsFrom } from '../game/swap_notes';
+import { ALL_CHAMPION_VISUALS, CHAMPION_VISUALS } from '../render/champions/manifest';
 import { whenChampionModelsReady } from '../render/champions/readiness';
 import { preloadPyrefang } from '../render/creatures/pyrefang_visual';
 import { preloadVoidmaul } from '../render/creatures/voidmaul_visual';
@@ -137,6 +138,13 @@ if (!app) throw new Error('missing #app root element');
 if (!new URLSearchParams(window.location.search).has('quality')) {
   // The match's best, whatever the machine draws it on.
   window.history.replaceState(null, '', `?quality=full&map=full${window.location.hash}`);
+}
+
+// A champion still behind the release switch has no body in a match. A scene
+// that casts one is there to look at it: its body is let in on this page.
+for (const { who } of scene.cast ?? []) {
+  const body = ALL_CHAMPION_VISUALS[who];
+  if (body && !CHAMPION_VISUALS[who]) Object.assign(CHAMPION_VISUALS, { [who]: body });
 }
 
 const [set] = await Promise.all([
