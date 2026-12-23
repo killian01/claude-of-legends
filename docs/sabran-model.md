@@ -33,7 +33,7 @@ before enabling play. No clip moves the champion across the map.
 | Death | 32 | 32 | Knees give way on death, settle on the back, rod to the right |
 
 Full including staff 16000 to 26000 triangles, 1024 JPEG, 1 to 6 MB.
-Rod up to 2500 triangles and five primitives, 512 maximum texture.
+Rod up to 5000 triangles and five primitives, 512 maximum texture.
 Lite up to 8000 and half the triangles, under 600000 bytes, no images or
 animations. Four normalised weights per vertex.
 
@@ -77,6 +77,8 @@ blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/build_sabran_b
 Look at the bare body with `scripts/body_stills.py`. Repeat the last command
 with each of `rig`, `skin`, `motion`, `rod`, `cloth`, `export` in order,
 reviewing the result of each. The actions live on separate muted NLA tracks.
+For R the NLA track includes eleven extra samples through the downward arc.
+The exporter places them between frames 1 and 2. Use the GLB to review time.
 The checker reads the exported file back. Each export retains the pre-pack
 file in `$OUT/dense`. Use the same Blender flags for the following checks.
 
@@ -86,7 +88,7 @@ blender -b -t 3 --factory-startup -P scripts/sabran_sheet.py -- "$OUT" views
 blender -b -t 3 --factory-startup -P scripts/sabran_sheet.py -- "$OUT" cloth
 blender -b -t 3 --factory-startup -P scripts/sabran_outline.py -- "$OUT" rod
 blender -b -t 3 --factory-startup -P scripts/sabran_outline.py -- "$OUT" cloth
-python3 scripts/sabran_outline.py "$OUT" rod cloth 6.72
+python3 scripts/sabran_outline.py "$OUT" rod cloth 7.30
 blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/sabran_shots.py -- "$OUT"
 ```
 
@@ -98,17 +100,20 @@ need a PC. No browser map on the shared machine.
 
 ## What to check on a rebuild
 
-* The shell has 22,450 triangles. Including eye, clasp and 2,212 triangles
-  of rod, tags and glass gives 24,770. One 1024 square opaque JPEG uses
-  317,465 bytes. The atlas is identical before and after the packing step.
+* The shell has 20,770 triangles. Including eye, clasp and 4,950 triangles
+  of rod, tags and glass gives 25,828. One 1024 square opaque JPEG uses
+  556,438 bytes. The staff shares a separate 512 square JPEG of 114,675
+  bytes between the oak, iron and glass. Both images survive packing intact.
+  Vertex paint separates the cool right sleeve from the warm left sleeve
+  on the shared UVs. The plates and torn hems catch scattered ochre.
   The light geometry has 7,930 triangles. It replaces only Sexton. Give the
   cape and long coat points enough edges to follow the bent knee, and keep
   the heel on the full mesh's support surface as the foot rolls in Death.
 * There are 61 bones, 26 mirrored pairs, up to four normalized weights.
-  The 120 stress sections span 97.92 to 100.07 percent of bind area.
-  Across 312 poses per mesh, 7,488 cuts span 92.62 to 100.13 percent
-  on full and 92.74 to 100.83 percent on light. The narrowest is the
-  right forearm at 48 percent on Death frame 25.
+  The 120 stress sections span 97.90 to 100.12 percent of bind area.
+  Across 323 poses per mesh, 7,752 cuts span 92.31 to 100.33 percent
+  on full and 92.41 to 100.82 percent on light. The narrowest is the
+  right forearm at 48 percent on the third Knock at frame 1.
 * The free panel test includes triangles with all three dominant owners
   among Coat, Pleat and Rags on a side, or among the three Drape and
   Fringe chains. It excludes attachment seams with mixed ownership.
@@ -118,46 +123,55 @@ need a PC. No browser map on the shared machine.
   independent cape and leg combinations now clear on each mesh.
 * A before and after outline compares the same rig and carry with and
   without delayed cloth. Maximum area and width changes across eight
-  facings are 1.71 and 3.50 percent at rest, 2.00 and 4.64 percent in
+  facings are 1.66 and 3.48 percent at rest, 2.06 and 4.64 percent in
   stride. Whole poses and crossfades still need visual review on a PC.
-* At height 4.65 the fitted scale is 4.64753. Idle hood height is 4.503,
-  staff top 5.007. With a 900 pixel viewport at the centered match camera,
+* At height 4.65 the fitted scale is 4.64753. Idle hood height is 4.497,
+  staff top 5.009. With a 900 pixel viewport at the centered match camera,
   the skinned silhouette is about 67 pixels against Sylra's 65 and
-  Korrath's 75. The whole carry spans 73. The planted ankles are 0.818
-  apart against the simulation diameter of 1.2. The staff reaches 3.251
+  Korrath's 75. The whole carry spans 74. The planted ankles are 0.818
+  apart against the simulation diameter of 1.2. The staff reaches 3.285
   horizontally in Attack against range 5. It is the clod that hits.
 * Both rungs give a planted speed of 3.65 within 0.003. At six samples
   per frame, worst foot drift is 0.00106 world units and the lowest
   soles are above zero at frames 11.5 and 23.5. The shoe plants through
-  frame 7 of the 24 frame stride. Longitudinal slip is 0.0071 or less.
+  frame 7 of the 24 frame stride. Longitudinal slip is 0.0018 or less.
   Sample the actual iron between keys. A small arc in the return used to
   go through the floor. Attack now clears by at least 0.0199 units.
 * The shaft is a rigid child of the right palm, 1.096 source units long.
-  Right palm, fingers and tips contact on 312 frames. The left joins on 27
-  fully braced frames of Q and R. The end of the cage is above the glass.
+  Right palm, fingers and tips contact on 323 samples. The left joins on 39
+  fully braced samples of Q and R. The end of the cage is above the glass.
   Measure the exit independently at Rod local (0, 0.345, 0). GraveGlass
   has its own origin there. W and Attack first draws agree with that point
   within 0.000001 over four facings, moving, turning, on a hill and on a
   simultaneous note. Test the glass again after changing the grip.
+* The raised wrists on R are at 4.97 and 5.03 units. The shoe holds at
+  4.77 through frame 1, then plants on frame 2. Blending into this pose
+  takes 1/60 s. The immediate release leaves two full-height draws at
+  60 Hz. The hips fall 0.68 units into the strike. The mantle flies back
+  and the hems spread, peaking at frame 5. The first Knock lifts the shoe
+  to 0.984 units. The tag ring swings about its own pin.
+* The exposed oak is roughly 14 mm in radius in source coordinates.
+  Between the iron bands at the grip it narrows to 11.5 mm. A chain of
+  22 links circles the top. Seven chains of three to seven links carry
+  the name tags. The grip, shoe tip and glass origin stay on axis.
 
 ## Weight and presentation
 
 | Export | Bytes | Gzip | JSON | Tracks | JPEG bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Dense | 2833368 | 1263661 | 514888 | 2196 | 317465 |
-| Packed | 2052676 | 1064414 | 190368 | 751 | 317465 |
-| Light, both | 516404 | 192988 | 15560 | 0 | 0 |
+| Dense | 3450848 | 1669385 | 515800 | 2196 | 671113 |
+| Packed | 2658028 | 1466099 | 192612 | 757 | 671113 |
+| Light, both | 585692 | 197429 | 15720 | 0 | 0 |
 
 Maximum scaled matrix difference was 0.000000865 at 60 Hz including last
 keys and the three fades. The shot file adds 34,564 bytes when enabled.
-The portrait at zoom 0.75 occupies x 38 to 204 and y 21 to 386 in 300 by
-400. The raised pick camera puts the top of the cage 29 pixels inside a
-600 square preview at the high key of R. The plate at 6.72 can obscure
-the cage turning away. In a centered projection at 900 pixels high,
-the bottom of the main strip crosses by up to 0.15 pixels in Idle and
-6.52 in mid Walk. At 390 high those figures are 1.96 and 4.72.
-Keeping the bar close when the rod points toward the viewer leaves this
-tradeoff. Check these crossings on the PC with the real materials.
+The walking cage tips inward on the plant and forward on the return.
+The plate anchor is 7.30. At the centered match camera, the lowest safe
+anchor over the entire walking loop is 6.836 at 900 high and 7.154 at 390
+high. Idle needs 6.854 and 7.172. The test samples the actual iron at
+144 Hz, putting each vertex directly away from the camera to bound all
+facings. These figures refer to the bottom of the main strip. A momentary
+strike can still cross it. Check the real-time material and plate on PC.
 
 The isolated dev page `present.html?champion=sabran` can show the body
 before the kit lands. It borrows Elowen's movement at 3.65 in that tab and

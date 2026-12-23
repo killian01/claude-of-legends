@@ -27,7 +27,7 @@ def sheet(path, output, rows, width=320, samples=4, spacing=0.86, height=1.16, c
                         track.mute = True
                         if track.name == clip:
                             item.animation_data.action = track.strips[0].action
-            scene.frame_set(frame)
+            scene.frame_set(int(frame), subframe=frame - int(frame))
             dg = bpy.context.evaluated_depsgraph_get()
             for obj in actors:
                 ev = obj.evaluated_get(dg)

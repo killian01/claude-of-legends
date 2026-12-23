@@ -1,4 +1,4 @@
-"""Sounding Rod, turned about +Z with the grasp at the origin. Linear colours."""
+"""The Sounding Rod. Local +Z points from the grip towards the glass."""
 
 from math import cos, sin, pi, tau
 import bpy
@@ -7,12 +7,19 @@ from mathutils import Matrix, Vector
 from build_sabran_body import material, object_mesh
 from sabran_rig import joints
 
-OAK = (0.044, 0.028, 0.021)
-IRON = (0.092, 0.106, 0.124)
-EDGE = (0.32, 0.35, 0.37)
-RUST = (0.205, 0.134, 0.072)
-DARK = (0.029, 0.034, 0.044)
+OAK = (0.033, 0.026, 0.023)
+WORN = (0.115, 0.089, 0.057)
+IRON = (0.054, 0.064, 0.082)
+EDGE = (0.28, 0.31, 0.38)
+RUST = (0.19, 0.084, 0.043)
+DARK = (0.012, 0.016, 0.024)
+BLUE = (0.03, 0.39, 0.95)
 GLINT = (0.025, 0.53, 1.0)
+Z = Vector((0, 0, 1))
+
+
+def radial(a):
+    return Vector((cos(a), sin(a), 0))
 
 
 class Metal:
@@ -23,170 +30,267 @@ class Metal:
         k = len(self.v)
         for i, p in enumerate(points):
             self.v.append(p)
-            shade = 0.72 + 0.18 * cos(i * 2.7) + 0.15 * sin(i * 10 + k * 0.3)
+            shade = 0.8 + 0.29 * cos(i * 2.7) + 0.21 * sin(i * 10 + k * 0.3)
             self.c.append([shade * x for x in color] + [1])
             if prev is not None:
                 j = (i + 1) % len(points)
                 self.f.extend([(prev + i, prev + j, k + j), (prev + i, k + j, k + i)])
         return k
 
-    def turn(self, rows, n=10):
+    def turn(self, rows, n=10, rough=False):
         prev = None
         for z, r, col in rows:
-            prev = self.section(
-                [(r * cos(i * tau / n), r * sin(i * tau / n), z) for i in range(n)], col, prev
-            )
 
-    def wire(self, path, r, c, n=5):
+            def point(i):
+                a = tau * i / n
+                v = radial(a)
+                if not rough or z < -620 or -132 <= z <= 46:
+                    return v * r + z * Z
+                bark = col == OAK
+                c = radial(z * 0.033) * (2.1 if bark else 0.65)
+                wear = (
+                    0.07 * cos(i * 9 + z * 0.07) + 0.04 * sin(i * 7)
+                    if bark
+                    else 0.033 * sin(i * 8 + z * 0.1)
+                )
+                return c + v * r * (1 + wear) + Z * (z + 1.6 * sin(i * 2 + z * 0.03))
+
+            prev = self.section([point(i) for i in range(n)], col, prev)
+
+    def wire(self, path, r, c, n=4, lit=False):
         prev = None
-        path = list(map(Vector, path))
         for i, p in enumerate(path):
-            d = (path[min(len(path) - 1, i + 1)] - path[max(i - 1, 0)]).normalized()
-            a = d.cross(Vector((0, 0, 1)))
-            if a.length < 0.05:
-                a = Vector((1, 0, 0))
-            a.normalize()
+            d = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+            a = d.cross(Vector((1, 0, 0))).normalized()
             b = d.cross(a)
-            prev = self.section(
-                [p + r * (a * cos(j * tau / n) + b * sin(j * tau / n)) for j in range(n)], c, prev
-            )
+            points = [
+                p + r * (1 + 0.14 * sin(i * 4)) * (a * cos(tau * j / n) + b * sin(tau * j / n))
+                for j in range(n)
+            ]
+            prev = self.section(points, c, prev)
+            if lit and 0 < i < len(path) - 1:
+                for j, q in enumerate(points):
+                    facing = max(0, (p - q).dot(Vector((p.x, p.y, 0)).normalized()) / r)
+                    self.c[prev + j][:3] = np.array(c) + np.array(BLUE) * facing**2
 
-    def make(self, name, glow=False, paint=True, smooth=True):
-        mat = material(name, (1, 1, 1) if paint else GLINT)
-        obj = object_mesh(name, self.v, self.f, mat, smooth=smooth)
+    def link(self, p, u, v, thick=2):
+        # Six stations around the oval, triangular stock. Alternate link planes.
+        prev = None
+        for i in range(7):
+            a = i * tau / 6
+            center = p + u * cos(a) + v * sin(a)
+            out = (u.normalized() * cos(a) + v.normalized() * sin(a)).normalized()
+            side = u.cross(v).normalized()
+            pts = [
+                center + thick * (out * cos(tau * j / 3) - side * sin(tau * j / 3))
+                for j in range(3)
+            ]
+            prev = self.section(pts, RUST if i == 4 else EDGE if i == 2 else IRON, prev)
+
+    def make(self, name, glow=False, paint=True, smooth=True, texture=None):
+        mat = material(name, (1, 1, 1) if paint else GLINT, texture)
+        uv = None
+        if texture:
+            xyz = np.float32(self.v)[self.f]
+            x, y, z = xyz.transpose(2, 0, 1)
+            u = np.arctan2(y, x) / tau + 0.5
+            oak = (
+                ((z.mean(1) < 245) & (z.mean(1) > -590))[:, None]
+                if name == "SoundingRod"
+                else False
+            )
+            if name == "GraveGlass":
+                uv = np.stack([0.76 + 0.225 * u, 0.5 + z / 152], axis=-1)
+            else:
+                uv = np.stack([np.where(oak, 0.01 + 0.48 * u, 0.51 + 0.23 * u), z / 210], axis=-1)
+        obj = object_mesh(name, self.v, self.f, mat, uv, smooth=smooth)
+        tree = mat.node_tree
+        shader = tree.nodes["Principled BSDF"]
         if paint:
             layer = obj.data.color_attributes.new(name="Color", type="BYTE_COLOR", domain="POINT")
-            layer.data.foreach_set("color", np.array(self.c, dtype="f").ravel())
-            node = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+            layer.data.foreach_set("color", np.float32(self.c).ravel())
+            node = tree.nodes.new("ShaderNodeVertexColor")
             node.layer_name = "Color"
-            mat.node_tree.links.new(
-                node.outputs["Color"], mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"]
-            )
+            color = node.outputs["Color"]
+            if texture:
+                mix = tree.nodes.new("ShaderNodeMixRGB")
+                mix.blend_type = "MULTIPLY"
+                mix.inputs[0].default_value = 1
+                tree.links.new(tree.nodes["Image Texture"].outputs["Color"], mix.inputs[1])
+                tree.links.new(color, mix.inputs[2])
+                color = mix.outputs[0]
+            tree.links.new(color, shader.inputs["Base Color"])
         if glow:
-            shader = mat.node_tree.nodes["Principled BSDF"]
-            shader.inputs["Emission Color"].default_value = (0.01, 0.31, 1, 1)
-            shader.inputs["Emission Strength"].default_value = 1.5
+            shader.inputs["Emission Color"].default_value = (0.001, 0.18, 1, 1)
+            shader.inputs["Emission Strength"].default_value = 0.32 if paint else 1.5
         print("PART", name, len(self.f))
         return obj
 
 
-def circle(angle, r, z):
-    return r * cos(angle), r * sin(angle), z
-
-
-def make_rod():
+def make_rod(texture):
     oak = Metal()
     oak.turn(
         [
             (-655, 0.1, EDGE),
-            (-653, 8, EDGE),
-            (-648, 13, EDGE),
-            (-621, 10, IRON),
-            (-597, 12, IRON),
-            (-593, 14, EDGE),
-            (-589, 14, DARK),
-            (-587, 10, OAK),
-            (-537, 9, OAK),
-            (-383, 8, OAK),
-            (-169, 10, OAK),
-            (-164, 12, IRON),
-            (-159, 11, RUST),
-            (-155, 10, DARK),
-            (66, 10, DARK),
-            (70, 13, RUST),
-            (74, 13, IRON),
-            (79, 10, OAK),
-            (184, 11, OAK),
-            (186, 15, IRON),
-            (195, 12, IRON),
-            (213, 17, DARK),
-            (228, 14, RUST),
-            (231, 21, IRON),
-            (239, 22, EDGE),
-            (246, 15, IRON),
-            (255, 21, DARK),
-            (272, 49, IRON),
-            (276, 53, RUST),
-            (282, 51, IRON),
+            (-650, 9, EDGE),
+            (-644, 15, IRON),
+            (-637, 15, RUST),
+            (-621, 13, DARK),
+            (-601, 14, IRON),
+            (-597, 17, EDGE),
+            (-591, 17, DARK),
+            (-587, 14, OAK),
+            (-543, 13, OAK),
+            (-487, 14, OAK),
+            (-438, 13, OAK),
+            (-398, 11.8, OAK),
+            (-351, 14, OAK),
+            (-305, 12.5, OAK),
+            (-252, 13.4, OAK),
+            (-208, 15, OAK),
+            (-168, 14, OAK),
+            (-144, 14, WORN),
+            (-126, 11.5, OAK),
+            (-60, 11.5, WORN),
+            (2, 11.5, OAK),
+            (44, 11.5, WORN),
+            (68, 15, OAK),
+            (102, 14, OAK),
+            (147, 15, OAK),
+            (185, 14, OAK),
+            (219, 16, OAK),
+            (226, 20, RUST),
+            (232, 23, IRON),
+            (240, 24, DARK),
+            (249, 19, IRON),
+            (259, 31, DARK),
+            (269, 46, IRON),
+            (273, 52, RUST),
+            (280, 51, IRON),
+            (283, 48, BLUE),
             (283, 1, DARK),
         ],
-        12,
+        rough=True,
     )
+    for z, r in [
+        (-560, 16),
+        (-386, 15),
+        (-180, 17),
+        (-161, 17),
+        (54, 16),
+        (79, 17),
+        (176, 18),
+        (198, 19),
+    ]:
+        oak.turn(
+            [
+                (z - 6, r - 5, DARK),
+                (z - 4, r, RUST),
+                (z + 3, r, IRON),
+                (z + 4, r, EDGE),
+                (z + 6, r - 5, DARK),
+            ],
+            8,
+            True,
+        )
     oak.turn(
         [
-            (398, 0.1, DARK),
-            (398, 45, IRON),
-            (403, 49, EDGE),
-            (407, 48, DARK),
-            (418, 22, IRON),
-            (422, 20, RUST),
-            (428, 12, IRON),
-            (441, 0.5, EDGE),
+            (397, 0.2, DARK),
+            (397, 45, BLUE),
+            (400, 50, IRON),
+            (408, 50, DARK),
+            (412, 46, RUST),
+            (421, 22, IRON),
+            (428, 15, DARK),
+            (432, 13, RUST),
+            (440, 0.5, IRON),
         ],
-        10,
+        rough=True,
     )
-    # Opposed spirals meet in diamonds around the glass.
     for i in range(6):
         a = i * tau / 6
+        path = [
+            radial(a + 0.041 * sin(6 * t + i)) * (46 + 9 * sin(t * pi) + 2 * cos(8 * t + i))
+            + Z * (279 + 124 * t)
+            for t in (0, 0.18, 0.39, 0.53, 0.76, 1)
+        ]
+        oak.wire(path, 4.4, IRON, 5, True)
         for sign in (-1, 1):
-            oak.wire(
-                [
-                    circle(a + sign * t * pi / 6, 48 + 9 * sin(pi * t), 279 + t * 123)
-                    for t in (0, 0.25, 0.5, 0.75, 1)
-                ],
-                3.3,
-                IRON if sign > 0 else DARK,
-            )
-    oak.turn([(329, 55, IRON), (332, 59, EDGE), (336, 59, DARK), (338, 54, IRON)], 12)
-    oak.turn([(232, 18, DARK), (234, 43, RUST), (239, 44, EDGE), (241, 22, DARK)], 12)
+            path = [
+                radial(a + sign * t * pi / 3) * (45 + 7 * sin(t * pi)) + Z * (280 + t * 122)
+                for t in (0, 0.27, 0.54, 0.79, 1)
+            ]
+            oak.wire(path, 2.4, DARK, 4, True)
+    # A sagging chain follows the contour of the crown.
+    for i in range(22):
+        a = tau * i / 22
+        v = Z if i % 2 else radial(a)
+        oak.link(radial(a) * 54 + Z * (399 + 7 * sin(3 * a)), radial(a + pi / 2) * 10.8, v * 6, 2.2)
+    oak.turn(
+        [(235, 16, DARK), (236, 47, IRON), (241, 49, RUST), (245, 44, EDGE), (247, 18, DARK)],
+        12,
+        True,
+    )
     tags = Metal()
-    for i in range(7):
-        a = i * tau / 7
-        r = 40
-        tags.wire(
-            [circle(a, r + 6 * sin(t * tau / 8), -10 + 12 * cos(t * tau / 8)) for t in range(9)],
-            2.3,
-            EDGE,
-            4,
-        )
-        bottom = -56 - 7 * (i % 3)
+    for i, count in enumerate([4, 6, 3, 5, 4, 7, 5]):
+        a = tau * i / 7 + 0.18
+        outward = radial(a)
+        tangent = radial(a + pi / 2)
+        for k in range(count):
+            center = outward * (46 + k * 0.87) + Z * (-4 - k * 15)
+            tags.link(center, Z * 11.2, (tangent if k % 2 else outward) * 6, 2.25)
+        top = center - Z * 6
+        tangent = radial(a + pi / 2 + 0.24 * sin(4 * i))
+        h = 46 + 6 * (i % 3)
         prev = None
         for z, w, col in [
-            (bottom, 2, DARK),
-            (bottom + 4, 10, EDGE),
-            (-30, 9, IRON),
-            (-23, 6, RUST),
-            (-22, 1, IRON),
+            (-h, 8, RUST),
+            (-h + 3, 12, EDGE),
+            (-h + 8, 12, DARK),
+            (-10, 11, IRON),
+            (-4, 7, RUST),
+            (0, 3, DARK),
         ]:
             p = [
-                circle(a + u * w / r, r + v * 2, z) for u, v in ((-1, 1), (1, 1), (1, -1), (-1, -1))
+                top + Z * z + tangent * (u * w + z * 0.09 * cos(i)) + outward * v * 2.4
+                for u, v in ((-1, 1), (1, 1), (1, -1), (-1, -1))
             ]
             prev = tags.section(p, col, prev)
+        for j in range(3):
+            p = top + outward * 2.5 - Z * (14 + 9 * j)
+            tags.wire([p - 7 * tangent, p + tangent * (4 + 2 * sin(i + j)) + Z * 2], 1.2, EDGE, 3)
     glass = Metal()
-    prev = None
-    for z, r, dx, c in [
-        (-66, 1, 0, IRON),
-        (-45, 29, -5, (0.01, 0.15, 0.68)),
-        (-13, 42, 0, GLINT),
-        (22, 30, 3, (0.05, 0.72, 1)),
-        (62, 0.3, -5, (0.54, 0.93, 1)),
-    ]:
-        prev = glass.section(
-            [
-                (dx + r * cos(tau * i / 7), r * sin(tau * i / 7), z + r * 0.27 * sin(i * 5))
-                for i in range(7)
-            ],
-            c,
-            prev,
-        )
+    for i in range(7):
+        a = i * tau / 6
+        core = i == 6
+        prev = None
+        for z, r, offset, col in [
+            (-66, 2, 0, DARK),
+            (-37, 25, 10, (0.01, 0.07, 0.63)),
+            (0, 28, 21, (0.08, 0.72, 1)),
+            (22, 16, 25, (0.22, 0.86, 1)),
+            (56, 0.15, 36, (0.69, 0.99, 1)),
+        ]:
+            points = []
+            for j in range(6):
+                v = radial(a + tau * j / 6 + 0.19) * r
+                if core:
+                    points.append(v + Z * (z + r * 0.45 * sin(5 * j)))
+                else:
+                    points.append(
+                        v * 0.72
+                        + radial(a) * offset
+                        + Z * (z * (0.59 + 0.27 * sin(i * 8)) - 14 + r * 0.6 * cos(4 * j + i))
+                    )
+            prev = glass.section(points, col, prev)
     return (
-        oak.make("SoundingRod"),
-        glass.make("GraveGlass", True, smooth=False),
-        tags.make("GraveTags", smooth=False),
+        oak.make("SoundingRod", texture=texture),
+        glass.make("GraveGlass", True, smooth=False, texture=texture),
+        tags.make("GraveTags", smooth=False, texture=texture),
     )
 
 
-def attach(rig):
+def attach(rig, folder):
     def parent(obj, bone, point, angle=0):
         obj.parent = rig
         obj.parent_type = "BONE"
@@ -195,8 +299,8 @@ def attach(rig):
         obj.matrix_world = Matrix.Translation(Vector(point) / 1000) @ Matrix.Rotation(angle, 4, "X")
         bpy.context.view_layer.update()
 
-    shaft, glass, tags = make_rod()
-    assert sum(len(o.data.polygons) for o in (shaft, glass, tags)) <= 2500
+    shaft, glass, tags = make_rod(folder / "rod.jpg")
+    assert sum(len(o.data.polygons) for o in (shaft, glass, tags)) <= 5000
     grip = joints()["Rod"][0]
     parent(shaft, "Rod", grip, pi / 2)
     parent(glass, "Rod", grip + Vector((0, -345, 0)), pi / 2)

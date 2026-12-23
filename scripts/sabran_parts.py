@@ -175,10 +175,49 @@ def source(folder):
     yield from replacements()
 
 
+def weather(folder):
+    """Two half-width strips. Axial oak grain and salt-pitted forged iron."""
+    from PIL import Image
+
+    rng = np.random.default_rng(349)
+
+    def field(w, h):
+        return np.float32(
+            Image.fromarray(rng.standard_normal((h, w)).astype("f")).resize(
+                (256, 512), Image.Resampling.BICUBIC
+            )
+        )
+
+    y, x = np.indices((512, 256))
+    grain = x + 3 * field(9, 4) + 2 * np.sin(y * 0.025 + x * 0.05)
+    grooves = np.maximum(0, np.cos(grain * 0.83) + field(112, 12) * 0.48)
+    stain = field(24, 16)
+    oak = 168 + 52 * field(73, 5) + 17 * stain + 21 * field(256, 512) - 94 * grooves
+    oak = oak[:, :, None] * [1, 0.89, 0.76]
+    scale = field(46, 102) + 0.45 * field(256, 512)
+    iron = 156 + 41 * field(256, 512) + 32 * stain + 43 * field(96, 148)
+    pits = np.clip((scale - 1.0) * 1.5, 0, 1)
+    rust = np.clip((scale + stain * 0.65 - 0.23) * 1.2, 0, 1)
+    iron = (
+        iron[:, :, None] * [0.90, 0.96, 1]
+        + rust[:, :, None] * [63, -54, -124]
+        - pits[:, :, None] * 91
+    )
+    # Irregular fractured facets on the last quarter of the same sheet.
+    glint = field(24, 38) + 0.43 * field(63, 142) + 0.22 * field(212, 400)
+    fissure = np.clip(1 - abs(glint) * 4, 0, 1)
+    quartz = (138 + 45 * glint + 124 * fissure)[:, :, None] * [0.91, 1, 1.3]
+    quartz += np.clip(field(72, 134) - 1.4, 0, 1)[:, :, None] * 120
+    tex = np.concatenate([oak, iron[:, :128], quartz[:, :128]], axis=1)
+    Image.fromarray(tex.clip(10, 255).astype("uint8")).save(
+        folder / "rod.jpg", quality=78, optimize=True
+    )
+
+
 if __name__ == "__main__":
     import sys
     from pathlib import Path
-    from PIL import Image, ImageEnhance
+    from PIL import Image, ImageFilter, ImageDraw
 
     folder = Path(sys.argv[-1])
     parts = dict(source(folder))
@@ -188,9 +227,31 @@ if __name__ == "__main__":
     # Subdued leather grain and binding stripes for the replacement gloves and leggings.
     base = Image.open(folder / "tar.jpg").convert("RGB")
     atlas = Image.new("RGB", (1024, 1024))
-    atlas.paste(
-        ImageEnhance.Brightness(base.resize((1024, 960), Image.Resampling.LANCZOS)).enhance(1.23)
+    # The source records bright ridges around its overlapping scales. Catch
+    # sediment on the lit side of those ridges, leaving the recesses tarred.
+    tex = base.resize((1024, 960), Image.Resampling.LANCZOS)
+    lum = tex.convert("L")
+    light = np.float32(lum)
+    ridge = light - np.float32(lum.filter(ImageFilter.GaussianBlur(2.6)))
+    flecks = np.random.default_rng(23).uniform(0.4, 1.35, light.shape)
+    silt = np.clip((ridge - 2) / 23, 0, 1) * flecks
+    # Use the UVs of the hood and the rolled upper sleeves to localize
+    # the blue reflection. Vertex paint selects the arm nearest the glass.
+    mask = Image.new("L", tex.size)
+    pen = ImageDraw.Draw(mask)
+    for name in ("Trunk", "Cape", "Sleeve"):
+        pts, tris, uvs = parts[name]
+        for (x, y, z), uv in zip(pts[tris].mean(1), uvs):
+            if name == "Sleeve" or (z > 724 and (x < -10 or z > 965)):
+                pen.polygon((uv * [1024, -1024] + [0, 1024]).flatten().tolist(), 255)
+    rim = (
+        np.float32(mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))) / 255
     )
+    wet = (np.clip((light - 26) / 70, 0, 1) + 0.26 * np.clip(ridge / 14, 0, 1)) * rim
+    coat = np.float32(tex) * [1.09, 1.11, 1.17]
+    coat += silt[:, :, None] * [127, 81, 22]
+    coat += wet[:, :, None] * [0, 64, 123]
+    atlas.paste(Image.fromarray(coat.clip(0, 255).astype("uint8")))
     grain = np.random.default_rng(16).normal(0, 7, (64, 1024))
     grain += 9 * np.sin(np.arange(64)[:, None] * 0.61)
     grain[[9, 10, 26, 27, 45, 46]] += 20
@@ -198,3 +259,4 @@ if __name__ == "__main__":
         Image.fromarray((grain[:, :, None] + [57, 49, 46]).clip(0, 255).astype("uint8")), (0, 960)
     )
     atlas.save(folder / "coat.jpg", quality=93, subsampling=0)
+    weather(folder)

@@ -192,6 +192,7 @@ export class ChampionVisual {
     seconds: number,
     override?: THREE.AnimationAction,
     release = this.timing?.attackRelease,
+    castFade?: number,
   ): void {
     if (this.base === 'dead' && key !== 'death') return;
     const a = override ?? this.shotActions[key];
@@ -213,7 +214,8 @@ export class ChampionVisual {
     a.setLoop(THREE.LoopOnce, 1);
     a.clampWhenFinished = true;
     // Give a two-frame knock its full lift before the impact frame.
-    const fade = this.knocks.length && release ? Math.min(FADE_SHOT, release / 2) : FADE_SHOT;
+    const fade =
+      castFade ?? (this.knocks.length && release ? Math.min(FADE_SHOT, release / 2) : FADE_SHOT);
     this.startAction(a, fade);
     a.setDuration(seconds);
     if (prevShot && prevShot !== a) prevShot.fadeOut(fade);
@@ -259,6 +261,7 @@ export class ChampionVisual {
       this.timing && action ? action.getClip().duration : ONESHOT_SECONDS.cast,
       action,
       follow ? follow.landing : key ? this.timing?.spellRelease?.[key] : undefined,
+      key && !follow ? this.timing?.castFade?.[key] : undefined,
     );
     if (key && action === this.shot)
       this.resumeStride = this.timing?.resumeStride?.[key] ?? this.release;

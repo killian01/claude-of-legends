@@ -1,6 +1,6 @@
 """Frame-zero stance, measured contacts, and delayed cloth for the Graveknock."""
 
-from math import sin, cos, pi, asin, degrees
+from math import sin, cos, pi, tau, asin, degrees
 from mathutils import Matrix, Vector, Quaternion
 from sabran_pose import Pose, turn, rx, ry, rz
 from sabran_rig import SIDES, GRIP, pair, ramp
@@ -56,15 +56,15 @@ BEATS = {
         18: (-21, -11, -12, -4, -3, 13, -6, -182, -221, HEEL + 0.3, 0, 0, 0, 0, 0.7),
     },
     "Cast_R": {
-        1: (8, 17, -9, -13, 5, -12, 8, -36, -165, 865, 0, 0, 0, 1, 0),
-        2: (-39, -64, -140, 34, -8, 3, -9, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
-        6: (-31, -70, -162, 35, -5, 3, -9, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
+        1: (0, 0, -6, -6, 0, -3, 5, -39, -186, 1060, 0, -87, 0, 1, 0),
+        2: (-39, -64, -152, 37, -8, 3, -9, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
+        6: (-31, -70, -165, 36, -5, 3, -9, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
         12: (-28, -55, -118, 32, -4, 0, -7, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
         19: (-19, -64, -96, 31, 4, -3, -6, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
         23: (-15, -16, -36, 15, -2, 1, -1, -104, -270, 704, 0, 0, 0, 0.23, 0),
     },
     "Hit": {
-        2: (24, 33, -57, -10, 13, -21, 14, -185, -119, 703, -4, -7, 0, 0, 0.95),
+        2: (24, 33, -57, -10, 13, -21, 14, -203, -129, 703, -4, -7, 0, 0, 0.95),
         5: (-22, -18, -71, 24, -7, 7, -4, -178, -236, HEEL + 0.4, 0, 0, 0, 0, 0.4),
     },
     "Death": {
@@ -128,9 +128,11 @@ def targets(name, f):
         # The shoe is stationary in world space for seven frames. Pivot the cane about it.
         ground = -378 + STEP * u - 24 * STEP * smooth(ramp(7, 24, u))
         lift = 74 * sin(pi * ramp(7, 24, u)) ** 2
-        pitch = degrees(asin((ground + 138 + 57 * sin(pi * ramp(7, 24, u)) ** 2) / 1096))
-        shaft = ry(7) @ rx(pitch) @ V((0, 0, 1))
-        hand = V((-306, ground, lift + 0.88)) + HEEL * shaft
+        # Tilt the cage inwards as the shoe travels out for the next plant.
+        pitch = degrees(asin((ground + 105 + 44 * sin(pi * ramp(14, 24, u)) ** 2) / 1096))
+        cant = 22 + 7 * lift / 74
+        shaft = ry(cant) @ rx(pitch) @ V((0, 0, 1))
+        hand = V((-514 - 110 * lift / 74, ground, lift + 0.88)) + HEEL * shaft
         return (
             19 * sin(a) - 11,
             0,
@@ -141,7 +143,7 @@ def targets(name, f):
             3 * sin(a),
             *hand,
             pitch,
-            7,
+            cant,
             0,
             0,
             0.32 - 0.23 * cos(a),
@@ -149,7 +151,7 @@ def targets(name, f):
     if name.startswith("Knock"):
         i = ["Knock", "Knock_2", "Knock_3"].index(name)
         keys = {
-            1: (*READY[:3], 4, -6, -12 - 6 * i, 6, -144, -220, 745 + 27 * i, 0, -3, 5 * i, 0, 0.1),
+            1: (*READY[:3], 4, -6, -12 - 6 * i, 6, -144, -220, 866 + 27 * i, 0, -3, 5 * i, 0, 0.1),
             2: (
                 *READY[:3],
                 25 + 4 * i,
@@ -184,12 +186,26 @@ def targets(name, f):
             16: READY,
         }
         return sample(keys, f)
+    # The instant release leaves one frame for the hold before the plunge.
+    if name == "Cast_R" and f == 0:
+        return BEATS[name][1]
     return sample({LENGTHS[name]: READY, **BEATS[name]}, f)
 
 
 def pose(name, f, cloth=True):
     x, y, z, bend, tilt, twist, head, gx, gy, gz, pitch, cant, yaw, brace, reach = targets(name, f)
-    p = Pose((x, y, z), bend, tilt, twist, head)
+    # Guide the shoe in an arc outside the hood. Both wrists are solved
+    # together on the way down, including the last turn of the shoulders.
+    drive = sin(pi * ramp(1.5, 2, f)) if name == "Cast_R" and 1.5 < f < 2 else 0
+    p = Pose((x, y, z), bend, tilt, twist + 18 * drive, head)
+    overhead = (1 - smooth(ramp(1, 2, f))) if name == "Cast_R" else 0
+    if overhead:
+        p.put("Head", p.world["Head"][1].slerp(rx(19), overhead))
+    if name == "Death":
+        # Lay the head outside the elbow as the long chains settle beside it.
+        settle = smooth(ramp(12, 21, f))
+        gx -= 32 * settle
+        cant -= 10 * settle
     rod = rz(yaw) @ ry(cant) @ rx(pitch)
     # Keep the worn rim off the ground during the change from lean to vertical.
     if name != "Death" or f < 8:
@@ -204,7 +220,7 @@ def pose(name, f, cloth=True):
         gz += 1
     if name == "Cast_W" and f >= 15:
         gz += 4
-    grip = V((gx, gy, gz))
+    grip = V((gx + 24 * drive, gy - 132 * 4 * overhead * (1 - overhead), gz))
     for side, s in SIDES:
         stride, lift = step(f + (12 if s < 0 else 0)) if name == "Walk" else (0, 0)
         if name == "Walk":
@@ -215,12 +231,16 @@ def pose(name, f, cloth=True):
         p.leg(side, s, 31 + stride, lift)
         # Bind hand extends laterally, palm down. Both thumbs sit above the fingers.
         roll = -132 * smooth(ramp(0, 55, pitch)) if s < 0 else 0
+        if overhead and s < 0:
+            roll = -90 * overhead
         if name == "Walk" and s < 0:
             roll -= 32 * sin(pi * ramp(4, 17, f)) ** 2
         if name == "Death" and s < 0:
             roll -= 88 * smooth(ramp(6, 23, f))
         if name == "Cast_E" and s < 0:
             roll -= 28 * smooth(ramp(0, 4, f)) * (1 - smooth(ramp(13, 20, f)))
+        if overhead and s > 0:
+            roll = 57 * overhead
         hold = (
             rod
             @ rz(roll - s * brace * (47 if s > 0 else 34))
@@ -239,11 +259,20 @@ def pose(name, f, cloth=True):
             if name == "Death":
                 k *= 1 - smooth(ramp(14, 22, f))
             pole = (-1.05 + 1.1 * k, -0.36, -0.85 - k)
+        if name == "Walk" and s < 0:
+            pole = (-1, 0.6, -0.33)
         if name in ("Cast_E", "Death") and s > 0:
             k = smooth(ramp(0, 2, f)) * (1 - smooth(ramp(15, 24, f)) if name == "Cast_E" else 1)
             wrist.x += 72 * k
             wrist.y -= 8 * k
+        if overhead:
+            p.put(side + "Clavicle", p.world[side + "Clavicle"][1].slerp(ry(-s * 29), overhead))
+            pole = V(pole).lerp(V((s, -0.8, 0)), overhead)
         p.arm(side, s, wrist, hold, pole=pole, curl=0.94 if s < 0 else 0.39 + 0.55 * brace)
+    if overhead:
+        # Keep the twist bones on the short arc across the palm's half turn.
+        for link, ratio in (("R_Fore", 1), ("R_Upper", 0.1 / 0.26)):
+            p.put(link + "Twist", p.world[link][1] @ rx((-22 + 51 * overhead) * ratio))
     if cloth:
         drape(p, name, f)
     if name == "Cast_E":
@@ -266,10 +295,16 @@ def drape(p, name, f):
     lag = 1 if cycle else 1 - smooth(ramp(LENGTHS[name] - 5, LENGTHS[name], f))
     bend = (old[3] - now[3]) * lag
     sway = (old[5] - now[5]) * lag
+    flare = 0
+    if name == "Cast_R":
+        flare = smooth(ramp(1, 5, f)) * (1 - smooth(ramp(5, 15, f)))
     belt, hips = p.world["Pelvis"]
     for side, s in (*SIDES, ("C_", 0)):
         at = p.natural(side + "Drape")
         hem = belt + hips @ V((s * 85, 74, 46))
+        # The mantle streams back as the hips drop. Send the split hems
+        # out to either side, leaving the central seam free of the boots.
+        hem += flare * V((s * 24, 61, 72))
         q = V((0, 13, -175)).rotation_difference(hem - at)
         follow = (
             0.66
@@ -282,7 +317,8 @@ def drape(p, name, f):
         tail = side + "Fringe"
         p.put(
             tail,
-            hips.slerp(chest, follow) @ turn(0.08 * bend, 0, 0.08 * sway),
+            hips.slerp(chest, follow)
+            @ turn(0.08 * bend + 81 * flare, -s * 33 * flare, 0.08 * sway),
             hem.lerp(p.natural(tail), follow),
         )
         if not s:
@@ -292,9 +328,21 @@ def drape(p, name, f):
             phase = f + 12 * (s < 0)
             drag = (step(phase - 2)[0] - step(phase)[0]) * 0.009
         q = p.world[side + "Shin"][1]
-        p.put(side + "Rags", q @ turn(drag + 0.04 * bend, 0.025 * sway, 0))
+        p.put(side + "Rags", q @ turn(drag + 0.04 * bend, 0.025 * sway - s * 22 * flare, 0))
     p.put("Rod", p.world["R_Hand"][1])
-    p.put("Tags", p.world["Rod"][1] @ turn(0.32 * bend, 0.21 * sway, 0))
+    # The tag ring hangs from a pin. Its swing dies away after the strike.
+    if cycle:
+        swing = (8 if name == "Walk" else 2) * sin(tau * f / LENGTHS[name] * 2)
+    else:
+        phase = max(0, f - RELEASE[name] + 1)
+        swing = (
+            10
+            * sin(phase * 0.85)
+            * (1 - smooth(ramp(0, min(15, LENGTHS[name] - RELEASE[name]), phase)))
+            if phase and name != "Death"
+            else 0
+        )
+    p.put("Tags", p.world["Rod"][1] @ turn(0.24 * bend + swing, 0.17 * sway, 0))
 
 
 def fall(p, f):
@@ -321,5 +369,12 @@ def fall(p, f):
         pos.z += 0.14 - floor
 
 
+def drive_times():
+    return [0] + [1 + i / 12 for i in range(12)] + list(range(2, LENGTHS["Cast_R"] + 1))
+
+
 def clips(cloth=False):
-    return {name: [pose(name, f, cloth) for f in range(n + 1)] for name, n in LENGTHS.items()}
+    return {
+        name: [pose(name, f, cloth) for f in (drive_times() if name == "Cast_R" else range(n + 1))]
+        for name, n in LENGTHS.items()
+    }

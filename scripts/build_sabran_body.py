@@ -57,7 +57,7 @@ def reduce(obj, target):
 
 
 def body(folder, lite=False):
-    budget = dict(Trunk=7800, Cape=1600, Sleeve=1570, Boot=880, Flap=2970)
+    budget = dict(Trunk=6660, Cape=1600, Sleeve=1300, Boot=880, Flap=2970)
     if lite:
         budget.update(
             Trunk=1860, Cape=700, Sleeve=490, Boot=268, Flap=1400, Palm=60, Shin=144, Thigh=140
@@ -93,10 +93,76 @@ def body(folder, lite=False):
             uv.extend(v[:, ::sign])
             parts[side + key] = list(range(start, len(xyz)))
     obj = object_mesh("Sexton", xyz, faces, mat, uv)
+    # The two arms share UV islands. Only the raised right sleeve catches
+    # blue light. Modulate by the direction of the folds in the rest pose.
+    layer = obj.data.color_attributes.new(name="Silt", type="BYTE_COLOR", domain="POINT")
+    paint = []
+    for vert in obj.data.vertices:
+        x, y, z = vert.co
+        nx, ny, nz = vert.normal
+        if abs(x) > 0.112 and z > 0.68:
+            cold = max(0, min(1, 0.52 + 0.53 * nz - 0.33 * ny)) if x < 0 else 0
+            rgb = (0.94 - 0.51 * cold, 0.47 + 0.50 * cold, 0.23 + 0.77 * cold)
+        elif z > 0.72 and x < 0:
+            cold = max(0, min(1, 0.32 - 0.55 * nx + 0.36 * nz))
+            rgb = (1 - 0.58 * cold, 0.70 + 0.30 * cold, 0.48 + 0.52 * cold)
+        else:
+            rgb = (1, 1, 1)
+        paint.append((*rgb, 1))
+    layer.data.foreach_set("color", np.float32(paint).ravel())
+    node = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+    node.layer_name = "Silt"
+    mix = mat.node_tree.nodes.new("ShaderNodeMixRGB")
+    mix.blend_type = "MULTIPLY"
+    mix.inputs[0].default_value = 1
+    links = mat.node_tree.links
+    links.new(node.outputs["Color"], mix.inputs[2])
+    links.new(mat.node_tree.nodes.get("Image Texture").outputs["Color"], mix.inputs[1])
+    links.new(mix.outputs[0], mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
     for name, ids in parts.items():
         obj.vertex_groups.new(name="cut_" + name).add(ids, 1, "REPLACE")
     print("MESH", len(xyz), len(faces), mat.node_tree.nodes.get("Image Texture").image.size[:])
     return obj
+
+
+def drive_clock(path):
+    # The NLA exporter samples whole frames. The plunge has extra IK samples
+    # between frames 1 and 2. Give only that action its authored timestamps.
+    from sabran_motion import drive_times
+
+    data = bytearray(path.read_bytes())
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20 : 20 + size])
+    clocks = {
+        s["input"]
+        for clip in doc["animations"]
+        if clip["name"] == "Cast_R"
+        for s in clip["samplers"]
+    }
+    if not clocks:
+        return
+    other = {
+        s["input"]
+        for clip in doc["animations"]
+        if clip["name"] != "Cast_R"
+        for s in clip["samplers"]
+    }
+    assert clocks.isdisjoint(other)
+    times = np.float32(drive_times()) / 24
+    for i in clocks:
+        acc = doc["accessors"][i]
+        assert (
+            acc["count"] == len(times) and acc["componentType"] == 5126 and acc["type"] == "SCALAR"
+        )
+        view = doc["bufferViews"][acc["bufferView"]]
+        start = 28 + size + view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        data[start : start + times.nbytes] = times.tobytes()
+        acc["max"] = [float(times[-1])]
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    data[20 : 20 + size] = text
+    struct.pack_into("<II", data, 8, len(data), len(text))
+    path.write_bytes(data)
 
 
 def write(folder, name, anim=False, lite=False):
@@ -108,12 +174,15 @@ def write(folder, name, anim=False, lite=False):
         export_animation_mode="NLA_TRACKS",
         export_def_bones=False,
         export_materials="NONE" if lite else "EXPORT",
+        export_vertex_color="ACTIVE",
         export_force_sampling=True,
         export_optimize_animation_size=False,
         export_morph=False,
         export_tangents=False,
         export_extras=False,
     )
+    if anim:
+        drive_clock(path)
     dense = folder / "dense"
     dense.mkdir(exist_ok=True)
     before = dense / path.name
@@ -189,7 +258,7 @@ def main(folder, stage):
         if stage != "motion":
             from sabran_rod import attach
 
-            attach(rig)
+            attach(rig, folder / "art_src/sabran")
         bake(rig, clips(stage == "cloth"))
         save(folder, stage)
         write(folder, stage, True)

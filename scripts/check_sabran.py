@@ -232,7 +232,7 @@ def check(path, cloth=False, lite=None):
         [s + n for s in ("L_", "R_") for n in ("Thigh", "Shin", "Foot", "ThighTwist", "ShinTwist")],
     )
     arms = region(tri, owner, [s + n for s in ("L_", "R_") for n in ("Fore", "ForeTwist", "Hand")])
-    from sabran_motion import LENGTHS, RELEASE
+    from sabran_motion import LENGTHS, RELEASE, drive_times
 
     stress = "Stress" in rig.animation_data.nla_tracks
     if not stress:
@@ -247,8 +247,9 @@ def check(path, cloth=False, lite=None):
         action = track.strips[0].action
         rig.animation_data.action = action
         print("CLIP", action.name, action.frame_range[:])
-        for frame in range(round(action.frame_range[1]) + 1):
-            bpy.context.scene.frame_set(frame)
+        times = drive_times() if track.name == "Cast_R" else range(round(action.frame_range[1]) + 1)
+        for frame in times:
+            bpy.context.scene.frame_set(int(frame), subframe=frame - int(frame))
             q = coords(body)
             vals = measure(cuts, q, {b.name: b.head for b in rig.pose.bones})
             for k, (_, area) in vals.items():

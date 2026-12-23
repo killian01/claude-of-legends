@@ -127,6 +127,8 @@ export interface ChampionVisualDef {
   authoredTiming?: {
     attackRelease: number;
     knockRelease?: number;
+    // Finish blending before a short held pose at the start of a cast.
+    castFade?: Partial<Record<keyof SpellClipNames, number>>;
     // A submerging body must surface before motion can cut its return.
     resumeStride?: Partial<Record<keyof SpellClipNames, number>>;
     // A move order can cut the recovery once this spell reaches its own beat.

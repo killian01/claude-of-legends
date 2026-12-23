@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
+import { plateScale } from '../src/render/champion_plate';
 import { SABRAN_VISUAL as def } from '../src/render/champions/sabran';
 import { attackWindupSeconds } from '../src/sim/combat/auto_attack';
 import { championDef } from '../src/sim/content/champions';
@@ -140,6 +141,7 @@ it('cycles three different knocks over the same continuing stride', async () => 
     expect(shoe.z).toBeCloseTo(1.47, 2);
     for (let f = 0; f < 21; f++) advance(1000 / 24);
   }
+  expect(lifts[0]!).toBeGreaterThan(0.95);
   expect(lifts[1]!).toBeGreaterThan(lifts[0]! + 0.09);
   expect(lifts[2]!).toBeGreaterThan(lifts[1]! + 0.09);
   expect(lifts[3]).toBeCloseTo(lifts[0]!, 4);
@@ -185,4 +187,72 @@ it('keeps the actual shoe and cage clear between keys, except during Hollow Step
       expect(radius).toBeLessThan(kit?.base.attackRange ?? 5);
     }
   }
+});
+
+it.each([false, true])(
+  'holds the rod over the hood before the plunge, moving %s',
+  async (moving) => {
+    const { visual, point, root } = await sabranPose();
+    const input = { ...walk, moving };
+    visual.update(300, input);
+    visual.playCast('R');
+    for (let i = 0; i < 2; i++) {
+      visual.update(1000 / 60, input);
+      root.updateMatrixWorld(true);
+      for (const hand of ['L_Hand', 'R_Hand']) expect(point(hand).y).toBeGreaterThan(4.8);
+      expect(point('Rod', 0, -0.655).y).toBeGreaterThan(4.6);
+    }
+    const raised = point('Pelvis').y;
+    visual.update(50, input);
+    expect(point('Pelvis').y).toBeLessThan(raised - 0.6);
+    expect(Math.abs(point('Rod', 0, -0.655).y)).toBeLessThan(0.002);
+    visual.dispose();
+  },
+);
+
+it('keeps the cage below the health strip even facing straight away', async () => {
+  const { rig, template, root } = await sabranPose();
+  const mixer = new THREE.AnimationMixer(rig);
+  const rod = rig.getObjectByName('SoundingRod') as THREE.Mesh;
+  const vertices = rod.geometry.getAttribute('position');
+  const v = new THREE.Vector3();
+  // Centered match camera. For each vertex the highest projection over
+  // all facings is at the far end of its horizontal circle.
+  const d = Math.hypot(40, 24);
+  let peak = 0;
+  for (const name of ['Idle', 'Walk']) {
+    mixer.stopAllAction();
+    const clip = template.clips.get(name)!;
+    mixer.clipAction(clip).play();
+    for (let i = 0; i < Math.round(clip.duration * 144); i++) {
+      mixer.setTime(i / 144);
+      root.updateMatrixWorld(true);
+      for (let j = 0; j < vertices.count; j++) {
+        v.fromBufferAttribute(vertices, j).applyMatrix4(rod.matrixWorld);
+        const r = Math.hypot(v.x, v.z);
+        peak = Math.max(peak, (24 * v.y + 40 * r) / (d * d - 40 * v.y + 24 * r));
+      }
+    }
+  }
+  for (const height of [390, 900]) {
+    // Main strip bottom is row 34, sprite anchor at 72% of 36.
+    const bottom = ((34 - 0.72 * 36) * plateScale(height)) / 24;
+    expect(peak).toBeLessThan((24 * def.barY - d * bottom) / (d * d - 40 * def.barY));
+  }
+});
+
+it('seats the supporting palm along the shaft through the whole plunge', async () => {
+  const { rig, template, root, visual } = await sabranPose();
+  const hand = rig.getObjectByName('L_Hand')!;
+  const rod = rig.getObjectByName('Rod')!;
+  const mixer = new THREE.AnimationMixer(rig);
+  mixer.clipAction(template.clips.get('Cast_R')!).play();
+  const seat = (frame: number) => {
+    mixer.setTime(frame / 24);
+    root.updateMatrixWorld(true);
+    return hand.worldToLocal(rod.localToWorld(new THREE.Vector3(0, -0.084, 0)));
+  };
+  const palm = seat(2);
+  for (let i = 0; i < 24; i++) expect(seat(1 + i / 24).distanceTo(palm)).toBeLessThan(0.008);
+  visual.dispose();
 });

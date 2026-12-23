@@ -6,7 +6,7 @@ export const SABRAN_VISUAL: ChampionVisualDef = {
   url: '/models/champions/sabran.glb',
   lite: '/models/champions/sabran_lite.glb',
   height: 4.65,
-  barY: 6.72,
+  barY: 7.3,
   clips: {
     idle: 'Idle',
     run: 'Walk',
@@ -36,6 +36,7 @@ export const SABRAN_VISUAL: ChampionVisualDef = {
   authoredTiming: {
     attackRelease: 8 / 24,
     knockRelease: 2 / 24,
+    castFade: { R: 1 / 60 },
     resumeStride: { E: 18 / 24 },
     spellRelease: { Q: 6 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
   },
