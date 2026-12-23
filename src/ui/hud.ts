@@ -149,6 +149,7 @@ import {
   shopCallOn,
   shopHeightOverBar,
 } from './opening_shop';
+import { packChip } from './pack_chip';
 import { resultHero } from './result_hero';
 import { HIDE_ARM_S, type HideArm, pressHide, STEPS_HIDE_SURE } from './steps_hide';
 import { thumbClusterCss } from './thumb_cluster';
@@ -4089,6 +4090,8 @@ export class Hud {
           : { border: '#6586a1', color: '#d9efff', background: '#11233a' },
       );
     }
+    const army = packChip(this.world.units.values(), this.selfId);
+    if (army) chip('army', army, { border: '#6fc8ff', color: '#d9f2ff', background: '#10293a' });
     // The Warden's Boon is a team buff, not a Status: its chips are built
     // here, and they SAY what the buff does. The enemy's shows too: a team
     // hitting 8 or 16 percent harder is a fact a player must see to respect.
