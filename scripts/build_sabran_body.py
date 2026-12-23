@@ -51,16 +51,35 @@ def object_mesh(name, p, f, mat, uv=None, smooth=True):
 def reduce(obj, target):
     bpy.context.view_layer.objects.active = obj
     mod = obj.modifiers.new("Outline", "DECIMATE")
+    if obj.name == "Flap" and target < 2000:
+        # Keep the flexion crease. A single triangle from thigh to shin
+        # makes a chord across the bent knee even with correct weights.
+        keeper = obj.vertex_groups.new(name="Knee")
+        for v in obj.data.vertices:
+            keeper.add([v.index], min(1, abs(v.co.z - 0.285) * 14), "REPLACE")
+        mod.vertex_group = keeper.name
+        mod.vertex_group_factor = 10
     mod.ratio = min(1, target / len(obj.data.polygons))
     mod.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
 def body(folder, lite=False):
-    budget = dict(Trunk=6660, Cape=1600, Sleeve=1300, Boot=880, Flap=2970)
+    budget = dict(Trunk=6220, Scale=300, Cape=1540, Sleeve=1030, Boot=880, Flap=2970)
     if lite:
         budget.update(
-            Trunk=1860, Cape=700, Sleeve=490, Boot=268, Flap=1400, Palm=60, Shin=144, Thigh=140
+            Trunk=1580,
+            Scale=140,
+            Welt=116,
+            Gusset=54,
+            Yoke=56,
+            Cape=676,
+            Sleeve=350,
+            Boot=220,
+            Flap=1450,
+            Palm=60,
+            Shin=144,
+            Thigh=140,
         )
     mat = material("Tar", (1, 1, 1), folder / "coat.jpg")
     parts, xyz, faces, uv = {}, [], [], []
@@ -72,6 +91,28 @@ def body(folder, lite=False):
         g = np.array([t.vertices[:] for t in mesh.polygons])
         v = np.array([d.uv[:] for d in mesh.uv_layers.active.data]).reshape(-1, 3, 2)
         bpy.data.objects.remove(obj, do_unlink=True)
+        if key == "Sleeve":
+            # Turn the open bind cut into the lined cap. The arm comes
+            # through the vest here when it swings behind the body.
+            centre = np.array([14, 781])
+            q[:, 1:] = (
+                centre
+                + (q[:, 1:] - centre)
+                * np.interp(q[:, 0], [106, 129, 158, 177], [0.26, 0.53, 0.88, 1])[
+                    :, None
+                ]
+            )
+        if key == "Flap":
+            # Tailor both reductions to the same knee and shin clearance.
+            # Leave the belt and the torn points at the boot intact.
+            x, y, h = q.T
+            edge = np.interp(
+                h, [90, 170, 231, 275, 330, 450, 535], [64, 46, 43, 46, 48, 52, 109]
+            )
+            y += 0.86 * np.maximum(-y - edge, 0)
+            y += (
+                9 * np.clip((-y - 40) / 22, 0, 1) * np.clip(1 - abs(h - 475) / 65, 0, 1)
+            )
         if key == "Boot":
             if lite:
                 # A collapsed heel can protrude past its support plane when the
@@ -83,10 +124,18 @@ def body(folder, lite=False):
                 for i, point in enumerate(q):
                     if point[1] > 45 or point[2] < 4:
                         q[i] = support[np.linalg.norm(support - point, axis=1).argmin()]
+            # Tuck loose toe scraps inside the solid welt.
+            toes = (q[:, 1] < -48) & (q[:, 2] < 28)
+            q[toes, 1] = np.maximum(q[toes, 1], -67)
+            q[toes, 0] = np.clip(q[toes, 0], 73, 103)
             q[:, 2] -= q[:, 2].min()
-            q[q[:, 2] < 2, 2] = 0.08
-        for sign in [1] if key in ("Trunk", "Cape") else [1, -1]:
-            side = "" if key in ("Trunk", "Cape") else ("L_" if sign == 1 else "R_")
+            q[q[:, 2] < 3, 2] = 3
+        for sign in [1] if key in ("Trunk", "Cape", "Yoke") else [1, -1]:
+            side = (
+                ""
+                if key in ("Trunk", "Cape", "Yoke")
+                else ("L_" if sign == 1 else "R_")
+            )
             start = len(xyz)
             xyz.extend(q * [sign, 1, 1])
             faces.extend(start + g[:, ::sign])
@@ -95,7 +144,9 @@ def body(folder, lite=False):
     obj = object_mesh("Sexton", xyz, faces, mat, uv)
     # The two arms share UV islands. Only the raised right sleeve catches
     # blue light. Modulate by the direction of the folds in the rest pose.
-    layer = obj.data.color_attributes.new(name="Silt", type="BYTE_COLOR", domain="POINT")
+    layer = obj.data.color_attributes.new(
+        name="Silt", type="BYTE_COLOR", domain="POINT"
+    )
     paint = []
     for vert in obj.data.vertices:
         x, y, z = vert.co
@@ -109,6 +160,29 @@ def body(folder, lite=False):
         else:
             rgb = (1, 1, 1)
         paint.append((*rgb, 1))
+    for part, ids in parts.items():
+        if part.endswith("Palm") or "Digit" in part:
+            for i in ids:
+                paint[i] = (0.62, 0.88, 1, 1)
+        if part.endswith("Gusset"):
+            for i in ids:
+                edge = abs(abs(xyz[i][0]) - 94) < 2
+                paint[i] = (1, 0.91, 0.69, 1) if edge else (0.84, 0.89, 1, 1)
+        if part == "Yoke":
+            for i in ids:
+                paint[i] = (0.69, 0.68, 0.64, 1)
+        if part == "Trunk":
+            for i in ids:
+                x, y, z = xyz[i]
+                if y > 24 and 702 < z < 829:
+                    paint[i] = (0.34, 0.41, 0.47, 1)
+        if part.endswith("Flap"):
+            for i in ids:
+                paint[i] = (1, 0.81, 0.63, 1)
+        if part == "Cape":
+            for i in ids:
+                nz = obj.data.vertices[i].normal.z
+                paint[i] = (0.27, 0.62, 1, 1) if nz < 0.18 else (0.39, 0.7, 0.89, 1)
     layer.data.foreach_set("color", np.float32(paint).ravel())
     node = mat.node_tree.nodes.new("ShaderNodeVertexColor")
     node.layer_name = "Silt"
@@ -118,41 +192,42 @@ def body(folder, lite=False):
     links = mat.node_tree.links
     links.new(node.outputs["Color"], mix.inputs[2])
     links.new(mat.node_tree.nodes.get("Image Texture").outputs["Color"], mix.inputs[1])
-    links.new(mix.outputs[0], mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
+    links.new(
+        mix.outputs[0], mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"]
+    )
     for name, ids in parts.items():
         obj.vertex_groups.new(name="cut_" + name).add(ids, 1, "REPLACE")
-    print("MESH", len(xyz), len(faces), mat.node_tree.nodes.get("Image Texture").image.size[:])
+    print(
+        "MESH",
+        len(xyz),
+        len(faces),
+        mat.node_tree.nodes.get("Image Texture").image.size[:],
+    )
     return obj
 
 
 def drive_clock(path):
-    # The NLA exporter samples whole frames. The plunge has extra IK samples
-    # between frames 1 and 2. Give only that action its authored timestamps.
-    from sabran_motion import drive_times
+    # NLA bakes one whole frame per IK sample. Restore authored times on
+    # export, guarding against an accessor shared by different clocks.
+    from sabran_motion import sample_times
 
     data = bytearray(path.read_bytes())
     size = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20 : 20 + size])
-    clocks = {
-        s["input"]
-        for clip in doc["animations"]
-        if clip["name"] == "Cast_R"
-        for s in clip["samplers"]
-    }
-    if not clocks:
-        return
-    other = {
-        s["input"]
-        for clip in doc["animations"]
-        if clip["name"] != "Cast_R"
-        for s in clip["samplers"]
-    }
-    assert clocks.isdisjoint(other)
-    times = np.float32(drive_times()) / 24
-    for i in clocks:
+    clocks = {}
+    for clip in doc["animations"]:
+        if clip["name"] == "Stress":
+            continue
+        times = np.float32(sample_times(clip["name"])) / 24
+        for sampler in clip["samplers"]:
+            clock = clocks.setdefault(sampler["input"], times)
+            assert np.array_equal(clock, times)
+    for i, times in clocks.items():
         acc = doc["accessors"][i]
         assert (
-            acc["count"] == len(times) and acc["componentType"] == 5126 and acc["type"] == "SCALAR"
+            acc["count"] == len(times)
+            and acc["componentType"] == 5126
+            and acc["type"] == "SCALAR"
         )
         view = doc["bufferViews"][acc["bufferView"]]
         start = 28 + size + view.get("byteOffset", 0) + acc.get("byteOffset", 0)
@@ -204,7 +279,8 @@ def write(folder, name, anim=False, lite=False):
                 for p in m["primitives"]
             ),
             pictures=[
-                doc["bufferViews"][im["bufferView"]]["byteLength"] for im in doc.get("images", [])
+                doc["bufferViews"][im["bufferView"]]["byteLength"]
+                for im in doc.get("images", [])
             ],
         )
 
@@ -215,7 +291,9 @@ def write(folder, name, anim=False, lite=False):
 
 def save(folder, name):
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(folder / (name + ".blend")), relative_remap=False)
+    bpy.ops.wm.save_as_mainfile(
+        filepath=str(folder / (name + ".blend")), relative_remap=False
+    )
 
 
 def main(folder, stage):

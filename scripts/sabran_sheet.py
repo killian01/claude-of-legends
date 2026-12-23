@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import sys
 import bpy
-import bmesh
 
 sys.path.insert(0, os.path.dirname(__file__))
 from check_sabran import load, rest
@@ -33,18 +32,6 @@ def sheet(path, output, rows, width=320, samples=4, spacing=0.86, height=1.16, c
                 ev = obj.evaluated_get(dg)
                 mesh = bpy.data.meshes.new_from_object(ev, depsgraph=dg)
                 mesh.transform(ev.matrix_world)
-                if clip == "Cast_E":
-                    bm = bmesh.new()
-                    bm.from_mesh(mesh)
-                    bmesh.ops.bisect_plane(
-                        bm,
-                        geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
-                        plane_co=(0, 0, -0.0001),
-                        plane_no=(0, 0, 1),
-                        clear_inner=True,
-                    )
-                    bm.to_mesh(mesh)
-                    bm.free()
                 out = bpy.data.objects.new("Sample", mesh)
                 scene.collection.objects.link(out)
                 out.rotation_mode = "ZXY"
@@ -93,13 +80,13 @@ FRAMES = {
     "Idle": [0, 12, 24, 36, 48, 60, 72],
     "Walk": [0, 4, 8, 12, 16, 20, 24],
     "Attack": [0, 4, 7, 8, 11, 15, 22],
-    "Knock": [0, 1, 2, 4, 6, 9, 16],
-    "Knock_2": [0, 1, 2, 4, 6, 9, 16],
-    "Knock_3": [0, 1, 2, 4, 6, 9, 16],
+    "Knock": [0, 1, 2, 6, 8, 10.5, 16],
+    "Knock_2": [0, 1, 2, 6, 8, 10.5, 16],
+    "Knock_3": [0, 1, 2, 6, 8, 10.5, 16],
     "Cast_Q": [0, 2, 4, 6, 8, 12, 20],
-    "Cast_W": [0, 1, 2, 5, 8, 13, 18],
-    "Cast_E": [0, 2, 4, 8, 13, 16, 24],
-    "Cast_R": [0, 1, 2, 6, 12, 19, 30],
+    "Cast_W": [0, 2, 3, 4, 6, 10, 18],
+    "Cast_E": [0, 1, 2, 8, 13, 16, 24],
+    "Cast_R": [0, 3, 6, 9, 13.2, 16.2, 41.2],
     "Hit": [0, 1, 2, 3, 5, 7, 10],
     "Death": [0, 5, 10, 15, 20, 26, 32],
 }

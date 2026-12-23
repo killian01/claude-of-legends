@@ -233,6 +233,35 @@ The clips the manifest plays: `Idle`, the run, the attack, one cast per key, `Hi
   in its idle.
 - The idle's first frame is the stance and the rest pose of everything held: change it
   and every grip moves.
+- Read a walk from the front, the side and the back, eight frames to a stride.
+  Take the angle of each upper arm to the downward vertical in the front view,
+  shoulder to elbow, least and greatest. Take each wrist's travel fore and aft
+  in body space as a fraction of standing height. A free hand swings a sixth to
+  a quarter of the height, against the leg on its side. A hand bearing weight
+  has its own travel. Follow its elbow too. It must come down beside the ribs.
+  Watch the heel take the weight and the toe give it up. Measure the drift of
+  the point bearing the weight through the roll, between keys as well.
+- Trace the free wrist fore and aft through a blow and its return. Count the
+  turns of that path and of the upper arm. One counter-swing comes back once.
+  A second change of direction needs a second impulse on the sheet.
+- On a step into a blow and on the way out, take the lower of the two soles
+  between keys on every rung. Unless the body jumps, one touches the floor
+  and stays put while the other travels. A planted weapon can hide two
+  floating boots.
+- At a reach look under the shoulder from behind. The sleeve meets the shoulder
+  and the shoulder meets the collar all the way up. At a fall take the frames
+  on which the hips, the back and the head land. Follow each hand to rest and
+  what it lets go of to its own landing.
+- Measure the two widths from the neck to the outside of the shoulder pieces
+  through the idle and the stride. On a matched pair they agree within a
+  twentieth. Look at the textured join too. A closed joint can still show
+  a ball of plain lining where there ought to be a sleeve.
+- On a two-handed lift take the distance from each palm to the shaft, from
+  before the first rising frame until that hand lets go. Read the face between
+  keys as the shaft turns. For a short blow include the frame before contact
+  on the sheet. Eight frames spread over a clip can miss the whole lift.
+- Sight along a fallen body from the feet. Compare the height of the cloth
+  with the thickness of the chest and follow both lips of a split hem down.
 - Loops close with no seam (`close_cycle`) and last a whole number of frames.
 - Locomotion is in place horizontally and keeps its vertical bob and sway. Measure the
   speed at which the feet plant (`plant_speed`): that number is the manifest's
@@ -331,6 +360,15 @@ Whichever route: the weapon is checked in every clip, not in the idle alone. Whi
 up, which way is forward, which hand, where the second hand is, and that it never crosses
 the face. A test pins its orientation (`tests/champion_grips.test.ts`).
 
+Look at the full length of what it carries from straight in front and from the side
+through every loop. A staff that bears weight swings fore and aft. From the front it
+stands beside the shoulder, its foot no farther out than the elbow. Clear the head
+by where the hand takes it. For each loop write down the allowed sideways lean.
+Read both ends in the body's frame, take the angle from upright in the front view
+and pin the worst value in a test. Sample between keys, across the seam and through
+the game's fades into and out of a gesture on the move. Check the plant in world
+space. A hand that keeps its grip says nothing about where the other end goes.
+
 Gate: stills of idle, run, attack, each cast and the stowed pose from the match camera
 and from the side, the orientation test green, and in the game's renderer the first frame
 of each launched thing measured against the weapon's exit: four facings, standing, on
@@ -344,6 +382,17 @@ the move, after a turn on the last tick, on raised ground.
   weighted by distance along the cloth, and is keyed with a delay behind the limb.
 - A cape that only has to follow rides the spine. For sway, three chains: left, centre,
   right. Nothing is simulated while the game runs: chains are keyed in the clips.
+- Look along the top of a cape as the far hand reaches across. Measure the
+  two corners against the back in chest space. A sewn edge stays within a
+  fiftieth of standing height. Measure the bend of the last link against
+  the one above it on each step. Try the reach over every phase of the walk.
+- Weld the splits in the paint before counting loose pieces on both rungs.
+  Cut the cloth and the leg at the same heights above and below the knee.
+  Judge the space between the surfaces where the cut crosses their edges.
+- On a split skirt, compare the width and depth of the same panel at the knee,
+  halfway down and near the hem in the deepest bend. Look from the front for
+  the slit and from the side for the fall of the cloth. A clear leg can still
+  carry the skirt back under the knee.
 - The part that shows the team wears its own mesh, named in the manifest's `teamMeshes`.
 - Recheck every cut joint after any pose change, and the hem against the floor on every
   frame of the fall.

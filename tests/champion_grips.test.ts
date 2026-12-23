@@ -252,14 +252,38 @@ it('keeps the Sounding Rod in the right fist and levels its glass on W', async (
         rig.getObjectByName('Rod')!.getWorldPosition(new THREE.Vector3()),
       );
       grip ??= local;
-      expect(local.distanceTo(grip)).toBeLessThan(0.00001);
+      if (clip.name !== 'Death' || i <= 6) {
+        // The hand slides along the rod for leverage. Measure separation
+        // perpendicular to the iron, in the mirrored palm's own space.
+        const axis = hand
+          .worldToLocal(rig.getObjectByName('GraveGlass')!.getWorldPosition(new THREE.Vector3()))
+          .sub(local)
+          .normalize();
+        const slide = local.clone().sub(grip);
+        const travel = slide.dot(axis);
+        expect(slide.cross(axis).length(), clip.name + i).toBeLessThan(0.00001);
+        expect(travel).toBeGreaterThan(clip.name === 'Cast_Q' ? -0.073 : -0.00001);
+        expect(travel).toBeLessThan(0.302);
+        if (clip.name === 'Attack') expect(Math.abs(travel)).toBeLessThan(0.00001);
+        // No sliding inside the closed fist while the body drops.
+        for (const [name, first, last, station] of [
+          ['Knock_3', 1, 9, 0.091],
+          ['Cast_E', 2, 15, 0.119],
+          ['Cast_R', 3, 25, 0.122],
+        ] as const) {
+          if (clip.name === name && i >= first && i <= last) expect(travel).toBeCloseTo(station, 5);
+        }
+        if (clip.name === 'Cast_W' && i === 5) expect(travel).toBeCloseTo(0.289, 4);
+        if (clip.name === 'Death' && i === 5) expect(travel).toBeCloseTo(0.092, 4);
+      } else if (i >= 18) expect(local.distanceTo(grip)).toBeGreaterThan(0.07);
       const shoe = point('SoundingRod', 0, -0.655);
       const glass = point('GraveGlass');
       expect(glass.distanceTo(point('Rod', 0, 0.345))).toBeLessThan(0.00001);
-      if (clip.name !== 'Cast_E') expect(shoe.y).toBeGreaterThanOrEqual(0);
-      if (clip.name === 'Cast_W' && i === 2) {
-        expect(Math.abs(glass.y - shoe.y)).toBeLessThan(0.01);
-        expect(glass.z - shoe.z).toBeGreaterThan(4.5);
+      expect(shoe.y).toBeGreaterThanOrEqual(0);
+      if (clip.name === 'Cast_W' && i === 5) {
+        expect(Math.abs(glass.y - shoe.y)).toBeLessThan(0.09);
+        expect(glass.z - shoe.z).toBeGreaterThan(2.2);
+        expect(glass.x - shoe.x).toBeGreaterThan(4);
       }
       if (clip.name === 'Walk' && i <= 7) expect(shoe.y).toBeLessThan(0.005);
       if (clip.name === 'Idle') expect(glass.y).toBeGreaterThan(point('Head').y);

@@ -48,8 +48,32 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A cloak generated across an elbow or a knee needs the mesh cut there, and that joint
   rechecked by eye after any pose change.
 
+- A sleeve still met the vest through a reach but the back of the old cut showed
+  behind it. Sight through the shoulder from the front as well as across the back.
+- Both legs cleared a split robe in a crouch. Its front had been pulled across
+  the knees and its hem followed the shins. Compare the width of each panel
+  above and below the bend and the depth of its hanging edge.
+
+- A cape cleared the legs in the walk and the blow separately. Together a
+  thigh went through it. The upper seam turns with the chest and the loose
+  end over the legs travels with the stride. Check both clocks together.
+- A hanging strip kept every weight and had no edge left joining it to the
+  coat after the cut. Count the pieces again after each reduction.
+
 ## The clips
 
+- A planted staff passed its own measure with the elbow above the chest and
+  the other hand travelling a fiftieth of the height. Measure both upper arms
+  from the front and both wrists from the side through the whole stride.
+- Cutting a cuff left pieces of the strap on the trunk. Check the owners of
+  the faces left by the cut with the arm down as well as stretched out.
+- A sleeve touched the collar at the front while daylight showed through
+  the back of the vest. Sight across the seam from the side in the high reach.
+- A closed sleeve showed its plain lining all the way to the shoulder plate.
+  The two meshes touched, but the plate had followed the elbow off the shoulder.
+  Watch the textured join on the way up as well as at the top.
+- A fallen skirt cleared the legs and still stood open at the feet. Check the
+  height of its front edges separately from the train already on the ground.
 - Raw keys sit between frames and the exporter samples whole frames: stretch every clip
   to a whole number of frames.
 - The exporter names a clip after the track that holds it: name the track as the
@@ -137,6 +161,11 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   moved a twentieth of a unit and its torso a pixel on screen. Its numbers had been
   reported in a table and nobody had held them to the gate.
 - A stance stood a sixth of a unit above the floor and its walk dipped as far under.
+- Two good swings added together sent the free hand back and forth twice in
+  the recovery of one tap. Plot the wrist in body space through the return.
+  Count its turns as well as the distance between its extremes.
+- Two arcing steps shared a clock and both boots left the ground. End the
+  first arc before starting the second. Sample the lower sole between keys.
 - A sole cleared the floor on every key and went under it between two of them, where
   the foot rolled onto the toe.
 - A small body's gestures moved its hips and shoulders three pixels at the match

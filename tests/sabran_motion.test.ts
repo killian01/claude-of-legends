@@ -22,7 +22,7 @@ it('names all twelve gestures and their contacts', async () => {
     Cast_Q: 20,
     Cast_W: 18,
     Cast_E: 24,
-    Cast_R: 30,
+    Cast_R: 0.55 * 24 + 28,
     Hit: 10,
     Death: 32,
   };
@@ -36,27 +36,45 @@ it('names all twelve gestures and their contacts', async () => {
     Q: kit?.abilities.Q.windup ?? 0.25,
     W: 2 / 24,
     E: 2 / 24,
-    R: 2 / 24,
+    R: 0.55,
   });
+  expect(timing.castFade?.R).toBeUndefined();
   expect(def.runSpeed).toBe(walk.speed);
   expect(wind).toBe(0.35);
 });
+
+function soleVertices(mesh: THREE.SkinnedMesh) {
+  const index = mesh.geometry.getAttribute('skinIndex');
+  const soles = Array.from({ length: index.count }, (_, i) => i).filter((i) =>
+    mesh.skeleton.bones[index.getX(i)]!.name.endsWith('_Foot'),
+  );
+  expect(soles.length).toBeGreaterThan(100);
+  return soles;
+}
 
 it.each([false, true])(
   'plants each sole and carries the shoe at ground speed, lite %s',
   async (lite) => {
     const { rig, template, point, root } = await sabranPose(lite);
     const mesh = rig.getObjectByName('Sexton') as THREE.SkinnedMesh;
-    const index = mesh.geometry.getAttribute('skinIndex');
+    const soles = soleVertices(mesh);
     const mixer = new THREE.AnimationMixer(rig);
     const action = mixer.clipAction(template.clips.get('Walk')!).setLoop(THREE.LoopOnce, 1);
     action.clampWhenFinished = true;
     action.play();
-    const soles = Array.from({ length: index.count }, (_, i) => i).filter((i) =>
-      mesh.skeleton.bones[index.getX(i)]!.name.endsWith('_Foot'),
-    );
-    expect(soles.length).toBeGreaterThan(100);
     const v = new THREE.Vector3();
+    // Locate the two bearing edges of each welt in bind space.
+    const bearing = (side: string, heel: boolean) => {
+      const index = mesh.geometry.getAttribute('skinIndex');
+      const candidates = soles.filter(
+        (i) => mesh.skeleton.bones[index.getX(i)]!.name === `${side}_Foot`,
+      );
+      const pos = mesh.geometry.getAttribute('position');
+      const cost = (i: number) =>
+        Math.abs(pos.getY(i)) + Math.abs(pos.getZ(i) - (heel ? -0.064 : 0.08));
+      return candidates.sort((a, b) => cost(a) - cost(b))[0]!;
+    };
+    const pivots = ['L', 'R'].map((s) => [bearing(s, true), bearing(s, false)]);
     let min = Infinity;
     for (let f = 0; f <= 144; f++) {
       const t = f / 144;
@@ -64,12 +82,28 @@ it.each([false, true])(
       root.updateMatrixWorld(true);
       for (const i of soles)
         min = Math.min(min, mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).y);
-      const foot = point(t < 0.5 ? 'L_Foot' : 'R_Foot');
-      expect(foot.y).toBeCloseTo(0.279, 2);
-      expect(foot.z + walk.speed * (t < 0.5 ? t : t - 0.5)).toBeCloseTo(0.768, 2);
-      if (f <= 42) {
-        const shoe = point('Rod', 0, -0.655);
-        expect(Math.abs(shoe.z + walk.speed * t - 1.757)).toBeLessThan(0.009);
+      const phase = f <= 72 ? f : f - 72;
+      const heel = phase <= 36;
+      const pivot = pivots[f <= 72 ? 0 : 1]![heel ? 0 : 1]!;
+      mesh.getVertexPosition(pivot, v).applyMatrix4(mesh.matrixWorld);
+      expect(Math.abs(v.y)).toBeLessThan(0.005);
+      expect(
+        Math.abs(v.z + (walk.speed * phase) / 144 - (heel ? 0.096 : 0.24) * template.scale),
+      ).toBeLessThan(0.004);
+      const shoe = point('Rod', 0, -0.655);
+      const axis = point('GraveGlass').sub(shoe);
+      const pitch = THREE.MathUtils.radToDeg(Math.atan2(axis.z, axis.y));
+      expect(Math.abs(THREE.MathUtils.radToDeg(Math.atan2(axis.x, axis.y)))).toBeLessThanOrEqual(6);
+      expect(Math.abs(pitch)).toBeLessThanOrEqual(15);
+      expect(point('R_Fore').x).toBeGreaterThan(point('R_Hand').x);
+      expect(shoe.x).toBeLessThan(point('R_Foot').x);
+      expect(Math.abs(point('Rod').y - point('Chest').y)).toBeLessThan(0.41);
+      if (f === 0) expect(pitch).toBeLessThan(-7);
+      if (f === 48) expect(Math.abs(pitch)).toBeLessThan(1.5);
+      if (f === 60) expect(pitch).toBeGreaterThan(2);
+      if (f <= 60) {
+        expect(Math.abs(shoe.z + walk.speed * t - 1.557)).toBeLessThan(0.003);
+        expect(Math.abs(shoe.x + 1.0085)).toBeLessThan(0.003);
         expect(Math.abs(shoe.y)).toBeLessThan(0.005);
       }
     }
@@ -94,10 +128,15 @@ it.each([false, true])('plants and leans on release, moving %s', async (moving) 
       }
       visual.update(beat * 50, input);
     }
-    expect(point('Pelvis').z, key).toBeGreaterThan(hip.z + 0.1);
+    if (key !== 'W') expect(point('Pelvis').z, key).toBeGreaterThan(hip.z + 0.1);
     expect(point('Pelvis').y, key).toBeLessThan(hip.y - 0.05);
-    expect(point('Head').z, key).toBeGreaterThan(point('Chest').z);
-    expect(point('Chest').z, key).toBeGreaterThan(point('Pelvis').z);
+    if (key === 'W') {
+      expect(point('GraveGlass').z).toBeLessThan(hip.z);
+      expect(point('Chest').z).toBeLessThan(point('Pelvis').z);
+    } else {
+      expect(point('Head').z, key).toBeGreaterThan(point('Chest').z);
+      expect(point('Chest').z, key).toBeGreaterThan(point('Pelvis').z);
+    }
     for (const s of ['L_', 'R_']) expect(point(`${s}Foot`).y).toBeCloseTo(0.274, 2);
     const shoe = point('Rod', 0, -0.655);
     if (key === 'A' || key === 'W') {
@@ -109,11 +148,15 @@ it.each([false, true])('plants and leans on release, moving %s', async (moving) 
           .worldToLocal(exit)
           .distanceTo(new THREE.Vector3(estimate.side, estimate.y, estimate.forward)),
       ).toBeLessThan(0.002);
-      expect(shoe.y).toBeGreaterThan(1.6);
+      expect(shoe.y).toBeGreaterThan(key === 'W' ? 0.75 : 1.6);
+    } else if (key === 'Q') {
+      // The iron rim takes contact before the end of the axis at 46 degrees.
+      expect(shoe.y).toBeCloseTo(0.018, 2);
     } else expect(Math.abs(shoe.y)).toBeLessThan(0.002);
     if (key === 'E') {
       visual.update(250, input);
-      expect(point('GraveGlass').y).toBeLessThan(0);
+      expect(point('GraveGlass').y).toBeGreaterThan(4.6);
+      expect(point('Pelvis').y).toBeLessThan(1.8);
       visual.update(375, input);
       expect(point('Head').y).toBeGreaterThan(3);
     }
@@ -126,7 +169,22 @@ it('cycles three different knocks over the same continuing stride', async () => 
   const b = await sabranPose();
   const advance = (dt: number) => {
     for (const actor of [a, b]) actor.visual.update(dt, walk);
-    for (const n of ['Pelvis', 'L_Foot', 'R_Foot', 'L_Rags', 'R_Coat'])
+    for (const n of [
+      'Pelvis',
+      'L_Foot',
+      'R_Foot',
+      'L_Rags',
+      'R_Coat',
+      'C_Fringe',
+      'C_Drape',
+      'C_TipCloth',
+      'L_Seam',
+      'R_CoatBack',
+      'L_PleatBack',
+      'R_CoatFold',
+      'L_RagsEdge',
+      'R_RagsInside',
+    ])
       expect(a.point(n).distanceTo(b.point(n)), n).toBeLessThan(0.00001);
   };
   advance(300);
@@ -138,12 +196,12 @@ it('cycles three different knocks over the same continuing stride', async () => 
     advance(1000 / 24);
     const shoe = a.point('Rod', 0, -0.655);
     expect(Math.abs(shoe.y)).toBeLessThan(0.003);
-    expect(shoe.z).toBeCloseTo(1.47, 2);
+    expect(shoe.z).toBeCloseTo([1.004, 1.148, 1.218][i % 3]!, 2);
     for (let f = 0; f < 21; f++) advance(1000 / 24);
   }
-  expect(lifts[0]!).toBeGreaterThan(0.95);
+  expect(lifts[0]!).toBeGreaterThan(0.36);
   expect(lifts[1]!).toBeGreaterThan(lifts[0]! + 0.09);
-  expect(lifts[2]!).toBeGreaterThan(lifts[1]! + 0.09);
+  expect(lifts[2]! / 4.65).toBeCloseTo(0.115, 2);
   expect(lifts[3]).toBeCloseTo(lifts[0]!, 4);
 });
 
@@ -153,12 +211,12 @@ it('seats both mixers on the first draw of the instant shot', async () => {
   visual.playCast('W');
   visual.update(16, walk);
   visual.releasePose('W');
-  expect(point('Pelvis').y).toBeCloseTo(2.091, 3);
-  expect(point('GraveGlass').y).toBeCloseTo(2.988, 3);
-  expect(point('R_Foot').y).toBeCloseTo(0.274, 3);
+  expect(point('Pelvis').y).toBeCloseTo(2.258, 3);
+  expect(point('GraveGlass').y).toBeCloseTo(5.048, 3);
+  expect(point('R_Foot').y).toBeCloseTo(0.276, 3);
 });
 
-it('keeps the actual shoe and cage clear between keys, except during Hollow Step', async () => {
+it('keeps the actual shoe and cage clear between keys in every clip', async () => {
   const { rig, template, root } = await sabranPose();
   const rod = rig.getObjectByName('SoundingRod') as THREE.Mesh;
   const vertices = rod.geometry.getAttribute('position');
@@ -170,18 +228,23 @@ it('keeps the actual shoe and cage clear between keys, except during Hollow Step
     action.clampWhenFinished = true;
     action.play();
     let radius = 0;
+    let when = 0;
     let lowest = Infinity;
-    for (let i = 0; i <= Math.round(clip.duration * 144); i++) {
-      if (clip.name === 'Cast_E' && i > 2 * 6 && i < 17 * 6) continue;
-      mixer.setTime(i / 144);
+    const hz = 24 * 24;
+    for (let i = 0; i <= Math.ceil(clip.duration * hz); i++) {
+      mixer.setTime(i / hz);
       root.updateMatrixWorld(true);
+      let floor = Infinity;
       for (let j = 0; j < vertices.count; j++) {
         point.fromBufferAttribute(vertices, j).applyMatrix4(rod.matrixWorld);
         radius = Math.max(radius, Math.hypot(point.x, point.z));
-        lowest = Math.min(lowest, point.y);
+        floor = Math.min(floor, point.y);
       }
+      if (floor < lowest) when = i / 24;
+      lowest = Math.min(lowest, floor);
+      if (clip.name === 'Cast_Q' && i >= 6 * 24) expect(floor, String(i / 24)).toBeLessThan(0.007);
     }
-    expect(lowest, clip.name).toBeGreaterThan(0);
+    expect(lowest, clip.name + when).toBeGreaterThan(0);
     if (clip.name === 'Attack') {
       expect(radius).toBeGreaterThan(3);
       expect(radius).toBeLessThan(kit?.base.attackRange ?? 5);
@@ -190,25 +253,61 @@ it('keeps the actual shoe and cage clear between keys, except during Hollow Step
 });
 
 it.each([false, true])(
-  'holds the rod over the hood before the plunge, moving %s',
+  'gathers, lifts, holds and plants on the R beat, moving %s',
   async (moving) => {
-    const { visual, point, root } = await sabranPose();
+    const { visual, point } = await sabranPose();
     const input = { ...walk, moving };
     visual.update(300, input);
     visual.playCast('R');
-    for (let i = 0; i < 2; i++) {
+    const shoe = () => point('Rod', 0, -0.655).y;
+    let low = 0;
+    let raised = 0;
+    for (let i = 1; i <= 33; i++) {
       visual.update(1000 / 60, input);
-      root.updateMatrixWorld(true);
-      for (const hand of ['L_Hand', 'R_Hand']) expect(point(hand).y).toBeGreaterThan(4.8);
-      expect(point('Rod', 0, -0.655).y).toBeGreaterThan(4.6);
+      if (i === 7) {
+        low = point('Pelvis').y;
+        expect(shoe()).toBeLessThan(0.2);
+      }
+      if (i === 14) expect(shoe()).toBeGreaterThan(1.1);
+      if (i >= 20 && i <= 25) {
+        raised = point('Pelvis').y;
+        expect(raised).toBeGreaterThan(low + 0.3);
+        expect(point('R_Hand').y).toBeGreaterThan(4.12);
+        expect(point('L_Hand').y).toBeLessThan(point('ColdEye').y - 0.42);
+        expect(shoe()).toBeGreaterThan(1.58);
+      }
+      if (i === 32) expect(shoe()).toBeGreaterThan(0.05);
     }
-    const raised = point('Pelvis').y;
-    visual.update(50, input);
     expect(point('Pelvis').y).toBeLessThan(raised - 0.6);
-    expect(Math.abs(point('Rod', 0, -0.655).y)).toBeLessThan(0.002);
+    expect(Math.abs(shoe())).toBeLessThan(0.002);
     visual.dispose();
   },
 );
+
+it('starts the casts at rest and lifts straight into the two quick releases', async () => {
+  const { rig, template, point } = await sabranPose();
+  const mixer = new THREE.AnimationMixer(rig);
+  const start = (name: string) => {
+    mixer.stopAllAction();
+    mixer.clipAction(template.clips.get(name)!).play();
+    mixer.setTime(0);
+    return ['Pelvis', 'L_Hand', 'R_Hand', 'Rod', 'GraveGlass'].map((node) => point(node));
+  };
+  const idle = start('Idle');
+  for (const name of ['Cast_R', 'Cast_E', 'Cast_W']) {
+    for (const [i, p] of start(name).entries())
+      expect(p.distanceTo(idle[i]!), name).toBeLessThan(0.001);
+    if (name === 'Cast_R') continue;
+    let height = 0;
+    for (let i = 1; i <= 12; i++) {
+      mixer.setTime(i / (12 * 24));
+      const shoe = point('Rod', 0, -0.655);
+      expect(shoe.y, name).toBeGreaterThan(height);
+      expect(Math.abs(shoe.x), name).toBeLessThan(1.1);
+      height = shoe.y;
+    }
+  }
+});
 
 it('keeps the cage below the health strip even facing straight away', async () => {
   const { rig, template, root } = await sabranPose();
@@ -241,18 +340,166 @@ it('keeps the cage below the health strip even facing straight away', async () =
   }
 });
 
-it('seats the supporting palm along the shaft through the whole plunge', async () => {
-  const { rig, template, root, visual } = await sabranPose();
-  const hand = rig.getObjectByName('L_Hand')!;
-  const rod = rig.getObjectByName('Rod')!;
+it.each([false, true])(
+  'braces R overhead, keeps both fists on the vertical shaft and keeps both soles planted through impact, lite %s',
+  async (lite) => {
+    const { rig, template, root, visual, point } = await sabranPose(lite);
+    const mesh = rig.getObjectByName('Sexton') as THREE.SkinnedMesh;
+    const soles = soleVertices(mesh);
+    const vertex = new THREE.Vector3();
+    let lowest = Infinity;
+    const hand = rig.getObjectByName('L_Hand')!;
+    const rod = rig.getObjectByName('Rod')!;
+    const mixer = new THREE.AnimationMixer(rig);
+    const clip = template.clips.get('Cast_R')!;
+    mixer.clipAction(clip).play();
+    const seat = (frame: number) => {
+      mixer.setTime(frame / 24);
+      root.updateMatrixWorld(true);
+      return hand.worldToLocal(rod.localToWorld(new THREE.Vector3(0, -0.084, 0)));
+    };
+    const palm = seat(8);
+    seat(13.2);
+    const feet = ['L_Foot', 'R_Foot'].map((n) => rig.getObjectByName(n)!);
+    const planted = feet.map((foot) => foot.getWorldPosition(new THREE.Vector3()));
+    for (let i = 0; i < clip.duration * 24 * 24; i++) {
+      const frame = i / 24;
+      const grip = seat(frame);
+      if (frame >= 3 && frame <= 25) {
+        const direction = hand
+          .worldToLocal(rod.localToWorld(new THREE.Vector3(0, 0.2, 0)))
+          .sub(grip)
+          .normalize();
+        expect(grip.clone().sub(palm).cross(direction).length()).toBeLessThan(0.003);
+        expect(point('GraveGlass').y - point('Rod', 0, -0.655).y).toBeGreaterThan(4.64);
+      }
+      if (frame >= 31) {
+        const released = rod.worldToLocal(hand.localToWorld(palm.clone()));
+        expect(Math.hypot(released.x, released.z)).toBeGreaterThan(0.18);
+      }
+      for (const j of soles)
+        lowest = Math.min(
+          lowest,
+          mesh.getVertexPosition(j, vertex).applyMatrix4(mesh.matrixWorld).y,
+        );
+      if (frame >= 13.2 && frame <= 25)
+        for (const [j, foot] of feet.entries())
+          expect(foot.getWorldPosition(new THREE.Vector3()).distanceTo(planted[j]!)).toBeLessThan(
+            0.001,
+          );
+    }
+    expect(lowest).toBeGreaterThan(0);
+    visual.dispose();
+  },
+);
+
+// Read the front projection of an upright carry. Through a deliberate
+// sideways swing or an end-on shot, use the angle out of the forward plane.
+function sideways(point: Awaited<ReturnType<typeof sabranPose>>['point'], carry = true) {
+  const axis = point('GraveGlass')
+    .sub(point('Rod', 0, -0.655))
+    .normalize();
+  if (carry && Math.hypot(axis.x, axis.y) > 0.05)
+    return THREE.MathUtils.radToDeg(Math.atan2(Math.abs(axis.x), Math.abs(axis.y)));
+  return THREE.MathUtils.radToDeg(Math.asin(Math.abs(axis.x)));
+}
+
+it('limits lateral swing on the exported clips, including between the lift and the blow', async () => {
+  const { rig, template, point, visual } = await sabranPose();
   const mixer = new THREE.AnimationMixer(rig);
-  mixer.clipAction(template.clips.get('Cast_R')!).play();
-  const seat = (frame: number) => {
-    mixer.setTime(frame / 24);
-    root.updateMatrixWorld(true);
-    return hand.worldToLocal(rod.localToWorld(new THREE.Vector3(0, -0.084, 0)));
-  };
-  const palm = seat(2);
-  for (let i = 0; i < 24; i++) expect(seat(1 + i / 24).distanceTo(palm)).toBeLessThan(0.008);
+  // Tighter limits for the two-handed blows. Only Death lays the shaft down.
+  const arcs = new Map([
+    ['Attack', 4],
+    ['Cast_R', 2],
+    ['Cast_W', 62],
+    ['Death', 40],
+  ]);
+  for (const [name, clip] of template.clips) {
+    mixer.stopAllAction();
+    const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    let peak = 0;
+    for (let i = 0; i <= Math.ceil(clip.duration * 144); i++) {
+      mixer.setTime(i / 144);
+      // Only W's sweep crosses the body. The draw and return are carries.
+      if (name === 'Cast_W' && (i <= 3 * 6 || i >= 12 * 6))
+        expect(sideways(point)).toBeLessThanOrEqual(6);
+      peak = Math.max(peak, sideways(point, !arcs.has(name)));
+    }
+    expect(peak, name).toBeLessThanOrEqual(arcs.get(name) ?? 6);
+  }
   visual.dispose();
 });
+
+it.each(['Q', 'W', 'E', 'R', 'knocks'] as const)(
+  'keeps the shaft steady through the moving %s fades',
+  async (key) => {
+    let peak = 0;
+    for (let phase = 0; phase < 24; phase++) {
+      const { visual, point } = await sabranPose();
+      visual.update(1000 + (phase * 1000) / 24, walk);
+      // One full stride per knock keeps each of the three variants on this phase.
+      for (let n = 0; n < (key === 'knocks' ? 3 : 1); n++) {
+        if (key === 'knocks') visual.playKnock();
+        else visual.playCast(key);
+        for (let i = 1; i <= (key === 'knocks' ? 144 : 288); i++) {
+          visual.update(1000 / 144, walk);
+          peak = Math.max(peak, sideways(point, key !== 'W'));
+        }
+      }
+      visual.dispose();
+    }
+    expect(peak).toBeLessThanOrEqual(key === 'W' ? 32 : 6);
+  },
+);
+
+it.each([false, true])(
+  'keeps a load-bearing sole fixed through every split step, lite %s',
+  async (lite) => {
+    const { rig, template, root, point, visual } = await sabranPose(lite);
+    const mesh = rig.getObjectByName('Sexton') as THREE.SkinnedMesh;
+    const mixer = new THREE.AnimationMixer(rig);
+    const index = mesh.geometry.getAttribute('skinIndex');
+    const soles = soleVertices(mesh);
+    const feet = ['L_Foot', 'R_Foot'].map((name) => ({
+      name,
+      ids: soles.filter((i) => mesh.skeleton.bones[index.getX(i)]!.name === name),
+    }));
+    const v = new THREE.Vector3();
+    for (const name of ['Attack', 'Cast_Q', 'Cast_E', 'Cast_W', 'Knock_3', 'Hit', 'Cast_R']) {
+      const clip = template.clips.get(name)!;
+      mixer.stopAllAction();
+      const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      action.play();
+      let last: { heel: THREE.Vector3; toe: THREE.Vector3 }[] | undefined;
+      for (let i = 0; i <= Math.ceil(clip.duration * 192); i++) {
+        mixer.setTime(i / 192);
+        root.updateMatrixWorld(true);
+        const positions = feet.map(({ name }) => ({ heel: point(name), toe: point(name, 0, 0.1) }));
+        const low = feet.map(({ ids }) => {
+          let y = Infinity;
+          for (const j of ids)
+            y = Math.min(y, mesh.getVertexPosition(j, v).applyMatrix4(mesh.matrixWorld).y);
+          return y;
+        });
+        const label = `${name} ${i / 8}`;
+        expect(Math.min(...low), label).toBeGreaterThan(0);
+        expect(Math.min(...low), label).toBeLessThan(0.006);
+        if (last)
+          expect(
+            positions.some(
+              (pos, k) =>
+                low[k]! < 0.006 &&
+                pos.heel.distanceTo(last![k]!.heel) < 0.004 &&
+                pos.toe.distanceTo(last![k]!.toe) < 0.004,
+            ),
+            label,
+          ).toBe(true);
+        last = positions;
+      }
+    }
+    visual.dispose();
+  },
+);

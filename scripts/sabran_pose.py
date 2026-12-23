@@ -2,7 +2,7 @@
 
 from math import radians, sqrt
 from mathutils import Quaternion, Vector
-from sabran_rig import joints, SIDES, pair, BELT
+from sabran_rig import joints, SIDES, pair, BELT, WRIST_AXES
 
 V = Vector
 REST = joints()
@@ -31,6 +31,7 @@ def turn(x=0, y=0, z=0):
 class Pose:
     def __init__(self, shift=(0, 0, 0), bend=0, tilt=0, twist=0, head=0):
         self.world = {}
+        self.folds = {}
         self.put("Root", Quaternion())
         self.put("Pelvis", turn(bend * 0.2, tilt * 0.24, twist * 0.35), V(BELT) + V(shift))
         self.put(
@@ -46,7 +47,7 @@ class Pose:
     def natural(self, name):
         a, b, parent = REST[name]
         if not parent:
-            return a
+            return a.copy()
         p, q = self.world[parent]
         return p + q @ (a - REST[parent][0])
 
@@ -78,7 +79,11 @@ class Pose:
         _, roll = (lower.inverted() @ end_q).to_swing_twist("X" if arm else "Z")
         self.put(a + "Twist", upper @ Quaternion(u.normalized(), roll * 0.10))
         self.put(
-            b + "Twist", lower @ Quaternion(v.normalized(), roll * (1 if v.x > 0 else -1) * 0.26)
+            b + "Twist",
+            lower
+            @ Quaternion(
+                v.normalized(), max(-0.40, min(0.40, roll * (1 if v.x > 0 else -1) * 0.26))
+            ),
         )
         if not arm:
             self.put(side + "Coat", upper)
@@ -93,11 +98,19 @@ class Pose:
         self.ik(side, V(target), V(pole or (s * 0.76, 0.5, -1)), hand, True)
         for i in range(5):
             thumb = i == 4
-            q = hand @ ry(s * curl * (32 if not thumb else 66))
+            amount = curl + ((i - 1) * 0.075 * (1 - min(1, curl / 0.94)) if not thumb else 0)
+            q = hand @ ry(s * amount * (32 if not thumb else 66))
             self.put(side + f"Finger{i}", q)
-            self.put(side + f"Tip{i}", q @ ry(s * curl * (84 if not thumb else -32)))
+            self.put(side + f"Tip{i}", q @ ry(s * amount * (84 if not thumb else -32)))
 
     def apply(self, rig, frame=None):
+        # Each local turn at the wrist is the inverse of one upstream turn.
+        # Their interpolations cancel in pairs without detaching the hand.
+        # Keep palm roll separate from the long axis of the shaft.
+        for axis in WRIST_AXES:
+            self.put("Counter_" + axis + "_Axis", self.world[axis][1])
+        direction = self.world["R_Hand"][1] @ V((0, -1, 0))
+        self.put("Counter_Swing_Axis", V((0, 0, 1)).rotation_difference(direction))
         for name, (a, b, parent) in REST.items():
             if name not in self.world:
                 self.put(name, self.world[parent][1])
@@ -111,6 +124,10 @@ class Pose:
             if frame is not None and frame > 0:
                 local.make_compatible(bone.rotation_quaternion)
             bone.rotation_quaternion = local
+            if name.endswith("Rags"):
+                bone.scale = self.folds.get(name, (1, 1, 1))
+                if frame is not None:
+                    bone.keyframe_insert("scale", frame=frame, group=name)
             bone.location = inv @ (p - self.natural(name)) / 1000
             if frame is not None:
                 for channel in ("rotation_quaternion", "location"):

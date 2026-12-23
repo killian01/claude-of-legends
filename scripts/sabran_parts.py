@@ -6,7 +6,7 @@ from math import cos, sin, tau
 import numpy as np
 
 
-def tube(rows, n=10, axis=2):
+def tube(rows, n=10, axis=2, closed=False):
     # Row = centre and two cross radii. Use the leather strip below the atlas.
     points, faces, uv = [], [], []
     for i, (x, y, z, a, b) in enumerate(rows):
@@ -15,16 +15,26 @@ def tube(rows, n=10, axis=2):
             u, v = a * cos(angle), b * sin(angle)
             points.append((x + u, y + v, z) if axis == 2 else (x, y + u, z + v))
             if i:
-                k, l = i * n + j, i * n + (j + 1) % n
-                faces.extend(((k - n, l - n, l), (k - n, l, k)))
+                k, next_index = i * n + j, i * n + (j + 1) % n
+                faces.extend(
+                    ((k - n, next_index - n, next_index), (k - n, next_index, k))
+                )
                 left, right = 0.01 + j * 0.18 / n, 0.01 + (j + 1) * 0.18 / n
                 lo, hi = (
                     0.004 + 0.05 * (i - 1) / (len(rows) - 1),
                     0.004 + 0.05 * i / (len(rows) - 1),
                 )
                 uv.extend(
-                    (((left, lo), (right, lo), (right, hi)), ((left, lo), (right, hi), (left, hi)))
+                    (
+                        ((left, lo), (right, lo), (right, hi)),
+                        ((left, lo), (right, hi), (left, hi)),
+                    )
                 )
+    if closed:
+        for i in range(1, n - 1):
+            k = len(points) - n
+            faces.extend(((0, i + 1, i), (k, k + i, k + i + 1)))
+            uv.extend([((0.03, 0.01), (0.04, 0.01), (0.03, 0.02))] * 2)
     return np.array(points, float), np.array(faces), np.array(uv)
 
 
@@ -39,6 +49,24 @@ DIGITS = [(39.0, y, -2.0) for y in (-17.0, -6.0, 5.0, 16.0)] + [(15.0, -16.0, -3
 
 
 def replacements():
+    # The two scales can both leave the back of the vest in an overhead
+    # reach. Sew a closed yoke to the ribs underneath their moving gussets.
+    yield (
+        "Yoke",
+        tube(
+            [
+                (0, 8, 644, 74, 51),
+                (0, 12, 705, 95, 65),
+                (0, 13, 761, 109, 68),
+                (0, 11, 803, 98, 62),
+                (0, 10, 833, 72, 60),
+                (0, 9, 857, 63, 54),
+                (0, 0, 881, 48, 41),
+            ],
+            12,
+            closed=True,
+        ),
+    )
     # The cut under the overlapping shoulder scales opens on a cross-body reach.
     # A short gusset turns with the clavicle. It ends inside the sleeve.
     yield (
@@ -47,17 +75,38 @@ def replacements():
             [
                 (x, 11, 781, a, b)
                 for x, a, b in [
-                    (64, 46, 53),
-                    (95, 54, 57),
-                    (113, 51, 55),
-                    (126, 47, 51),
-                    (137, 38, 44),
-                    (145, 29, 31),
-                    (149, 2, 2),
+                    (30, 46, 48),
+                    (64, 53, 60),
+                    (89, 49, 56),
+                    (94, 48, 52),
+                    (101, 46, 49),
+                    (115, 44, 46),
+                    (134, 41, 42),
+                    (148, 35, 35),
+                    (155, 23, 23),
                 ]
             ],
             12,
             0,
+            closed=True,
+        ),
+    )
+    # A continuous welt with two straight bearing edges under the ragged leather.
+    yield (
+        "Welt",
+        tube(
+            [
+                (88, -8, z, r, length)
+                for z, r, length in [
+                    (0.08, 31, 72),
+                    (4, 33, 73),
+                    (10, 32, 72),
+                    (18, 30, 67),
+                    (34, 26, 62),
+                ]
+            ],
+            12,
+            closed=True,
         ),
     )
     yield (
@@ -85,7 +134,11 @@ def replacements():
             f"Digit{i}",
             tube(
                 [
-                    (*(WRIST + base + [t * length, -t * 20 if thumb else 0, -t * 6]), r, r * 1.14)
+                    (
+                        *(WRIST + base + [t * length, -t * 20 if thumb else 0, -t * 6]),
+                        r,
+                        r * 1.14,
+                    )
                     for t, r in [
                         (-0.12, 5.6),
                         (0, 6),
@@ -139,7 +192,13 @@ def replacements():
             ],
         ),
     ):
-        yield name, tube([(*(start + (end - start) * t), r * 0.89, r * 0.90) for t, r in rows], 12)
+        yield (
+            name,
+            tube(
+                [(*(start + (end - start) * t), r * 0.89, r * 0.90) for t, r in rows],
+                12,
+            ),
+        )
 
 
 def source(folder):
@@ -148,31 +207,136 @@ def source(folder):
     x, y, z = vertices[faces].mean(1).T
     w = abs(x)
     sleeve = (w > 112) & ((z > 713) | (w > 145)) & (y < 62) & (z > 620)
-    back = (z < 735) & (z > 365) & (y > np.interp(z, [365, 450, 535, 735], [91, 73, 61, 55]))
-    boot = (z < 176) & (w > 49) & (w < 121) & ((z < 100) | (np.hypot(w - 86, y - 30) < 41))
+    back = (
+        (z < 735)
+        & (z > 365)
+        & (y > np.interp(z, [365, 450, 535, 735], [91, 73, 61, 55]))
+    )
+    boot = (
+        (z < 176) & (w > 49) & (w < 121) & ((z < 100) | (np.hypot(w - 86, y - 30) < 41))
+    )
     coat = (z < 556) & ~back & ~boot
     # Strip the inner leg from the shell. Preserve the hanging points at the hem.
     mid = np.interp(z, [175, 289, 514], [82, 74, 53])
     depth = np.interp(z, [175, 289, 514], [17, 0, 6])
     radial = np.hypot(w - mid, y - depth)
-    outer = (radial > np.interp(z, [175, 280, 390, 490, 556], [44, 49, 54, 55, 0])) | (z > 474)
+    outer = (radial > np.interp(z, [175, 280, 390, 490, 556], [44, 49, 54, 55, 0])) | (
+        z > 474
+    )
     # Discard the back of the boot rim from the hanging panels.
     outer &= ~((z < 224) & (np.hypot(w - 86, y - 28) < 43))
+    # Trim the hanging ends and tuck the cut edge back under the cuff.
+    sleeve &= ~((w > 286) & (z < 748))
     uv[:, :, 1] = 0.0625 + 0.9375 * uv[:, :, 1]
 
     def part(mask):
         idx, inverse = np.unique(faces[mask], return_inverse=True)
         return vertices[idx], inverse.reshape(-1, 3), uv[mask]
 
-    yield "Trunk", part(~sleeve & ~back & (z >= 556))
-    yield "Cape", part(back)
+    points, indices, tex = part(~sleeve & ~back & (z >= 556) & (w < 158))
+    # Pull the clay face through the cowl, rolling the side seams back.
+    source_x = x
+    x, y, z0 = points.T
+    brow = np.clip((z0 - 847) / 26, 0, 1) * np.clip((962 - z0) / 33, 0, 1)
+    mask = np.clip((34 - abs(x)) / 12, 0, 1) * np.clip((-y - 24) / 32, 0, 1)
+    peak = np.clip((z0 - 927) / 31, 0, 1) * np.clip((-y - 27) / 47, 0, 1)
+    y += (
+        brow
+        * (
+            (1 - mask) * np.clip(-y / 55, 0, 1) * 24
+            - mask * (18 + 7 * np.exp(-(((z0 - 897) / 10) ** 2)))
+        )
+        - 4 * peak
+    )
+    z0 -= np.clip((z0 - 949) / 32, 0, 1) * np.minimum(
+        17, 0.003 * (x * x + (y + 20) ** 2)
+    )
+    z0 += np.clip((z0 - 954) / 40, 0, 1) * (1000.61133 - z0.max())
+    # Tuck remnants of the old back seam under the moving mantle.
+    x[:] = np.clip(x, -106, 106)
+    # The backs of the old shoulder cuts face the viewer through a reach.
+    # Roll them inside the closed lining on both sides of the mantle.
+    back_edge = (
+        np.clip((y - 28) / 21, 0, 1)
+        * np.clip((z0 - 657) / 58, 0, 1)
+        * np.clip((846 - z0) / 25, 0, 1)
+    )
+    x *= 1 - 0.42 * back_edge
+    y -= back_edge * np.maximum(0, y - 47)
+    yield "Trunk", (points, indices, tex)
+    x = source_x
+
+    def cloth(mask):
+        # The cut across the belt leaves detached scraps on both sides.
+        # Keep only cloth sewn into the main panel, before either reduction.
+        p, t, u = part(mask)
+        root = np.arange(len(p))
+        while True:
+            last = root.copy()
+            np.minimum.at(root, t, root[t].min(1)[:, None])
+            root = root[root]
+            if np.array_equal(last, root):
+                break
+        keep = root[t[:, 0]] == np.bincount(root).argmax()
+        idx, inverse = np.unique(t[keep], return_inverse=True)
+        return p[idx], inverse.reshape(-1, 3), u[keep]
+
+    p, t, u = cloth(back)
+    # Turn the corners under the yoke along the curved line of the back.
+    x, y, h = p.T
+    tuck = np.clip((h - 562) / 136, 0, 1)
+    x *= 1 - 0.39 * tuck
+    y += (np.minimum(80 - 0.0045 * x * x, y) - y) * tuck
+    yield "Cape", (p, t, u)
+    x = source_x
     for name, mask in [
-        ("Sleeve", sleeve & (x < 354)),
+        ("Sleeve", sleeve & (x < 354) & (x > 114)),
+        ("Scale", sleeve & (x < 159) & (z > 724)),
         ("Boot", boot),
         ("Flap", coat & outer & (z > 80)),
     ]:
-        yield name, part(mask & (x > 0))
-    yield from replacements()
+        points, faces_part, tex = (cloth if name == "Flap" else part)(mask & (x > 0))
+        if name == "Flap":
+            x, y, h = points.T
+            free = np.clip((530 - h) / 180, 0, 1)
+            y += np.sign(y) * free * 9
+            # Turn the rear edges across the split and ease the front down.
+            seam = np.clip((49 - x) / 30, 0, 1) * np.clip((y - 30) / 30, 0, 1)
+            x -= 3 * seam * free
+            y += (np.maximum(-y - 65, 0) * 0.76) * free * np.clip((315 - h) / 85, 0, 1)
+        if name == "Scale":
+            points[:, 0] -= 22
+            points[:, 2] -= 3
+        if name in ("Scale", "Sleeve"):
+            # Turn the ragged cut ends into the lining instead of letting
+            # the cut through the old mantle stand proud on a raised arm.
+            outer = points[:, 0]
+            seam = np.clip((211 - outer) / 42, 0, 1)
+            width = np.interp(outer, [85, 110, 138, 165, 204], [56, 49, 44, 37, 35])
+            offset = points[:, 1:] - (15, 781)
+            radius = np.linalg.norm(offset, axis=1)
+            tuck = np.maximum(0, radius - width) * seam
+            points[:, 1:] -= offset * (tuck / np.maximum(1, radius))[:, None]
+            points[:, 2] -= seam * np.clip(outer - 92, 0, 50) * 0.13
+        if name == "Sleeve":
+            cuff = points[:, 0] > 282
+            points[cuff, 2] = np.maximum(points[cuff, 2], 749)
+        yield name, (points, faces_part, tex)
+    for label, (p, f, u) in replacements():
+        if label == "Palm" or label.startswith("Digit"):
+            u[:, :, 0] += 0.21
+        if label in ("Gusset", "Yoke"):
+            # Continuous wrap with its own creases even under the arm.
+            u[:, :, 0] = 0.41 + 3 * u[:, :, 0]
+            if label == "Yoke":
+                p[:24, 2] += 6 * np.sin(np.arange(24) * 2.4)
+            if label == "Gusset":
+                # Ridged seam rings, with a tucked inner edge.
+                for i, v in enumerate(p):
+                    v[1:] += (v[1:] - (11, 781)) * (0.08 * (-1) ** i)
+                    if i // 12 in (1, 3, 5, 7):
+                        v[1:] += (v[1:] - (11, 781)) * 0.045
+        yield label, (p, f, u)
 
 
 def weather(folder):
@@ -245,7 +409,10 @@ if __name__ == "__main__":
             if name == "Sleeve" or (z > 724 and (x < -10 or z > 965)):
                 pen.polygon((uv * [1024, -1024] + [0, 1024]).flatten().tolist(), 255)
     rim = (
-        np.float32(mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))) / 255
+        np.float32(
+            mask.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
+        )
+        / 255
     )
     wet = (np.clip((light - 26) / 70, 0, 1) + 0.26 * np.clip(ridge / 14, 0, 1)) * rim
     coat = np.float32(tex) * [1.09, 1.11, 1.17]
@@ -256,7 +423,28 @@ if __name__ == "__main__":
     grain += 9 * np.sin(np.arange(64)[:, None] * 0.61)
     grain[[9, 10, 26, 27, 45, 46]] += 20
     atlas.paste(
-        Image.fromarray((grain[:, :, None] + [57, 49, 46]).clip(0, 255).astype("uint8")), (0, 960)
+        Image.fromarray(
+            (grain[:, :, None] + [57, 49, 46]).clip(0, 255).astype("uint8")
+        ),
+        (0, 960),
     )
+    # Weathered stitching, worn knuckles and the bias folds in the yoke.
+    y, x = np.indices((64, 1024))
+    folds = x + 0.6 * y + 7 * np.sin(x * 0.068 + y * 0.12)
+    leather = 85 + grain * 1.35 + 18 * np.cos(x * 0.17)
+    stitch = (np.abs((x + 0.14 * y) % 44 - 22) < 2) & (y % 7 < 5)
+    binding = (np.abs(y - 15) < 2) | (np.abs(y - 45) < 2)
+    leather = leather[:, :, None] * [0.78, 0.91, 1.0] + (stitch | binding)[
+        :, :, None
+    ] * [122, 83, 28]
+    linen = 84 + 19 * np.cos(folds * 0.27) + 10 * np.cos(folds * 0.72) + grain
+    braid = (abs(y + 4 * np.sin(x * 0.08) - 35) < 1.9) | (
+        (folds % 77 < 3) & (y % 9 < 7)
+    )
+    lining = linen[:, :, None] * [0.89, 0.91, 1.0] + braid[:, :, None] * [92, 61, 15]
+    for a, b, patch in ((208, 422, leather), (430, 1024, lining)):
+        atlas.paste(
+            Image.fromarray(patch[:, a:b].clip(0, 255).astype("uint8")), (a, 960)
+        )
     atlas.save(folder / "coat.jpg", quality=93, subsampling=0)
     weather(folder)
