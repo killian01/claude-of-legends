@@ -121,7 +121,14 @@ word, a plain word before a name.
    it is: 1.4 times as big, five meters tall at least, its bar 1.4 times as big; it swells as it
    takes the role, and the ring round it fills during its warning. The hunter's own arrow says
    `PREY`, toward the nearest of the others.
-4. **Every score is told.** Your own takedown: "+1" and a sound. A point taken or lost ("We took A"),
+   **Who is strong is seen on the champion** and never written beside it (`src/render/planet_stature.ts`):
+   a crown of thorns of golden light round its feet, a thorn for each half step, all of it longer and
+   brighter with each, a light behind the body from the third step on, and a body that grows. Gold is no
+   side's color. A thorn snaps out as it is earned, in a ring of sparks. On its bar the steps stand in
+   gold where the level would, which is the same for all eight and is not shown, over a mark for each.
+4. **Every score is told.** Your own takedown: "+1 Stronger", the word in the same gold, and a sound;
+   "Stronger" alone where a takedown is no point; without the word for one already as strong as it
+   gets. A hand in one is seen at the feet and not said, and so is what a fall takes. A point taken or lost ("We took A"),
    the lead changing, a new hunter, the ring closing, 30 seconds left, the last five seconds counted.
    One line at a time.
    What is earned is said as it is earned: "+3 You are the giant", large, over "Catch them: +1 each",

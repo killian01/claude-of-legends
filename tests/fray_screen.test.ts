@@ -95,6 +95,7 @@ describe('the middle of the screen', () => {
   const told = {
     text: '+1',
     sub: null,
+    also: null,
     big: true,
     about: null,
     tone: 'mine' as const,
@@ -108,6 +109,7 @@ describe('the middle of the screen', () => {
     expect(frayScreen(momentOf('team_takedowns', { told })).line).toEqual({
       text: '+1',
       sub: null,
+      also: null,
       tone: 'mine',
       big: true,
       about: null,
@@ -124,6 +126,7 @@ describe('the middle of the screen', () => {
     expect(s.line).toEqual({
       text: 'X is the giant',
       sub: 'Y',
+      also: null,
       tone: 'mine',
       big: false,
       about: 14,

@@ -91,6 +91,7 @@ export interface FrayScreen {
   line: {
     text: string;
     sub: string | null;
+    also: string | null;
     tone: FrayTone;
     big: boolean;
     about: number | null;
@@ -310,7 +311,7 @@ export function frayScreen(m: FrayMoment): FrayScreen {
   if (m.dead) return { ...base, panel: panel(m), call: null, down: down(m) };
   const left = Math.ceil(secondsLeft(m));
   const counted = left > 0 && left <= COUNT_LAST_S;
-  const plain = { sub: null, big: false, about: null };
+  const plain = { sub: null, also: null, big: false, about: null };
   const line = m.outside
     ? { ...plain, text: BACK_INSIDE, tone: 'theirs' as const }
     : m.burning
@@ -321,6 +322,7 @@ export function frayScreen(m: FrayMoment): FrayScreen {
           ? {
               text: m.told.text,
               sub: m.told.sub,
+              also: m.told.also,
               tone: m.told.tone,
               big: m.told.big,
               about: m.told.about,
@@ -359,6 +361,7 @@ export function screenTexts(s: FrayScreen): string[] {
     ...(s.call?.table ?? []).flatMap((row) => [row.name, String(row.points)]),
     s.line?.text ?? '',
     s.line?.sub ?? '',
+    s.line?.also ?? '',
     s.down?.who ?? '',
     s.down?.text ?? '',
     s.down?.place ?? '',

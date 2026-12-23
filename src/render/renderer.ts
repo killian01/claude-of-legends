@@ -89,7 +89,7 @@ import {
   releaseEffect,
   weaponPoint,
 } from './champions/launch';
-import { CHAMPION_VISUALS } from './champions/manifest';
+import { bodyEffectScale, CHAMPION_VISUALS } from './champions/manifest';
 import { blendMotion, RECOVERY_MS, strideStep, swingPose } from './combat_motion';
 import { ContactShadows, footprint, SUN_OFFSET } from './contact_shadows';
 import { creatureRest, HOME_RADIUS, REST_AFTER_SWING_MS } from './creature_facing';
@@ -136,6 +136,7 @@ import { attachGhosts, ghostColor, ghostMaterial } from './planet_ghost';
 import { heartwoodIcon } from './planet_graft_aura';
 import type { PlanetMinimap } from './planet_minimap';
 import { PlanetStage } from './planet_stage';
+import { CROWN_GOLD } from './planet_stature';
 import { buildPostMesh } from './post_shapes';
 import { closeRenderer, ProgramKeeper } from './program_keeper';
 import { ProgramWarmup, whenLinked } from './program_warmup';
@@ -317,8 +318,10 @@ interface TrackedUnit {
   // Death presentation: champions fall for a beat instead of popping out.
   wasDead: boolean;
   deadUntil: number;
-  // Level edge detection, for the world-space level-up burst.
+  // Level edge detection, for the world-space level-up burst; and the
+  // stature's (planet_stature.ts), for its own.
   lastLevel: number;
+  lastStature: number;
 }
 
 // The limb pivots a champion mesh publishes for the walk cycle.
@@ -1219,6 +1222,20 @@ export class Renderer {
     this.vfx.pillars.spawn(x, z, 1.6, 9, color, 900, 0.55);
     this.vfx.lightPulse(x, z, color, 3, 600);
     this.addShake(0.3 * this.sfxGain(x, z));
+  }
+
+  // A champion grew stronger by `steps` in front of the viewer.
+  private strengthen(x: number, z: number, steps: number): void {
+    const whole = Math.min(1, steps);
+    this.vfx.rings.spawn(x, z, 1.8 + 1.4 * whole, CROWN_GOLD, 560, { alpha: 0.85, width: 0.14 });
+    this.vfx.sparkBurst(x, 0.5, z, CROWN_GOLD, Math.round(18 * whole), 4, {
+      life: 0.7,
+      up: 7,
+      gravity: 2,
+    });
+    if (whole < 1) return;
+    this.vfx.pillars.spawn(x, z, 1, 6, CROWN_GOLD, 620, 0.45);
+    this.vfx.lightPulse(x, z, CROWN_GOLD, 2, 420);
   }
 
   private look(team: TeamId): 0 | 1 {
@@ -3045,6 +3062,7 @@ export class Renderer {
           wasDead: false,
           deadUntil: 0,
           lastLevel: u.level,
+          lastStature: u.stature,
         };
         this.tracked.set(id, t);
       } else {
@@ -3158,6 +3176,14 @@ export class Renderer {
         }
       }
 
+      // A takedown made it stronger (CONTEXT.md: Stature): light out of the
+      // ground as its crown grows, more for a whole step than for half of one.
+      if (u.stature !== t.lastStature) {
+        const by = u.stature - t.lastStature;
+        t.lastStature = u.stature;
+        if (visible && by > 0 && !u.dead) this.strengthen(u.pos.x, u.pos.z, by);
+      }
+
       if (t.plate && visible) {
         const row = scoreRows.find((r) => r.unitId === id);
         // An allied bot's active play rides the plate (ADR 0013): what it is
@@ -3170,7 +3196,9 @@ export class Renderer {
           ? `${seat.name}${seat.bot ? ' [bot]' : ''}`
           : `${row?.name ?? u.championId ?? ''}${play}`;
         const side = u.team !== this.viewerTeam ? 'enemy' : id === this.followId ? 'self' : 'ally';
-        t.plate.update(u, label, side, this.world.time);
+        // A replay is told no game: a champion with any stature is in one.
+        const stature = this.planet?.inFray || u.stature > 0 ? u.stature : null;
+        t.plate.update(u, label, side, this.world.time, stature);
         // A Heartwood's mark over the plate, for everyone who sees it.
         const hw = this.planet && u.grafts.length > 0 ? (heartwoodOf(u) ?? '') : '';
         if (t.graftKey !== hw) {
@@ -4195,6 +4223,7 @@ export class Renderer {
     let followPos: THREE.Vector3 | null = null;
     let watchPos: THREE.Vector3 | null = null;
     const fadeAt: { id: number; x: number; y: number; z: number }[] = [];
+    const crowned: Parameters<PlanetStage['seatStature']>[0][number][] = [];
     if (draw) this.contacts.begin(this.tracked.size);
     for (const [id, t] of this.tracked) {
       const ahead = id === this.followId ? this.selfDrawn : null;
@@ -4377,7 +4406,13 @@ export class Renderer {
       if (t.pulseUntil > now) s = 1 + 0.16 * Math.sin(((t.pulseUntil - now) / 280) * Math.PI);
       if (t.kind === 'champion' && this.planet) {
         const giant = id === this.planet.giant;
-        s *= t.size.step(now, giant, t.wasDead, this.vfx.reducedEffects);
+        const steps = this.world.units.get(id)?.stature ?? 0;
+        s *= t.size.step(now, giant, t.wasDead, this.vfx.reducedEffects, steps);
+        if (steps > 0 && t.mesh.visible && !t.wasDead) {
+          const height = (t.size.heightM ?? 2.4) * s;
+          const girth = bodyEffectScale(this.world.units.get(id)?.championId) * s;
+          crowned.push({ unitId: id, steps, x, z, lift: bobY, height, girth });
+        }
         const { scale, lift } = t.size.over;
         t.overhead.scale.setScalar(scale);
         t.overhead.position.y = lift;
@@ -4432,6 +4467,7 @@ export class Renderer {
     if (this.planet) {
       this.planet.setFadeTargets(fadeAt, this.followId);
       this.planet.seatGiant(now);
+      this.planet.seatStature(crowned, now);
     }
     this.placeIndicators(now, alpha);
     this.updateAimPreview();

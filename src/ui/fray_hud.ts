@@ -33,7 +33,7 @@ import {
   lineHeld,
   secondsLeft,
 } from './fray_screen';
-import { downLine, FrayLines, FrayWatch } from './fray_told';
+import { FrayLines, FrayWatch } from './fray_told';
 import type { EdgeRect } from './royale_edges';
 import type { RoyaleKill } from './royale_hud';
 import { heartbeat } from './royale_moments';
@@ -138,6 +138,7 @@ export class FrayHud {
   private tableOf: FrayStart | null = null;
   private readonly line = el('div', 'fray-line');
   private readonly lineText = el('b', '');
+  private readonly lineAlso = el('em', '');
   private readonly lineSub = el('small', '');
   private lineHigh = false;
   private readonly burn = el('div', 'fray-burn');
@@ -164,6 +165,8 @@ export class FrayHud {
   private watch = new FrayWatch();
   private readonly lines = new FrayLines();
   private killer: { name: string; championId: string | null } | null = null;
+  // Whom the viewer took down, where a takedown is no point, until it is told.
+  private downed: string | null = null;
   // The joining card still covers the match: its first picture is to come.
   private cover: Element | null;
   private seenAt = 0;
@@ -189,7 +192,7 @@ export class FrayHud {
       host.onExit('menu');
     });
     this.over.append(this.overText, this.overNote);
-    this.line.append(this.lineText, this.lineSub);
+    this.line.append(this.lineText, this.lineAlso, this.lineSub);
     for (const e of [
       this.call,
       this.line,
@@ -232,7 +235,7 @@ export class FrayHud {
     this.warmFaces();
     this.watch = new FrayWatch();
     this.lines.clear();
-    this.killer = null;
+    this.killer = this.downed = null;
     this.seenAt = this.host.world.time;
     this.heardCount = '';
     this.heardCall = this.heardOver = false;
@@ -356,8 +359,11 @@ export class FrayHud {
               coming: giant?.coming !== null ? (snap?.hunter?.at ?? null) : null,
             },
       chased,
+      stature: world.units.get(selfId)?.stature ?? 0,
+      downed: this.downed,
       selfId,
     });
+    this.downed = null;
     this.lines.say(fresh, world.time);
     const loud = [...fresh].sort((a, b) => b.rank - a.rank).find((l) => l.sfx !== null);
     if (loud?.sfx) playSfx(loud.sfx, loud.gain);
@@ -411,14 +417,16 @@ export class FrayHud {
 
     setHidden(this.line, s.line === null);
     if (s.line) {
-      const { text, sub, tone, big, about } = s.line;
-      if (this.lineText.textContent !== text) {
+      const { text, sub, also, tone, big, about } = s.line;
+      if (this.lineText.textContent !== text || this.lineAlso.textContent !== (also ?? '')) {
         this.lineHigh = false;
         // The pop plays again for each new line.
         this.line.className = '';
         this.lineText.textContent = text;
         void this.line.offsetWidth;
       }
+      setText(this.lineAlso, also ?? '');
+      setHidden(this.lineAlso, also === null);
       setText(this.lineSub, sub ?? '');
       setHidden(this.lineSub, sub === null);
       const cls = `fray-line pop ${tone}${big ? ' big' : ''}`;
@@ -535,9 +543,7 @@ export class FrayHud {
     } else if (k.killerId === selfId) {
       sendRoyaleCue({ kind: 'takedown', heal: 0 });
       // Where a takedown is no point, the line says what it did.
-      if (!this.takedownsCount()) {
-        this.lines.say([downLine(k.n ?? this.nameOf(k.unitId))], world.time);
-      }
+      if (!this.takedownsCount()) this.downed = k.n ?? this.nameOf(k.unitId);
     }
     return true;
   }

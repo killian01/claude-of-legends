@@ -37,6 +37,8 @@ export const OVERTIME_S = 60;
 // 8: a round each plays for itself goes on while two are level, a walk keeps
 // inside a ring that never moves, and the last hit alone makes the hunter,
 // who starts stronger still.
+// What a takedown makes of a champion (stature.ts) moved each kind's own
+// version and not this one: a kind that names none plays as it did.
 export const BOUT_ENGINE_VERSION = 8;
 
 export function countdownS(index: number): number {

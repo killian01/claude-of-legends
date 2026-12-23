@@ -1,6 +1,7 @@
 // One camera-facing sprite for a champion. The level, ticks, shield and
 // resource bars share the same pixel grid at every camera angle.
 import * as THREE from 'three';
+import { STATURE } from '../sim/content/bouts/stature';
 import type { Unit } from '../sim/unit';
 import { activeShield, DamageTrail, shieldOverflow } from './health_bar';
 
@@ -47,6 +48,20 @@ export function plateTicks(maxHp: number): { x: number; major: boolean }[] {
   }
   return ticks;
 }
+
+// In a Thornfray, where every level is the same and none is worth its place,
+// what a champion's takedowns made of it (CONTEXT.md: Stature): a part of the
+// bar's width for each step, over the health, as full as the step is.
+export function plateSteps(stature: number): { x: number; width: number; filled: number }[] {
+  if (stature <= 0) return [];
+  const width = (BAR - (STATURE.most - 1)) / STATURE.most;
+  return Array.from({ length: STATURE.most }, (_, i) => ({
+    x: i * (width + 1),
+    width,
+    filled: width * Math.min(1, Math.max(0, stature - i)),
+  }));
+}
+const GOLD = ['#ffe08a', '#ffae1c'] as const;
 
 // Coordinates in the camera plane, divided by depth. No canvas reads,
 // even with a rotated phone or a zoomed camera.
@@ -178,7 +193,15 @@ export class ChampionPlate {
     }
   }
 
-  update(u: Readonly<Unit>, name: string, side: Side, now: number): void {
+  // `stature`: its steps in a Thornfray, null elsewhere, where its level
+  // stands beside the bar.
+  update(
+    u: Readonly<Unit>,
+    name: string,
+    side: Side,
+    now: number,
+    stature: number | null = null,
+  ): void {
     const shield = activeShield(u, now);
     const fill = plateFills(u, shield);
     const overflow = Math.ceil(BAR * shieldOverflow(u, shield));
@@ -186,7 +209,7 @@ export class ChampionPlate {
     // Regeneration below a pixel costs no texture upload.
     const key = [
       side,
-      u.level,
+      stature ?? `l${u.level}`,
       u.maxHp,
       fill.hp,
       fill.shield,
@@ -212,9 +235,10 @@ export class ChampionPlate {
     g.fillStyle = side === 'self' ? accent : '#fff';
     g.fillText(name, WIDTH / 2, 9, WIDTH - 6);
 
+    const boxed = stature === null || stature >= 1;
     g.fillStyle = '#080f1c';
-    g.fillRect(23, 18, 98, 16);
-    g.fillRect(24, 16, 18, 20);
+    g.fillRect(boxed ? 23 : LEFT - 2, 18, boxed ? 98 : BAR + 4, 16);
+    if (boxed) g.fillRect(24, 16, 18, 20);
     g.fillStyle = '#2c3742';
     g.fillRect(LEFT, 20, BAR, 12);
     const health = g.createLinearGradient(0, 20, 0, 28);
@@ -241,11 +265,38 @@ export class ChampionPlate {
     g.fillStyle = '#55bcff';
     g.fillRect(LEFT, 29, fill.mana, 3);
 
-    g.strokeStyle = accent;
-    g.lineWidth = 1;
-    g.strokeRect(25.5, 17.5, 15, 17);
-    g.fillStyle = '#fff6db';
-    g.fillText(String(u.level), 33, 26, 14);
+    if (stature === null) {
+      g.strokeStyle = accent;
+      g.lineWidth = 1;
+      g.strokeRect(25.5, 17.5, 15, 17);
+      g.fillStyle = '#fff6db';
+      g.fillText(String(u.level), 33, 26, 14);
+    } else this.steps(stature);
     this.sprite.material.map!.needsUpdate = true;
+  }
+
+  // How many steps, in gold where the level would stand, and a mark for each
+  // over the health.
+  private steps(stature: number): void {
+    const g = this.g;
+    const parts = plateSteps(stature);
+    if (parts.length === 0) return;
+    g.fillStyle = '#080f1c';
+    g.fillRect(LEFT - 2, 14.5, BAR + 4, 5.5);
+    const gold = g.createLinearGradient(0, 15, 0, 36);
+    gold.addColorStop(0, GOLD[0]);
+    gold.addColorStop(1, GOLD[1]);
+    for (const { x, width, filled } of parts) {
+      g.fillStyle = '#4a3a1c';
+      g.fillRect(LEFT + x, 15.5, width, 3.5);
+      g.fillStyle = GOLD[0];
+      g.fillRect(LEFT + x, 15.5, filled, 3.5);
+    }
+    if (stature < 1) return;
+    g.fillStyle = gold;
+    g.fillRect(25, 16, 16.5, 19);
+    g.fillStyle = '#2b1a02';
+    g.font = 'bold 16px system-ui, sans-serif';
+    g.fillText(String(Math.floor(stature)), 33.3, 26.5, 15);
   }
 }

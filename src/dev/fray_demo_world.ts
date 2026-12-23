@@ -46,6 +46,9 @@ export class FrayDemoWorld extends PlanetDemoWorld {
   // Whom its arrow points at while the viewer is the giant.
   prey = 5;
   private hunts: { unitId: number; at: number } | null = null;
+  // What each seat's takedowns made of it, in steps, for the browser to
+  // change: a step more is seen as it comes.
+  stature = [2, 0, 1, 5, 0.5, 3, 0, 1.5];
   // A later round of a game of several (?round=1).
   round = Number(new URLSearchParams(location.search).get('round') ?? 0);
   readonly game: FrayGame;
@@ -147,6 +150,7 @@ export class FrayDemoWorld extends PlanetDemoWorld {
 
   override step(): WorldNotes {
     this.dress();
+    for (const u of this.units.values()) u.stature = this.stature[u.id - 1] ?? 0;
     if (this.moment === 'down' && !this.fell) {
       this.self.dead = false;
       this.fall(3);

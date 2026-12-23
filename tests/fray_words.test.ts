@@ -10,7 +10,7 @@ import type { FrayGameId } from '../src/sim/content/bouts/games';
 import { frayGoals } from '../src/ui/fray_goals';
 import { type FrayMoment, frayScreen, screenTexts } from '../src/ui/fray_screen';
 import { WORDS_MAX, wordsIn } from '../src/ui/fray_text';
-import { downLine, type FrayTick, FrayWatch } from '../src/ui/fray_told';
+import { downLine, type FrayTick, FrayWatch, STRONGER } from '../src/ui/fray_told';
 import { ALL_GAMES, gameOf, momentOf, NAMES, SELF, snapOf, startOf } from './fray_fixture';
 
 const KEPT_UP = { desktop: ['Chat'], phone: ['Chat'] } as const;
@@ -35,6 +35,7 @@ function allLines() {
   return [
     base,
     { ...base, own: 1, time: 10, mine: 1 },
+    { ...base, own: 2, time: 15, mine: 1, stature: 1, downed: 'Woadlantern' },
     { ...base, own: 1, time: 20, theirs: 2, goals: as('mine') },
     { ...base, own: 1, time: 30, goals: as('none') },
     { ...base, own: 1, time: 40, goals: as('theirs'), hunter: { unitId: 14, name: 'Wren' } },
@@ -127,6 +128,8 @@ describe('the words on the screen', () => {
     );
     const texts = allLines().map((t) => t.text);
     for (const t of ['+3 You are the giant', '+1 for your help', 'Run']) expect(texts).toContain(t);
+    const stronger = allLines().filter((t) => t.also === STRONGER);
+    expect(stronger.map((t) => t.text)).toEqual(['', '+1']);
   });
 
   for (const [screen, kept] of Object.entries(KEPT_UP)) {

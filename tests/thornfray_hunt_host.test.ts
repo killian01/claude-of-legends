@@ -295,6 +295,30 @@ describe('what each side is told of the other', () => {
   });
 });
 
+describe('what the takedowns made of a champion, on the wire', () => {
+  it('reaches the page with its new body as it grows, and as a fall takes it back', () => {
+    const { first, other, unit, mirrors, sim, tick } = hunting();
+    // Everyone in sight of the other person, who sees the giant anyway.
+    const seen = () => mirrors.get(other + 1)!.units.get(unit(first).id)!;
+    // Bringing the first giant down was a step already.
+    expect(unit(first).stature).toBe(1);
+    expect(seen().stature).toBe(1);
+    strikeDown(sim, unit(5).id, unit(first).id);
+    tick();
+    expect(unit(first).stature).toBe(2);
+    expect([seen().stature, seen().radius]).toEqual([2, unit(first).radius]);
+    // Down: the fallen person watches the one that did it, crown and all.
+    const taker = unit(other);
+    strikeDown(sim, unit(first).id, taker.id);
+    tick();
+    expect(unit(first).stature).toBe(1);
+    expect(taker.stature).toBe(3);
+    const own = mirrors.get(other + 1)!.units.get(taker.id)!;
+    expect([own.stature, own.radius]).toEqual([3, taker.radius]);
+    expect(mirrors.get(first + 1)!.units.get(taker.id)?.stature).toBe(3);
+  });
+});
+
 describe('a replay of The Hunt', () => {
   it('plays back to the same checksums, orders of a champion that changed sides included', () => {
     const { match, sim, tick, hunter } = hosted(2);
