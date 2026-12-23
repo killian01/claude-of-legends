@@ -88,11 +88,11 @@ export function catchHeal(mode: RoyaleMode, h: BoutHunter, time: number): number
 }
 
 // A champion's own numbers, times the hunter's when it holds the role.
-function dress(mode: RoyaleMode, u: Unit, h: BoutHunter | null): void {
+export function dress(mode: RoyaleMode, u: Unit, h: BoutHunter | null): void {
   const own = mode.ownScales(u);
   u.hpScale = own.hp * (h?.health ?? 1);
   u.dmgScale = own.dmg * (h?.damage ?? 1);
-  u.radius = u.champion!.base.radius * (h?.body ?? 1);
+  u.radius = u.champion!.base.radius * (h?.body ?? 1) * own.body;
   u.bitePct = h?.bite ?? 0;
   u.seenByAll = h !== null;
   u.steady = h ? steadyFrom(h.steady) : null;

@@ -6,10 +6,11 @@
 // the escape, the kite. Every distance a chord (src/sim/geo.ts).
 
 import type { AbilityDef } from '../../combat/casting';
-import { PREY_ALONE_M, PREY_CROWD } from '../../content/bots/bout_skills';
+import { PREY_ALONE_M, PREY_CROWD, STATURE_PULL_M } from '../../content/bots/bout_skills';
 import { RESCUE_THREAT_RANGE } from '../../content/bots/hints';
 import { BURR_MARGIN, BURR_TARGET_PULL, DUSKSAP_DARK_M } from '../../content/bots/royale_skills';
 import { HUNTER } from '../../content/bouts/hunter';
+import { STATURE, statureShares } from '../../content/bouts/stature';
 import { ITEMS } from '../../content/items';
 import { root } from '../../exact';
 import { addScaled, dirTo, dist, dot, norm, scale, unit, type Vec3 } from '../../geo';
@@ -38,15 +39,17 @@ export function strength(hpFrac: number, level: number | undefined, items?: read
   return Math.max(0, hpFrac) * lvl * (1 + itemPower(items));
 }
 
-// A champion's weight as the odds read it: its strength, and the hunter's of
-// The Hunt (content/bouts/hunter.ts) by the health and the damage it really
+// A champion's weight as the odds read it: its strength, what its takedowns
+// made of it (content/bouts/stature.ts), and the hunter's of
+// The Hunt (content/bouts/hunter.ts), by the health and the damage it really
 // has. The two multiply in a fight one side wins by outlasting the other, so
 // they weigh by the root of their product.
 export function weigh(
   sense: Sense,
-  u: { id: number; hpFrac: number; level?: number; items?: readonly string[] },
+  u: { id: number; hpFrac: number; level?: number; items?: readonly string[]; stature?: number },
 ): number {
-  const own = strength(u.hpFrac, u.level, u.items);
+  const grown = statureShares(STATURE, u.stature ?? 0, u.id === sense.hunter);
+  const own = strength(u.hpFrac, u.level, u.items) * root(grown.health * grown.damage);
   if (u.id !== sense.hunter || u.hpFrac <= 0) return own;
   return own * root((HUNTER.health * HUNTER.damage) / u.hpFrac);
 }
@@ -130,8 +133,8 @@ export function crowdOf(sense: Sense, e: ObsUnit): number {
 
 // The target: a hard-CC'd enemy in reach first, else the best of health
 // and distance within `reach` (the skill's chase unless told, or a reach
-// per enemy), the Burr's carrier pulled BURR_TARGET_PULL ahead; null when
-// none is worth it. Never one standing in the dark, never one in its
+// per enemy), the Burr's carrier pulled BURR_TARGET_PULL ahead and a powerful
+// one by its stature; null when none is worth it. Never one standing in the dark, never one in its
 // Grace. A bot holding Dusksap takes one up to DUSKSAP_DARK_M past the
 // light's edge. The hunter of The Hunt goes for the ones alone (crowdOf).
 export function pickTarget(
@@ -150,7 +153,9 @@ export function pickTarget(
     const outside = sense.now.radius > 0 && !insideCap(sense.now, at);
     if (outside && (dark <= 0 || depthInside(sense.now, at) < -dark)) continue;
     const ccd = hardCCd(e, sense.obs.time) && d <= CHAMPION_ATTACK_RANGE;
-    const pull = carriesBurr(sense, e.id) ? BURR_TARGET_PULL : 0;
+    const pull =
+      (carriesBurr(sense, e.id) ? BURR_TARGET_PULL : 0) +
+      (e.stature ?? 0) * STATURE_PULL_M * TARGET_M_WEIGHT;
     const crowd = sense.hunting ? PREY_CROWD * crowdOf(sense, e) : 0;
     const score =
       (ccd ? -10 : 0) + e.hpFrac * TARGET_HP_WEIGHT + d * TARGET_M_WEIGHT - pull + crowd;

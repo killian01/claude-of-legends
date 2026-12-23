@@ -11,15 +11,17 @@
 import { pointsGoal } from '../../royale/bouts/goal_points';
 import { pointsScorer } from '../../royale/bouts/score_points';
 import { POINT_BOTS } from '../bots/bout_skills';
+import { STATURE } from './stature';
 import type { BoutKind } from './types';
 
 export const POINTS: BoutKind = {
   id: 'points',
-  version: 1,
+  version: 2,
   base: 'respawn',
   playS: 300,
   scoreTo: 400,
   sides: 'halves',
+  stature: STATURE,
   yard: { radius: 40, regions: ['ruins', 'cliffs'] },
   edge: { burn: 0.08 },
   goals: [pointsGoal],

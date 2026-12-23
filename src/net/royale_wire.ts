@@ -86,6 +86,7 @@ export interface SnapWatch {
   at: WirePoint;
   h: number;
   m: number;
+  sta?: number;
 }
 
 // The recipient's own open Graft offer. It waits for the player.

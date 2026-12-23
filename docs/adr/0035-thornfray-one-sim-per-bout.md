@@ -190,7 +190,8 @@ record, and a battle royale no seam moves for (`tests/royale_golden.test.ts`). W
   result stands `RESULT_S` seconds while the sim plays on and nothing counts (`end.ts`
   settleBout). The ranking is taken once, on the tick that decides it.
 - **A flat arc.** Every seat lands every round at level 11 with eight pieces and keeps both: no
-  experience, no pieces, no Grafts, no caches, no Seedfalls, no creatures. The kinds' fields for
+  experience, no pieces, no Grafts, no caches, no Seedfalls, no creatures. (Since 2026-12-23 what a
+  champion does there makes it stronger: Stature, below.) The kinds' fields for
   them (`systems`, `caches`, `seedfalls`) are gone with the engine's branches that read them.
 - **Nobody picks.** The landing and the return are the round's (`places.ts`); the countdown is
   6 s before the first round and 4 s before the others (`match.ts` countdownS).
@@ -240,3 +241,13 @@ record, and a battle royale no seam moves for (`tests/royale_golden.test.ts`). W
 
 `BOUT_ENGINE_VERSION` moves with each of these, so every bout replay from before is refused. The
 eight first kinds are in git's history.
+
+- **A takedown makes a champion stronger** (`BoutKind.stature`, `royale/bouts/stature.ts`; CONTEXT.md:
+  Stature). It is a number on the unit, in half steps, that rides on what the planet already scales a
+  champion by (`mode.ts` ownScales), so the stat recalculation and the damage step are untouched and
+  the battle royale and the 5v5 read 1. It is a field of the kind and not of the engine: a kind with
+  none plays exactly as before, the bots' brain included, since everything they read of it is absent.
+  So the engine's version stands, each kind's own moves, and **the kinds as they were are kept**
+  (`content/bouts/index.ts` EARLIER_KINDS): a record finds its kind by id, version and fingerprint
+  (`kindRecorded`), and the rounds recorded the day before still open and play to the same checksums
+  (`tests/thornfray_bout_versions.test.ts`).

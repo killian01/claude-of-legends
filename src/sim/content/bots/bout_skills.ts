@@ -112,6 +112,18 @@ export const SIDE_MEET_S = 14;
 // not the bot's own fight: past this it is left to the side's errand.
 export const SIDE_EYE_M = 16;
 
+// Stature (CONTEXT.md; content/bouts/stature.ts), each number a step's. A
+// powerful enemy is the one to bring down: it draws a target pick as if it
+// stood STATURE_PULL_M nearer. A powerful ally is worth helping: a side joins
+// its fight at odds STATURE_JOIN lower, and of the bots the strongest leads.
+// Its own makes a bot bolder, STATURE_NERVE off the odds it asks of a fight,
+// and gives it something to lose: it backs off at STATURE_CARE more of its
+// health.
+export const STATURE_PULL_M = 1;
+export const STATURE_JOIN = 0.02;
+export const STATURE_NERVE = 0.015;
+export const STATURE_CARE = 0.025;
+
 // The points (royale/bot/point_calls.ts): an enemy this near a point is at
 // it, and this near one the side holds threatens it; the most of a side one point asks for; how near its heart, as a share
 // of its radius, a bot stands to take or guard it.
@@ -140,6 +152,8 @@ export const PACK_STRIKERS = 4;
 export const PACK_FINISH = 6;
 export const PACK_GROWS_S = 20;
 export const PACK_BREAK = 3;
+// Every PACK_STATURE steps of the hunter's stature call for one more.
+export const PACK_STATURE = 2;
 export const WATCH_M = 19;
 // The hunter weighs each champion by the others within PREY_ALONE_M of it,
 // PREY_CROWD a head, and leaves alone a group of PREY_MOST. Both sides fight

@@ -83,6 +83,10 @@ export interface ObsUnit {
   // (additive v0 field, CONTEXT.md: Graft), shown on it for everyone;
   // absent when none.
   heartwood?: string;
+  // Champions only, in a Thornfray: what its takedowns made of it, in steps
+  // and halves of one (additive v0 field, CONTEXT.md: Stature), the light on
+  // it and the marks on its bar; absent at none.
+  stature?: number;
 }
 
 // A projectile the team can see (additive v0 block: dodging is impossible
@@ -238,6 +242,8 @@ export interface ObsSelf {
   // Speed right now, slows and haste included (additive v0 field): what a
   // person reads off their own champion's stride.
   moveSpeed?: number;
+  // The own champion's stature (additive v0 field, see ObsUnit).
+  stature?: number;
 }
 
 // A cache as everyone's minimap shows it (the battle royale, ADR 0031):

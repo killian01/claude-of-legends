@@ -11,14 +11,16 @@
 
 import { survivalScorer } from '../../royale/bouts/count';
 import { LAST_STANDING_BOTS } from '../bots/bout_skills';
+import { STATURE } from './stature';
 import type { BoutKind } from './types';
 
 export const LAST_STANDING: BoutKind = {
   id: 'last_standing',
-  version: 1,
+  version: 2,
   base: 'one_life',
   playS: 120,
   health: 1.8,
+  stature: STATURE,
   yard: { radius: 40 },
   edge: {
     burn: 0.03,

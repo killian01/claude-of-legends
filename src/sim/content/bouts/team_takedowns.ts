@@ -7,15 +7,17 @@
 
 import { takedownScorer } from '../../royale/bouts/count';
 import { TEAM_BOTS } from '../bots/bout_skills';
+import { STATURE } from './stature';
 import type { BoutKind } from './types';
 
 export const TEAM_TAKEDOWNS: BoutKind = {
   id: 'team_takedowns',
-  version: 1,
+  version: 2,
   base: 'respawn',
   playS: 300,
   scoreTo: 30,
   sides: 'halves',
+  stature: STATURE,
   yard: { radius: 40 },
   edge: { burn: 0.08 },
   count: takedownScorer,

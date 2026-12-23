@@ -129,6 +129,9 @@ export interface Unit {
   // x * 1 is the number it always was. The damage step (combat/damage.ts)
   // multiplies a champion's hit on a champion by it, after the passives.
   dmgScale: number;
+  // What its takedowns made of it, in steps and halves of one (CONTEXT.md:
+  // Stature; royale/bouts/stature.ts): 0 outside a Thornfray.
+  stature: number;
   // Seen by every team wherever it stands, fog and brush alike (vision.ts):
   // the hunter of The Hunt (royale/bouts/hunter.ts), false everywhere else.
   seenByAll: boolean;
@@ -326,6 +329,7 @@ function baseUnit(id: number, team: TeamId, kind: UnitKind, pos: Vec2): Unit {
     marchBonus: 0,
     hpScale: 1,
     dmgScale: 1,
+    stature: 0,
     seenByAll: false,
     steady: null,
     grafts: [],

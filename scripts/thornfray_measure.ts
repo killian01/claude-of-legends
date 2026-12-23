@@ -17,9 +17,10 @@ import {
   type ThornfrayMatch,
 } from '../server/thornfray_match';
 import { ROYALE_SKILLS } from '../src/sim/content/bots/royale_skills';
-import { boutKindOf } from '../src/sim/content/bouts';
+import { BOUT_KINDS, boutKindOf } from '../src/sim/content/bouts';
 import { FRAY_GAMES, type FrayGame, frayGameOf } from '../src/sim/content/bouts/games';
 import { HUNTER } from '../src/sim/content/bouts/hunter';
+import type { BoutKind } from '../src/sim/content/bouts/types';
 import { dist } from '../src/sim/geo';
 import type { Policy } from '../src/sim/policy';
 import { decide } from '../src/sim/royale/bot/brain';
@@ -43,6 +44,7 @@ import {
 } from './thornfray_hunt_gauge';
 import { PointsGauge, type PointsRow } from './thornfray_points_gauge';
 import { slowHunter } from './thornfray_slow_hunter';
+import { StatureGauge, type StatureRow } from './thornfray_stature_gauge';
 
 // royale_report.ts's yardstick: an enemy in sight within this many meters,
 // and fighting when the seat dealt a champion damage this many seconds ago
@@ -88,6 +90,9 @@ export interface RoundRow {
   // How the role moved (thornfray_hunt_gauge.ts); null in a game with no
   // hunter.
   hunt: HuntRow | null;
+  // What the takedowns made of the champions, and how early it was won
+  // (thornfray_stature_gauge.ts).
+  stature: StatureRow;
   // The falls the burn dealt with no taker.
   burned: number;
   // Bot-seconds with an enemy in sight within ENGAGE_M, and those spent
@@ -126,6 +131,7 @@ export interface ReportArgs {
   from: number;
   standin: boolean;
   slow: boolean;
+  plain: boolean;
   dump: string;
   merge: string[];
   quiet: boolean;
@@ -150,12 +156,20 @@ export function readArgs(argv: readonly string[]): ReportArgs {
     from: whole('--from', 1),
     standin: argv.includes('--standin'),
     slow: argv.includes('--slow'),
+    plain: argv.includes('--plain'),
     dump: opt('--dump', ''),
     merge: opt('--merge', '')
       .split(',')
       .filter((x) => x.trim() !== ''),
     quiet: argv.includes('--quiet'),
   };
+}
+
+// The kinds as the report plays them: with `plain`, a takedown makes nobody
+// stronger.
+export function kindsOf(plain: boolean): readonly BoutKind[] {
+  if (!plain) return BOUT_KINDS;
+  return BOUT_KINDS.map(({ stature: _stature, ...kind }) => kind);
 }
 
 // The games the report plays: the one named, else every released one.
@@ -255,6 +269,7 @@ export function playRound(
   let loneFalls = 0;
   const points = new PointsGauge(unitIds);
   const hunt = new HuntGauge(unitIds, bots);
+  const stature = new StatureGauge(unitIds);
   const cap = Math.round((mode.state.endsAt + ROUND_SLACK_S) / DT);
   while (mode.state.stage !== 'over' && sim.tickCount < cap) {
     const t0 = now();
@@ -268,6 +283,7 @@ export function playRound(
     if (b.ranking) decidedAt = sim.time;
     points.onTick(sim);
     hunt.onTick(sim, events);
+    stature.onTick(sim, events);
     gauge.onEvents(events, sim.time);
     for (const e of events) {
       if (e.type !== 'death') continue;
@@ -316,6 +332,7 @@ export function playRound(
     loneFalls,
     points: host.claims().length > 0 ? points.row : null,
     hunt: build.kind.hunter ? hunt.row : null,
+    stature: stature.close(sim, result.ranking[0]!),
     burned: total(result.falls) - total(result.takedowns),
     nearS: gauge.nearS,
     fightS: gauge.fightS,
@@ -336,8 +353,9 @@ export function playMatch(
   standin: number | null = null,
   onRound?: (row: RoundRow) => void,
   slow = false,
+  kinds?: readonly BoutKind[],
 ): MatchRow {
-  const m = dealThornfray([], matchSeed, game);
+  const m = dealThornfray([], matchSeed, game, kinds);
   const rounds: RoundRow[] = [];
   let seats: SeatKind[] = [];
   let lengthS = 0;
@@ -445,6 +463,55 @@ function huntOver(rounds: readonly RoundRow[]): HuntSummary | null {
   };
 }
 
+// How strong the champions stand over every round, and how early it is won:
+// the rounds whoever led at half of them won, of those somebody did, and
+// those the first two takedowns' own won, of those one had both; the steps a
+// standing champion has, and the strongest standing; the share of the time
+// one stands powerful, and one alone above the rest; and how long a powerful
+// one lasts.
+export interface StatureSummary {
+  halfLed: [won: number, of: number];
+  firstTwo: [won: number, of: number];
+  steps: number;
+  top: number;
+  power: number;
+  alone: number;
+  lifeS: number;
+}
+
+function statureOver(rounds: readonly RoundRow[]): StatureSummary {
+  const rows = rounds.map((r) => r.stature);
+  const of = (key: 'halfLed' | 'firstTwo'): [number, number] => [
+    rows.filter((r) => r[key] === true).length,
+    rows.filter((r) => r[key] !== null).length,
+  ];
+  const all = (read: (r: StatureRow) => number): number => sum(rows.map(read));
+  return {
+    halfLed: of('halfLed'),
+    firstTwo: of('firstTwo'),
+    steps: share(
+      all((r) => r.stepS),
+      all((r) => r.standS),
+    ),
+    top: share(
+      all((r) => r.topS),
+      all((r) => r.sampledS),
+    ),
+    power: share(
+      all((r) => r.powerS),
+      all((r) => r.standS),
+    ),
+    alone: share(
+      all((r) => r.aloneS),
+      all((r) => r.sampledS),
+    ),
+    lifeS: share(
+      all((r) => r.powerLifeS),
+      all((r) => r.powerFalls),
+    ),
+  };
+}
+
 // One game over every match of it played.
 export interface GameSummary {
   game: string;
@@ -465,6 +532,7 @@ export interface GameSummary {
   // The points over every round, a round's share of each; null with none.
   points: PointsRow | null;
   hunt: HuntSummary | null;
+  stature: StatureSummary;
   // Mean place (1 the first) and wins, by who played the seat.
   places: Partial<Record<SeatKind, { place: number; wins: number; seats: number }>>;
   nearS: number;
@@ -533,6 +601,7 @@ export function gameSummary(matches: readonly MatchRow[], game: string): GameSum
     loneFalls: share(sum(rounds.map((r) => r.loneFalls)), sum(rounds.map((r) => sum(r.falls)))),
     points: pointsOver(rounds),
     hunt: huntOver(rounds),
+    stature: statureOver(rounds),
     sideZero: rounds.filter((r) => r.scores && r.ranking[0]! % 2 === 0).length,
     places,
     nearS: sum(rounds.map((r) => r.nearS)),
@@ -630,6 +699,15 @@ export function formatSummary(dump: Dump): string {
           `time in the dark, ${h.burned} hunters fell to it`,
       );
     }
+    const s = g.stature;
+    const won = ([n, of]: [number, number]): string => `${n} of ${of} (${pct(share(n, of))})`;
+    out.push(
+      `  won by who led at half of it ${won(s.halfLed)}, by who had the first two takedowns ` +
+        `${won(s.firstTwo)}`,
+      `  strength: ${num(s.steps, 2)} steps standing, the strongest ${num(s.top, 2)}; powerful ` +
+        `${pct(s.power)} of the time, for ${num(s.lifeS)} s; one alone above the rest ` +
+        `${pct(s.alone)}`,
+    );
     const placed = SEAT_KINDS.filter((w) => g.places[w]).map((w) => {
       const p = g.places[w]!;
       return `${w} ${num(p.place)} (${p.wins} wins of ${p.seats})`;

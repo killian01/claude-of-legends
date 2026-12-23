@@ -25,6 +25,7 @@ import {
   SIDE_JOIN_ODDS,
   SIDE_MEET_S,
   SIDE_NEAR_M,
+  STATURE_JOIN,
 } from '../../content/bots/bout_skills';
 import type { BoutBots } from '../../content/bouts/types';
 import { dist, type Vec3 } from '../../geo';
@@ -47,6 +48,14 @@ export function sideOdds(sense: Sense, at: Vec3): number {
   let other = 0;
   for (const e of around(sense.enemies, at, SIDE_FIGHT_M)) other += weigh(sense, e);
   return own + other > 0 ? own / (own + other) : 0.5;
+}
+
+// The odds a bot asks of a fight its side is in at a point: fewer for the
+// strongest ally there, who has the most to lose.
+export function joinOdds(sense: Sense, at: Vec3): number {
+  let most = 0;
+  for (const a of around(sense.allies, at, SIDE_FIGHT_M)) most = Math.max(most, a.stature ?? 0);
+  return SIDE_JOIN_ODDS - STATURE_JOIN * most;
 }
 
 // The enemy of the nearest fight an ally is in: one its side sees, in the
@@ -88,7 +97,7 @@ export function sideCall(
   const fight = allyFight(sense);
   if (fight) {
     const at = p3(fight);
-    if (sideOdds(sense, at) >= SIDE_JOIN_ODDS) {
+    if (sideOdds(sense, at) >= joinOdds(sense, at)) {
       return { why: 'side-join', action: moveTo(sense, at) };
     }
     return fallBack(sense, 'side-wait');

@@ -76,6 +76,25 @@ export interface BoutHunter {
   burn: number;
 }
 
+// What a takedown makes of a champion (CONTEXT.md: Stature;
+// royale/bouts/stature.ts), in steps: how many at most; what each adds to its
+// damage to champions, its health and its body, as a share of its own; the
+// share of its missing health a takedown gives back, in place of the
+// planet's; what a hand in one is worth; and the share of its steps a fall
+// leaves.
+export interface StatureRule {
+  most: number;
+  damage: number;
+  health: number;
+  body: number;
+  heal: number;
+  helped: number;
+  keeps: number;
+  // What a step is worth, in health and in damage, to the hunter of The Hunt,
+  // whose own are already several champions'.
+  hunter: number;
+}
+
 // A yard's edge: the burn outside it from the first second, and, when it
 // closes, its closings in order (one to five, numbered from the end: the
 // last is always phase 5, the dark always 6), how fast it may move and when
@@ -233,6 +252,8 @@ export interface BoutKind {
   // planet's when absent. The burn takes a share of the maximum, so it
   // lengthens the fights and leaves the edge's times alone.
   health?: number;
+  // What a takedown makes of a champion; nothing when absent.
+  stature?: StatureRule;
   // The yard: its chord radius and the regions whose heart it may stand
   // around (all six when absent).
   yard: { radius: number; regions?: readonly RegionId[] };

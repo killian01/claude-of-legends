@@ -1502,6 +1502,15 @@ in it a turn. Game text calls it the giant, everywhere, which is what a player s
 _Avoid_: hunter in game text; boss, chaser, monster, king; prey for the hunted in game text (the
 giant's own arrow says `PREY`, nothing else)
 
+**Stature**:
+What a champion's takedowns make of it in a Thornfray's round, in steps, five at most: more damage
+to champions, more health and a larger body with each. A takedown is a step, a hand in one half a
+step; bringing down someone stronger puts the one who did it a step over what the fallen had, and
+a fall leaves half. Everyone sees it: thorns of golden light at the champion's feet, one for each
+half step, and a mark a step on its bar. Game text only ever says "Stronger".
+_Avoid_: power, might (the favor), level (a champion's, which never moves here), rank, streak, buff,
+stack; the word itself in game text
+
 **Yard**:
 The part of the Wanderseed a bout is played on: a cap forty meters round one region's heart, drawn
 for each bout, outside which everything burns from the first second. Its edge stands still where

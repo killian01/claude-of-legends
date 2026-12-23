@@ -45,6 +45,7 @@ describe('the command line', () => {
       from: 1,
       standin: false,
       slow: false,
+      plain: false,
       dump: '',
       merge: [],
       quiet: false,
@@ -214,6 +215,18 @@ function row(over: Partial<RoundRow> = {}): RoundRow {
     loneFalls: 0,
     points: null,
     hunt: null,
+    stature: {
+      halfLed: true,
+      firstTwo: null,
+      standS: 400,
+      stepS: 600,
+      powerS: 100,
+      sampledS: 60,
+      topS: 180,
+      aloneS: 15,
+      powerFalls: 4,
+      powerLifeS: 80,
+    },
     burned: 1,
     nearS: 100,
     fightS: 80,
@@ -301,5 +314,11 @@ describe("the summary's figures", () => {
     expect(text).toContain("the margin's median 3.0");
     expect(text).toContain('standin 1.0 (1 wins of 1)');
     expect(text).toContain('fighting 80.0% of 100 bot-seconds');
+    expect(text).toContain('won by who led at half of it 1 of 1 (100.0%)');
+    expect(text).toContain('by who had the first two takedowns 0 of 0 (-)');
+    expect(text).toContain(
+      '1.50 steps standing, the strongest 3.00; powerful 25.0% of the time, for 20.0 s; ' +
+        'one alone above the rest 25.0%',
+    );
   });
 });
