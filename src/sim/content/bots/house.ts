@@ -10,6 +10,8 @@
 // seed gives stays the fill's. The Gentle player, the sixth, is posted
 // too and never drawn: on the enemy lane seats a newcomer meets
 // (gentleSeats), after the draw, so the lineup and the stream stay put.
+// The Sexton, the seventh, goes with its champion: posted on a Sabran lane
+// seat over the draw, which is made all the same.
 
 import { fillSeats, type HeldSeat, seatLane, TEAM_SIZE } from '../../fill';
 import type { LanePreference } from '../../playbook/types';
@@ -19,18 +21,26 @@ import { GENTLE } from './gentle';
 import { JUNGLER } from './jungler';
 import { type BotDef, LANER } from './laner';
 import { OBJECTIVE } from './objective';
+import { SEXTON } from './sexton';
 import { SIEGER } from './sieger';
 
 // The four a lane seat draws among.
 export const LANE_STYLES: readonly BotDef[] = [LANER, BRAWLER, SIEGER, OBJECTIVE];
 
-export const HOUSE_STYLES: readonly BotDef[] = [...LANE_STYLES, JUNGLER, GENTLE];
+export const HOUSE_STYLES: readonly BotDef[] = [...LANE_STYLES, JUNGLER, GENTLE, SEXTON];
 
 export const HOUSE_STYLE_IDS: readonly string[] = HOUSE_STYLES.map((b) => b.id);
 
 // One lane style, uniform over the four.
 export function drawHouseStyle(rng: Rng): string {
   return LANE_STYLES[rng.int(LANE_STYLES.length)]!.id;
+}
+
+// The style a lane seat plays: the one that goes with its champion when
+// there is one, else the draw, always made so the stream stays put.
+export function laneStyleFor(championId: string, rng: Rng): string {
+  const drawn = drawHouseStyle(rng);
+  return HOUSE_STYLES.find((s) => s.champion === championId)?.id ?? drawn;
 }
 
 // A house bot's seat name with its style said, "House sieger", so the
@@ -57,7 +67,7 @@ export interface HouseSeat {
 export function houseSeats(held: readonly HeldSeat[], rng: Rng, size = TEAM_SIZE): HouseSeat[] {
   return fillSeats(held, rng, size).map((seat) => ({
     championId: seat.championId,
-    bot: seat.kind === 'jungle' ? JUNGLER.id : drawHouseStyle(rng),
+    bot: seat.kind === 'jungle' ? JUNGLER.id : laneStyleFor(seat.championId, rng),
     lane: seatLane(seat.kind),
   }));
 }

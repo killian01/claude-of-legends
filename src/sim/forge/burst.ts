@@ -110,6 +110,9 @@ export function burstOfSpec(spec: CastSpec): number {
       return burstOfEffects(spec.onLand) + burstOfEffects(spec.passThrough);
     case 'wall':
     case 'oathfield':
+    case 'crack':
+    case 'hollow':
+    case 'barrow':
       return 0;
     case 'champion_target':
       return burstOfEffects(spec.onEnemy);

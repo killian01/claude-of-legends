@@ -19,6 +19,8 @@ import { plantTrap, type TrapSpec } from '../traps';
 import type { AbilityKey, Vec2 } from '../types';
 import { hostile, type Unit } from '../unit';
 import { raiseWall } from '../walls';
+import type { BarrowSpec } from '../wights/spells';
+import { crack, farthestBody, hollowStep, openBarrow } from '../wights/spells';
 import { aimOnGround, clampToRange } from './aim';
 import { allyDashAim } from './ally_dash';
 import { championNearAim } from './champion_target';
@@ -140,7 +142,18 @@ export type CastSpec =
   // A hidden pod planted at the aim (traps.ts): unseen by enemies but
   // under their own reveal zone, it bursts into a field when one steps on
   // it.
-  | TrapSpec;
+  | TrapSpec
+  // Sabran's (wights/spells.ts). `crack`: the ground splits from the caster
+  // to the aim, at most `range` away, and `count` of the caster's dead climb
+  // out along it; `radius` is the line's half width, drawn.
+  | { kind: 'crack'; range: number; radius: number; count: number }
+  // The caster goes into the ground and climbs out where its farthest body
+  // stands within `range`; with none the cast is refused, unpaid.
+  | { kind: 'hollow'; range: number }
+  // `count` of the dead climb out of a ring of `radius`; for `duration`
+  // every one is a Mourner, its strikes slowing, and at a rank with
+  // `returnS` one struck down gets up again that long to strike once.
+  | ({ kind: 'barrow' } & BarrowSpec);
 
 export interface AbilityDef {
   name: string;
@@ -397,6 +410,14 @@ export function executeCast(
       }
       return true;
     }
+    case 'crack':
+      crack(ctx, caster, aim, spec.range, spec.count, vfx ?? '');
+      return true;
+    case 'hollow':
+      return hollowStep(ctx, caster, spec.range, vfx ?? '');
+    case 'barrow':
+      openBarrow(ctx, caster, spec, vfx ?? '');
+      return true;
     case 'burst': {
       for (const u of enemiesWithin(ctx, caster, caster.pos, spec.radius)) {
         applyEffects(ctx, caster.id, power, u, spec.effects);
@@ -554,8 +575,8 @@ export function castAbility(
 
   const rank = effectiveRank(caster, key);
   const spec = specForRank(def, rank);
-  // A rooted champion cannot dash out of the root (review F.2).
-  if (spec.kind === 'dash' && isRooted(caster, ctx.time)) return false;
+  // A rooted champion cannot dash out of the root (review F.2), nor sink out.
+  if ((spec.kind === 'dash' || spec.kind === 'hollow') && isRooted(caster, ctx.time)) return false;
   // Rank 0 means locked (R before champion level 6).
   if (rank <= 0) return false;
   if ((caster.cooldowns[key] ?? 0) > ctx.time) return false;
@@ -579,6 +600,8 @@ export function castAbility(
   }
   // The Oathfield needs an enemy champion in reach the same way.
   if (spec.kind === 'oathfield' && !nearestEnemyChampion(ctx, caster, spec.reach)) return false;
+  // Hollow Step needs one of the dead to climb out at.
+  if (spec.kind === 'hollow' && !farthestBody(ctx, caster, spec.range)) return false;
   // An ally-seeking dash needs an ally the same way: no jump, no charge.
   if (spec.kind === 'dash' && spec.toAlly) {
     const at = clampToRange(caster.pos, aim, def.castRange);

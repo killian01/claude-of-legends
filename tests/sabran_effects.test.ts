@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   AUTHORED,
+  BARROW_DRAWN_M,
   CEILING,
   CRACK_OPEN_MS,
   crackOpen,
@@ -26,6 +27,7 @@ import {
 } from '../src/render/vfx/sabran_fx';
 import type { VfxSystem } from '../src/render/vfx/system';
 import { TimedEffects } from '../src/render/vfx/timed';
+import { UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
 
 const path = 'public/models/effects/sabran.glb';
 
@@ -137,6 +139,13 @@ describe('the beats', () => {
     expect(starAt(3500).glow).toBe(0);
     expect(starAt(3500).char).toBeGreaterThan(0);
     expect(starAt(LIFE_MS.star).char).toBe(0);
+  });
+
+  it('draw the barrow outside where its six climb out, inside what a key reaches', () => {
+    const spec = UNRELEASED_CHAMPIONS.sabran!.abilities.R.spec;
+    if (spec.kind !== 'barrow') throw new Error('R is no barrow');
+    expect(BARROW_DRAWN_M).toBeGreaterThan(spec.radius + 0.5);
+    expect(BARROW_DRAWN_M).toBeLessThan(spec.radius * 2);
   });
 
   it('hold the barrow for the six seconds of the ultimate', () => {

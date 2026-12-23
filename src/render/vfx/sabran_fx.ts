@@ -450,25 +450,39 @@ export function crackEnd(
   return { x: fromX + dx * k, z: fromZ + dz * k };
 }
 
-// E: the ground takes Sabran where Sabran stood and gives Sabran back.
-export function hollowStep(
-  fx: VfxSystem,
-  fromX: number,
-  fromZ: number,
-  toX: number,
-  toZ: number,
-): void {
-  grave(fx, fromX, fromZ, false);
-  fx.schedule(90, () => grave(fx, toX, toZ, true));
-}
-
-// The knock is a zone the sim only draws: its star is laid once, the first
-// tick the zone is seen, and outlives it (LIFE_MS.star).
-export function knockZoneTick(fx: VfxSystem, holder: THREE.Object3D, x: number, z: number): void {
+// Sabran's struck ground reaches the screen as zones the sim only draws
+// (sim/wights/scar.ts), where it happened and for whoever sees it there. Each
+// lays its shape once, the first tick it is seen, and the shape outlives it.
+function once(holder: THREE.Object3D, lay: () => void): void {
   if (holder.userData.struck) return;
   holder.userData.struck = true;
-  knockStar(fx, x, z);
-  fx.onSound('grave_knock', x, z);
+  lay();
+}
+
+// The knock: the staff's heel on the ground.
+export function knockScar(fx: VfxSystem, holder: THREE.Object3D, x: number, z: number): void {
+  once(holder, () => {
+    knockStar(fx, x, z);
+    fx.onSound('grave_knock', x, z);
+  });
+}
+
+// Q: a small star where each of the three climbs out along the crack.
+export function crackScar(fx: VfxSystem, holder: THREE.Object3D, x: number, z: number): void {
+  once(holder, () => knockStar(fx, x, z, 0.8));
+}
+
+// E: the ground takes Sabran in one place and gives Sabran back in another.
+export function sinkScar(fx: VfxSystem, holder: THREE.Object3D, x: number, z: number): void {
+  once(holder, () => grave(fx, x, z, true));
+}
+
+// R: how wide the ring is drawn, just outside the 2.2 m where the six climb
+// out (content/champions/sabran.ts).
+export const BARROW_DRAWN_M = 3.2;
+
+export function barrowScar(fx: VfxSystem, holder: THREE.Object3D, x: number, z: number): void {
+  once(holder, () => openBarrow(fx, x, z, BARROW_DRAWN_M));
 }
 
 export function tumbleClod(holder: THREE.Object3D, dtMs: number): void {

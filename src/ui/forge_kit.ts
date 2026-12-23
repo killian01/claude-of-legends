@@ -173,6 +173,8 @@ export function defaultEffect(kind: EffectSpec['kind']): EffectSpec {
     case 'swear':
     case 'swap':
       return { kind };
+    case 'hunt':
+      return { kind, msPct: 0.3, duration: 3 };
     case 'empower':
       return {
         kind,
@@ -373,6 +375,12 @@ export function defaultCast(kind: CastSpec['kind']): CastSpec {
       };
     case 'wall':
       return { kind, length: 4, duration: 4 };
+    case 'crack':
+      return { kind, range: 7, radius: 0.4, count: 3 };
+    case 'hollow':
+      return { kind, range: 12 };
+    case 'barrow':
+      return { kind, radius: 2.2, count: 6, duration: 6, slowPct: 0.2, slowS: 1, returnS: 0 };
     case 'oathfield':
       return { kind, reach: 4.5, radius: 5, duration: 4 };
     case 'trap':
@@ -425,6 +433,9 @@ const CAST_LISTS: Record<CastSpec['kind'], readonly { key: string; label: string
   // Not offered to the Forge (forge/bounds.ts names no pod): listed for
   // the record's shape only.
   trap: [],
+  crack: [],
+  hollow: [],
+  barrow: [],
 };
 
 export function buildCastEditor(holder: { spec: CastSpec }, hooks: KitHooks): HTMLElement {

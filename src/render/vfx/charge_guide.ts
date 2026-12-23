@@ -176,7 +176,7 @@ export function buildChargeGuide(
   const group = new THREE.Group();
   // Sabran's Q splits the ground from the staff to the aim: a foe reads the
   // line, not a circle round the caster.
-  if (tag === 'sabran_Q' && spec.kind === 'burst') {
+  if (tag === 'sabran_Q' && spec.kind === 'crack') {
     const strip = layer('line', hostile, spec.radius * 1.6, AUTHORED.crackLength);
     group.add(strip.mesh);
     return {

@@ -26,6 +26,7 @@ import type { CombatCtx } from '../sim_context';
 import { isSwornBy, swear } from '../sworn';
 import type { AbilityKey, DamageType, Vec2 } from '../types';
 import type { Unit } from '../unit';
+import { markPrey } from '../wights/spells';
 import type { Contact } from './contact';
 import { dealDamage } from './damage';
 import { addMarkStack, addStatus, clearMarks, healFactor, isRooted, slowPct } from './status';
@@ -234,6 +235,9 @@ export type EffectSpec =
   | { kind: 'swear' }
   // The source and the target trade places (combat/swap.ts, Ysmer).
   | { kind: 'swap' }
+  // Every body the source raised goes for the target, `msPct` faster, for
+  // `duration` (wights/, Sabran).
+  | { kind: 'hunt'; msPct: number; duration: number }
   // Arms the target's next auto attack within `duration` with rider
   // effects, optionally splashing around the struck victim; `hits` arms
   // that many attacks inside the window instead of one.
@@ -498,6 +502,9 @@ export function applyEffects(
         if (source) swear(ctx, source, target, true);
         break;
       }
+      case 'hunt':
+        markPrey(ctx, sourceId, target, spec.msPct, spec.duration);
+        break;
       case 'swap': {
         const source = ctx.units.get(sourceId);
         if (source) tradePlaces(ctx, source, target);

@@ -58,7 +58,7 @@ import {
 } from './ostrand_fx';
 import { arrowTravel } from './pinning_arrow';
 import {
-  AUTHORED,
+  barrowScar,
   boltImpact,
   boltTrail,
   buildClod,
@@ -66,11 +66,11 @@ import {
   clodImpact,
   crackCharge,
   crackEnd,
+  crackScar,
   GRAVE,
-  hollowStep,
-  knockZoneTick,
-  openBarrow,
+  knockScar,
   SOIL,
+  sinkScar,
   tumbleClod,
   wakeCrack,
 } from './sabran_fx';
@@ -334,11 +334,14 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     projectileTick: (_fx, _x, _z, dtMs, _colors, _nowMs, holder) => tumbleClod(holder, dtMs),
     impact: (fx, x, z) => clodImpact(fx, x, z),
   },
+  // The zones are the sim's scars: nothing of the default ring is wanted.
   sabran_P: {
     zone: () => new THREE.Group(),
-    zoneTick: (fx, holder, x, z) => knockZoneTick(fx, holder, x, z),
+    zoneTick: (fx, holder, x, z) => knockScar(fx, holder, x, z),
   },
   sabran_Q: {
+    zone: () => new THREE.Group(),
+    zoneTick: (fx, holder, x, z) => crackScar(fx, holder, x, z),
     releaseSfx: 'grave_crack',
     windupTick: (fx, x, z, progress) => crackCharge(fx, x, z, progress),
     release: (fx, fromX, fromZ, aimX, aimZ) => {
@@ -354,11 +357,12 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     impact: (fx, x, z) => boltImpact(fx, x, z),
   },
   sabran_E: {
-    castFx: (fx, x, z, _dirX, _dirZ, _colors, fromX, fromZ) =>
-      hollowStep(fx, fromX ?? x, fromZ ?? z, x, z),
+    zone: () => new THREE.Group(),
+    zoneTick: (fx, holder, x, z) => sinkScar(fx, holder, x, z),
   },
   sabran_R: {
-    castFx: (fx, x, z) => openBarrow(fx, x, z, AUTHORED.ring),
+    zone: () => new THREE.Group(),
+    zoneTick: (fx, holder, x, z) => barrowScar(fx, holder, x, z),
   },
   rhoka_W: {
     releaseSfx: 'claw_arc',

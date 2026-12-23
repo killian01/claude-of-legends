@@ -29,7 +29,11 @@ function reachOfSpec(spec: CastSpec, castRange: number): number {
   switch (spec.kind) {
     case 'skillshot':
     case 'cone':
+    case 'crack':
+    case 'hollow':
       return spec.range;
+    case 'barrow':
+      return spec.radius;
     case 'dash':
       return spec.range;
     case 'zone':

@@ -18,7 +18,7 @@ import { hostile, type Unit } from '../unit';
 import { bodyStrike, bodyStruck, towerShare, towerSplash } from '../wights/hooks';
 import { contact } from './contact';
 import { dealDamage } from './damage';
-import { applyEffects } from './effects';
+import { applyEffects, type EffectSpec } from './effects';
 import {
   attackSpeedBonusPct,
   breakStealth,
@@ -177,7 +177,7 @@ function strike(ctx: CombatCtx, u: Unit, target: Unit): void {
       splashOnHit:
         empower && empower.splash.length > 0
           ? { radius: empower.splashRadius, effects: empower.splash }
-          : null,
+          : attackSplash(u),
       via: 'attack',
       // Champion bolts carry a cosmetic auto tag ('vesk_A') so renderers
       // can author per-champion tracers; minion and tower bolts stay null.
@@ -203,6 +203,16 @@ function strike(ctx: CombatCtx, u: Unit, target: Unit): void {
     passiveOf(u)?.onAttackHit?.(ctx, u, target);
     runItemAttackHits(ctx, u, target);
   }
+}
+
+// The burst of a champion's auto that has one (ChampionDef.attackSplash).
+function attackSplash(u: Unit): { radius: number; effects: EffectSpec[] } | null {
+  const splash = u.champion?.attackSplash;
+  if (!splash) return null;
+  return {
+    radius: splash.radius,
+    effects: [{ kind: 'damage', base: 0, adRatio: splash.share, dtype: 'physical' }],
+  };
 }
 
 // The second bolt of a tower's shot into a pack: a share of the body's

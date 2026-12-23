@@ -30,9 +30,11 @@ describe('the laurel price table', () => {
         starter ? null : 'number',
       );
     }
-    expect(Object.keys(CHAMPION_PRICES).length).toBe(
-      CHAMPION_LIST.length - STARTER_COLLECTION.length,
-    );
+    // A champion behind the release switch may carry its price already: it
+    // is not for sale until it is released.
+    const onSale = Object.keys(CHAMPION_PRICES).filter((id) => championPrice(id) !== null);
+    expect(onSale.length).toBe(CHAMPION_LIST.length - STARTER_COLLECTION.length);
+    expect(championPrice('sabran')).toBeNull();
   });
 
   it('costs over seventy matches for the whole roster, and five for the first', () => {
@@ -43,7 +45,7 @@ describe('the laurel price table', () => {
     // matches; Nisk, the eleventh, Ostrand, the twelfth, and Ysmer, the
     // thirteenth, joined at the shared-pack price and lengthened the wall
     // by their own 500 each, to over seventy (ADR 0018).
-    const total = Object.values(CHAMPION_PRICES).reduce((a, b) => a + b, 0);
+    const total = Object.keys(CHAMPION_PRICES).reduce((a, id) => a + (championPrice(id) ?? 0), 0);
     expect(total).toBe(5100);
     const perMatch = (MATCH_LAURELS + WIN_LAURELS) / 2;
     expect(Math.round(total / perMatch)).toBeGreaterThanOrEqual(35);

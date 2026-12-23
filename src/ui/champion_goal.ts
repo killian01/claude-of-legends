@@ -13,6 +13,7 @@ const PLAYS: Readonly<Record<string, string>> = {
   nisk: 'Stay still and avoid hits for 1.5s, then strike from hiding.',
   ostrand: 'Finish your Sworn to heal and refresh Q.',
   rhoka: 'Use E, attack one foe, then W as your third swing starts.',
+  sabran: 'Stay behind your dead. Q puts them in the fight, W points them.',
   sylra: 'Hit with Q, catch them in W, then burst E up close to root them.',
   torv: 'End your Q on the target to knock them up, then taunt with W.',
   vesk: 'Keep the enemy in the gold band at Q impact for bonus damage.',

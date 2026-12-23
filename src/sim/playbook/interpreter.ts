@@ -11,9 +11,11 @@ import type { Action, Policy } from '../policy';
 import { runBehavior } from './behaviors';
 import {
   buildSlotContext,
+  clearPack,
   dodge,
   holdRecall,
   levelUp,
+  packPress,
   recastHome,
   type SlotContext,
 } from './micro';
@@ -28,6 +30,8 @@ export const REFLEX_IDS = {
   level: 'reflex:level',
   holdRecall: 'reflex:hold-recall',
   snow: 'reflex:snow',
+  pack: 'reflex:pack',
+  clearPack: 'reflex:clear-pack',
 } as const;
 export const IDLE_ID = 'idle';
 
@@ -37,6 +41,8 @@ const REFLEXES: readonly { id: string; run: (ctx: SlotContext) => Action | null 
   { id: REFLEX_IDS.level, run: levelUp },
   { id: REFLEX_IDS.holdRecall, run: holdRecall },
   { id: REFLEX_IDS.snow, run: takeSnow },
+  { id: REFLEX_IDS.pack, run: packPress },
+  { id: REFLEX_IDS.clearPack, run: clearPack },
 ];
 
 export type PlayTrace = (playId: string, unitId: number) => void;

@@ -1022,7 +1022,8 @@ export class Sim {
     const sigilId = u.sigils[slot];
     const def = sigilId ? SIGILS[sigilId] : undefined;
     if (!def) return false;
-    if (def.spec.kind === 'dash' && isRooted(u, this.time)) return false;
+    const moves = def.spec.kind === 'dash' || def.spec.kind === 'hollow';
+    if (moves && isRooted(u, this.time)) return false;
     if ((u.sigilCooldowns[slot] ?? 0) > this.time) return false;
     if (!hasDecisionToken(u, this.time)) return false;
     const ok = executeCast(

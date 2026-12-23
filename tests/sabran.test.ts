@@ -1,0 +1,204 @@
+// Sabran, the Graveknock, through the Sim (docs/design/sabran.md): Wake
+// the Village, Marked for Earth, Hollow Step, Open the Barrow, the clod of
+// its auto, and its place in the content tables.
+
+import { describe, expect, it } from 'vitest';
+import { CHAMPION_PRICES } from '../server/laurels';
+import { slowPct } from '../src/sim/combat/status';
+import { championDef } from '../src/sim/content/champions';
+import { SKINS } from '../src/sim/content/skins';
+import { SILTWIGHTS } from '../src/sim/content/wights';
+import { dist } from '../src/sim/geo';
+import { Sim } from '../src/sim/sim';
+import type { CombatCtx } from '../src/sim/sim_context';
+import type { TeamId, Vec2 } from '../src/sim/types';
+import { createMinion, type Unit } from '../src/sim/unit';
+import { rise, wightsOf } from '../src/sim/wights/rise';
+
+const C: Vec2 = { x: 75, z: 75 };
+
+const ctxOf = (sim: Sim): CombatCtx => (sim as unknown as { ctx(): CombatCtx }).ctx();
+
+// Sabran with its keys learned, at `level`, its knock held off so a spell's
+// dead are the only ones.
+function arena(level = 6): { sim: Sim; s: Unit } {
+  const sim = new Sim(43);
+  const s = sim.addChampion(0 as TeamId, C, 'sabran');
+  s.abilityRanks = { Q: 1, W: 1, E: 1, R: 1 };
+  s.level = level;
+  s.mana = s.maxMana;
+  s.holding = true;
+  s.pack!.knockAt = 9999;
+  return { sim, s };
+}
+
+function ticks(sim: Sim, n: number): void {
+  for (let i = 0; i < n; i++) sim.tick();
+}
+
+const dead = (sim: Sim, ownerId: number): Unit[] => wightsOf(ctxOf(sim), ownerId);
+
+function body(sim: Sim, s: Unit, at: Vec2): Unit {
+  return rise(ctxOf(sim), s, at)!;
+}
+
+function minion(sim: Sim, team: number, at: Vec2): Unit {
+  const id = ctxOf(sim).allocId();
+  const m = createMinion(id, team as TeamId, 'melee', 'mid', at);
+  m.moveSpeed = 0;
+  m.stats.ad = 0;
+  sim.units.set(id, m);
+  return m;
+}
+
+describe('Wake the Village', () => {
+  it('raises 3 along the crack, the last at the aim, after a quarter second', () => {
+    const { sim, s } = arena();
+    expect(sim.castAbility(s.id, 'Q', { x: 81, z: 75 })).toBe(true);
+    ticks(sim, 3);
+    expect(dead(sim, s.id)).toHaveLength(0);
+    ticks(sim, 3);
+    const up = dead(sim, s.id);
+    expect(up).toHaveLength(3);
+    expect(up.map((w) => Math.round(w.pos.x))).toEqual([77, 79, 81]);
+  });
+
+  it('cracks no farther than its range', () => {
+    const { sim, s } = arena();
+    sim.castAbility(s.id, 'Q', { x: 95, z: 75 });
+    ticks(sim, 6);
+    const last = dead(sim, s.id).at(-1)!;
+    expect(dist(last.pos, C)).toBeLessThanOrEqual(7.2);
+  });
+});
+
+describe('Marked for Earth', () => {
+  it('sends every one of the dead at the marked foe, faster', () => {
+    const { sim, s } = arena();
+    for (let i = 0; i < 4; i++) body(sim, s, { x: 76, z: 74 + i * 0.7 });
+    const near = minion(sim, 1, { x: 79, z: 78 });
+    const marked = sim.addChampion(1 as TeamId, { x: 83, z: 74 }, 'torv');
+    marked.holding = true;
+    sim.tick();
+    expect(sim.castAbility(s.id, 'W', marked.pos)).toBe(true);
+    ticks(sim, 12);
+    expect(s.pack!.mark?.targetId).toBe(marked.id);
+    expect(dead(sim, s.id).every((w) => w.wight!.preyId === marked.id)).toBe(true);
+    expect(near.hp).toBe(near.maxHp);
+    const w = dead(sim, s.id)[0]!;
+    const from = { ...w.pos };
+    ticks(sim, 10);
+    expect(dist(from, w.pos)).toBeGreaterThan(SILTWIGHTS.moveSpeed * 0.5 * 1.2);
+    ticks(sim, 60);
+    expect(s.pack!.mark).toBeNull();
+  });
+});
+
+describe('Hollow Step', () => {
+  it('is refused, unpaid, with none of its dead standing', () => {
+    const { sim, s } = arena();
+    const mana = s.mana;
+    expect(sim.castAbility(s.id, 'E', C)).toBe(false);
+    expect(s.mana).toBe(mana);
+  });
+
+  it('climbs out where the farthest stood, which crumbles', () => {
+    const { sim, s } = arena();
+    const near = body(sim, s, { x: 77, z: 75 });
+    const far = body(sim, s, { x: 75, z: 84 });
+    const at = { ...far.pos };
+    expect(sim.castAbility(s.id, 'E', C)).toBe(true);
+    expect(dist(s.pos, at)).toBeLessThan(0.01);
+    sim.tick();
+    expect(sim.units.has(far.id)).toBe(false);
+    expect(sim.units.has(near.id)).toBe(true);
+  });
+
+  it('does not reach past 12, and not while rooted', () => {
+    const { sim, s } = arena();
+    body(sim, s, { x: 75, z: 90 });
+    expect(sim.castAbility(s.id, 'E', C)).toBe(false);
+    body(sim, s, { x: 75, z: 80 });
+    s.statuses.push({ kind: 'root', until: sim.time + 1 });
+    expect(sim.castAbility(s.id, 'E', C)).toBe(false);
+  });
+});
+
+describe('Open the Barrow', () => {
+  it('raises 6, every one a Mourner for 6 seconds, then plain again', () => {
+    const { sim, s } = arena();
+    const old = body(sim, s, { x: 76, z: 75 });
+    expect(sim.castAbility(s.id, 'R', C)).toBe(true);
+    ticks(sim, 1);
+    expect(dead(sim, s.id)).toHaveLength(7);
+    expect(dead(sim, s.id).every((w) => w.mourner)).toBe(true);
+    ticks(sim, 6 * 20 + 2);
+    expect(old.mourner).toBe(false);
+    expect(dead(sim, s.id).every((w) => !w.mourner)).toBe(true);
+    expect(old.maxHp).toBeCloseTo(old.hp);
+  });
+
+  it('fuses past the cap, and the fused stay Mourners', () => {
+    const { sim, s } = arena();
+    for (let i = 0; i < SILTWIGHTS.cap - 2; i++) body(sim, s, { x: 76, z: 75 });
+    sim.castAbility(s.id, 'R', C);
+    ticks(sim, 6 * 20 + 2);
+    const up = dead(sim, s.id);
+    expect(up).toHaveLength(SILTWIGHTS.cap);
+    expect(up.filter((w) => w.mourner)).toHaveLength(4);
+  });
+
+  it('slows with every strike of the dead', () => {
+    const { sim, s } = arena();
+    const prey = minion(sim, 1, { x: 79, z: 75 });
+    prey.hp = prey.maxHp = 5000;
+    sim.castAbility(s.id, 'R', C);
+    let slowed = 0;
+    for (let i = 0; i < 100; i++) {
+      sim.tick();
+      slowed = Math.max(slowed, slowPct(prey, sim.time));
+    }
+    expect(slowed).toBeCloseTo(0.2);
+  });
+
+  it('at rank 3 gets one struck down back up to strike once', () => {
+    const { sim, s } = arena(16);
+    s.abilityRanks.R = 3;
+    sim.castAbility(s.id, 'R', C);
+    sim.tick();
+    const fallen = dead(sim, s.id)[0]!;
+    const ctx = ctxOf(sim);
+    ctx.dead.add(fallen.id);
+    ctx.killers.set(fallen.id, 999);
+    sim.tick();
+    const up = dead(sim, s.id).filter((w) => w.wight!.returnUntil !== null);
+    expect(up).toHaveLength(1);
+    expect(dist(up[0]!.pos, fallen.pos)).toBeLessThan(0.5);
+    ticks(sim, 60);
+    expect(sim.units.has(up[0]!.id)).toBe(false);
+  });
+});
+
+describe('the clod of grave-earth', () => {
+  it('bursts a little around what the auto hits', () => {
+    const { sim, s } = arena();
+    const hit = minion(sim, 1, { x: 79, z: 75 });
+    const beside = minion(sim, 1, { x: 79.8, z: 75 });
+    sim.tick();
+    sim.orderAttack(s.id, hit.id);
+    ticks(sim, 25);
+    expect(hit.hp).toBeLessThan(hit.maxHp);
+    const main = hit.maxHp - hit.hp;
+    expect(beside.maxHp - beside.hp).toBeGreaterThan(0);
+    expect(beside.maxHp - beside.hp).toBeLessThan(main);
+  });
+});
+
+describe('the content tables', () => {
+  it('has four skins, a price and the lowest health on the roster', () => {
+    expect(SKINS.sabran).toHaveLength(4);
+    expect(CHAMPION_PRICES.sabran).toBe(500);
+    const s = championDef('sabran')!;
+    expect(s.base.hp).toBeLessThan(520);
+  });
+});

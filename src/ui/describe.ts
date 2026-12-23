@@ -160,6 +160,11 @@ function clause(e: EffectSpec): string {
       return `makes it your ${span('tt-util', 'Sworn')}`;
     case 'swap':
       return `you and it ${span('tt-util', 'trade places')}`;
+    case 'hunt':
+      return (
+        `${span('tt-util', 'marks it')} for ${e.duration}s: your dead all go for it, ` +
+        `${pct(e.msPct)} faster`
+      );
     case 'cooldownRefund':
       return `refunds ${span('tt-util', pct(e.pctOfRemaining))} of ${e.key}'s remaining cooldown`;
     case 'empower': {
@@ -263,6 +268,24 @@ export function describeCast(spec: CastSpec, castRange: number): string[] {
         lines.push(`On landing (radius ${spec.landRadius ?? 0}): ${sentence(spec.onLand)}.`);
       }
       if (spec.selfEffects?.length) lines.push(`On yourself: ${sentence(spec.selfEffects)}.`);
+      return lines;
+    }
+    case 'crack':
+      return [
+        `Cracks the ground up to ${spec.range} away: ${spec.count} of your dead climb out ` +
+          'along it, the last at your aim.',
+      ];
+    case 'hollow':
+      return [
+        `Sinks into the ground and climbs out where your farthest dead stands (range ` +
+          `${spec.range}), which crumbles. Needs one of your dead.`,
+      ];
+    case 'barrow': {
+      const lines = [
+        `${spec.count} of your dead climb out around you. For ${spec.duration}s they are all ` +
+          `Mourners, and their blows slow by ${pct(spec.slowPct)}.`,
+      ];
+      if (spec.returnS > 0) lines.push('One struck down meanwhile gets up to strike once more.');
       return lines;
     }
     case 'wall':

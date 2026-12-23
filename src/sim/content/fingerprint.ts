@@ -21,7 +21,7 @@
 import { DT } from '../types';
 import { BOTS } from './bots';
 import { CAMPS_CONTENT } from './camps';
-import { CHAMPION_LIST } from './champions';
+import { CHAMPION_LIST, championDef } from './champions';
 import { ITEM_LIST } from './items';
 import { RINGS_CONTENT } from './rings';
 import { SIGIL_LIST } from './sigils';
@@ -124,7 +124,10 @@ export function contentFingerprint(orchard: StarOrchard): string {
       },
       // The house bots by what they DO: a policy is code, so the ids
       // and their playbooks are the most a table can say about them.
+      // A style that goes with a champion still behind its release switch
+      // is in no match yet, like the champion itself.
       bots: Object.entries(BOTS)
+        .filter(([, b]) => !b.champion || championDef(b.champion)?.released !== false)
         .map(([id, b]) => [id, (b as { playbook?: unknown }).playbook ?? null])
         .sort(),
     });
