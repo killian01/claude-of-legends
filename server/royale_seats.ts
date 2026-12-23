@@ -17,7 +17,7 @@ import {
   DEFAULT_CHAMPION_ID,
 } from '../src/sim/content/champions';
 import { SIGIL_LIST, SIGILS } from '../src/sim/content/sigils';
-import { clampSkin, SKINS } from '../src/sim/content/skins';
+import { clampSkin, earnedSkinIndex, HOUSE_EARNED_ODDS, SKINS } from '../src/sim/content/skins';
 import { Rng } from '../src/sim/rng';
 import { crewOfSeat } from '../src/sim/royale/crews';
 import { ROYALE_SEATS, type RoyaleCrew } from '../src/sim/royale/types';
@@ -126,13 +126,19 @@ export function royaleSeats(
     const champion = deck[i]!;
     const a = rng.int(SIGIL_LIST.length);
     const b = (a + 1 + rng.int(SIGIL_LIST.length - 1)) % SIGIL_LIST.length;
-    const skins = SKINS[champion.id]?.length ?? 1;
+    // One draw: the four free skins as evenly as ever, and one seat in
+    // HOUSE_EARNED_ODDS wearing the earned one so people see it.
+    const earned = earnedSkinIndex(champion.id);
+    const free = (SKINS[champion.id]?.length ?? 1) - (earned < 0 ? 0 : 1);
+    const roll = rng.int(free * HOUSE_EARNED_ODDS);
+    const skin =
+      earned >= 0 && roll % HOUSE_EARNED_ODDS === 0 ? earned : Math.floor(roll / HOUSE_EARNED_ODDS);
     out.push({
       name: names[i]!,
       team: crewOfSeat(out.length, crew),
       championId: champion.id,
       sigils: [SIGIL_LIST[a]!.id, SIGIL_LIST[b]!.id],
-      skin: rng.int(skins),
+      skin,
       clientId: null,
       bot: { softened: onlyGuests },
     });

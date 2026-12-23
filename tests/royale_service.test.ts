@@ -58,6 +58,8 @@ function harness(
     // The lines' Respawn bests: kept (the default), gone (every line
     // answers null), or not wired at all.
     bests?: 'kept' | 'gone' | 'none';
+    wearable?: (owner: number, championId: string, skin: number) => number;
+    countTakedowns?: (owner: number, championId: string, takedowns: number) => void;
     // Whether a line holds a seat in another mode.
     elsewhere?: (owner: number) => boolean;
     blocked?: (a: number, b: number) => boolean;
@@ -114,6 +116,8 @@ function harness(
       return total;
     },
     earnSoloCrest: opts.earnSoloCrest,
+    wearable: opts.wearable,
+    countTakedowns: opts.countTakedowns,
     finishProgress: (owner, result) => finishes.push({ owner, result }),
     started: (...start) => starts.push(start),
     ...(opts.bests === 'none' ? {} : { raiseBest }),
@@ -2838,5 +2842,35 @@ describe('Crews (ADR 0034)', () => {
       c: 4 as unknown as 3,
     });
     expect(h.last(1, 'match_start')!.royale).toEqual({ v: 'one_life', seats: ROYALE_SEATS });
+  });
+});
+
+describe('the earned skin at the door', () => {
+  const asked = (skin: number): ClientMsg => ({
+    t: 'royale',
+    v: 'respawn',
+    championId: 'dain',
+    sigils: ['zephyr', 'sear'],
+    skin,
+  });
+
+  it('is refused to a line that has not earned it, and worn by one that has', () => {
+    const locked = harness();
+    locked.say(locked.connect(1, 'ash'), asked(4));
+    expect(locked.fake.picks[0]![0]).toMatchObject({ championId: 'dain', skin: 0 });
+
+    const earned = harness({ wearable: (owner, _champion, skin) => (owner === 1 ? skin : 0) });
+    earned.say(earned.connect(1, 'ash'), asked(4));
+    expect(earned.fake.picks[0]![0]).toMatchObject({ skin: 4 });
+
+    const host = harness();
+    const a = host.connect(1, 'ash');
+    host.say(a, {
+      t: 'solo_host',
+      championId: 'dain',
+      sigils: ['zephyr', 'sear'],
+      skin: 4,
+    } as ClientMsg);
+    expect(host.fake.picks[0]?.[0]?.skin ?? 0).toBe(0);
   });
 });

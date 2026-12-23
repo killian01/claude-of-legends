@@ -16,6 +16,7 @@
 
 import { gentleSeats, houseName, houseSeats } from '../src/sim/content/bots/house';
 import { CHAMPIONS } from '../src/sim/content/champions';
+import { earnedSkinIndex, HOUSE_EARNED_ODDS } from '../src/sim/content/skins';
 import { TEAM_SIZE } from '../src/sim/fill';
 import { Rng } from '../src/sim/rng';
 import type { TeamId } from '../src/sim/types';
@@ -52,6 +53,8 @@ export function fillWithBots(
 ): MatchPick[] {
   const out: MatchPick[] = [...picks];
   const rng = new Rng(seed);
+  // Who wears an earned skin draws apart, so the lineup stays the seed's.
+  const looks = new Rng(seed ^ 0x5c19);
   let botClientId = -1;
   // The pool first, on both teams, in one seeded order: a bot takes a seat
   // when its champion is not on that team and its account holds no other
@@ -102,7 +105,10 @@ export function fillWithBots(
         championId: seat.championId,
         sigils: ['riftstep', 'mend'],
         // Deterministic cosmetic variety; the sim clamps out-of-range picks.
-        skin: (count + team) % 3,
+        skin:
+          looks.int(HOUSE_EARNED_ODDS) === 0
+            ? Math.max(0, earnedSkinIndex(seat.championId))
+            : (count + team) % 3,
         bot: seat.bot,
         lanes: [seat.lane],
       });

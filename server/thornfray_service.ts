@@ -38,6 +38,8 @@ import {
 import type { RoyaleSimFactory } from './royale_sim';
 import { type ChangedSeat, type SeatChange, seatChangeSends } from './seat_change';
 import { buildSeatReport, doorOnWire, type SeatEnd, type SeatReport } from './seat_report';
+import { SkinCount } from './skin_count';
+import { dressed, type Wearable } from './skin_door';
 import { pacedEvents, type SnapPace } from './snap_pace';
 import {
   type Gathering,
@@ -120,6 +122,10 @@ export interface ThornfrayDeps {
   saveReplay(matchId: number, record: RoyaleReplay): void;
   now(): number;
   log(line: string): void;
+  // The skin an owner may wear (server/skin_door.ts); absent, nothing earned.
+  wearable?: Wearable;
+  // Takedowns of a seat left early, toward its champion's skin.
+  countTakedowns?(owner: number, championId: string, takedowns: number): void;
 }
 
 // A person's seat in a Thornfray, kept across its bouts.
@@ -170,6 +176,8 @@ interface ThornfrayEntry {
   reported: Set<number>;
   // The match's end was begun: one that failed is not paid again.
   ending: boolean;
+  // What the seats still owe the earned skins' takedown count.
+  skinCount: SkinCount;
 }
 
 export class ThornfrayService {
@@ -366,7 +374,8 @@ export class ThornfrayService {
       send(client.id, { t: 'error', message: 'You are already in another match.' });
       return;
     }
-    this.picks.set(client.id, royalePick(msg, THORNFRAY_ROSTER));
+    const asked = royalePick(msg, THORNFRAY_ROSTER);
+    this.picks.set(client.id, dressed(this.deps.wearable, client.accountId, asked));
     this.deps.leaveQueues(client.id);
     this.releaseOthers(client.accountId, game.id);
     if (this.rejoin(client)) return;
@@ -457,6 +466,7 @@ export class ThornfrayService {
         replayIds: [],
         ticksBefore: 0,
         ending: false,
+        skinCount: new SkinCount(),
         holders,
         abandonedAt: null,
         failures: 0,
@@ -575,6 +585,15 @@ export class ThornfrayService {
     h.stintFrom = null;
   }
 
+  // A seat left before its end still counts toward the skin.
+  private countSeat(entry: ThornfrayEntry, p: RoyalePlayer): void {
+    const h = this.holderOf(entry, p.clientId);
+    if (!this.deps.countTakedowns || !h?.tally.stats?.orders) return;
+    const total = h.tally.unit.kills + h.tally.unit.assists;
+    const fresh = entry.skinCount.take(p.owner, total);
+    if (fresh > 0) this.deps.countTakedowns(p.owner, h.pick.championId, fresh);
+  }
+
   private shown(entry: ThornfrayEntry): (seat: number) => SeatShown {
     return (seat) => {
       const unitId = entry.match.unitIds[seat] ?? -1;
@@ -657,7 +676,10 @@ export class ThornfrayService {
   // the seat is not over (a failed start): it is reported at the end.
   private leaveSeat(client: RoyaleClient, entry: ThornfrayEntry, how: SeatEnd | null): void {
     const p = entry.match.players.get(client.id);
-    if (p) this.foldPlayer(entry, p);
+    if (p) {
+      this.foldPlayer(entry, p);
+      this.countSeat(entry, p);
+    }
     if (how !== null) this.report(client, entry, how);
     const left = entry.match.leave(client.id, true);
     const h = this.holderOf(entry, client.id);
@@ -928,6 +950,7 @@ export class ThornfrayService {
           kills: h.tally.unit.kills,
           assists: h.tally.unit.assists,
           takedowns: h.tally.unit.kills + h.tally.unit.assists,
+          ...entry.skinCount.rest(p.owner, h.tally.unit.kills + h.tally.unit.assists),
           points: h.banked,
         });
       const c = this.deps.client(p.clientId);

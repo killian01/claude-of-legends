@@ -15,6 +15,7 @@ import { performance } from 'node:perf_hooks';
 import { pipeline } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { COMMONS_ROUTE, type Place } from '../src/net/commons';
+import { countTakedowns } from '../src/net/earned_skins';
 import { missionsAt } from '../src/net/missions';
 import {
   SOLO_HOST_PROTOCOL,
@@ -33,6 +34,7 @@ import {
 import { REPLAY_VERSION } from '../src/net/replay';
 import { RANKED_GOAL, seasonAt } from '../src/net/season';
 import { snowsOn } from '../src/net/snow_days';
+import { CHAMPIONS } from '../src/sim/content/champions';
 import { contentFingerprint } from '../src/sim/content/fingerprint';
 import type { ForgedChampionDef } from '../src/sim/forge/forged_def';
 import { validateForged } from '../src/sim/forge/validate';
@@ -225,6 +227,8 @@ import {
 } from './seat_report';
 import { leaveAbsentToBots } from './select_absent';
 import { COOKIE_NAME, SESSION_TTL_MS, SessionStore } from './sessions';
+import { SkinCount } from './skin_count';
+import { refuseEarned, skinDoor } from './skin_door';
 import { CATCH_UP_PROBE_MS, pacedEvents, SnapPace } from './snap_pace';
 import { round2 } from './snapshot';
 import { CommunityService, chatLine, SocialError } from './social';
@@ -383,6 +387,8 @@ interface MatchEntry {
   // Who took a bot's seat after the start (ADR 0025): never rated for it,
   // never recorded under it, never a leaver.
   dropIns: Set<number>;
+  // What the seats still owe the earned skins' takedown count.
+  skins: SkinCount;
   // Which queue it came from, and the clients whose seat already wrote its
   // report (server/seat_report.ts): one line per seat, whichever way it ends.
   queue: SeatQueue;
@@ -600,6 +606,7 @@ const botDeps: BotDeps = {
   // week it was made in, and one written on a rotating champion would
   // stop being fieldable on the Monday (ADR 0018).
   collectionOf: (accountId) => registry.collection(accountId),
+  wearable: (owner, championId, skin) => wearable(owner, championId, skin),
 };
 // The Bot page (server/bot_page.ts): the store and the owner's name.
 const botPageDeps: BotPageDeps = {
@@ -1061,6 +1068,7 @@ function onMatchReady(forge: boolean) {
         !!picks[0]?.lobby &&
         matchmaker.isDuel(picks[0].lobby),
       dropIns: new Set(),
+      skins: new SkinCount(),
       queue: forge ? 'forge' : source === 'queue' ? 'public' : 'lobby',
       reported: new Set(),
       ledger: new PlayLedger(),
@@ -1109,6 +1117,14 @@ function accountOfClient(clientId: number): number | null {
   return clients.get(clientId)?.accountId ?? null;
 }
 
+// The skin an owner may wear (server/skin_door.ts), from their record.
+function wearable(owner: number, championId: string, skin: number): number {
+  return skinDoor((id) => {
+    const player = (isGuestId(id) ? guests : registry).findById(id);
+    return player ? (player.progress ?? history(matchLog, id)) : null;
+  })(owner, championId, skin);
+}
+
 function finishProgress(owner: number, result: Finish): void {
   const store = isGuestId(owner) ? guests : registry;
   const player = store.findById(owner);
@@ -1121,6 +1137,40 @@ function finishProgress(owner: number, result: Finish): void {
     const told = community.finish(owner, result, now, progress.last);
     commons.finished(owner, result, told, now);
   });
+}
+
+// Takedowns toward a champion's earned skin, when no match result carries
+// them: a seat left early, or a match that pays no points.
+function countSkin(owner: number, championId: string, takedowns: number): void {
+  const store = isGuestId(owner) ? guests : registry;
+  const player = store.findById(owner);
+  if (!player || !Object.hasOwn(CHAMPIONS, championId)) return;
+  const progress = player.progress ?? history(matchLog, owner);
+  countTakedowns(progress, championId, takedowns, Date.now());
+  store.setProgress(owner, progress);
+}
+
+// A 5v5 seat's champion and takedowns, when a person played it.
+function seatTakedowns(client: Client, entry: MatchEntry) {
+  const p = entry.match.players.get(client.id);
+  if (!p || p.coach) return null;
+  const u = entry.match.sim.units.get(p.unitId);
+  if (!u?.championId) return null;
+  return { champion: u.championId, total: u.kills + u.assists, played: p.stats.orders > 0 };
+}
+
+// A seat left or lost before the end still counts.
+function countSeat(client: Client, entry: MatchEntry): void {
+  const seat = seatTakedowns(client, entry);
+  if (!seat?.played) return;
+  const fresh = entry.skins.take(client.accountId, seat.total);
+  if (fresh > 0) countSkin(client.accountId, seat.champion, fresh);
+}
+
+// The seat is theirs from here on: what it had scored before is not.
+function takenSeat(client: Client, entry: MatchEntry): void {
+  const seat = seatTakedowns(client, entry);
+  if (seat) entry.skins.seated(client.accountId, seat.total);
 }
 
 // Somebody's match is on their screen, for the Commons.
@@ -1151,8 +1201,17 @@ function pointsEntries(): PointsEntry[] {
   return out;
 }
 
+// The skin a client may wear (server/skin_door.ts), for the 5v5 selects.
+function skinOfClient(clientId: number, championId: string, skin: number): number {
+  const owner = accountOfClient(clientId);
+  return owner === null
+    ? refuseEarned(clientId, championId, skin)
+    : wearable(owner, championId, skin);
+}
+
 const matchmaker = new Matchmaker(send, onMatchReady(false), undefined, {
   resolveAccount: accountOfClient,
+  resolveSkin: skinOfClient,
   // A private lobby's party queues only when no member present is still
   // locked out of the queue for leaving a rated match.
   queueLockedMs: (accountId) => rejoins.queueLockRemaining(accountId, Date.now()),
@@ -1194,6 +1253,7 @@ const matchmaker = new Matchmaker(send, onMatchReady(false), undefined, {
 const forgeMatchmaker = new Matchmaker(send, onMatchReady(true), undefined, {
   forge: true,
   resolveAccount: accountOfClient,
+  resolveSkin: skinOfClient,
   // What this client may pick of the roster (ADR 0018): its collection
   // plus the week's rotation. A client with no account picks nothing here
   // anyway, so answering null for one leaves the wall to the account wall.
@@ -1258,6 +1318,8 @@ const royale = new RoyaleService({
       ? guests.raiseBest(owner, tally, Date.now())
       : registry.raiseBest(owner, tally),
   newcomer: (owner) => isRoyaleNewcomer(royaleVeterans, owner),
+  wearable: (owner, championId, skin) => wearable(owner, championId, skin),
+  countTakedowns: countSkin,
   earnSoloCrest: (owner, championId) => {
     const store = isGuestId(owner) ? guests : registry;
     const player = store.findById(owner);
@@ -1305,6 +1367,8 @@ const thornfray = new ThornfrayService({
     return bankPoints(owner, delta);
   },
   newcomer: (owner) => isRoyaleNewcomer(royaleVeterans, owner),
+  wearable: (owner, championId, skin) => wearable(owner, championId, skin),
+  countTakedowns: countSkin,
   finishProgress,
   started: tellStarted,
   appendSeat: (rec) => appendJsonl(SEATS_FILE, rec),
@@ -1377,6 +1441,7 @@ function walkOutOfMatch(
   how: SeatEnd = 'menu',
 ): void {
   reportSeat(client, entry, how);
+  countSeat(client, entry);
   client.matchId = null;
   rejoins.drop(client.accountId);
   // A private lobby's member gives up their seat in its match, and waits
@@ -1426,7 +1491,10 @@ function leaveMatchesOnDrop(client: Client, now: number): void {
   thornfray.disconnect(client);
   royale.disconnect(client);
   dropFromClassic(client, matches, rejoins, now, {
-    report: (entry) => reportSeat(client, entry, 'closed'),
+    report: (entry) => {
+      reportSeat(client, entry, 'closed');
+      countSeat(client, entry);
+    },
     left: (entry, seat) => tellSeat(entry, 'left', seat, client.id),
     connected: (cid) => clients.has(cid),
     abandoned: (matchId) => console.log(`match ${matchId} abandoned: holding for rejoin grace`),
@@ -1474,6 +1542,7 @@ function dropInto(client: Client): boolean {
   const seat = entry.match.takeBotSeat(client.id, client.name);
   if (!seat) return false;
   client.matchId = matchId;
+  takenSeat(client, entry);
   entry.dropIns.add(client.accountId);
   // A Guest seated by hand makes the match unrated for everyone (ADR
   // 0024), whenever it sits down.
@@ -3634,6 +3703,7 @@ wss.on('connection', (ws, req) => {
           ...teamsPayload(entry.match),
           ...seatTags(entry, seat.unitId),
         });
+        takenSeat(client, entry);
         tellSeat(entry, 'back', seat, id);
         console.log(`match ${seat.matchId}: ${seat.name} reconnected`);
       } else royale.rejoin(client);
@@ -3973,8 +4043,15 @@ setInterval(() => {
                   kills: u.kills,
                   assists: u.assists,
                   takedowns: u.kills + u.assists,
+                  ...entry.skins.rest(c.accountId, u.kills + u.assists),
                   points: p.stats.points,
                 });
+            } else if (c && !p.coach && p.stats.orders > 0) {
+              // A private lobby or the Forge queue pays no points; its
+              // takedowns still count toward the skin.
+              const seat = seatTakedowns(c, entry);
+              if (seat)
+                countSkin(c.accountId, seat.champion, entry.skins.take(c.accountId, seat.total));
             }
           }
           // Record the finished match once, the moment the winner lands:

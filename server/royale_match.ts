@@ -24,6 +24,7 @@ import {
   type RoyaleRecord,
 } from '../src/net/replay';
 import type { RoyaleResult, RoyaleVariant, SeatLabel } from '../src/net/royale_wire';
+import { earnedSkinIndex } from '../src/sim/content/skins';
 import { crewSeats } from '../src/sim/royale/crews';
 import { takesReturnPick } from '../src/sim/royale/return_pick';
 import { seatStrength } from '../src/sim/royale/strength';
@@ -61,6 +62,7 @@ import type {
   RoyaleSimFactory,
 } from './royale_sim';
 import { buildRoyaleSnapshot, CACHES_EVERY_TICKS } from './royale_snapshot';
+import { SkinCount } from './skin_count';
 
 // The scoreboard follows the champion even while a bot is playing it.
 // For Solo Respawn progression, count only the changes while connected.
@@ -165,6 +167,8 @@ export interface RoyaleMatchOptions {
 export class RoyaleMatch {
   readonly sim: RoyaleSim;
   readonly players = new Map<number, RoyalePlayer>();
+  // What the seats still owe the earned skins' takedown count.
+  readonly skinCount = new SkinCount();
   readonly points: RoyalePoints;
   // The unit each seat became, in seat order.
   readonly unitIds: readonly number[];
@@ -436,7 +440,14 @@ export class RoyaleMatch {
     // The person plays the sigils and skin they chose, not the bot's: the
     // seat is one playing their champion whenever the match has one
     // (chooseBotSeat, royaleSeats deals every champion to the bots).
-    const kit = { sigils: [...person.pick.sigils] as [string, string], skin: person.pick.skin };
+    // A seat of another champion never dresses them in its earned skin.
+    const seated = this.sim.units.get(unitId)?.championId ?? s.championId;
+    const borrowed =
+      seated !== person.pick.championId && person.pick.skin === earnedSkinIndex(seated);
+    const kit = {
+      sigils: [...person.pick.sigils] as [string, string],
+      skin: borrowed ? 0 : person.pick.skin,
+    };
     this.sim.setLoadout(unitId, kit.sigils, kit.skin);
     this.record({ k: this.sim.tickCount, u: unitId, e: 'kit', kit });
     if (this.sim.royale.stage === 'play') {
@@ -446,6 +457,8 @@ export class RoyaleMatch {
     s.bot = false;
     s.name = person.name;
     this.reidentify(unitId);
+    // A fresh seat's score starts from nothing again.
+    this.skinCount.seated(person.owner, 0);
     return this.seat(person, unitId, true);
   }
 
