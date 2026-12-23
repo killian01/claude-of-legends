@@ -554,7 +554,43 @@ const films = [
 const drift = frame([58.9, 162.6], [1, -1]);
 const BEHIND_LENS = drift.at(-0.5, -10.5);
 
+// The middle of the mid lane, seen from beside it: blue comes from the left.
+const midway = frame([114.5, 114.5], [-1, -1]);
+
 const snow = [
+  {
+    id: 'opening-march',
+    family: 'change',
+    about:
+      'The Opening march of a 5v5 on the Star Orchard: Ashvyn and Korrath run at each other over the middle of the map, their first minions at their heels.',
+    scene: {
+      place: 'orchard',
+      shadow: 16,
+      snow: true,
+      waves: true,
+      // The match's own clock: the first waves are about to meet.
+      settle: 26.4,
+      cast: [
+        { who: 'ashvyn', at: midway.at(8, -4), face: midway.at(8, -12) },
+        { who: 'korrath', team: 1, at: midway.at(8, 0), face: midway.at(8, 12) },
+      ],
+      // Set down past the snowdrifts, so neither carries a snowball.
+      script: [
+        { t: 0.5, who: 1, do: 'place', at: midway.at(-1, -10.8) },
+        { t: 0.5, who: 1, do: 'move', at: midway.at(-1, 8) },
+        { t: 0.8, who: 0, do: 'place', at: midway.at(-1.4, 4.4) },
+        { t: 0.8, who: 0, do: 'move', at: midway.at(-1.4, -10) },
+      ],
+    },
+    keep: 2,
+    takes: [
+      { t: 1.6, ev: 0.3, view: midway.view([-8.6, -2.2, 1], [0, -2, 2.15], 46) },
+      { t: 1.6, ev: 0.3, view: midway.view([-8.4, -3.4, 1], [0, -1.9, 2.15], 47) },
+      { t: 1.55, ev: 0.3, view: midway.view([-8.8, -1.8, 1.2], [0, -2.45, 2.15], 48.5) },
+      { t: 1.5, ev: 0.3, view: midway.view([-8.4, -2.6, 0.8], [0, -1.9, 2.2], 48) },
+      { t: 1.65, ev: 0.3, view: midway.view([-8.6, -2.6, 1.1], [0, -2, 2.1], 46) },
+    ],
+  },
   {
     id: 'snow-drift',
     family: 'change',
