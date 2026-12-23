@@ -126,30 +126,22 @@ def body(folder, lite=False):
 
 
 def drive_clock(path):
-    # The NLA exporter samples whole frames. The plunge has extra IK samples
-    # between frames 1 and 2. Give only that action its authored timestamps.
-    from sabran_motion import drive_times
+    # NLA bakes one whole frame per IK sample. Restore authored times on
+    # export, guarding against an accessor shared by different clocks.
+    from sabran_motion import sample_times
 
     data = bytearray(path.read_bytes())
     size = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20 : 20 + size])
-    clocks = {
-        s["input"]
-        for clip in doc["animations"]
-        if clip["name"] == "Cast_R"
-        for s in clip["samplers"]
-    }
-    if not clocks:
-        return
-    other = {
-        s["input"]
-        for clip in doc["animations"]
-        if clip["name"] != "Cast_R"
-        for s in clip["samplers"]
-    }
-    assert clocks.isdisjoint(other)
-    times = np.float32(drive_times()) / 24
-    for i in clocks:
+    clocks = {}
+    for clip in doc["animations"]:
+        if clip["name"] == "Stress":
+            continue
+        times = np.float32(sample_times(clip["name"])) / 24
+        for sampler in clip["samplers"]:
+            clock = clocks.setdefault(sampler["input"], times)
+            assert np.array_equal(clock, times)
+    for i, times in clocks.items():
         acc = doc["accessors"][i]
         assert (
             acc["count"] == len(times) and acc["componentType"] == 5126 and acc["type"] == "SCALAR"

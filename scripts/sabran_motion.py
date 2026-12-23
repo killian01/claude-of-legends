@@ -6,6 +6,10 @@ from sabran_pose import Pose, turn, rx, ry, rz
 from sabran_rig import SIDES, GRIP, pair, ramp
 
 V = Vector
+R_CONTACT = 0.55 * 24
+R_GATHER = 3
+R_APEX = 8
+R_DRIVE = R_CONTACT - 3
 LENGTHS = dict(
     Idle=72,
     Walk=24,
@@ -16,18 +20,28 @@ LENGTHS = dict(
     Cast_Q=20,
     Cast_W=18,
     Cast_E=24,
-    Cast_R=30,
+    Cast_R=R_CONTACT + 28,
     Hit=10,
     Death=32,
 )
 RELEASE = dict(
-    Attack=8, Knock=2, Knock_2=2, Knock_3=2, Cast_Q=6, Cast_W=2, Cast_E=2, Cast_R=2, Hit=2, Death=32
+    Attack=8,
+    Knock=2,
+    Knock_2=2,
+    Knock_3=2,
+    Cast_Q=6,
+    Cast_W=2,
+    Cast_E=2,
+    Cast_R=R_CONTACT,
+    Hit=2,
+    Death=32,
 )
 HEEL = 655
 STEP = 32.72
 GLASS = 345
 # Hip shift, torso bend/tilt/turn, head yaw, rod grip, pitch/cant/yaw, left reach, brace.
 READY = (-10, 0, -28, 10, -5, -5, 2, -173, -144, 644.1, -10, 4, 0, 0, 0)
+RAISED = (0, 0, -6, -6, 0, -3, 5, -39, -186, 1060, 0, -87, 0, 1, 0)
 BEATS = {
     "Attack": {
         4: (16, 19, -54, 2, -8, -36, 10, -258, -98, 734, 28, 1, -10, 0, 1),
@@ -56,12 +70,14 @@ BEATS = {
         18: (-21, -11, -12, -4, -3, 13, -6, -182, -221, HEEL + 0.3, 0, 0, 0, 0, 0.7),
     },
     "Cast_R": {
-        1: (0, 0, -6, -6, 0, -3, 5, -39, -186, 1060, 0, -87, 0, 1, 0),
-        2: (-39, -64, -152, 37, -8, 3, -9, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
-        6: (-31, -70, -165, 36, -5, 3, -9, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
-        12: (-28, -55, -118, 32, -4, 0, -7, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
-        19: (-19, -64, -96, 31, 4, -3, -6, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
-        23: (-15, -16, -36, 15, -2, 1, -1, -104, -270, 704, 0, 0, 0, 0.23, 0),
+        R_GATHER: (-25, -29, -85, 24, -4, -10, 4, -78, -294, 688, 0, 0, 0, 1, 0),
+        R_APEX: RAISED,
+        R_DRIVE: RAISED,
+        R_CONTACT: (-39, -64, -152, 37, -8, 3, -9, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
+        R_CONTACT + 4: (-31, -70, -165, 36, -5, 3, -9, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
+        R_CONTACT + 10: (-28, -55, -118, 32, -4, 0, -7, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
+        R_CONTACT + 17: (-19, -64, -96, 31, 4, -3, -6, -18, -368, HEEL + 0.3, 0, 0, 0, 1, 0),
+        R_CONTACT + 21: (-15, -16, -36, 15, -2, 1, -1, -104, -270, 704, 0, 0, 0, 0.23, 0),
     },
     "Hit": {
         2: (24, 33, -57, -10, 13, -21, 14, -203, -129, 703, -4, -7, 0, 0, 0.95),
@@ -186,9 +202,6 @@ def targets(name, f):
             16: READY,
         }
         return sample(keys, f)
-    # The instant release leaves one frame for the hold before the plunge.
-    if name == "Cast_R" and f == 0:
-        return BEATS[name][1]
     return sample({LENGTHS[name]: READY, **BEATS[name]}, f)
 
 
@@ -196,9 +209,13 @@ def pose(name, f, cloth=True):
     x, y, z, bend, tilt, twist, head, gx, gy, gz, pitch, cant, yaw, brace, reach = targets(name, f)
     # Guide the shoe in an arc outside the hood. Both wrists are solved
     # together on the way down, including the last turn of the shoulders.
-    drive = sin(pi * ramp(1.5, 2, f)) if name == "Cast_R" and 1.5 < f < 2 else 0
-    p = Pose((x, y, z), bend, tilt, twist + 18 * drive, head)
-    overhead = (1 - smooth(ramp(1, 2, f))) if name == "Cast_R" else 0
+    overhead = drive = 0
+    if name == "Cast_R":
+        # Lead with the grip so the hanging tags swing past the hood.
+        gy -= 52 * sin(pi * ramp(0, R_GATHER, f)) ** 2
+        overhead = smooth(ramp(R_GATHER, R_APEX, f)) - smooth(ramp(R_DRIVE, R_CONTACT, f))
+        drive = sin(pi * ramp((R_DRIVE + R_CONTACT) / 2, R_CONTACT, f))
+    p = Pose((x, y, z), bend - 10 * drive, tilt, twist + 20 * drive, head)
     if overhead:
         p.put("Head", p.world["Head"][1].slerp(rx(19), overhead))
     if name == "Death":
@@ -212,7 +229,7 @@ def pose(name, f, cloth=True):
         gz = max(gz, HEEL * (rod @ V((0, 0, 1))).z + 0.3)
     # The long lever sweeps an arc between quaternion samples. Start the
     # short lifts above the idle plant and carry the return to the last key.
-    if f == 0 and (name.startswith("Knock") or name == "Cast_E"):
+    if f == 0 and name.startswith("Knock"):
         gz += 23
     if name == "Attack" and (f < 2 or f >= 19):
         gz += 5
@@ -220,11 +237,15 @@ def pose(name, f, cloth=True):
         gz += 1
     if name == "Cast_W" and f >= 15:
         gz += 4
-    grip = V((gx + 24 * drive, gy - 132 * 4 * overhead * (1 - overhead), gz))
+    grip = V((gx + 13 * drive, gy - 16 * drive - 132 * 4 * overhead * (1 - overhead), gz))
     for side, s in SIDES:
         stride, lift = step(f + (12 if s < 0 else 0)) if name == "Walk" else (0, 0)
         if name == "Walk":
             lift += 1.1
+        if name == "Cast_R":
+            # Keep the soles planted above the fitted ground plane even
+            # between the keys where the knees are bending fastest.
+            lift += 0.18
         if name == "Death":
             k = smooth(ramp(9, 27, f))
             stride += 16 * k
@@ -297,7 +318,8 @@ def drape(p, name, f):
     sway = (old[5] - now[5]) * lag
     flare = 0
     if name == "Cast_R":
-        flare = smooth(ramp(1, 5, f)) * (1 - smooth(ramp(5, 15, f)))
+        t = f - R_CONTACT
+        flare = smooth(ramp(-1, 3, t)) * (1 - smooth(ramp(3, 13, t)))
     belt, hips = p.world["Pelvis"]
     for side, s in (*SIDES, ("C_", 0)):
         at = p.natural(side + "Drape")
@@ -369,12 +391,23 @@ def fall(p, f):
         pos.z += 0.14 - floor
 
 
-def drive_times():
-    return [0] + [1 + i / 12 for i in range(12)] + list(range(2, LENGTHS["Cast_R"] + 1))
+def sample_times(name):
+    # Solve both wrists through the lift and plunge. The deep knee bend
+    # and the push back to standing need extra samples to pin the soles.
+    if name == "Cast_R":
+        return (
+            [i / 4 for i in range(4 * R_APEX + 1)]
+            + [R_DRIVE + i / 8 for i in range(24)]
+            + [R_CONTACT + i for i in range(17)]
+            + [R_CONTACT + 17 + i / 2 for i in range(8)]
+            + [R_CONTACT + i for i in range(21, 29)]
+        )
+    # Interpolating a full frame of wrist rotation sends the glass sideways
+    # on W and dips the shoe through the floor on E.
+    if name in ("Cast_W", "Cast_E"):
+        return [i / 12 for i in range(12)] + list(range(1, LENGTHS[name] + 1))
+    return range(LENGTHS[name] + 1)
 
 
 def clips(cloth=False):
-    return {
-        name: [pose(name, f, cloth) for f in (drive_times() if name == "Cast_R" else range(n + 1))]
-        for name, n in LENGTHS.items()
-    }
+    return {name: [pose(name, f, cloth) for f in sample_times(name)] for name in LENGTHS}
