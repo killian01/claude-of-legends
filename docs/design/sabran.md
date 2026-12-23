@@ -119,6 +119,17 @@ Once a foe reaches it, it dies.
   always open.
 - In the battle royale they fight creatures and other champions on sight, follow
   Sabran into the Dusk, and crumble with it under the One life rules as they stand.
+- **A crowd, on the Wanderseed only** (the 5v5 has neither rule). Where eight or fifty
+  fight, every area spell in the air cuts the pack down before most of it has struck twice,
+  so the ones that arrive have to count:
+  - Each wight takes first the weakest foe champion within 4 m of it, whatever else stands
+    nearer: the pack finishes what it has reached.
+  - Each wight strikes harder for every champion around Sabran (11 m) past the first, friend
+    or foe: by 75%, up to 225%, where the fallen come back (Respawn, team takedowns, the
+    hunt, the points); by 30%, up to 90%, in One life and last standing. With one foe and
+    nobody else there is no bonus.
+  What a foe does: meet Sabran alone, keep the wounded out of the pack's reach, or thin the
+  pack first.
 
 ## On a phone
 

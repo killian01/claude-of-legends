@@ -47,9 +47,11 @@ export function refreshBody(owner: Unit, pack: PackState, w: Unit): void {
   const spec = pack.spec;
   w.team = owner.team;
   w.dmgScale = owner.dmgScale;
+  const crowd = Math.min(spec.crowd.cap, spec.crowd.each * Math.max(0, pack.around - 1));
   const ad =
     (spec.strike.base + spec.strike.apRatio * owner.stats.ap) *
-    (w.mourner ? spec.mourner.strike : 1);
+    (w.mourner ? spec.mourner.strike : 1) *
+    (1 + crowd);
   w.stats.ad = ad;
   const maxHp = bodyHp(owner, pack) * (w.mourner ? spec.mourner.hp : 1);
   if (maxHp !== w.maxHp) {

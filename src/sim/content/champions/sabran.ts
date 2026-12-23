@@ -14,7 +14,8 @@ export const SABRAN: ChampionDef = {
     name: 'Restless Ground',
     description:
       'In a fight, a dead one climbs out every 2 seconds, more when anything falls nearby. ' +
-      'Outside a fight, every 5 seconds until 4 stand. They last until killed.',
+      'Outside a fight, every 5 seconds until 4 stand. On the Wanderseed, they finish off the ' +
+      'weak and hit harder in a crowd.',
     pack: SILTWIGHTS,
   },
   base: {

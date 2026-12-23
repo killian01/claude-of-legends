@@ -419,6 +419,11 @@ export class RoyaleMode {
     u.outOfCombatBonus = OUT_OF_COMBAT_SPEED;
     u.hpScale = own.hp;
     u.dmgScale = own.dmg;
+    if (u.pack) {
+      const { pack, packWithReturns } = planetTuning(u.championId);
+      const returns = this.variant === 'respawn' ? packWithReturns : undefined;
+      u.pack.spec = { ...u.pack.spec, ...pack, ...returns };
+    }
     landingLevels(u);
     this.builds.set(u.id, seatBuild(u.championId, kitBuild));
     if (skill) this.skills.set(u.id, skill);

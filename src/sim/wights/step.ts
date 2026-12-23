@@ -68,6 +68,7 @@ export function stepWights(ctx: CombatCtx, tick: number, world: PackWorld): void
     const search = (tick + owner.id) % pack.spec.searchEvery === 0;
     if (search) {
       pack.prey = preyFor(ctx, owner, pack, world);
+      pack.around = championsAround(ctx, owner, pack, world);
       for (const w of bodies) refreshBody(owner, pack, w);
     }
     let place = 0;
@@ -147,8 +148,34 @@ function preyFor(ctx: CombatCtx, owner: Unit, pack: PackState, world: PackWorld)
   return out;
 }
 
+// The other champions its summoner sees within the search: the crowd.
+function championsAround(ctx: CombatCtx, owner: Unit, pack: PackState, world: PackWorld): number {
+  let n = 0;
+  for (const u of ctx.units.values()) {
+    if (u.kind !== 'champion' || u.id === owner.id || u.dead || ctx.dead.has(u.id)) continue;
+    if (dist(owner.pos, u.pos) <= pack.spec.searchRadius && world.sees(owner.team, u.id)) n++;
+  }
+  return n;
+}
+
+// The foe champion with the least health within this body's finishing reach.
+function weakest(ctx: CombatCtx, pack: PackState, w: Unit): number | null {
+  let low: number | null = null;
+  let lowHp = Number.POSITIVE_INFINITY;
+  for (const id of pack.prey) {
+    const u = ctx.units.get(id);
+    if (u?.kind !== 'champion' || u.dead || ctx.dead.has(id) || u.hp >= lowHp) continue;
+    if (dist(w.pos, u.pos) > pack.spec.finishReach) continue;
+    low = id;
+    lowHp = u.hp;
+  }
+  return low;
+}
+
 function choose(ctx: CombatCtx, owner: Unit, pack: PackState, w: Unit): number | null {
   const spec = pack.spec;
+  const finish = weakest(ctx, pack, w);
+  if (finish !== null) return finish;
   const ahead = headingOf(owner, pack);
   let best: number | null = null;
   let bestScore = Number.POSITIVE_INFINITY;

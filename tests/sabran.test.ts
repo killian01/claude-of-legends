@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAMPION_PRICES } from '../server/laurels';
 import { ccChips } from '../server/snapshot';
+import { buildRoyaleSim } from '../src/net/replay';
 import { slowPct } from '../src/sim/combat/status';
 import { championDef } from '../src/sim/content/champions';
 import { LANER_PLAYBOOK } from '../src/sim/content/playbooks/laner';
@@ -17,6 +18,7 @@ import type { CombatCtx } from '../src/sim/sim_context';
 import type { TeamId, Vec2 } from '../src/sim/types';
 import { createMinion, type Unit } from '../src/sim/unit';
 import { rise, wightsOf } from '../src/sim/wights/rise';
+import { loadPlanet } from './royale_planet';
 
 const C: Vec2 = { x: 75, z: 75 };
 
@@ -234,6 +236,81 @@ describe('Open the Barrow', () => {
     expect(dist(up[0]!.pos, fallen.pos)).toBeLessThan(0.5);
     ticks(sim, 60);
     expect(sim.units.has(up[0]!.id)).toBe(false);
+  });
+});
+
+describe('the pack finishes', () => {
+  const stand = (sim: Sim, at: Vec2, hp: number): Unit => {
+    const foe = sim.addChampion(1 as TeamId, at, 'torv');
+    foe.holding = true;
+    foe.hp = hp;
+    return foe;
+  };
+  // The planet's reach, on the flat arena.
+  const finishing = () => {
+    const built = arena();
+    built.s.pack!.spec = { ...built.s.pack!.spec, finishReach: 4 };
+    return built;
+  };
+
+  it('turns each of the dead on the weakest foe champion within its reach', () => {
+    const { sim, s } = finishing();
+    const w = body(sim, s, { x: 77, z: 75 });
+    stand(sim, { x: 78.5, z: 75 }, 500);
+    const weak = stand(sim, { x: 77, z: 77.5 }, 100);
+    ticks(sim, 16);
+    expect(w.wight!.preyId).toBe(weak.id);
+  });
+
+  it('leaves a weaker one beyond that reach for the nearer', () => {
+    const { sim, s } = finishing();
+    const w = body(sim, s, { x: 77, z: 75 });
+    const near = stand(sim, { x: 78.5, z: 75 }, 500);
+    stand(sim, { x: 77, z: 81 }, 100);
+    ticks(sim, 16);
+    expect(w.wight!.preyId).toBe(near.id);
+  });
+});
+
+describe('a crowd on the planet', () => {
+  it('makes a strike of the dead harder with each champion around past the first, to a limit', () => {
+    const { sim, s } = arena();
+    s.pack!.spec = { ...s.pack!.spec, crowd: { each: 0.5, cap: 2 } };
+    const w = body(sim, s, { x: 73, z: 75 });
+    const plain = w.stats.ad;
+    let row = 0;
+    const come = (team: number) => {
+      sim.addChampion(team as TeamId, { x: 83, z: 71 + row++ }, 'torv').holding = true;
+      ticks(sim, 6);
+    };
+    come(1);
+    expect(w.stats.ad).toBeCloseTo(plain);
+    // A friend is as much of the crowd as a foe.
+    come(0);
+    expect(w.stats.ad).toBeCloseTo(plain * 1.5);
+    come(1);
+    expect(w.stats.ad).toBeCloseTo(plain * 2);
+    for (let i = 0; i < 4; i++) come(1);
+    expect(w.stats.ad).toBeCloseTo(plain * 3);
+  });
+
+  it('is a figure of the planet where the fallen come back, and finishing of all of it', () => {
+    const seated = (variant: 'respawn' | 'one_life') => {
+      const sigils: [string, string] = ['riftstep', 'mend'];
+      const { sim, unitIds } = buildRoyaleSim(
+        loadPlanet(),
+        6,
+        [
+          { name: 'a', team: 0, championId: 'sabran', sigils },
+          { name: 'b', team: 1, championId: 'vesk', sigils },
+        ],
+        variant,
+      );
+      return sim.units.get(unitIds[0]!)!.pack!.spec;
+    };
+    expect(seated('respawn')).toMatchObject({ finishReach: 4, crowd: { each: 0.75, cap: 2.25 } });
+    expect(seated('one_life')).toMatchObject({ finishReach: 4, crowd: { each: 0.3, cap: 0.9 } });
+    expect(arena().s.pack!.spec).toMatchObject({ finishReach: 0, crowd: { each: 0, cap: 0 } });
   });
 });
 

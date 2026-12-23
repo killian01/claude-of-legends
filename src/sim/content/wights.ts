@@ -30,6 +30,14 @@ export interface PackSpec {
   searchRadius: number;
   championReach: number;
   behindReach: number;
+  // Each of the dead turns on the weakest foe champion within this reach of
+  // it, whatever stands nearer; 0 for none. The planet's figure
+  // (royale_tuning.ts).
+  finishReach: number;
+  // A strike is harder by `each` for every champion around the summoner past
+  // the first, friend or foe, by `cap` at most: the planet's figure
+  // (royale_tuning.ts). One foe alone adds nothing.
+  crowd: { each: number; cap: number };
   // The share of its strike a structure takes.
   structureShare: number;
   // The knock: every `fightEvery` seconds while the summoner or its dead
@@ -72,6 +80,8 @@ export const SILTWIGHTS: PackSpec = {
   searchRadius: 11,
   championReach: 6,
   behindReach: 4,
+  finishReach: 0,
+  crowd: { each: 0, cap: 0 },
   structureShare: 0.25,
   knock: {
     fightEvery: 2,

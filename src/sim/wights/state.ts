@@ -25,8 +25,10 @@ export interface PackState {
     slowS: number;
     returnS: number;
   } | null;
-  // What the last search found, ids in the order met.
+  // What the last search found, ids in the order met, and how many other
+  // champions stood around the summoner.
   prey: number[];
+  around: number;
   // Where the summoner has walked, oldest first: a body with no straight
   // way to it follows these.
   trail: Vec2[];
@@ -54,6 +56,7 @@ export function newPackState(spec: PackSpec): PackState {
     mark: null,
     barrow: null,
     prey: [],
+    around: 0,
     trail: [],
   };
 }
