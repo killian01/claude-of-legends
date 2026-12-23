@@ -5,9 +5,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { expect, it } from 'vitest';
 import { FADE_BASE, FADE_SHOT } from '../src/render/champions/anim';
 import { measureScene } from '../src/render/champions/assets';
+import { ALL_CHAMPION_VISUALS as bodies } from '../src/render/champions/manifest';
 import { PYREFANG_SCALE } from '../src/render/creatures/pyrefang_visual';
 import { VOIDMAUL_SCALE } from '../src/render/creatures/voidmaul_visual';
-import { bodies } from './body_defs';
 
 const files = new Set<string>();
 for (const [id, body] of Object.entries(bodies)) {

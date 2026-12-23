@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BodyRung, fitsSkeleton } from '../src/render/champions/body_rung';
-import { bodies } from './body_defs';
+import { ALL_CHAMPION_VISUALS as bodies } from '../src/render/champions/manifest';
 
 interface Gltf {
   meshes: {

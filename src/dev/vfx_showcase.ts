@@ -103,6 +103,8 @@ const SHOTS: Readonly<Record<string, Shot>> = {
   ostrand: { from: { x: 71.5, z: 77.5 }, aim: CENTER, key: 'E' },
   // Ysmer's spark trades her with the dummy it strikes: the thread shows.
   ysmer: { from: { x: 80, z: 72 }, aim: CENTER, key: 'E' },
+  // Sabran opens the ground: the dead pour out and grow.
+  sabran: { from: { x: 70, z: 79 }, aim: CENTER, key: 'R' },
   // The look demo, one shot per key: the same champion drawn four ways.
   look_q: { from: { x: 68, z: 84 }, aim: { x: 76.5, z: 79 }, key: 'Q' },
   look_w: { from: { x: 66, z: 75 }, aim: CENTER, key: 'W' },
