@@ -6,6 +6,8 @@ Sabran has a [body in review](../sabran-model.md) for the hidden roster entry.
 One skinned mesh has a light rung. Both keep the same Sounding Rod, three
 upper-body knocks and separate clips for all four keys. The roster switch
 controls when players download the models and the two projectiles.
+[The village](../sabran-model.md#the-village) shares one instanced body
+and a baked table of rigid transforms across all the dead on both teams.
 
 ## What it is
 

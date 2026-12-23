@@ -40,6 +40,10 @@ export const MOURNER_SIZE = { wide: 1.74, tall: 1.62 } as const;
 // those still crumbling.
 export const WIGHT_ROOM = 192;
 
+function sizeVariation(seed: number): number {
+  return 0.93 + seed * 0.14;
+}
+
 export interface WightModel {
   geometry: THREE.BufferGeometry;
   map: THREE.Texture | null;
@@ -164,8 +168,7 @@ const POSITION_BODY = /* glsl */ `
   transformed = vec3( dot( wRow0, p ), dot( wRow1, p ), dot( wRow2, p ) );
   // A Mourner's own parts, folded to nothing on a plain wight.
   if ( wPart.z > 0.5 && wFrames.w < 0.5 ) transformed = vec3( 0.0 );
-  float eye = step( 1.5, wPart.y );
-  vWightGlow = vec4( wGlow.rgb, wPart.y > 0.5 ? wGlow.a * ( 1.0 - 0.2 * eye ) : 0.0 );
+  vWightGlow = vec4( wGlow.rgb, wPart.y > 0.5 ? wGlow.a : -1.0 );
 }
 `;
 
@@ -191,9 +194,14 @@ function bodyMaterial(map: THREE.Texture | null, anim: THREE.DataTexture): THREE
         `// The dead are dark on dark ground: a cold edge lifts them off it.
         float wEdge = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
         outgoingLight += diffuseColor.rgb * 0.22 + vec3( 0.02, 0.05, 0.085 ) * wEdge;
-        // The shard and the eyes give their own light, the brightest of it.
-        if ( vWightGlow.a > 0.0 ) outgoingLight = mix( outgoingLight,
-          vWightGlow.rgb * 1.05 + vec3( 0.04 ) * vWightGlow.a * vWightGlow.a, min( 1.0, vWightGlow.a * 1.3 ) );
+        // A grey wash in the atlas cuts the sockets and facets into the team
+        // light. Even at full strength the lip of the orbit stays black.
+        if ( vWightGlow.a >= 0.0 ) {
+          float glass = diffuseColor.g;
+          outgoingLight = vec3( 0.003, 0.005, 0.009 ) + glass * (
+            vec3( 0.07 ) + vWightGlow.a * ( 2.8 * vWightGlow.rgb + vec3( 0.34 * glass ) )
+          );
+        }
         #include <opaque_fragment>`,
       );
   };
@@ -401,7 +409,13 @@ export class SiltwightField {
     w.look = shown.look;
     w.bar = shown.bar;
     w.moving = shown.moving;
-    if (shown.moving) w.walked += (Math.min(shown.speed, 6) * Math.min(shown.dtMs, 100)) / 1000;
+    if (shown.moving) {
+      // The baked sole travels 0.85 m per plant at plain size. A larger
+      // instance covers more ground in that same half cycle.
+      const width = (w.mourner ? MOURNER_SIZE : PLAIN_SIZE).wide * sizeVariation(w.seed);
+      const metres = (Math.min(shown.speed, 6) * Math.min(shown.dtMs, 100)) / 1000;
+      w.walked += (metres * PLAIN_SIZE.wide) / width;
+    }
   }
 
   // The sim began a blow of its: claws up now, down `windupMs` from now.
@@ -463,7 +477,7 @@ export class SiltwightField {
         }
       }
       const s = w.mourner ? MOURNER_SIZE : PLAIN_SIZE;
-      const own = 0.93 + w.seed * 0.14;
+      const own = sizeVariation(w.seed);
       at.compose(
         spot.set(w.x, w.y, w.z),
         turn.setFromAxisAngle(up, w.yaw),

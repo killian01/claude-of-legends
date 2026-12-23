@@ -8,10 +8,11 @@ import {
   readAnim,
   shardLight,
   strikeFrame,
+  WALK_CYCLE_M,
   type WightAnim,
   type WightDoing,
 } from '../src/render/siltwight_clips';
-import { markWhole, WHOLE_NEAREST } from '../src/render/siltwight_flat';
+import { flatGeometry, markWhole, WHOLE_NEAREST } from '../src/render/siltwight_flat';
 import {
   MOURNER_SIZE,
   PLAIN_SIZE,
@@ -32,7 +33,6 @@ function glb(path: string) {
 
 const file = glb('public/models/creatures/siltwight.glb');
 const anim: WightAnim = readAnim(file.json.nodes[0].extras.siltwight);
-const primitive = file.json.meshes[0].primitives[0];
 
 function floats(accessor: number): number[] {
   const a = file.json.accessors[accessor];
@@ -50,35 +50,65 @@ function matrix(frame: number, part: string): number[] {
 
 describe('the Siltwight file', () => {
   it('is one small body twice, one small picture, and every part a vertex can name', () => {
-    // Whole, and light for a small screen: about a third of the triangles.
+    // The rungs now share vertices across triangles. Count index triples,
+    // including the earth and every part hidden on a plain instance.
     expect(file.json.meshes).toHaveLength(2);
-    const faces = file.json.meshes.map(
-      (m: { primitives: { attributes: { POSITION: number } }[] }) =>
-        file.json.accessors[m.primitives[0]!.attributes.POSITION].count / 3,
-    );
-    expect(faces[1]).toBeLessThan(faces[0] * 0.45);
-    expect(file.json.meshes[0].primitives).toHaveLength(1);
-    expect(file.json.images).toHaveLength(1);
-    expect(file.size).toBeLessThan(360_000);
-    const info = floats(primitive.attributes._WIGHT);
-    let plain = 0;
-    let mourner = 0;
-    for (let i = 0; i < info.length; i += 9) {
-      if (info[i + 2] === 1) mourner++;
-      else if (anim.parts[info[i] as number] !== 'mound') plain++;
+    const faces: number[] = [];
+    for (const mesh of file.json.meshes) {
+      expect(mesh.primitives).toHaveLength(1);
+      const prim = mesh.primitives[0];
+      const index = file.json.accessors[prim.indices];
+      expect(index.componentType).toBe(5123);
+      const view = file.json.bufferViews[index.bufferView];
+      const offset = (view.byteOffset ?? 0) + (index.byteOffset ?? 0);
+      faces.push(index.count / 3);
+      const info = floats(prim.attributes._WIGHT);
+      const parts = new Set<number>();
+      const glows = new Set<number>();
+      let mourner = 0;
+      let plain = 0;
+      for (let i = 0; i < index.count; i += 3) {
+        const owner = (k: number) => 3 * file.bin.readUInt16LE(offset + (i + k) * 2);
+        const first = owner(0);
+        const part = info[first]!;
+        parts.add(part);
+        glows.add(info[first + 1]!);
+        if (info[first + 2] === 1) mourner++;
+        else if (anim.parts[part] !== 'mound') plain++;
+        for (const k of [1, 2]) {
+          const corner = owner(k);
+          expect(info.slice(corner, corner + 3)).toEqual(info.slice(first, first + 3));
+        }
+      }
+      expect(plain).toBeGreaterThan(mesh === file.json.meshes[0] ? 1000 : 400);
+      expect(mourner).toBeGreaterThan(30);
+      expect([...parts].sort((a, b) => a - b)).toEqual(anim.parts.map((_, i) => i));
+      expect([...glows].sort()).toEqual([0, 1, 2]);
     }
-    // About 1,200 triangles a wight, the churned earth of its climb aside.
-    expect(plain).toBeGreaterThan(1000);
-    expect(plain).toBeLessThan(1350);
-    expect(mourner).toBeGreaterThan(30);
-    const parts = new Set(info.filter((_, i) => i % 3 === 0));
-    expect(parts.size).toBe(anim.parts.length);
-    // The shard glows, and so do the eyes.
-    const glows = new Set(info.filter((_, i) => i % 3 === 1));
-    expect([...glows].sort()).toEqual([0, 1, 2]);
+    expect(faces[0]).toBeLessThanOrEqual(1600);
+    expect(faces[1]).toBeLessThanOrEqual(600);
+    expect(faces[1]).toBeLessThan(faces[0]! * 0.45);
+    expect(file.json.images).toHaveLength(1);
+    expect(file.json.images[0].mimeType).toBe('image/jpeg');
+    const view = file.json.bufferViews[file.json.images[0].bufferView];
+    const start = view.byteOffset ?? 0;
+    const jpeg = file.bin.subarray(start, start + view.byteLength);
+    const sof = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+    expect(sof).toBeGreaterThan(0);
+    expect(jpeg.readUInt16BE(sof + 5)).toBeLessThanOrEqual(512);
+    expect(jpeg.readUInt16BE(sof + 7)).toBeLessThanOrEqual(512);
+    expect(file.size).toBeLessThan(360_000);
   });
 
   it('carries every frame of the five clips', () => {
+    expect(anim.fps).toBe(24);
+    expect(anim.clips).toEqual({
+      climb: [0, 13],
+      idle: [13, 24],
+      walk: [37, 18],
+      strike: [55, 14],
+      crumble: [69, 32],
+    });
     const total = Object.values(anim.clips).reduce((sum, [, count]) => sum + count, 0);
     expect(total).toBe(anim.frames);
     expect(anim.matrices).toHaveLength(anim.frames * anim.parts.length * 12);
@@ -86,6 +116,74 @@ describe('the Siltwight file', () => {
     expect(clipMs(anim, 'climb')).toBe(500);
     expect(clipMs(anim, 'strike')).toBeGreaterThan(400);
     expect(clipMs(anim, 'strike')).toBeLessThan(700);
+  });
+
+  it('plants both soles, leads with one hand and lifts before the blow on both rungs', () => {
+    const [rise] = anim.clips.climb;
+    const [strike] = anim.clips.strike;
+    const [walk, steps] = anim.clips.walk;
+    for (const mesh of file.json.meshes) {
+      const attributes = mesh.primitives[0].attributes;
+      const pos = floats(attributes.POSITION);
+      const info = floats(attributes._WIGHT);
+      function posed(part: string, frame: number, match = false): THREE.Box3 {
+        const first = Math.floor(frame);
+        const next = matrix(Math.ceil(frame), part);
+        const m = matrix(first, part).map((v, i) => v + (next[i]! - v) * (frame - first));
+        const box = new THREE.Box3();
+        for (let i = 0; i < pos.length; i += 3) {
+          if (anim.parts[info[i]!] !== part) continue;
+          const row = (j: number) =>
+            m[j]! * pos[i]! + m[j + 1]! * pos[i + 1]! + m[j + 2]! * pos[i + 2]! + m[j + 3]!;
+          const v = new THREE.Vector3(row(0), row(4), row(8));
+          if (match) v.applyAxisAngle(new THREE.Vector3(1, 0, 0), Math.atan2(40, 24));
+          box.expandByPoint(v);
+        }
+        expect(box.isEmpty()).toBe(false);
+        return box;
+      }
+      expect(posed('hand_l', rise + 1).max.y).toBeGreaterThan(0.1);
+      expect(posed('head', rise + 1).max.y).toBeLessThan(0);
+      expect(posed('head', rise + 4).min.y).toBeGreaterThan(0);
+      expect(posed('pelvis', rise + 4).max.y).toBeLessThan(0);
+      for (const side of ['l', 'r']) {
+        const hand = `hand_${side}`;
+        expect(posed(hand, strike + 4).max.y).toBeGreaterThan(
+          posed('head', strike + 4).max.y + 0.15,
+        );
+        // At the match angle a hand reaching forward can hide the lift.
+        expect(posed(hand, strike + 4, true).max.y).toBeGreaterThan(
+          posed('head', strike + 4, true).max.y + 0.075,
+        );
+        const hit = posed(hand, strike + 6.5);
+        expect(hit.max.y).toBeLessThan(0.8);
+        expect(hit.max.z * PLAIN_SIZE.wide).toBeGreaterThan(0.9);
+        const foot = `foot_${side}`;
+        const start = side === 'l' ? 0 : steps / 2;
+        const first = posed(foot, walk + start).min.z;
+        for (let i = 0; i < steps; i++) {
+          const sole = posed(foot, walk + ((start + i) % steps));
+          expect(sole.min.y).toBeGreaterThanOrEqual(-0.001);
+          if (i <= steps / 2) {
+            expect(sole.min.y).toBeCloseTo(0, 3);
+            expect((first - sole.min.z) * PLAIN_SIZE.wide).toBeCloseTo(
+              (i * WALK_CYCLE_M) / steps,
+              3,
+            );
+          }
+        }
+      }
+      for (const part of anim.parts) {
+        if (part !== 'mound') {
+          // The same matrices settle both meshes. Keep the two contact
+          // surfaces within a fraction of a pixel before the sink.
+          const floor = posed(part, anim.clips.crumble[0] + 22).min.y;
+          expect(floor, part).toBeGreaterThanOrEqual(-0.001);
+          expect(floor, part).toBeLessThan(0.02);
+        }
+        expect(posed(part, anim.frames - 1).max.y).toBeLessThan(0);
+      }
+    }
   });
 
   it('starts its climb under the ground and ends it standing, the earth gone', () => {
@@ -191,6 +289,37 @@ describe('the field of the dead', () => {
     expect(halo?.count).toBe(40);
     // Nobody hurt: the third call is not made.
     expect(bars?.visible).toBe(false);
+  });
+
+  it('keeps the same plant speed for different sizes and for a Mourner', () => {
+    const field = new SiltwightField(standIn());
+    const body = meshes(field)[0]!;
+    const phases = (t: number) => {
+      for (let i = 0; i < 4; i++)
+        field.show(i, { ...at(i), mourner: i >= 2, moving: true, speed: 3.6, dtMs: t }, false, t);
+      field.draw(t);
+      const frames = body.geometry.getAttribute('wFrames');
+      return Array.from({ length: 4 }, (_, i) => frames.getX(i) + frames.getZ(i));
+    };
+    const start = phases(0);
+    const [, count] = anim.clips.walk;
+    phases(50).forEach((frame, i) => {
+      const m = new THREE.Matrix4();
+      body.getMatrixAt(i, m);
+      const scale = new THREE.Vector3().setFromMatrixScale(m);
+      const turns = ((frame - start[i]! + count) % count) / count;
+      expect((turns * WALK_CYCLE_M * scale.z) / PLAIN_SIZE.wide).toBeCloseTo(3.6 * 0.05, 4);
+    });
+    field.dispose();
+  });
+
+  it('keeps the headstone and the second team light on one distant card', () => {
+    const card = flatGeometry();
+    const points = card.getAttribute('position');
+    const flags = new Set(Array.from({ length: points.count }, (_, i) => points.getZ(i)));
+    expect([...flags].sort()).toEqual([0, 1, 2, 3]);
+    expect(points.count / 3).toBeLessThan(50);
+    card.dispose();
   });
 
   it('on a low rung, draws the nearest 24 whole and the rest as flat cut-outs', () => {
