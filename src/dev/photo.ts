@@ -19,6 +19,7 @@ import type { PlanetChart } from '../render/planet_chart';
 import { DUSK_UNIFORMS } from '../render/planet_dusk';
 import type { PlanetStage } from '../render/planet_stage';
 import { Renderer } from '../render/renderer';
+import { dealDamage } from '../sim/combat/damage';
 import type { CombatCtx } from '../sim/sim_context';
 import type { AbilityKey } from '../sim/types';
 import { DT } from '../sim/types';
@@ -39,7 +40,7 @@ import { buildSet, type Scene as SetScene, type Spot } from './photo_sets';
 interface Beat {
   t: number;
   who?: number;
-  do: 'cast' | 'attack' | 'move' | 'face' | 'stop' | 'place' | 'rise' | 'raise' | 'hurt';
+  do: 'cast' | 'attack' | 'move' | 'face' | 'stop' | 'place' | 'rise' | 'raise' | 'hurt' | 'fall';
   key?: AbilityKey;
   at?: Spot;
   target?: number;
@@ -149,6 +150,7 @@ const { sim, actors, clock } = set;
 // The champions kept whole, in full strength, every spell learnt and ready.
 function topUp(): void {
   for (const u of actors) {
+    if (u.dead) continue;
     u.level = 11;
     u.abilityRanks = { Q: 3, W: 3, E: 3, R: 2 };
     u.hp = u.maxHp;
@@ -424,6 +426,10 @@ function play(b: Beat): void {
     sim.orderStop(u.id);
   } else if (b.do === 'hurt') {
     u.lastDamagedAt = sim.time;
+  } else if (b.do === 'fall') {
+    // Struck down where it stands, by its target or by nobody.
+    const by = target ?? u;
+    dealDamage((sim as unknown as { ctx(): CombatCtx }).ctx(), by.id, u, 1e6, 'true');
   } else if (b.at) {
     const p = set.toSim(b.at);
     if (b.do === 'face') facing.set(u.id, b.at);
