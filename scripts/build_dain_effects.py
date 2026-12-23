@@ -1,29 +1,27 @@
 """Dain's Emberfall, built from nothing: the comet and the eruption where it lands.
 
-    blender -b --factory-startup --python scripts/build_dain_effects.py -- \
+    blender -b --factory-startup --python scripts/build_dain_effects.py -- \\
         public/models/effects/dain_emberfall.glb [--blend art_src/dain/emberfall.blend]
 
-Everything is authored in world units around the impact point, at the sim's
-own numbers (src/sim/content/champions/dain.ts): the zone is 6 round and
-its stunning heart 2.2, so what a player sees burst is what hits.
+World units round the impact point, up +Z, at the sim's own numbers
+(src/sim/content/champions/dain.ts): the zone is 6 round and its stunning
+heart 2.2, so what a player sees burst is what hits. The rock, its painted
+seams and the burnt ground are scripts/build_dain_guard.py's, the flame
+tongues and the broken lumps scripts/build_dain_flurry.py's: one matter for
+the whole kit.
 
-Nodes (each carries `effectKind` as an extra; src/render/vfx/dain_fx.ts
-plays them):
+Nodes (src/render/vfx/dain_emberfall.ts plays them):
 
-- `Dain_Comet` (comet): a basalt boulder 2.6 across, split by molten seams,
-  its tail along +Z (glTF +Y) so the falling rock trails it.
-- `Dain_CometFlame` (flame): the additive fire teardrop around the rock and
-  the tail, 9 long.
-- `Dain_Crater` (crater): a broken lip of rock round the stunning heart,
-  its inner faces molten.
-- `Dain_Spikes` (spikes): two crowns of basalt spikes leaning out, the
-  inner one at the heart's edge, the outer one at the zone's rim, rising
-  through shape keys `Pose_00` to `Pose_08` (inner first).
-- `Dain_Column` / `Dain_ColumnCore` (column): the fire column over the
-  heart, 16 high, rising, swelling and thinning through `Pose_00` to
-  `Pose_10`.
-- `Dain_Shards` (shards): forty chunks of burning rock thrown out of the
-  crater, one pose a frame at 24 fps over 20 frames, ballistic.
+- `Dain_Comet`: a torn boulder of cinder 2.8 across, its seams molten.
+- `Dain_CometFlame`: the fire it falls in, wrapped under the rock and
+  streaming 9 up behind it, `Pose_00` to `Pose_04` one lick that loops.
+- `Dain_Spikes`: three crowns of cinder splinters torn up out of the
+  ground, the heart's first and the rim's last, `Pose_00` to `Pose_04`.
+- `Dain_Column`: the eruption's fire, a gout over the heart and a wall of
+  tongues thrown out to the rim, `Pose_00` to `Pose_08`.
+- `Dain_Shards`: the comet's broken rock, thrown out, `Pose_00` to `Pose_06`.
+- `Dain_Crater`: the ground, burnt out to the rim, molten cracks running
+  from the heart; drawn by its paint's alpha.
 """
 
 import math
@@ -33,329 +31,200 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_dain_flurry as flurry
+import build_dain_guard as cinder
+from build_dain_guard import ramp, smooth
+
+rng = random.Random(1211)
 HEART = 2.2
 RADIUS = 6.0
-rng = random.Random(1211)
+LICK_POSES = 4
+SPIKE_POSES = 4
+COLUMN_POSES = 8
+SHARD_POSES = 6
+
+flurry.FIRE = cinder.painted_material('Dain_EmberfallFire')
+flurry.ROCK = cinder.textured_material('Dain_EmberfallCinder', cinder.cinder_image(384, 1211))
+CHAR = cinder.painted_material('Dain_EmberfallChar', alpha=True)
 
 
-def args():
-    argv = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
-    if not argv:
-        raise SystemExit('usage: -- <out.glb> [--blend <file>]')
-    out = argv[0]
-    blend = argv[argv.index('--blend') + 1] if '--blend' in argv else None
-    return out, blend
-
-
-def material(name, color, emission=None, strength=1.0, rough=0.9):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes['Principled BSDF']
-    bsdf.inputs['Base Color'].default_value = (*color, 1)
-    bsdf.inputs['Roughness'].default_value = rough
-    if emission:
-        bsdf.inputs['Emission Color'].default_value = (*emission, 1)
-        bsdf.inputs['Emission Strength'].default_value = strength
-    return mat
-
-
-BASALT = material('Dain_Basalt', (0.05, 0.035, 0.03))
-MAGMA = material('Dain_Magma', (1.0, 0.35, 0.05), (1.0, 0.42, 0.08), 1.0, 0.4)
-# The flame materials are replaced by additive ones in the game; their
-# names say which (dain_fx.ts).
-FLAME = material('Dain_FlameAdd', (1.0, 0.45, 0.1), (1.0, 0.45, 0.1), 1.0)
-CORE = material('Dain_CoreAdd', (1.0, 0.85, 0.55), (1.0, 0.85, 0.55), 1.0)
-
-
-def new_object(name, bm, mats, kind):
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh)
-    bm.free()
-    for m in mats:
-        mesh.materials.append(m)
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    obj['effectKind'] = kind
-    for poly in mesh.polygons:
-        poly.use_smooth = False
-    return obj
-
-
-def jag(v, amount):
-    return v * (1 + rng.uniform(-amount, amount))
-
-
-# ------------------------------------------------------------------ comet
-
-
-def comet():
+def boulder():
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.3)
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1.0)
     for v in bm.verts:
-        v.co = jag(v.co, 0.22)
-        v.co.z *= 1.15
-    bm.faces.ensure_lookup_table()
+        d = v.co.normalized()
+        # Broken planes first, then the grain, so it is a rock and not a ball.
+        cell = noise.cell_vector(d * 1.6 + Vector((3.1, 0.4, 1.7))) - Vector((0.5, 0.5, 0.5))
+        rough = noise.noise(d * 2.1) * 0.34 + noise.noise(d * 5.3) * 0.13
+        v.co = d * (1.25 + rough + 0.16 * cell.dot(d))
+        v.co.z *= 1.12
+    bm.normal_update()
+    paint = []
+    for v in bm.verts:
+        # Lit by the fire it falls in: from below, dark on top.
+        k = 0.6 + 0.4 * max(0.0, -v.normal.z) + 0.25 * max(0.0, v.normal.z)
+        paint.append((min(1.0, k * 1.15), k * 0.95, k * 0.85))
+    uv = bm.loops.layers.uv.new('UVMap')
     for f in bm.faces:
-        # The seams run round the rock in bands, as if it split on the fall.
-        c = f.calc_center_median()
-        seam = abs(math.sin(c.z * 3.1 + math.atan2(c.y, c.x) * 2)) < 0.28
-        f.material_index = 1 if seam or rng.random() < 0.12 else 0
-    rock = new_object('Dain_Comet', bm, [BASALT, MAGMA], 'comet')
-
-    def teardrop(name, mat, r0, length, rings, segs, wobble):
-        bm = bmesh.new()
-        rows = []
-        for i in range(rings + 1):
-            t = i / rings
-            # Round at the front of the rock, tapering along the tail.
-            z = -r0 + t * (length + r0)
-            r = r0 * math.sqrt(max(0.0, 1 - ((z / r0) ** 2))) if z < 0 else r0 * (1 - t) ** 0.8
-            row = []
-            for j in range(segs):
-                a = j / segs * math.tau
-                rr = r * (1 + rng.uniform(-wobble, wobble))
-                row.append(bm.verts.new((math.cos(a) * rr, math.sin(a) * rr, z)))
-            rows.append(row)
-        for i in range(rings):
-            for j in range(segs):
-                k = (j + 1) % segs
-                bm.faces.new((rows[i][j], rows[i][k], rows[i + 1][k], rows[i + 1][j]))
-        return new_object(name, bm, [mat], 'flame')
-
-    flame = teardrop('Dain_CometFlame', FLAME, 2.1, 9.0, 14, 16, 0.18)
-    core = teardrop('Dain_CometCore', CORE, 1.55, 5.0, 10, 12, 0.1)
-    core['effectKind'] = 'flame'
-    for part in (flame, core):
-        part.parent = rock
-    return rock
+        turns = [math.atan2(c.vert.co.y, c.vert.co.x) / math.tau for c in f.loops]
+        seam = max(turns) - min(turns) > 0.5
+        for c, a in zip(f.loops, turns):
+            c[uv].uv = ((a + 1 if seam and a < 0 else a) * 2, 0.35 + 0.6 * (c.vert.co.z / 2.6 + 0.5))
+    return cinder.new_object('Dain_Comet', bm, paint, 'comet', flurry.ROCK)
 
 
-# ----------------------------------------------------------------- crater
+def comet_flame():
+    b = flurry.Build()
 
+    def layer(radius, long, licks, seed, dim, heat, floor):
+        def at(u, s, t):
+            a = s * math.tau
+            n = noise.noise(Vector((math.cos(a) * 1.4 + seed, math.sin(a) * 1.4, u * 3)))
+            crest = max(0.0, math.sin(a * licks + u * 6.0 - t * math.tau + n * 2.6)) ** 2
+            head = math.sqrt(max(0.0, 1 - (1 - min(1.0, u / 0.26)) ** 2))
+            r = radius * head * (1 - 0.85 * smooth((u - 0.22) / 0.78)) * (0.78 + (0.25 + 0.8 * u) * crest)
+            return Vector((math.cos(a) * r, math.sin(a) * r, -1.75 + u * long * (0.7 + 0.4 * crest)))
 
-def crater():
-    bm = bmesh.new()
-    count = 22
-    for i in range(count):
-        a = (i + rng.uniform(-0.3, 0.3)) / count * math.tau
-        r = HEART + rng.uniform(-0.15, 0.25)
-        w = rng.uniform(0.45, 0.8)
-        h = rng.uniform(0.5, 1.2)
-        # A broken slab of the lip, tilted out from the heart.
-        slab = bmesh.ops.create_cube(bm, size=1.0)['verts']
-        m = Matrix.Translation((math.cos(a) * r, math.sin(a) * r, h * 0.3))
-        m = m @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(rng.uniform(0.3, 0.7), 4, 'Y')
-        m = m @ Matrix.Diagonal((w * 0.6, w * 1.3, h, 1))
-        bmesh.ops.transform(bm, matrix=m, verts=slab)
-        for v in slab:
-            v.co = Vector((jag(v.co.x, 0.08), jag(v.co.y, 0.08), max(-0.2, v.co.z)))
-    bm.faces.ensure_lookup_table()
-    for f in bm.faces:
-        c = f.calc_center_median()
-        inward = f.normal.dot(Vector((-c.x, -c.y, 0)).normalized()) > 0.3
-        f.material_index = 1 if inward or f.normal.z > 0.8 else 0
-    # The molten floor of the crater.
-    floor = bmesh.ops.create_circle(bm, cap_ends=True, segments=24, radius=HEART * 0.95)
-    for v in floor['verts']:
-        v.co.z = 0.06
-    for f in bm.faces:
-        if all(v in floor['verts'] for v in f.verts):
-            f.material_index = 1
-    return new_object('Dain_Crater', bm, [BASALT, MAGMA], 'crater')
+        def colour(u, s):
+            a = s * math.tau
+            n = noise.noise(Vector((math.cos(a) * 2 + seed, math.sin(a) * 2, u * 7)))
+            ridge = floor + (1 - floor) * max(0.0, math.sin(a * licks + u * 6.0 + n * 2.6)) ** 1.5
+            fade = smooth(u / 0.1 + 0.2) * (1 - smooth((u - 0.45) / 0.55))
+            return tuple(x * dim * ridge * fade for x in ramp(heat + 0.7 * u + 0.12 * n))
 
+        b.sheet(18, 28, at, colour)
 
-# -------------------------------------------------------------- shape keys
-
-
-def add_poses(obj, poses):
-    """poses: list of lists of Vector, one per pose, Pose_00 first."""
-    obj.shape_key_add(name='Basis', from_mix=False)
-    for i, coords in enumerate(poses):
-        key = obj.shape_key_add(name=f'Pose_{i:02d}', from_mix=False)
-        for v, co in zip(key.data, coords):
-            v.co = co
-    obj.data.shape_keys.use_relative = True
-
-
-def ease(t):
-    t = min(1.0, max(0.0, t))
-    return t * t * (3 - 2 * t)
-
-
-# ----------------------------------------------------------------- spikes
+    layer(1.75, 9.0, 5, 2.2, 0.6, 0.16, 0.4)
+    layer(2.1, 10.5, 6, 7.7, 0.5, 0.36, 0.0)
+    return b.done('Dain_CometFlame', 'flame', LICK_POSES)
 
 
 def spikes():
-    bm = bmesh.new()
-    groups = []  # (vert indices, buried coords, full coords, delay)
-    crowns = [(14, HEART + 0.6, 2.4, 0.0), (18, RADIUS - 1.3, 1.5, 2.0)]
-    for count, ring_r, tall, delay in crowns:
-        for i in range(count):
-            a = (i + rng.uniform(-0.35, 0.35)) / count * math.tau
-            r = ring_r + rng.uniform(-0.35, 0.35)
-            h = tall * rng.uniform(0.7, 1.15)
-            base_r = h * rng.uniform(0.16, 0.22)
-            sides = 5
-            base = []
-            for j in range(sides):
-                b = j / sides * math.tau + rng.uniform(-0.2, 0.2)
-                base.append(bm.verts.new((math.cos(b) * base_r, math.sin(b) * base_r, -0.3)))
-            tip = bm.verts.new((rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), h))
-            for j in range(sides):
-                bm.faces.new((base[j], base[(j + 1) % sides], tip))
-            bm.faces.new(list(reversed(base)))
-            # Leaning out from the heart, then set on its ring.
-            m = Matrix.Translation((math.cos(a) * r, math.sin(a) * r, 0))
-            m = m @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(rng.uniform(0.25, 0.55), 4, 'Y')
-            verts = base + [tip]
-            for v in verts:
-                v.co = m @ v.co
-            full = [v.co.copy() for v in verts]
-            buried = [Vector((c.x, c.y, -0.35)) for c in full]
-            groups.append((verts, buried, full, delay + rng.uniform(0, 1.2)))
-    bm.faces.ensure_lookup_table()
-    for f in bm.faces:
-        # Basalt blades, molten where they tore out of the ground.
-        f.material_index = 1 if f.calc_center_median().z < 0.35 or rng.random() < 0.12 else 0
-    bm.verts.index_update()
-    index = {v: v.index for g in groups for v in g[0]}
-    total = len(bm.verts)
-    poses = []
-    for k in range(9):
-        coords = [Vector() for _ in range(total)]
-        for verts, buried, full, delay in groups:
-            t = ease((k - delay) / 4.5)
-            for v, b, f in zip(verts, buried, full):
-                coords[index[v]] = b.lerp(f, t)
-        poses.append(coords)
-    obj = new_object('Dain_Spikes', bm, [BASALT, MAGMA], 'spikes')
-    # The basis is the buried pose, so a spike never shows before its key.
-    for v, co in zip(obj.data.vertices, poses[0]):
-        v.co = co
-    add_poses(obj, poses)
-    return obj
+    pieces = []
+
+    def crown(count, radius, tall, wide, lean, wait, cuts, seed):
+        for s in range(count):
+            high = tall * rng.uniform(0.7, 1.2)
+            width = wide * rng.uniform(0.8, 1.25)
+            part, colours = cinder.slab(seed + s * 2.7, width, high, width * 0.7, 0.0, cuts=cuts)
+            for v in part.verts:
+                # A splinter, not a slab: drawn to a torn point.
+                k = 1 - 0.78 * min(1.0, max(0.0, v.co.z / high)) ** 1.2
+                v.co.x *= k
+                v.co.y *= k
+            # The picture square on the splinter, not drawn out along it: its
+            # seams then run across the rock as cracks, never as a wood's grain.
+            uv = part.loops.layers.uv.active
+            for f in part.faces:
+                for c in f.loops:
+                    c[uv].uv.x *= width / high * 1.3
+            colours = [tuple(x * 0.8 for x in rgb) for rgb in colours]
+            a = (s + rng.uniform(-0.3, 0.3)) / count * math.tau
+            r = radius * rng.uniform(0.93, 1.05)
+            tilt = lean * rng.uniform(0.7, 1.3)
+            twist = rng.uniform(-0.5, 0.5)
+            out = Vector((math.cos(a), math.sin(a), 0))
+            across = Vector((-math.sin(a), math.cos(a), 0))
+            late = wait + rng.uniform(0, 0.12)
+
+            def place(p, t, high=high, r=r, tilt=tilt, twist=twist, out=out, across=across, late=late):
+                rise = smooth((t - late) / 0.45)
+                q = Matrix.Rotation(twist, 3, 'Z') @ p
+                up = q.z * math.cos(tilt) - q.y * math.sin(tilt)
+                off = r + q.y * math.cos(tilt) + q.z * math.sin(tilt)
+                return across * q.x + out * off + Vector((0, 0, up - 0.15 - (1 - rise) * high * 1.45))
+
+            pieces.append((part, colours, place))
+
+    crown(9, HEART * 0.95, 3.0, 1.35, 0.3, 0.0, 3, 1.1)
+    crown(9, 3.7, 2.0, 1.1, 0.4, 0.2, 2, 41.0)
+    crown(15, 5.05, 1.3, 0.85, 0.42, 0.38, 2, 83.0)
+    return flurry.rocks('Dain_Spikes', 'spikes', pieces, SPIKE_POSES, rest=SPIKE_POSES)
 
 
-# ----------------------------------------------------------------- column
+def column():
+    b = flurry.Build()
+    # The gout over the heart: tongues climbing and wheeling out.
+    for s in range(18):
+        inner = s % 3 == 0
+        a = s * 2.39996
+        tall = rng.uniform(7.5, 10.0) if inner else rng.uniform(4.0, 7.0)
+        foot = 0.3 if inner else rng.uniform(0.9, HEART * 0.8)
+        spread = rng.uniform(0.2, 0.7) if inner else rng.uniform(1.2, 2.6)
 
+        def path(u, t, a=a, tall=tall, foot=foot, spread=spread):
+            top = tall * (0.25 + 0.75 * smooth(t / 0.5))
+            root = tall * 0.75 * smooth((t - 0.45) / 0.55)
+            r = foot + spread * u * u * (0.4 + 0.8 * t)
+            w = a + 0.7 * u + 0.5 * t
+            sway = 0.25 * math.sin(u * 6 + a * 3 + t * 4) * u
+            return Vector((math.cos(w) * r + sway, math.sin(w) * r, root + (top - root) * u))
 
-def column(name, mat, scale):
-    bm = bmesh.new()
-    rings, segs, height = 12, 20, 16.0
-    rows = []
-    noise = [[rng.uniform(-0.15, 0.15) for _ in range(segs)] for _ in range(rings + 1)]
-    for i in range(rings + 1):
-        row = []
-        for j in range(segs):
-            row.append(bm.verts.new((0, 0, 0)))
-        rows.append(row)
-    for i in range(rings):
-        for j in range(segs):
-            k = (j + 1) % segs
-            bm.faces.new((rows[i][j], rows[i][k], rows[i + 1][k], rows[i + 1][j]))
-    bm.verts.index_update()
+        wide = 0.72 if inner else 0.5
+        flurry.tongue(b, path, lambda t, wide=wide: wide * (1 - 0.45 * t), s * 1.9,
+                      heat=0.24 if inner else 0.34, dim=0.92, rows=11, segs=6, ragged=1.8)
 
-    def pose(rise, swell, thin, lift):
-        coords = []
-        for i in range(rings + 1):
-            t = i / rings
-            z = lift + t * height * rise
-            # A trunk that flares at the crown, thinning as it burns out.
-            r = HEART * scale * (0.85 + 0.6 * t * t) * swell * (1 - 0.7 * thin)
-            for j in range(segs):
-                a = j / segs * math.tau + t * 0.9
-                rr = max(0.02, r * (1 + noise[i][j]))
-                coords.append(Vector((math.cos(a) * rr, math.sin(a) * rr, z)))
-        return coords
+    # The wall of tongues thrown out to the rim, and a lower one behind it.
+    def wall(licks, seed, out, tall, dim):
+        def crest(a, t):
+            n = noise.noise(Vector((math.cos(a) * 2.2 + seed, math.sin(a) * 2.2, t)))
+            return max(0.0, math.sin(a * licks + n * 3.2)) ** 2, n
 
-    poses = []
-    for k in range(11):
-        rise = ease(k / 3)
-        swell = 0.55 + 0.45 * ease(k / 4)
-        thin = ease((k - 4) / 6)
-        lift = 4.0 * ease((k - 5) / 5)
-        poses.append(pose(rise, swell, thin, lift))
-    obj = new_object(name, bm, [mat], 'column')
-    for v, co in zip(obj.data.vertices, poses[0]):
-        v.co = co
-    add_poses(obj, poses)
-    return obj
+        def at(u, s, t):
+            a = s * math.tau
+            c, n = crest(a, t)
+            r = 0.8 + (RADIUS * out - 0.8) * smooth(t / 0.75) + 0.45 * u * u * c
+            h = tall * math.sin(math.pi * min(1.0, 0.2 + 0.75 * t)) * (0.3 + 0.7 * c + 0.25 * n)
+            return Vector((math.cos(a) * r, math.sin(a) * r, 0.05 + u * max(0.08, h)))
 
+        def colour(u, s):
+            c, n = crest(s * math.tau, 0.5)
+            k = dim * (0.2 + 0.8 * c) * (1 - smooth((u - 0.4) / 0.6)) * smooth(u / 0.2)
+            return tuple(x * k for x in ramp(0.26 + 0.62 * u + 0.12 * n))
 
-# ----------------------------------------------------------------- shards
+        b.sheet(7, 84, at, colour)
+
+    wall(19, 1.4, 0.95, 4.4, 1.0)
+    wall(11, 5.8, 0.62, 5.2, 0.8)
+    return b.done('Dain_Column', 'column', COLUMN_POSES, rest=3)
 
 
 def shards():
-    bm = bmesh.new()
-    chunks = []
-    for _ in range(40):
-        size = rng.uniform(0.15, 0.42)
-        verts = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=size)['verts']
-        for v in verts:
-            v.co = jag(v.co, 0.3)
-        a = rng.uniform(0, math.tau)
-        r0 = rng.uniform(0.2, HEART * 0.8)
-        out = rng.uniform(5.0, 13.0)
-        up = rng.uniform(7.0, 16.0)
-        spin = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))).normalized()
-        rate = rng.uniform(6, 14)
-        chunks.append((verts, a, r0, out, up, spin, rate, [v.co.copy() for v in verts]))
-    bm.faces.ensure_lookup_table()
-    for f in bm.faces:
-        f.material_index = 1 if rng.random() < 0.45 else 0
-    bm.verts.index_update()
-    total = len(bm.verts)
-    poses = []
-    gravity = 30.0
-    for k in range(21):
-        t = k / 24
-        coords = [Vector() for _ in range(total)]
-        for verts, a, r0, out, up, spin, rate, local in chunks:
-            d = Vector((math.cos(a), math.sin(a), 0))
-            h = max(0.15, 0.4 + up * t - 0.5 * gravity * t * t)
-            centre = d * (r0 + out * t) + Vector((0, 0, h))
-            rot = Matrix.Rotation(rate * t, 3, spin)
-            # Collapsed into the crater before the first frame.
-            shrink = 0.05 if k == 0 else 1.0
-            for v, co in zip(verts, local):
-                coords[v.index] = centre + rot @ (co * shrink)
-        poses.append(coords)
-    obj = new_object('Dain_Shards', bm, [BASALT, MAGMA], 'shards')
-    for v, co in zip(obj.data.vertices, poses[0]):
-        v.co = co
-    add_poses(obj, poses)
-    return obj
+    pieces = []
+    for s in range(20):
+        size = rng.uniform(0.35, 0.85)
+        part, colours = flurry.lump(90 + s * 1.9, size, s)
+        a = s * 2.39996 + rng.uniform(-0.3, 0.3)
+        far = rng.uniform(2.6, RADIUS * 0.95)
+        up = rng.uniform(3.0, 7.5)
+        axis = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))).normalized()
+        turns = rng.uniform(4, 9)
+
+        def place(p, t, a=a, far=far, up=up, axis=axis, turns=turns, size=size):
+            r = 0.6 + (far - 0.6) * t
+            z = 0.6 + 4 * up * t * (1 - t)
+            local = Matrix.Rotation(turns * t, 3, axis) @ (p - Vector((0, 0, size * 0.6)))
+            return Vector((math.cos(a) * r, math.sin(a) * r, z)) + local
+
+        pieces.append((part, colours, place))
+    return flurry.rocks('Dain_Shards', 'shards', pieces, SHARD_POSES, rest=3)
 
 
 def main():
-    out, blend = args()
+    out, blend = cinder.args()
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
-    comet()
-    crater()
+    boulder()
+    comet_flame()
     spikes()
-    column('Dain_Column', FLAME, 1.0)
-    core = column('Dain_ColumnCore', CORE, 0.5)
-    core['effectKind'] = 'column'
+    column()
     shards()
-    if blend:
-        os.makedirs(os.path.dirname(blend), exist_ok=True)
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend))
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    bpy.ops.export_scene.gltf(
-        filepath=os.path.abspath(out),
-        export_format='GLB',
-        export_extras=True,
-        export_morph=True,
-        export_morph_normal=False,
-        export_apply=False,
-        export_animations=False,
-        export_yup=True,
-    )
-    print(f'wrote {out}: {os.path.getsize(out)} bytes')
-    print(f'objects: {[o.name for o in bpy.data.objects]}')
+    cinder.scorch('Dain_Crater', RADIUS, 13, CHAR, rng, 'crater', 0.22)
+    flurry.export(out, blend)
 
 
-main()
+if __name__ == '__main__':
+    main()

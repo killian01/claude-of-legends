@@ -134,13 +134,16 @@ triangles with Three.js and checks the twist tracks and hinge axes.
 
 ## Emberfall
 
-`scripts/build_dain_effects.py` builds `public/models/effects/dain_emberfall.glb` from
-nothing, in world units at the sim's radius (6, the stunning heart 2.2): the comet
-(a basalt boulder split by molten seams, with an additive fire teardrop along its
-tail), and the eruption (a broken crater lip, two crowns of spikes rising through nine
-poses inner first, a fire column through eleven, forty shards thrown through twenty).
-`src/render/vfx/dain_fx.ts` plays them over the catalog's flash, waves, scorch and
-shake; `tests/dain_effects.test.ts` holds the file to the runtime.
+`scripts/build_dain_effects.py` builds `public/models/effects/dain_emberfall.glb` (about
+16,700 triangles, 1.2 MB, six meshes) from nothing, in world units at the sim's radius
+(6, the stunning heart 2.2), in the matter of Cinder Guard and Ember Flurry: the comet
+(a torn boulder with molten seams) and the fire it falls in; the eruption's fire (a gout
+of eighteen tongues over the heart, a wall of them thrown out to the rim); three crowns
+of cinder splinters, the heart's first; the comet's rock flung out; and the ground, burnt
+to the rim with molten cracks. `src/render/vfx/dain_emberfall.ts` plays them over the
+catalog's flash, wave, smoke, scorch and shake; the splinters stand over a second and
+sink inside two, the ground cools for five. `tests/dain_effects.test.ts` holds the file to
+the runtime.
 
 ## Blazing Jab
 

@@ -446,7 +446,7 @@ def sheath():
 # ---------------------------------------------------------------- scorch
 
 
-def scorch(name='Dain_GuardScorch', radius=LAND_RADIUS, cracks=9, material=CHAR, rng=rng):
+def scorch(name='Dain_GuardScorch', radius=LAND_RADIUS, cracks=9, material=CHAR, rng=rng, kind='scorch', crack=0.09):
     rings, segs = 16, 72
     bm = bmesh.new()
     centre = bm.verts.new((0.0, 0.0, 0.0))
@@ -474,7 +474,7 @@ def scorch(name='Dain_GuardScorch', radius=LAND_RADIUS, cracks=9, material=CHAR,
             wander = a0 + 0.25 * noise.noise(Vector((r * 1.5, a0, 0.7)))
             d = abs(math.atan2(math.sin(a - wander), math.cos(a - wander))) * max(r, 0.3)
             along = 1 - smooth((s - reach * 0.7) / (reach * 0.3 + 0.01))
-            heat = max(heat, along * math.exp(-((d / 0.09) ** 2)))
+            heat = max(heat, along * math.exp(-((d / crack) ** 2)))
         # The heart he struck stays hottest.
         heat = max(heat, 0.9 * (1 - smooth(s / 0.25)))
         heat = min(1.0, heat + 0.12 * max(0.0, noise.noise(Vector((x * 4, y * 4, 3.3)))))
@@ -486,7 +486,7 @@ def scorch(name='Dain_GuardScorch', radius=LAND_RADIUS, cracks=9, material=CHAR,
         ragged = 0.75 + 0.25 * noise.noise(Vector((x * 2.5, y * 2.5, 5.1)))
         alpha = max(0.7 * edge * ragged, k) * (1 - smooth((s - 0.92) / 0.08))
         paint.append((*rgb, min(1.0, max(0.0, alpha))))
-    return new_object(name, bm, paint, 'scorch', material)
+    return new_object(name, bm, paint, kind, material)
 
 
 def main():

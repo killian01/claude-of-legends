@@ -90,7 +90,8 @@ finished only once the champion before it has all six.
    wall of flame, the ward of cinder slabs, its throw and its scorch) and Ember Flurry
    (2026-12-23: `Cast_E` and `scripts/build_dain_flurry.py`, the clash of the fists, the
    cinder worn on both hands, the blow that breaks it and its burnt star): a gesture and
-   a shape each. Still owed: Emberfall's shapes, remade like the others. The presentation stage
+   a shape each. Emberfall's shapes were remade in the
+   same matter that night, so the whole kit is one fire. The presentation stage
    now shows a champion alone for its standing and stride pictures, its face toward
    the lens, with no team rings or numbers, and stands an ally by it for a spell that
    needs one. His stance (2026-12-19): the slack idle with open hands became a

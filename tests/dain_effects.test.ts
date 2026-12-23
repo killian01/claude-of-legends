@@ -9,14 +9,19 @@ import { describe, expect, it } from 'vitest';
 import { EFFECT_FILES } from '../src/render/champions/warm_files';
 import { SPELL_VFX } from '../src/render/vfx/catalog';
 import {
-  BELL_AHEAD,
-  BLAZING_JAB_FILE,
-  burstAt,
+  buildEmberfallComet,
   EMBERFALL_AUTHORED_RADIUS,
-  EMBERFALL_FILE,
   EMBERFALL_POSES,
   ERUPTION_MS,
   eruptionAt,
+  GROUND_MS,
+  groundAt,
+} from '../src/render/vfx/dain_emberfall';
+import {
+  BELL_AHEAD,
+  BLAZING_JAB_FILE,
+  burstAt,
+  EMBERFALL_FILE,
   furrowGlow,
   JAB_BURST_POSES,
   JAB_REACH,
@@ -57,29 +62,46 @@ describe('the Emberfall file', () => {
     return mesh === undefined ? -1 : (glb.meshes[mesh]?.primitives[0]?.targets?.length ?? 0);
   };
 
-  it('ships the comet, the crater, the spikes, the column and the shards, tagged', () => {
+  it('ships the comet, its fire, the crater, the spikes, the column and the shards', () => {
     const kinds = glb.nodes.map((n) => `${n.name}:${String(n.extras?.effectKind)}`).sort();
     expect(kinds).toEqual([
       'Dain_Column:column',
-      'Dain_ColumnCore:column',
       'Dain_Comet:comet',
-      'Dain_CometCore:flame',
       'Dain_CometFlame:flame',
       'Dain_Crater:crater',
       'Dain_Shards:shards',
       'Dain_Spikes:spikes',
     ]);
-    // The comet's fire rides the rock, so turning the rock turns it.
-    const comet = node('Dain_Comet');
-    const children = (comet?.children ?? []).map((i) => glb.nodes[i]?.name).sort();
-    expect(children).toEqual(['Dain_CometCore', 'Dain_CometFlame']);
   });
 
   it('carries one pose per key the runtime plays', () => {
+    expect(poses('Dain_CometFlame')).toBe(EMBERFALL_POSES.flame + 1);
     expect(poses('Dain_Spikes')).toBe(EMBERFALL_POSES.spikes + 1);
     expect(poses('Dain_Column')).toBe(EMBERFALL_POSES.column + 1);
-    expect(poses('Dain_ColumnCore')).toBe(EMBERFALL_POSES.column + 1);
     expect(poses('Dain_Shards')).toBe(EMBERFALL_POSES.shards + 1);
+  });
+
+  it('is made: every part painted, the rock textured, six draws inside its share', () => {
+    const made = glb as Glb & { images?: unknown[] };
+    const prims = made.meshes.flatMap((m) => m.primitives);
+    expect(prims).toHaveLength(6);
+    for (const p of prims) expect(p.attributes).toHaveProperty('COLOR_0');
+    for (const rock of ['Dain_Comet', 'Dain_Spikes', 'Dain_Shards'])
+      expect(made.meshes[node(rock)?.mesh ?? -1]?.primitives[0]?.attributes).toHaveProperty(
+        'TEXCOORD_0',
+      );
+    expect(made.images).toHaveLength(1);
+    const triangles = prims.reduce(
+      (n, p) => n + (made.accessors[p.indices ?? -1]?.count ?? 0) / 3,
+      0,
+    );
+    expect(triangles).toBeGreaterThan(10_000);
+    expect(triangles).toBeLessThan(18_000);
+    expect(
+      statSync(
+        fileURLToPath(new URL(`../public/models/effects/${EMBERFALL_FILE}`, import.meta.url)),
+      ).size,
+    ).toBeLessThan(1_300_000);
   });
 
   it('is authored at the radius the sim gives Emberfall', () => {
@@ -119,12 +141,28 @@ describe('the Emberfall eruption', () => {
   });
 
   it('throws the shards and burns the column out before it ends', () => {
-    expect(eruptionAt(0).shardsShown).toBe(true);
-    expect(eruptionAt(900).shards).toBe(EMBERFALL_POSES.shards);
-    expect(eruptionAt(1300).shardsShown).toBe(false);
-    expect(eruptionAt(0).columnOpacity).toBeGreaterThan(0.5);
-    expect(eruptionAt(1500).columnOpacity).toBeLessThan(0.01);
-    expect(eruptionAt(ERUPTION_MS).crater).toBeLessThan(0.05);
+    expect(eruptionAt(0).shardsOpacity).toBe(1);
+    expect(eruptionAt(1000).shards).toBe(EMBERFALL_POSES.shards);
+    expect(eruptionAt(1000).shardsOpacity).toBeLessThan(0.01);
+    expect(eruptionAt(0).columnOpacity).toBe(1);
+    expect(eruptionAt(1000).columnOpacity).toBeLessThan(0.01);
+    // The rock is cool again while it still stands.
+    expect(eruptionAt(700).heat).toBeLessThan(0.01);
+  });
+
+  it('keeps the ground burning on after the spikes are gone, then lets it go', () => {
+    expect(GROUND_MS).toBeGreaterThan(ERUPTION_MS);
+    expect(groundAt(0)).toBe(0);
+    expect(groundAt(ERUPTION_MS)).toBeGreaterThan(0.8);
+    expect(groundAt(GROUND_MS)).toBe(0);
+  });
+
+  it('falls as the plain rock until its file is in', () => {
+    expect(buildEmberfallComet()).toBeUndefined();
+    const zone = SPELL_VFX.dain_R?.zone?.(6, {} as never, false);
+    const rock = zone?.userData.rock as { children: unknown[]; userData: object } | undefined;
+    expect(rock?.children).toHaveLength(1);
+    expect(rock?.userData).not.toHaveProperty('comet');
   });
 
   it('is fired by the catalog where the zone detonates', () => {

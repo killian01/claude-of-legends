@@ -81,7 +81,7 @@ class Build:
         return obj
 
 
-def tongue(build, path, width, seed, heat=0.1, dim=1.0, rows=10, segs=8):
+def tongue(build, path, width, seed, heat=0.1, dim=1.0, rows=10, segs=8, ragged=0.7):
     """One tongue of flame along path(u, t) (root to tip): flattened, wrung
     and ragged at its edges, bright at the root and gone at the tip."""
 
@@ -93,7 +93,7 @@ def tongue(build, path, width, seed, heat=0.1, dim=1.0, rows=10, segs=8):
         over = side.cross(d)
         a = s * math.tau + 1.4 * u + seed
         n = noise.noise(Vector((math.cos(a) + seed, math.sin(a), u * 4.0 - t * 2.0)))
-        r = width(t) * (math.sin(math.pi * min(1.0, u * 0.86 + 0.14)) ** 0.8) * (1 + 0.7 * n * u)
+        r = width(t) * (math.sin(math.pi * min(1.0, u * 0.86 + 0.14)) ** 0.8) * (1 + ragged * n * u)
         return p + side * math.cos(a) * r + over * math.sin(a) * r * 0.5
 
     def colour(u, s):
@@ -287,17 +287,22 @@ def blow():
     return b.done('Dain_FlurryBlow', 'blow', BLOW_POSES, rest=4)
 
 
+def lump(seed, size, turn):
+    """A lump broken off, not a brick: a slab drawn in toward a ball, then torn."""
+    part, colours = cinder.slab(seed, size, size * 1.2, size * 0.7, 0.0, cuts=2)
+    heart = Vector((0, 0, size * 0.6))
+    for v in part.verts:
+        d = v.co - heart
+        n = noise.noise(v.co * (3.2 / size) + Vector((turn * 5.1, 0, 0)))
+        v.co = heart + d.lerp(d.normalized() * size * 0.55, 0.6) * (1 + 0.55 * n)
+    return part, colours
+
+
 def shards():
     pieces = []
     for s in range(14):
         size = rng.uniform(0.2, 0.44)
-        part, colours = cinder.slab(50 + s * 1.9, size, size * 1.2, size * 0.7, 0.0, cuts=2)
-        # A lump broken off, not a brick: drawn in toward a ball, then torn.
-        heart = Vector((0, 0, size * 0.6))
-        for v in part.verts:
-            d = v.co - heart
-            n = noise.noise(v.co * (3.2 / size) + Vector((s * 5.1, 0, 0)))
-            v.co = heart + d.lerp(d.normalized() * size * 0.55, 0.6) * (1 + 0.55 * n)
+        part, colours = lump(50 + s * 1.9, size, s)
         # Fresh out of the fire: brighter than the slabs that stood in it.
         colours = [tuple(min(1.0, c * 1.35) for c in rgb) for rgb in colours]
         a = -math.pi / 2 + rng.uniform(-2.4, 2.4)
@@ -317,16 +322,7 @@ def shards():
     return rocks('Dain_FlurryShards', 'shards', pieces, BLOW_POSES, rest=4)
 
 
-def main():
-    out, blend = cinder.args()
-    for obj in list(bpy.data.objects):
-        bpy.data.objects.remove(obj)
-    gauntlet()
-    flame()
-    clash()
-    blow()
-    shards()
-    cinder.scorch('Dain_FlurryScorch', SPLASH_RADIUS, 11, CHAR, rng)
+def export(out, blend):
     if blend:
         os.makedirs(os.path.dirname(os.path.abspath(blend)), exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend))
@@ -352,6 +348,20 @@ def main():
         total += tris
         print(o.name, tris)
     print(f'wrote {out}: {os.path.getsize(out)} bytes, {total} triangles')
+
+
+
+def main():
+    out, blend = cinder.args()
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj)
+    gauntlet()
+    flame()
+    clash()
+    blow()
+    shards()
+    cinder.scorch('Dain_FlurryScorch', SPLASH_RADIUS, 11, CHAR, rng)
+    export(out, blend)
 
 
 if __name__ == '__main__':
