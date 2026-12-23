@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DriftView } from '../sim/snowfall';
+import { heapGeometry, PILE, packedBall, snowMatter } from './snow_drift';
 import type { GroundHeight } from './terrain';
 
 export const FLAKES = 1300;
@@ -70,42 +71,6 @@ export function lumpGeometry(radius: number, detail: number, rough: number): THR
   return g;
 }
 
-// The mound: a wide low heap with a wavering edge, two shoulders on it.
-function moundGeometry(): THREE.BufferGeometry {
-  const rings = 9;
-  const around = 40;
-  const pos: number[] = [0, 0.74, 0];
-  const index: number[] = [];
-  for (let r = 1; r <= rings; r++) {
-    const t = r / rings;
-    for (let a = 0; a < around; a++) {
-      const w = (a / around) * Math.PI * 2;
-      const edge = 1.62 + 0.17 * Math.sin(w * 3 + 0.6) + 0.1 * Math.sin(w * 7 + 2);
-      const heap = 0.74 * (1 - t * t) ** 1.15;
-      const lumps = 0.09 * Math.sin(w * 2 + t * 5) * Math.sin(t * Math.PI);
-      const y = r === rings ? -0.06 : heap + lumps;
-      pos.push(Math.cos(w) * edge * t, y, Math.sin(w) * edge * t);
-      const here = 1 + (r - 1) * around + a;
-      const next = 1 + (r - 1) * around + ((a + 1) % around);
-      if (r === 1) index.push(0, next, here);
-      else index.push(here - around, next, here, here - around, next - around, next);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return g;
-}
-
-// The balls piled on a full drift, ready to be taken: where, and how big.
-const PILE: readonly (readonly [number, number, number, number])[] = [
-  [-0.36, 0.72, 0.16, 0.34],
-  [0.36, 0.7, 0.2, 0.32],
-  [0.02, 0.74, -0.36, 0.33],
-  [0.02, 1.18, 0.02, 0.33],
-];
-
 export interface SnowHolder {
   // The champion's drawn feet.
   at: THREE.Vector3;
@@ -167,19 +132,10 @@ export class Snowfall {
     // Over the fog's sheet: it snows on what the team does not see too.
     this.flakes.renderOrder = 8;
 
-    const snow = new THREE.MeshStandardMaterial({
-      color: 0xc6d6ec,
-      roughness: 0.85,
-      emissive: 0x2c4568,
-      emissiveIntensity: 0.3,
-    });
-    this.mounds = new THREE.InstancedMesh(moundGeometry(), snow, drifts.length);
+    const snow = snowMatter();
+    this.mounds = new THREE.InstancedMesh(heapGeometry(), snow, drifts.length);
     this.mounds.receiveShadow = true;
-    this.balls = new THREE.InstancedMesh(
-      lumpGeometry(1, 11, 0.06),
-      snow,
-      drifts.length * PILE.length,
-    );
+    this.balls = new THREE.InstancedMesh(packedBall(), snow, drifts.length * PILE.length);
     this.balls.castShadow = true;
     this.held = new THREE.InstancedMesh(this.balls.geometry, snow, HOLDERS);
     this.held.castShadow = true;

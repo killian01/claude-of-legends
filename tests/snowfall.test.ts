@@ -19,6 +19,7 @@ import {
 import { SNOW_FROM, SNOW_UNTIL, snowsOn } from '../src/net/snow_days';
 import { fogDimShader } from '../src/render/fog_dim';
 import { snowDepth, snowShader } from '../src/render/snow_cover';
+import { heapGeometry, PILE, packedBall } from '../src/render/snow_drift';
 import {
   DRIFT_ALONG,
   DRIFT_REFILL_S,
@@ -243,5 +244,33 @@ describe('the Snowfall', () => {
     world.applyServer(JSON.parse(JSON.stringify(snap)));
     expect(world.snowDrifts()).toEqual(sim.snowDrifts());
     expect(world.units.get(u.id)?.statuses.some((s) => s.kind === 'snowball')).toBe(true);
+  });
+});
+
+describe('the drift as it is drawn', () => {
+  it('is uneven, whole, and lies on the ground with its balls sunk in it', () => {
+    for (const g of [heapGeometry(), packedBall()]) {
+      g.computeBoundingBox();
+      for (const name of ['position', 'normal', 'color']) {
+        expect(Array.from(g.getAttribute(name).array).every(Number.isFinite), name).toBe(true);
+      }
+    }
+    const heap = heapGeometry().getAttribute('position');
+    const reach: number[] = [];
+    for (let i = heap.count - 60; i < heap.count; i++) {
+      expect(heap.getY(i)).toBeLessThan(0);
+      reach.push(Math.hypot(heap.getX(i), heap.getZ(i)));
+    }
+    expect(Math.max(...reach) - Math.min(...reach)).toBeGreaterThan(0.2);
+    // Every ball but the one on top touches the heap under it.
+    for (const [x, y, z, r] of PILE.slice(0, -1)) {
+      let under = Number.NEGATIVE_INFINITY;
+      for (let i = 0; i < heap.count; i++) {
+        if (Math.hypot(heap.getX(i) - x, heap.getZ(i) - z) < 0.12) {
+          under = Math.max(under, heap.getY(i));
+        }
+      }
+      expect(y - r).toBeLessThan(under);
+    }
   });
 });
