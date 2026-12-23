@@ -5,7 +5,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { nearestEnemy, pickEnemyAt, pickEnemyOnScreen } from '../src/game/picking';
+import { SILTWIGHTS } from '../src/sim/content/wights';
 import { Sim } from '../src/sim/sim';
+import { createWight } from '../src/sim/unit';
 
 // A fixed top-down orthographic projector for tests: 10 px per world unit.
 const project = (x: number, _y: number, z: number): { x: number; y: number } => ({
@@ -48,6 +50,18 @@ describe('pickEnemyAt', () => {
     sim.tick();
     expect(pickEnemyAt(sim, { x: 80, z: 75 }, 0)).toBeNull();
     expect(pickEnemyAt(sim, { x: ally.pos.x, z: ally.pos.z }, 0)).toBeNull();
+  });
+
+  it("picks a foe's wight as it does a minion, after a champion", () => {
+    const sim = new Sim(3);
+    const champ = sim.addChampion(1, { x: 75, z: 75 });
+    sim.addChampion(0, { x: 72, z: 75 });
+    const wight = createWight(900, champ, { x: 75.4, z: 75 }, SILTWIGHTS, sim.time);
+    sim.units.set(wight.id, wight);
+    sim.tick();
+    expect(pickEnemyOnScreen(sim, 0, 750, 750, project)?.id).toBe(champ.id);
+    wight.pos = { x: 70, z: 75 };
+    expect(pickEnemyOnScreen(sim, 0, 700, 750, project)?.id).toBe(wight.id);
   });
 
   it('picks vulnerable enemy towers, prefers a champion standing on one', () => {

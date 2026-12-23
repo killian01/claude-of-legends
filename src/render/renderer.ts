@@ -160,7 +160,7 @@ import { buildSwornPennant, flutterPennant } from './sworn_pennant';
 import { retintTeam } from './team_tint';
 import type { RenderTerrain } from './terrain';
 import { CHARGE_S, nextChargeDelayS } from './tower_shot';
-import { buildUnitBar, type UnitBar } from './unit_bar';
+import { buildUnitBar, type UnitBar, waveColor } from './unit_bar';
 import {
   genericDetonate,
   genericImpact,
@@ -180,6 +180,7 @@ import { Embers } from './vfx/embers';
 import { arrowFlight } from './vfx/nightbow';
 import { PinChains } from './vfx/pinning_arrow';
 import { projectileTrail } from './vfx/projectile_trail';
+import { preloadSabranEffects } from './vfx/sabran_fx';
 import { SPRITE } from './vfx/sprites';
 import { preloadSylraEffects } from './vfx/sylra_fx';
 import { VfxSystem } from './vfx/system';
@@ -204,6 +205,7 @@ import {
   type WarmBody,
   warmFights,
 } from './warm_samples';
+import { WightLayer, wightWarmArt } from './wight_layer';
 
 // How much of a frame the fights' warm-up may take before it waits for
 // the next, milliseconds: light samples share a frame, a heavy one waits.
@@ -467,6 +469,8 @@ export class Renderer {
   private readonly trackedWalls = new Map<number, { holder: THREE.Object3D; bornMs: number }>();
   // The pooled spell VFX engine and the live windup telegraphs.
   private readonly vfx: VfxSystem;
+  // The Siltwights, drawn together (wight_layer.ts).
+  private readonly wights: WightLayer;
   // The towers' shots: the gather, the departure, the missile and the
   // impact of the authored animation (src/render/tower_shot.ts).
   private readonly towerShots: TowerShotFx;
@@ -772,6 +776,7 @@ export class Renderer {
       this.terrain.heightAt,
       this.dial.lean.effectLights ? undefined : 0,
     );
+    this.wights = new WightLayer(this.scene, this.vfx);
     const applyEffects = () => {
       const { reducedEffects } = getSettings();
       this.vfx.setReducedEffects(reducedEffects);
@@ -1121,6 +1126,7 @@ export class Renderer {
       // plain bolt of whoever has no art of its own.
       art: {
         ...VOIDMAUL_WARM_ART,
+        ...(championIds.includes('sabran') ? { sabran_wights: wightWarmArt } : {}),
         bolt: () => ({
           root: buildProjectileMesh(WARM_BOLT, this.world, 0xffffff),
           age: () => undefined,
@@ -1142,6 +1148,7 @@ export class Renderer {
           sylra: preloadSylraEffects,
           elowen: preloadElowenEffects,
           dain: preloadDainEffects,
+          sabran: preloadSabranEffects,
         },
       },
       next: sliced(
@@ -1725,6 +1732,20 @@ export class Renderer {
       const attacker = this.world.units.get(atk.unitId);
       const target = this.world.units.get(atk.targetId);
       if (!t?.mesh.visible) continue;
+      // A wight's blow is its own clip: no lunge, no swing of air, and the
+      // sixteen of a pack strike too often for a spark each.
+      if (t.kind === 'wight') {
+        if (target) t.yaw = Math.atan2(target.pos.x - t.curr.x, target.pos.z - t.curr.z);
+        if (attacker) {
+          const now = performance.now();
+          const windup = attacker.pendingAttack
+            ? Math.max(0.01, attacker.pendingAttack.resolveAt - this.world.time)
+            : strikeWindupSeconds(attacker, attacker.stats.attackSpeed);
+          t.swingUntil = now + windup * 1000 + RECOVERY_MS;
+          this.wights.strike(atk.unitId, windup * 1000, now);
+        }
+        continue;
+      }
       t.embers?.swing(() => this.world.units.get(atk.targetId)?.pos ?? null);
       if (isStill(t.kind)) {
         // A building neither turns toward what it shoots nor hops at it
@@ -2499,6 +2520,8 @@ export class Renderer {
     const kind = u.kind;
     const color = TEAM_TINT[this.look(u.team)];
     const holder = new THREE.Group();
+    // A wight has no body of its own: the whole pack is one instanced field.
+    if (kind === 'wight') return { holder, barY: 1.2 };
     if (kind === 'minion') {
       const built = buildMinionMesh(u, color);
       enableShadows(built.holder);
@@ -2993,7 +3016,8 @@ export class Renderer {
         holder.add(overhead);
         const plate = u.kind === 'champion' ? new ChampionPlate(barY, this.viewHeight) : null;
         if (plate) overhead.add(plate.sprite);
-        const bar = plate ? null : buildUnitBar(overhead, u, barY, this.viewHeight);
+        const bar =
+          plate || u.kind === 'wight' ? null : buildUnitBar(overhead, u, barY, this.viewHeight);
         holder.position.set(u.pos.x, this.groundHeight(u.pos.x, u.pos.z), u.pos.z);
         holder.userData.unitId = id;
         holder.userData.team = u.team;
@@ -3030,7 +3054,7 @@ export class Renderer {
           graftKey: '',
           prev: { x: u.pos.x, z: u.pos.z },
           curr: { x: u.pos.x, z: u.pos.z },
-          yaw: this.restYawOf(id, u),
+          yaw: u.facing ? Math.atan2(u.facing.x, u.facing.z) : this.restYawOf(id, u),
           walkAmp: 0,
           stride: id * 1.7,
           pulseUntil: 0,
@@ -3431,6 +3455,14 @@ export class Renderer {
     }
     for (const [id, t] of this.tracked) {
       if (!this.world.units.has(id)) {
+        if (t.kind === 'wight') {
+          const killed = t.mesh.visible && (this.world.wasKilled?.(id) ?? true);
+          this.wights.remove(id, killed, performance.now());
+          this.unitLayer.remove(t.mesh);
+          this.tracked.delete(id);
+          this.veils.lift(id);
+          continue;
+        }
         t.embers?.clear();
         t.duel?.clear();
         t.pinChains?.release();
@@ -4207,7 +4239,11 @@ export class Renderer {
       const speed = Math.hypot(dx, dz) / stepS;
       const creature = this.creatureVisuals.get(id);
       // A rigged creature turns and walks like the living do.
-      const living = t.kind === 'champion' || t.pose !== undefined || creature !== undefined;
+      const living =
+        t.kind === 'champion' ||
+        t.kind === 'wight' ||
+        t.pose !== undefined ||
+        creature !== undefined;
       const moving =
         living && (ahead ? ahead.heading !== null : Math.abs(dx) + Math.abs(dz) > 0.02);
 
@@ -4295,6 +4331,7 @@ export class Renderer {
         }
       }
 
+      if (t.kind === 'wight') this.placeWight(id, t, moving, speed, dtMs, now);
       const anim = t.mesh.userData.anim as AnimParts | undefined;
       creature?.update(dtMs, { moving, speed }, (at) =>
         this.vfx.particles.spawn({
@@ -4433,6 +4470,7 @@ export class Renderer {
       this.planet.setFadeTargets(fadeAt, this.followId);
       this.planet.seatGiant(now);
     }
+    this.wights.draw(now);
     this.placeIndicators(now, alpha);
     this.updateAimPreview();
     this.drawProjectiles(now, alpha, dtMs);
@@ -4724,8 +4762,31 @@ export class Renderer {
     for (const o of this.scene.children) if (o !== this.unitLayer) shift(o);
     for (const o of this.unitLayer.children) shift(o);
     this.vfx.rechart(map);
+    this.wights.rechart(map);
     this.fct.rechart(map);
     if (this.planet) this.vfx.chartEpoch = this.planet.epoch;
+  }
+
+  // A wight where this frame draws its unit, or nothing while unseen.
+  private placeWight(
+    id: number,
+    t: TrackedUnit,
+    moving: boolean,
+    speed: number,
+    dtMs: number,
+    now: number,
+  ): void {
+    const u = this.world.units.get(id);
+    if (!u || !t.mesh.visible) {
+      this.wights.hide(id);
+      return;
+    }
+    // Standing, it turns to where the sim has it look.
+    if (!moving && u.facing && now >= t.swingUntil) t.yaw = Math.atan2(u.facing.x, u.facing.z);
+    const { x, y, z } = t.mesh.position;
+    const color = waveColor(u.team === this.viewerTeam, u.hp, u.stats.armor, 0);
+    const at = { x, y, z, yaw: t.yaw, moving, speed, dtMs };
+    this.wights.place(id, u, at, this.look(u.team), color, this.world.time, now);
   }
 
   // Places the attack reticle and hover ring on their units' interpolated
@@ -4828,6 +4889,7 @@ export class Renderer {
   dispose(): void {
     this.disposed = true;
     this.shown();
+    this.wights.dispose();
     for (const off of this.cleanups) off();
     this.cleanups.length = 0;
     for (const cv of this.championVisuals.values()) cv.dispose();
