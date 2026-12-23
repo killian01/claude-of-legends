@@ -115,13 +115,16 @@ export function royaleSeats(
   // the seat held (a playtest, 2026-10-03).
   const deck: ChampionDef[] = [];
   while (deck.length < botCount) deck.push(...CHAMPION_LIST);
-  deck.length = botCount;
+  // Fewer bots than champions, a Thornfray's eight seats: the whole roster
+  // is shuffled before the cut, so any champion can sit.
+  if (botCount >= CHAMPION_LIST.length) deck.length = botCount;
   for (let i = deck.length - 1; i > 0; i--) {
     const j = rng.int(i + 1);
     const t = deck[i]!;
     deck[i] = deck[j]!;
     deck[j] = t;
   }
+  deck.length = botCount;
   for (let i = 0; i < botCount; i++) {
     const champion = deck[i]!;
     const a = rng.int(SIGIL_LIST.length);

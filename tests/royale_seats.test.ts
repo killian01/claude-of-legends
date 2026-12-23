@@ -125,6 +125,16 @@ describe('the seats', () => {
     }
   });
 
+  it('draws a few seats from the whole roster, not from its first champions', () => {
+    const drawn = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const seats = royaleSeats([], seed, 8);
+      expect(new Set(seats.map((s) => s.championId)).size).toBe(8);
+      for (const s of seats) drawn.add(s.championId);
+    }
+    expect(drawn.size).toBe(CHAMPION_LIST.length);
+  });
+
   it('seats the same match from the same seed', () => {
     expect(royaleSeats([person(1, 'alice')], 9)).toEqual(royaleSeats([person(1, 'alice')], 9));
     expect(royaleSeats([person(1, 'alice')], 9)).not.toEqual(royaleSeats([person(1, 'alice')], 10));
