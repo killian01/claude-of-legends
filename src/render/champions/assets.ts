@@ -13,6 +13,7 @@ import { skinOf } from '../../sim/content/skins';
 import { teamTinted } from '../team_tint';
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
+import { preloadSabranEffects } from '../vfx/sabran_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
 import { adjustGrip } from './grips';
 import {
@@ -181,6 +182,7 @@ export function preloadChampionAssets(renderer?: THREE.WebGLRenderer): void {
   void preloadSylraEffects();
   void preloadElowenEffects();
   void preloadDainEffects();
+  void preloadSabranEffects();
   for (const id of Object.keys(CHAMPION_VISUALS)) preloadChampion(id, renderer);
 }
 

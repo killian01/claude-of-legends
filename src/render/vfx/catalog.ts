@@ -57,6 +57,23 @@ import {
   standardTick,
 } from './ostrand_fx';
 import { arrowTravel } from './pinning_arrow';
+import {
+  AUTHORED,
+  boltImpact,
+  boltTrail,
+  buildClod,
+  buildGraveBolt,
+  clodImpact,
+  crackCharge,
+  crackEnd,
+  GRAVE,
+  hollowStep,
+  knockZoneTick,
+  openBarrow,
+  SOIL,
+  tumbleClod,
+  wakeCrack,
+} from './sabran_fx';
 import { basicMat, growSweep, pulseRim, telegraphZone } from './shapes';
 import { SNOWBALL_VISUAL } from './snowball';
 import { SPRITE } from './sprites';
@@ -309,6 +326,39 @@ const BRAMBLES: SpellVisual = {
 
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ...DUEL_SPELLS,
+  // Sabran, the Graveknock (sabran_fx.ts): grave earth and the cold light of
+  // the grave-glass.
+  sabran_A: {
+    projectilePalette: { main: SOIL.clod, glow: GRAVE.light },
+    projectile: () => buildClod(),
+    projectileTick: (_fx, _x, _z, dtMs, _colors, _nowMs, holder) => tumbleClod(holder, dtMs),
+    impact: (fx, x, z) => clodImpact(fx, x, z),
+  },
+  sabran_P: {
+    zone: () => new THREE.Group(),
+    zoneTick: (fx, holder, x, z) => knockZoneTick(fx, holder, x, z),
+  },
+  sabran_Q: {
+    windupTick: (fx, x, z, progress) => crackCharge(fx, x, z, progress),
+    release: (fx, fromX, fromZ, aimX, aimZ) => {
+      const end = crackEnd(fromX, fromZ, aimX, aimZ);
+      wakeCrack(fx, fromX, fromZ, end.x, end.z);
+    },
+  },
+  sabran_W: {
+    projectilePalette: { main: GRAVE.pale, glow: GRAVE.light },
+    castFx: (fx, x, z) => fx.glowFlash(x, 2.2, z, 2.4, GRAVE.light, 0.2),
+    projectile: () => buildGraveBolt(),
+    projectileTick: (fx, x, z, dtMs, _colors, _nowMs, holder) => boltTrail(fx, x, z, dtMs, holder),
+    impact: (fx, x, z) => boltImpact(fx, x, z),
+  },
+  sabran_E: {
+    castFx: (fx, x, z, _dirX, _dirZ, _colors, fromX, fromZ) =>
+      hollowStep(fx, fromX ?? x, fromZ ?? z, x, z),
+  },
+  sabran_R: {
+    castFx: (fx, x, z) => openBarrow(fx, x, z, AUTHORED.ring),
+  },
   rhoka_W: {
     releaseSfx: 'claw_arc',
     release: (fx, x, z) => {

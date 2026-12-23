@@ -7,12 +7,11 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { preloadSiltwight } from '../siltwights';
 import { toonifyMaterials } from '../toon';
 import { SPRITE } from './sprites';
 import { ramp, setMorphPose } from './sylra_fx';
 import type { VfxSystem } from './system';
-
-export const SABRAN_FILE = 'sabran.glb';
 
 // The light of the grave-glass, and the earth it comes out of.
 export const GRAVE = { light: 0x5fc4ff, pale: 0xcdeeff, deep: 0x1c5fd0 } as const;
@@ -36,15 +35,18 @@ export const CRACK_OPEN_MS = 250;
 let template: THREE.Group | undefined;
 let loading: Promise<void> | undefined;
 
+// The shapes of the spells and the body of the dead (siltwights.ts).
 export function preloadSabranEffects(): Promise<void> {
-  loading ??= new GLTFLoader()
-    .loadAsync(`/models/effects/${SABRAN_FILE}`)
+  if (loading) return loading;
+  const load = (file: string) => new GLTFLoader().loadAsync(`/models/effects/${file}`);
+  const shapes = load('sabran.glb')
     .then((gltf) => {
       template = gltf.scene;
     })
     .catch((error: unknown) => {
       console.warn('Sabran effects failed to load:', error);
     });
+  loading = Promise.all([shapes, preloadSiltwight()]).then(() => undefined);
   return loading;
 }
 
@@ -422,6 +424,79 @@ export function grave(fx: VfxSystem, x: number, z: number, rising: boolean): voi
     const size = 1.55 * (0.4 + 0.6 * open) * (1 - 0.5 * close);
     piece.root.scale.set(size, size, size);
     fade(piece.root, open * (1 - ramp(age, 500, 900)), open * (1 - close), open * (1 - close));
+  });
+}
+
+// The ground stirring round Sabran while Q is charged.
+export function crackCharge(fx: VfxSystem, x: number, z: number, progress: number): void {
+  if (Math.random() < 0.25 + progress * 0.5) wisps(fx, x, z, 0.9, 1);
+}
+
+// Q's line: from the staff's foot toward the aim, no longer than the spell.
+export function crackEnd(
+  fromX: number,
+  fromZ: number,
+  aimX: number,
+  aimZ: number,
+): { x: number; z: number } {
+  const dx = aimX - fromX;
+  const dz = aimZ - fromZ;
+  const length = Math.hypot(dx, dz);
+  const k = length > AUTHORED.crackLength ? AUTHORED.crackLength / length : 1;
+  return { x: fromX + dx * k, z: fromZ + dz * k };
+}
+
+// E: the ground takes Sabran where Sabran stood and gives Sabran back.
+export function hollowStep(
+  fx: VfxSystem,
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+): void {
+  grave(fx, fromX, fromZ, false);
+  fx.schedule(90, () => grave(fx, toX, toZ, true));
+}
+
+// The knock is a zone the sim only draws: its star is laid once, the first
+// tick the zone is seen, and outlives it (LIFE_MS.star).
+export function knockZoneTick(fx: VfxSystem, holder: THREE.Object3D, x: number, z: number): void {
+  if (holder.userData.struck) return;
+  holder.userData.struck = true;
+  knockStar(fx, x, z);
+}
+
+export function tumbleClod(holder: THREE.Object3D, dtMs: number): void {
+  const tumble = holder.userData.tumble as THREE.Object3D | undefined;
+  if (!tumble) return;
+  attachTo(tumble, 'Sabran_Clod_', 1.35);
+  tumble.rotation.x += dtMs * 0.011;
+  tumble.rotation.z += dtMs * 0.007;
+}
+
+export function boltTrail(
+  fx: VfxSystem,
+  x: number,
+  z: number,
+  dtMs: number,
+  holder: THREE.Object3D,
+): void {
+  const turned = holder.userData.turned as THREE.Object3D | undefined;
+  if (turned) attachTo(turned, 'Sabran_Bolt_', 1.25);
+  if (Math.random() > dtMs / 22) return;
+  fx.particles.spawn({
+    x: x + (Math.random() - 0.5) * 0.3,
+    y: 0.9 + Math.random() * 0.4,
+    z: z + (Math.random() - 0.5) * 0.3,
+    vy: 0.3,
+    life: 0.35,
+    size0: 0.55,
+    size1: 0.05,
+    color0: GRAVE.pale,
+    color1: GRAVE.deep,
+    alpha0: 0.85,
+    sprite: SPRITE.glow,
+    drag: 1,
   });
 }
 

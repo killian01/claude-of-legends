@@ -9,6 +9,7 @@
 
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
+import { preloadSabranEffects } from '../vfx/sabran_fx';
 import { preloadSylraEffects } from '../vfx/sylra_fx';
 import { preloadChampion, preloadChampionAssets, whenChampionTemplateReady } from './assets';
 import { forgedChampionTemplate } from './forged';
@@ -62,5 +63,6 @@ export async function whenChampionModelsReady(
     preloadSylraEffects().catch(() => undefined),
     preloadElowenEffects().catch(() => undefined),
     preloadDainEffects().catch(() => undefined),
+    preloadSabranEffects().catch(() => undefined),
   ]);
 }
