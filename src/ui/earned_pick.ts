@@ -25,8 +25,11 @@ export function earnedState(
   return { index, name: def.name, locked: !earned, takedowns: Math.min(takedowns, goal), goal };
 }
 
-export function takedownWords(state: Pick<EarnedState, 'takedowns' | 'goal'>): string {
-  return `${state.takedowns} / ${state.goal} takedowns`;
+export function takedownWords(
+  state: Pick<EarnedState, 'takedowns' | 'goal'> & { per?: number },
+): string {
+  const count = `${state.takedowns} / ${state.goal}`;
+  return state.per ? `${count} (${state.per} for 1)` : `${count} takedowns`;
 }
 
 export function howToEarn(championName: string): string {
@@ -57,6 +60,8 @@ export interface SkinReward {
   // This match earned it; `stamp` tells one such match from another.
   unlocked: boolean;
   stamp: number;
+  // How many takedowns made one of the count, when not each.
+  per?: number;
 }
 
 // How long a match's step is still this match's.
@@ -90,6 +95,7 @@ export function skinReward(
     to: Math.min(step?.after ?? state.takedowns, goal),
     goal,
     unlocked: step?.unlocked === true,
+    ...(step?.per ? { per: step.per } : {}),
     stamp: step?.at ?? 0,
   };
 }

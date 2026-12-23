@@ -16,7 +16,7 @@
 import { randomBytes } from 'node:crypto';
 import { validSoloKey } from '../src/game/solo_invite';
 import type { Place } from '../src/net/commons';
-import type { SoloResume } from '../src/net/progress';
+import type { Mode, SoloResume } from '../src/net/progress';
 import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol';
 import type { RoyaleResult, RoyaleVariant } from '../src/net/royale_wire';
 import type { SoloCrestAward } from '../src/net/solo_crests';
@@ -120,7 +120,7 @@ export interface RoyaleDeps {
   // The skin an owner may wear (server/skin_door.ts); absent, nothing earned.
   wearable?: Wearable;
   // Takedowns of a seat left early, toward its champion's skin.
-  countTakedowns?(owner: number, championId: string, takedowns: number): void;
+  countTakedowns?(owner: number, championId: string, takedowns: number, mode: Mode): void;
   appendSeat(rec: SeatReport): void;
   // The seat's line is written: what the connection measured for it is
   // the next seat's to start over (server/seat_report.ts).
@@ -1006,7 +1006,7 @@ export class RoyaleService {
     const champion = entry.match.sim.units.get(p.unitId)?.championId;
     if (!champion || !(entry.match.soloCredit(p)?.eligible ?? p.stats.orders > 0)) return;
     const fresh = entry.match.skinCount.take(p.owner, this.tally(entry.match, p, result));
-    if (fresh > 0) this.deps.countTakedowns(p.owner, champion, fresh);
+    if (fresh > 0) this.deps.countTakedowns(p.owner, champion, fresh, entry.match.variant);
   }
 
   private finishSeat(m: RoyaleMatch, p: RoyalePlayer, result: RoyaleResult): void {

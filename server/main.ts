@@ -18,6 +18,7 @@ import { COMMONS_ROUTE, type Place } from '../src/net/commons';
 import { countTakedowns } from '../src/net/earned_skins';
 import { missionsAt } from '../src/net/missions';
 import {
+  type Mode,
   SOLO_HOST_PROTOCOL,
   SOLO_INVITE_BUSY,
   SOLO_INVITE_PROTOCOL,
@@ -1141,12 +1142,12 @@ function finishProgress(owner: number, result: Finish): void {
 
 // Takedowns toward a champion's earned skin, when no match result carries
 // them: a seat left early, or a match that pays no points.
-function countSkin(owner: number, championId: string, takedowns: number): void {
+function countSkin(owner: number, championId: string, takedowns: number, mode: Mode): void {
   const store = isGuestId(owner) ? guests : registry;
   const player = store.findById(owner);
   if (!player || !Object.hasOwn(CHAMPIONS, championId)) return;
   const progress = player.progress ?? history(matchLog, owner);
-  countTakedowns(progress, championId, takedowns, Date.now());
+  countTakedowns(progress, championId, takedowns, Date.now(), mode);
   store.setProgress(owner, progress);
 }
 
@@ -1164,7 +1165,7 @@ function countSeat(client: Client, entry: MatchEntry): void {
   const seat = seatTakedowns(client, entry);
   if (!seat?.played) return;
   const fresh = entry.skins.take(client.accountId, seat.total);
-  if (fresh > 0) countSkin(client.accountId, seat.champion, fresh);
+  if (fresh > 0) countSkin(client.accountId, seat.champion, fresh, 'classic');
 }
 
 // The seat is theirs from here on: what it had scored before is not.
@@ -4051,7 +4052,12 @@ setInterval(() => {
               // takedowns still count toward the skin.
               const seat = seatTakedowns(c, entry);
               if (seat)
-                countSkin(c.accountId, seat.champion, entry.skins.take(c.accountId, seat.total));
+                countSkin(
+                  c.accountId,
+                  seat.champion,
+                  entry.skins.take(c.accountId, seat.total),
+                  'classic',
+                );
             }
           }
           // Record the finished match once, the moment the winner lands:

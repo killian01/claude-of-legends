@@ -62,6 +62,7 @@ export function skinRewardBar(options: SkinRewardOptions): HTMLElement {
       takedownWords({
         takedowns: reward.to,
         goal: reward.goal,
+        per: reward.per,
       }),
     );
     head.append(make('b', '', reward.name), count);

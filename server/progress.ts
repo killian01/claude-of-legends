@@ -75,7 +75,7 @@ export function complete(progress: Progress, match: Finish, now: number): void {
   if (!Object.hasOwn(CHAMPIONS, champion)) return;
   // Before this match enters games and bests, which seed the count of a
   // record older than it.
-  countTakedowns(progress, champion, match.uncounted ?? takedowns, now);
+  countTakedowns(progress, champion, match.uncounted ?? takedowns, now, mode);
   const c = progress.champions[champion]!;
   c.games++;
   if (match.won) c.wins++;

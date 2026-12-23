@@ -4,13 +4,21 @@
 // guards the doors and the screens that show the lock cannot disagree.
 
 import { earnedSkinIndex } from '../sim/content/skins';
-import type { ChampionProgress, Progress } from './progress';
+import type { ChampionProgress, Mode, Progress } from './progress';
 
-// A match gives a seat about nine takedowns (5v5, all bots, median seven), so
-// the first skin of a person takes a match or two and each one after it
-// about five matches: a week of casual play.
-export const FIRST_SKIN_TAKEDOWNS = 12;
-export const SKIN_TAKEDOWNS = 40;
+// A 5v5 gives a seat about nine takedowns, so the first skin of a person takes
+// about six matches on one champion, and each one after it more than twenty.
+export const FIRST_SKIN_TAKEDOWNS = 50;
+export const SKIN_TAKEDOWNS = 200;
+
+// How many takedowns make one of the count. Where everybody comes back within
+// seconds they fall several times faster than in a 5v5.
+export const TAKEDOWNS_PER: Readonly<Record<Mode, number>> = {
+  classic: 1,
+  one_life: 1,
+  respawn: 3,
+  thornfray: 3,
+};
 
 // What one match did to the count, for the end screen.
 export interface SkinStep {
@@ -20,6 +28,8 @@ export interface SkinStep {
   goal: number;
   // This match earned the skin.
   unlocked: boolean;
+  // How many of its takedowns made one of the count, when not each.
+  per?: number;
 }
 
 export interface SkinProgress {
@@ -32,7 +42,9 @@ export interface SkinProgress {
 // games. The bests were really scored; every other game is taken as half of
 // the highest of them, four at most.
 function seededTakedowns(c: ChampionProgress): number {
-  const bests = Object.values(c.best ?? {}).filter((b): b is number => b > 0);
+  const bests = Object.entries(c.best ?? {})
+    .map(([mode, b]) => Math.floor(b / (TAKEDOWNS_PER[mode as Mode] ?? 1)))
+    .filter((b) => b > 0);
   if (!bests.length) return 0;
   const scored = bests.reduce((sum, b) => sum + b, 0);
   const rest = Math.max(0, c.games - bests.length);
@@ -92,15 +104,21 @@ export function countTakedowns(
   championId: string,
   takedowns: number,
   now: number,
+  mode: Mode = 'classic',
 ): SkinStep {
   // What is already theirs is written before the count moves: playing one
   // champion never takes another's skin back.
   progress.skins = [...earnedSkins(progress)];
   const goal = progress.skins.length ? SKIN_TAKEDOWNS : FIRST_SKIN_TAKEDOWNS;
   const before = takedownsOf(progress, championId);
-  const after = before + Math.max(0, Math.floor(takedowns) || 0);
+  const per = TAKEDOWNS_PER[mode];
   progress.champions[championId] ??= { games: 0, wins: 0, best: {} };
-  progress.champions[championId].takedowns = after;
+  const c = progress.champions[championId];
+  // What does not make a whole one waits for the next match of the kind.
+  const scored = Math.max(0, Math.floor(takedowns) || 0) + (per > 1 ? (c.spare ?? 0) : 0);
+  const after = before + Math.floor(scored / per);
+  c.takedowns = after;
+  if (per > 1) c.spare = scored % per;
   const had = progress.skins.includes(championId);
   progress.skins = [...earnedSkins(progress)];
   const step: SkinStep = {
@@ -109,6 +127,7 @@ export function countTakedowns(
     after,
     goal,
     unlocked: !had && progress.skins.includes(championId),
+    ...(per > 1 ? { per } : {}),
   };
   progress.skinStep = { ...step, at: now };
   return step;

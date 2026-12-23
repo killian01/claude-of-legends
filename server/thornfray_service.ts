@@ -20,6 +20,7 @@
 
 import type { Place } from '../src/net/commons';
 import type { FrayResult } from '../src/net/fray_wire';
+import type { Mode } from '../src/net/progress';
 import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol';
 import type { FrayGame, FrayGameId } from '../src/sim/content/bouts/games';
 import { matchOver, recordBout } from '../src/sim/royale/bouts/ledger';
@@ -125,7 +126,7 @@ export interface ThornfrayDeps {
   // The skin an owner may wear (server/skin_door.ts); absent, nothing earned.
   wearable?: Wearable;
   // Takedowns of a seat left early, toward its champion's skin.
-  countTakedowns?(owner: number, championId: string, takedowns: number): void;
+  countTakedowns?(owner: number, championId: string, takedowns: number, mode: Mode): void;
 }
 
 // A person's seat in a Thornfray, kept across its bouts.
@@ -591,7 +592,7 @@ export class ThornfrayService {
     if (!this.deps.countTakedowns || !h?.tally.stats?.orders) return;
     const total = h.tally.unit.kills + h.tally.unit.assists;
     const fresh = entry.skinCount.take(p.owner, total);
-    if (fresh > 0) this.deps.countTakedowns(p.owner, h.pick.championId, fresh);
+    if (fresh > 0) this.deps.countTakedowns(p.owner, h.pick.championId, fresh, 'thornfray');
   }
 
   private shown(entry: ThornfrayEntry): (seat: number) => SeatShown {

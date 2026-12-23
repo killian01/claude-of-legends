@@ -49,9 +49,10 @@ export const NEWS: readonly NewsEntry[] = [
       'Every champion now has a fifth skin that you earn by playing. It changes the body and ' +
         "every spell with it: in Blue Ember, Dain's fists burn blue and so does the fire he " +
         'calls down. Danger rings and team colours stay as they were.',
-      'Every kill and assist with a champion counts, in 5v5, battle royale and Thornfray, as ' +
-        'a Guest too. Your first skin takes 12 of them, each one after it 40. Practice, which ' +
-        'runs in your browser alone, does not count.',
+      'Kills and assists with a champion add up, in 5v5, battle royale and Thornfray, as a ' +
+        'Guest too. Your first skin takes 50 of them, each one after it 200. In Respawn and in ' +
+        'Thornfray, where everyone comes back within seconds, three count as one. Practice, ' +
+        'which runs in your browser alone, does not count.',
     ],
     image: 'dain-blue-ember.webp',
     link: { label: 'See the champions', to: 'champions' },

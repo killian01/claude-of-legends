@@ -235,7 +235,7 @@ A purely cosmetic appearance variant of a champion, chosen at champion select an
 _Avoid_: costume, chroma
 
 **Earned skin**:
-The one Skin of each champion that is locked until it is earned: it repaints the body and every spell, attack and effect of the champion's caster, never a team colour or a danger ring. Earned by playing that champion: its takedowns (kills and assists) add up over every match the server runs, 12 for a person's first earned skin and 40 for each one after (src/net/earned_skins.ts). A locked one asked for at any door falls back to the default.
+The one Skin of each champion that is locked until it is earned: it repaints the body and every spell, attack and effect of the champion's caster, never a team colour or a danger ring. Earned by playing that champion: its takedowns (kills and assists) add up over every match the server runs, 50 for a person's first earned skin and 200 for each one after; in Respawn and in Thornfray, where everybody comes back within seconds, three of them make one (src/net/earned_skins.ts). A locked one asked for at any door falls back to the default.
 _Avoid_: reward skin, unlockable, prestige skin
 
 **River**:

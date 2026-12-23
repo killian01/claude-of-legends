@@ -8,8 +8,10 @@ export interface ChampionProgress {
   games: number;
   wins: number;
   best: Partial<Record<Mode, number>>;
-  // Every takedown with the champion, in every mode (src/net/earned_skins.ts).
+  // The count toward the champion's earned skin, over every mode, and what is
+  // left over where several takedowns make one (src/net/earned_skins.ts).
   takedowns?: number;
+  spare?: number;
 }
 
 // A transient hint for this owner's disconnected Solo seat. It never

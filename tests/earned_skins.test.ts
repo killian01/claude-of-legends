@@ -10,14 +10,14 @@ import {
   takedownsOf,
   wearableSkin,
 } from '../src/net/earned_skins';
-import type { Progress } from '../src/net/progress';
+import type { Mode, Progress } from '../src/net/progress';
 import { CHAMPION_LIST } from '../src/sim/content/champions';
 import { earnedLook, earnedSkinIndex, SKINS } from '../src/sim/content/skins';
 
 const NOW = Date.UTC(2026, 11, 23);
-const match = (champion: string, takedowns: number): Finish => ({
+const match = (champion: string, takedowns: number, mode: Mode = 'classic'): Finish => ({
   champion,
-  mode: 'classic',
+  mode,
   won: false,
   takedowns,
   points: 0,
@@ -47,14 +47,14 @@ describe('earning', () => {
   it('the first skin of a person comes sooner than the others', () => {
     const p: Progress = { champions: {} };
     complete(p, match('dain', FIRST_SKIN_TAKEDOWNS - 1), NOW);
-    expect(skinProgress(p, 'dain')).toEqual({ takedowns: 11, goal: 12, earned: false });
+    expect(skinProgress(p, 'dain')).toEqual({ takedowns: 49, goal: 50, earned: false });
     complete(p, match('dain', 1), NOW);
-    expect(p.skinStep).toMatchObject({ before: 11, after: 12, goal: 12, unlocked: true });
+    expect(p.skinStep).toMatchObject({ before: 49, after: 50, goal: 50, unlocked: true });
     expect(skinProgress(p, 'dain').earned).toBe(true);
     complete(p, match('sylra', FIRST_SKIN_TAKEDOWNS), NOW);
-    expect(skinProgress(p, 'sylra')).toEqual({ takedowns: 12, goal: 40, earned: false });
+    expect(skinProgress(p, 'sylra')).toEqual({ takedowns: 50, goal: 200, earned: false });
     complete(p, match('sylra', SKIN_TAKEDOWNS - FIRST_SKIN_TAKEDOWNS), NOW);
-    expect(p.skinStep).toMatchObject({ champion: 'sylra', goal: 40, unlocked: true });
+    expect(p.skinStep).toMatchObject({ champion: 'sylra', goal: 200, unlocked: true });
     expect([...earnedSkins(p)].sort()).toEqual(['dain', 'sylra']);
   });
 
@@ -67,13 +67,27 @@ describe('earning', () => {
     expect(takedownsOf(p, 'torv')).toBe(2);
   });
 
+  it('counts three for one where everybody comes back within seconds', () => {
+    const p: Progress = { champions: {} };
+    complete(p, match('dain', 8, 'respawn'), NOW);
+    expect(p.skinStep).toMatchObject({ before: 0, after: 2, per: 3 });
+    // The two left over are not lost, and a 5v5 between does not spend them.
+    complete(p, match('dain', 5, 'classic'), NOW);
+    expect(p.skinStep).toMatchObject({ before: 2, after: 7 });
+    expect(p.skinStep?.per).toBeUndefined();
+    complete(p, match('dain', 1, 'thornfray'), NOW);
+    expect(takedownsOf(p, 'dain')).toBe(8);
+    complete(p, match('dain', 4, 'one_life'), NOW);
+    expect(takedownsOf(p, 'dain')).toBe(12);
+  });
+
   it('seeds a record older than the count from its games and bests', () => {
     const old: Progress = {
-      champions: { dain: { games: 4, wins: 1, best: { classic: 6, respawn: 2 } } },
+      champions: { dain: { games: 4, wins: 1, best: { classic: 6, respawn: 7 } } },
     };
-    // 6 + 2 scored, and two more games at three each.
+    // 6 and a third of 7 scored, and two more games at three each.
     expect(takedownsOf(old, 'dain')).toBe(14);
-    expect(skinProgress(old, 'dain').earned).toBe(true);
+    expect(skinProgress(old, 'dain').earned).toBe(false);
     complete(old, match('dain', 4), NOW);
     expect(takedownsOf(old, 'dain')).toBe(18);
   });
@@ -81,14 +95,14 @@ describe('earning', () => {
   it('playing one champion never takes back the skin another had', () => {
     const old: Progress = {
       champions: {
-        dain: { games: 1, wins: 0, best: { classic: 20 } },
-        torv: { games: 1, wins: 0, best: { classic: 15 } },
+        dain: { games: 1, wins: 0, best: { classic: 60 } },
+        torv: { games: 1, wins: 0, best: { classic: 55 } },
       },
     };
     expect([...earnedSkins(old)]).toEqual(['dain']);
     countTakedowns(old, 'torv', 10, NOW);
     expect([...earnedSkins(old)]).toEqual(['dain']);
-    expect(skinProgress(old, 'torv')).toEqual({ takedowns: 25, goal: 40, earned: false });
+    expect(skinProgress(old, 'torv')).toEqual({ takedowns: 65, goal: 200, earned: false });
   });
 
   it('counts the matches in the log exactly', () => {
@@ -104,10 +118,10 @@ describe('earning', () => {
     const guests = new GuestStore();
     const { guest } = guests.issue(NOW);
     const p: Progress = { champions: {} };
-    complete(p, match('dain', 30), NOW);
+    complete(p, match('dain', 60), NOW);
     guests.setProgress(guest.id, p);
     const claim = guestClaim(guests.findById(guest.id)!);
-    expect(takedownsOf(claim!.progress, 'dain')).toBe(30);
+    expect(takedownsOf(claim!.progress, 'dain')).toBe(60);
     expect(skinProgress(claim!.progress, 'dain').earned).toBe(true);
   });
 });
@@ -118,7 +132,7 @@ describe('wearing', () => {
     expect(wearableSkin({ champions: {} }, 'dain', 4)).toBe(0);
     expect(wearableSkin(null, 'dain', 2)).toBe(2);
     const p: Progress = { champions: {} };
-    complete(p, match('dain', 12), NOW);
+    complete(p, match('dain', FIRST_SKIN_TAKEDOWNS), NOW);
     expect(wearableSkin(p, 'dain', 4)).toBe(4);
     expect(wearableSkin(p, 'torv', 4)).toBe(0);
   });
