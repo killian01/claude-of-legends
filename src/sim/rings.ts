@@ -27,7 +27,7 @@ import { landingOn } from './ground';
 import { nearestNeutralFoe } from './neutral_foe';
 import type { CombatCtx } from './sim_context';
 import { DT } from './types';
-import { createCreature, hostile, scaleNeutral, type Unit } from './unit';
+import { createCreature, scaleNeutral, type Unit } from './unit';
 
 export interface RingState {
   ring: RingId;

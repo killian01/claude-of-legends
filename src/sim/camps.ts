@@ -27,7 +27,7 @@ import { nearestNeutralFoe } from './neutral_foe';
 import type { CombatCtx } from './sim_context';
 import { perTeam, TWO_TEAMS } from './teams';
 import type { TeamId, Vec2 } from './types';
-import { createCamp, hostile, type Unit } from './unit';
+import { createCamp, type Unit } from './unit';
 
 export { CAMP_BUFF_AS_PCT, CAMP_BUFF_DURATION_S, CAMP_FIRST_SPAWN_S } from './content/camps';
 export const CAMP_LEASH_RANGE = 10;
