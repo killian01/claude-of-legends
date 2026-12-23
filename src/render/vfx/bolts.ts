@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { GroundHeight } from '../terrain';
-import { type ChartRemap, framed, type SpawnFrame } from './chart_shift';
+import { type ChartRemap, framed, type SpawnFrame, tinted } from './chart_shift';
 
 // Two layers for each of five simultaneous crescent hits and a spell.
 const POOL = 12;
@@ -116,7 +116,7 @@ export class LightningBolts {
     slot.duration = durationMs;
     slot.nextFlickAt = 0;
     slot.mesh.visible = true;
-    slot.mat.color.set(color);
+    slot.mat.color.set(tinted(this.frame, color));
   }
 
   private rebuild(s: BoltSlot, camDir: THREE.Vector3): void {

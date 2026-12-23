@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { championVisualDef } from '../champions/manifest';
+import type { Paint } from '../dye';
+import { dyeEffect } from '../dye_object';
 import { type Figure, figure } from '../figures/duel';
 import type { VfxSystem } from './system';
 import { disposeEffect } from './timed';
@@ -74,7 +76,7 @@ function discard(object?: THREE.Object3D) {
 }
 
 class ScatteredBones {
-  private readonly body: THREE.Group;
+  readonly body: THREE.Group;
   private peak = 0;
   private readonly threads = figure('soulSmoke');
   private readonly parts: {
@@ -171,7 +173,15 @@ export class Nightbow {
   private pendingShade = false;
   private reduced = false;
 
-  constructor(private readonly holder: THREE.Object3D) {}
+  constructor(
+    private readonly holder: THREE.Object3D,
+    private readonly paint: Paint | null = null,
+  ) {}
+
+  private dyed<T extends THREE.Object3D>(made: T): T {
+    if (this.paint) dyeEffect(made, this.paint);
+    return made;
+  }
 
   sync(ready: boolean, landed: boolean, fx: VfxSystem, x: number, z: number) {
     this.reduced = fx.reducedEffects;
@@ -194,7 +204,7 @@ export class Nightbow {
       this.sign = figure('twinSign');
       this.sign.scale.setScalar(BOW_SCALE);
       this.sign.rotation.y = Math.PI / 2;
-      this.holder.add(this.sign);
+      this.holder.add(this.dyed(this.sign));
     } else if (!this.ready && this.sign) {
       discard(this.sign);
       this.sign = undefined;
@@ -207,6 +217,8 @@ export class Nightbow {
     if (this.ready) {
       this.echoed = true;
       twinArrow(shot);
+      const echo = shot.getObjectByName('twinArrow');
+      if (echo) this.dyed(echo);
       arrowFlight(shot, 4, this.reduced);
     }
     if (this.reduced || fx.reducedEffects) return;
@@ -220,7 +232,7 @@ export class Nightbow {
     if (!this.pendingShade || !model || this.split) return;
     this.pendingShade = false;
     discard(this.shade);
-    this.shade = apparition(model, false);
+    this.shade = this.dyed(apparition(model, false));
     this.holder.add(this.shade);
   }
 
@@ -234,8 +246,10 @@ export class Nightbow {
         .multiplyScalar(BOW_SCALE);
       this.sign.material.opacity = this.reduced ? 0.62 : 0.91;
     }
-    if (dash && !this.reduced && distance > 0 && model && !this.split)
+    if (dash && !this.reduced && distance > 0 && model && !this.split) {
       this.split = new ScatteredBones(model);
+      this.dyed(this.split.body);
+    }
     if (this.split) {
       if (this.reduced || (!dash && closing === 1)) {
         this.split.clear();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { redye } from '../dye_object';
 import { type Figure, figure, instances } from '../figures/duel';
 import type { VfxSystem } from './system';
 import { disposeEffect } from './timed';
@@ -96,8 +97,10 @@ export class PinChains extends THREE.Group {
     this.cuff.position.y = 0.12 + rise * 0.71;
     this.cuff.scale.setScalar(1.32 - 0.32 * rise);
     this.cuff.material.color.setRGB(1 + pulse * 1.5, 1 + pulse, 1.6 + pulse);
+    redye(this.cuff.material, this.cuff.material.color);
     this.links.material.color.copy(this.cuff.material.color);
     this.stakes.material.color.setRGB(1 + pulse * 1.6, 1 + pulse * 0.5, 1.75);
+    redye(this.stakes.material, this.stakes.material.color);
     this.stakes.count = this.links.count = 0;
     for (const a of ANGLES) {
       const dx = Math.cos(a),

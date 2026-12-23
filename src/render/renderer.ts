@@ -62,6 +62,7 @@ import { aspectColor, WRATH_COLOR } from './aspect_colors';
 import { bodyDress, dressBody, warmUnit } from './body_dress';
 import { BodySize } from './body_size';
 import { buildCampMesh } from './camp_shapes';
+import { castPaint, paintEffects, unitPaint } from './caster_paint';
 import { ChampionPlate, type PlateBox, plateScale, separatePlates } from './champion_plate';
 import { buildChampionMesh } from './champion_shapes';
 import {
@@ -106,6 +107,8 @@ import {
   VoidmaulVisual,
 } from './creatures/voidmaul_visual';
 import { disposeDeep } from './dispose';
+import { type Paint, paintOf } from './dye';
+import { dyeEffect } from './dye_object';
 import { blessing } from './figures/spellwork';
 import { FloatingText, makeTextSprite } from './floating_text';
 import { type FogDimUniforms, fogDimBody, fogDimTree, fogDimUniforms } from './fog_dim';
@@ -264,7 +267,12 @@ interface TrackedUnit {
   plate: ChampionPlate | null;
   // An authored shield body riding the unit (the catalog's shield hooks),
   // attached when its cast lands and ended when the status leaves.
-  shieldFx: { holder: THREE.Object3D; vis: SpellVisual; bornAt: number } | null;
+  shieldFx: {
+    holder: THREE.Object3D;
+    vis: SpellVisual;
+    bornAt: number;
+    paint: Paint | null;
+  } | null;
   barY: number;
   // The side's color the body wears, and how big it is drawn (body_size.ts:
   // 1 for everyone but the hunter of The Hunt).
@@ -368,6 +376,8 @@ export interface AimPreview {
 }
 
 interface TrackedMobile {
+  // Its caster's paint (an earned skin), null for none.
+  paint: Paint | null;
   // Null while the target of a double shot is out of sight.
   twinTarget?: number | null;
   mesh: THREE.Object3D;
@@ -398,6 +408,7 @@ const ZOOM_MIN = 0.65;
 const ZOOM_MAX = 1.45;
 
 interface TrackedZone {
+  paint: Paint | null;
   started?: number;
   mesh: THREE.Object3D;
   tag: string | null;
@@ -1724,6 +1735,7 @@ export class Renderer {
       const t = this.tracked.get(atk.unitId);
       const attacker = this.world.units.get(atk.unitId);
       const target = this.world.units.get(atk.targetId);
+      paintEffects(this.vfx, unitPaint(this.world.units, atk.unitId));
       if (!t?.mesh.visible) continue;
       t.embers?.swing(() => this.world.units.get(atk.targetId)?.pos ?? null);
       if (isStill(t.kind)) {
@@ -1926,6 +1938,7 @@ export class Renderer {
         }
       }
     }
+    paintEffects(this.vfx, null);
     for (const slam of notes.voidmaulSlams ?? []) {
       const t = this.tracked.get(slam.unitId);
       const point = this.planet ? this.planet.toLocal(slam) : slam;
@@ -1972,6 +1985,7 @@ export class Renderer {
       const end = seenA ? a : seenB ? b : undefined;
       if (!end) continue;
       const other = seenA && seenB ? b!.curr : end.prev;
+      paintEffects(this.vfx, unitPaint(this.world.units, swap.unitId));
       tradeThread(this.vfx, end.curr.x, end.curr.z, other.x, other.z);
       const source = this.world.units.get(swap.unitId);
       const target = this.world.units.get(swap.otherId);
@@ -1983,6 +1997,7 @@ export class Renderer {
         if (seenB && target)
           blessing(this.vfx, b.mesh, source.team === target.team ? 'halo' : 'snare');
       }
+      paintEffects(this.vfx, null);
       playSfx('chime', 0.8 * this.sfxGain(end.curr.x, end.curr.z));
     }
     // The viewer's own damage dealt: a crack sound plus numbers over the
@@ -2013,6 +2028,13 @@ export class Renderer {
             actor.mesh,
             this.championVisuals.get(self.id),
           );
+          // The team colour of a plain contact stays the team's.
+          paintEffects(
+            this.vfx,
+            self.championId === 'dain' || self.championId === 'korrath'
+              ? unitPaint(this.world.units, self.id)
+              : null,
+          );
           this.vfx.contact(
             strike?.x ?? x,
             strike?.z ?? z,
@@ -2022,6 +2044,7 @@ export class Renderer {
             1.15,
             strike ? strike.y - from.y : undefined,
           );
+          paintEffects(this.vfx, null);
         }
       }
       if (hit.amount > strongest) {
@@ -2060,6 +2083,8 @@ export class Renderer {
       // Offline guard: never flash a cast the viewer's team cannot see.
       if (!this.world.isVisible(this.viewerTeam, cast.unitId)) continue;
       const t = this.tracked.get(cast.unitId);
+      const paint = unitPaint(this.world.units, cast.unitId);
+      paintEffects(this.vfx, paint);
       const others = cast.unitId !== this.followId;
       // The local player's own casts already played their school sound in
       // boot; everyone else's fade with distance.
@@ -2147,7 +2172,7 @@ export class Renderer {
                 range: spec.range,
                 halfAngle: spec.halfAngle,
               },
-              color,
+              paint?.hex(color) ?? color,
               { x: caster.pos.x, z: caster.pos.z },
               { x: caster.pos.x + Math.sin(yaw), z: caster.pos.z + Math.cos(yaw) },
             );
@@ -2178,11 +2203,21 @@ export class Renderer {
         playSfx('cast', gain);
       }
       if (caster.championId !== 'ashvyn' && caster.championId !== 'fenn')
-        this.flashMarker(caster.pos.x, caster.pos.z, color);
+        this.flashMarker(caster.pos.x, caster.pos.z, paint?.hex(color) ?? color);
       // A quick body pulse on the caster sells the cast without a rig.
       if (t && !championVisualDef(caster.championId)?.skipCastPulse)
         t.pulseUntil = performance.now() + 280;
     }
+    paintEffects(this.vfx, null);
+  }
+
+  // The chains are Ashvyn's, and a root does not say whose on a mirror: the
+  // first Ashvyn seen across from the bound one is taken for the archer.
+  private paintOfPinner(bound: number): Paint | null {
+    for (const u of this.world.units.values()) {
+      if (u.championId === 'ashvyn' && u.team !== bound) return paintOf(u.championId, u.skin);
+    }
+    return null;
   }
 
   // Unlike autos, cast notes carry no target. Read the visible telegraph
@@ -2233,8 +2268,11 @@ export class Renderer {
     if (!t) return;
     this.endShieldFx(t, false);
     const body = vis.shield();
+    // The shield is its caster's, whoever wears it.
+    const paint = unitPaint(this.world.units, caster.id);
+    if (paint) dyeEffect(body, paint);
     t.mesh.add(body);
-    t.shieldFx = { holder: body, vis, bornAt: performance.now() };
+    t.shieldFx = { holder: body, vis, bornAt: performance.now(), paint };
   }
 
   // Takes a shield body off its unit; with `burst`, the catalog's end
@@ -2245,7 +2283,10 @@ export class Renderer {
     t.shieldFx = null;
     t.mesh.remove(fx.holder);
     disposeEffect(fx.holder);
-    if (burst) fx.vis.shieldEnd?.(this.vfx, t.mesh.position.x, t.mesh.position.z);
+    if (!burst) return;
+    paintEffects(this.vfx, fx.paint);
+    fx.vis.shieldEnd?.(this.vfx, t.mesh.position.x, t.mesh.position.z);
+    paintEffects(this.vfx, null);
   }
 
   // A single, confirmed personal impact on the drawn ground. Use the
@@ -2715,7 +2756,9 @@ export class Renderer {
         const reach = this.crownReachAt(t.crown, x, z);
         px += reach.x;
         pz += reach.z;
-      } else if (!t.vis?.modeledTrail) {
+      }
+      paintEffects(this.vfx, t.paint);
+      if (!t.crown && !t.vis?.modeledTrail) {
         t.trailDistance = projectileTrail(
           this.vfx.particles,
           t.mesh.position,
@@ -2745,6 +2788,8 @@ export class Renderer {
       }
       if (t.crown) this.towerShots.tickProjectile(t.mesh, dtMs, now, this.vfx);
       else t.vis?.projectileTick?.(this.vfx, px, pz, dtMs, t.colors, now, t.mesh);
+      paintEffects(this.vfx, null);
+      if (t.paint && t.vis?.projectileTick) dyeEffect(t.mesh, t.paint);
     }
   }
 
@@ -3011,9 +3056,10 @@ export class Renderer {
           shieldFx: null,
           duel:
             u.championId === 'fenn' || championVisualDef(u.championId)?.duelMotion
-              ? new DuelMotion(holder)
+              ? new DuelMotion(holder, paintOf(u.championId, u.skin))
               : undefined,
-          embers: u.championId === 'dain' ? new Embers(holder) : undefined,
+          embers:
+            u.championId === 'dain' ? new Embers(holder, paintOf(u.championId, u.skin)) : undefined,
           barY,
           tint: TEAM_TINT[this.look(u.team)],
           size: new BodySize(championVisualDef(u.championId)?.height ?? null),
@@ -3241,8 +3287,12 @@ export class Renderer {
         u.statuses.some((s) => s.kind === 'root' && s.chains && s.until > this.world.time);
       if (pinned && !t.pinChains) {
         t.pinChains = new PinChains(t.mesh, u.radius, nowMs);
+        const paint = this.paintOfPinner(u.team);
+        if (paint) dyeEffect(t.pinChains, paint);
         // A unit coming into sight already bound should not replay the hit.
+        paintEffects(this.vfx, paint);
         if (wasVisible && !this.vfx.reducedEffects) t.pinChains.strike(this.vfx, u.pos.x, u.pos.z);
+        paintEffects(this.vfx, null);
       } else if (!pinned && t.pinChains) {
         t.pinChains.release(visible && !u.dead ? this.vfx : undefined);
         t.pinChains = undefined;
@@ -3559,12 +3609,15 @@ export class Renderer {
         // A structure's bolt is the authored missile (vfx/tower_shot_fx.ts),
         // whatever art the bolt would otherwise get.
         const vis = crown ? null : spellVisualOf(p.vfx, this.world);
-        const colors = spellColorsOf(p.vfx, this.world, teamLight, vis?.projectilePalette);
+        const paint = crown ? null : castPaint(this.world.units, p.vfx, p.sourceId, p.casterSkin);
+        const colors = spellColorsOf(p.vfx, this.world, teamLight, vis?.projectilePalette, paint);
         const mesh = crown
           ? this.towerShots.projectile(performance.now())
           : vis?.projectile
             ? vis.projectile(p.radius, colors)
-            : buildProjectileMesh(p, this.world, teamLight);
+            : buildProjectileMesh(p, this.world, teamLight, paint);
+        // An authored bolt is painted; the plain one is built in its colours.
+        if (paint && vis?.projectile) dyeEffect(mesh, paint);
         const spawnOfs = this.muzzleOffset(p);
         mesh.position.set(
           p.pos.x + (spawnOfs?.x ?? 0),
@@ -3583,7 +3636,9 @@ export class Renderer {
         if (p.vfx === 'ashvyn_A') {
           const archer = this.tracked.get(p.sourceId);
           if (archer?.mesh.visible) {
+            paintEffects(this.vfx, paint);
             archer.duel?.nightbow?.fire(this.vfx, mesh, this.championVisuals.get(p.sourceId)?.root);
+            paintEffects(this.vfx, null);
           }
         }
         this.scene.add(mesh);
@@ -3595,6 +3650,7 @@ export class Renderer {
           mesh,
           trailDistance: 0,
           color: colors.main,
+          paint,
           prev: { x: p.pos.x, z: p.pos.z },
           curr: { x: p.pos.x, z: p.pos.z },
           tag: p.vfx,
@@ -3614,6 +3670,7 @@ export class Renderer {
       if (!this.world.projectiles.has(id)) {
         const tail = trailEnd(t.tag);
         if (tail && t.mesh.visible) this.vfx.onSound(tail, t.curr.x, t.curr.z);
+        paintEffects(this.vfx, t.paint);
         // Authored impact where the bolt ended; tagged spells burst in
         // their own school; auto-attack bolts without authored art (the
         // '_A' tags and the untagged minion bolts) land a real contact
@@ -3642,6 +3699,7 @@ export class Renderer {
             this.vfx.contact(x, z, x - t.prev.x, z - t.prev.z, t.color, t.tag ? 1 : 0.7);
           }
         }
+        paintEffects(this.vfx, null);
         this.scene.remove(t.mesh);
         disposeDeep(t.mesh);
         this.trackedProjectiles.delete(id);
@@ -3658,12 +3716,15 @@ export class Renderer {
         this.trackedZones.delete(id);
       }
       if (!this.trackedZones.has(id)) {
-        const colors = spellColorsOf(z.vfx, this.world, TEAM_TINT[this.look(z.team)]);
+        const paint = castPaint(this.world.units, z.vfx, z.sourceId, z.casterSkin);
+        const teamTint = TEAM_TINT[this.look(z.team)];
+        const colors = spellColorsOf(z.vfx, this.world, teamTint, undefined, paint);
         const vis = spellVisualOf(z.vfx, this.world);
         const hostile = z.team !== this.viewerTeam;
         const mesh = vis?.zone
           ? vis.zone(z.radius, colors, hostile)
-          : buildZoneMesh(z, this.world, TEAM_TINT[this.look(z.team)], hostile);
+          : buildZoneMesh(z, this.world, TEAM_TINT[this.look(z.team)], hostile, paint);
+        if (paint && vis?.zone) dyeEffect(mesh, paint);
         mesh.position.set(z.pos.x, this.groundHeight(z.pos.x, z.pos.z) + 0.1, z.pos.z);
         mesh.visible = !this.world.zoneSeen || this.world.zoneSeen(this.viewerTeam, z);
         // Telegraphs must never lose the draw-order lottery against the
@@ -3687,6 +3748,7 @@ export class Renderer {
           this.vfx.onSound('sourpod_burst', z.pos.x, z.pos.z);
         this.trackedZones.set(id, {
           mesh,
+          paint,
           tag: z.vfx,
           colors,
           vis,
@@ -3709,8 +3771,10 @@ export class Renderer {
         // A concealed zone must not give its position away through its
         // explosion, sound or shake.
         if (tz.hasDetonate && tz.mesh.visible) {
+          paintEffects(this.vfx, tz.paint);
           if (tz.vis?.detonate) tz.vis.detonate(this.vfx, tz.x, tz.z, tz.radius, tz.colors);
           else genericDetonate(this.vfx, tz.x, tz.z, tz.radius, tz.colors);
+          paintEffects(this.vfx, null);
         }
         this.scene.remove(tz.mesh);
         disposeDeep(tz.mesh);
@@ -3970,6 +4034,7 @@ export class Renderer {
     const fromX = t?.curr.x ?? w.aim.x;
     const fromZ = t?.curr.z ?? w.aim.z;
     if (fired) {
+      paintEffects(this.vfx, unitPaint(this.world.units, id));
       // The authored release bang (a rifle shot), distance attenuated like
       // every other combat sound.
       if (w.vis?.releaseSfx) {
@@ -3998,6 +4063,7 @@ export class Renderer {
         this.vfx.sparkBurst(w.aim.x, 0.7, w.aim.z, w.colors.main, 8, 7, { life: 0.4 });
         this.vfx.rings.spawn(w.aim.x, w.aim.z, 2, w.colors.main, 420, { alpha: 0.6 });
       }
+      paintEffects(this.vfx, null);
     }
     this.scene.remove(w.group);
     disposeDeep(w.group);
@@ -4059,6 +4125,7 @@ export class Renderer {
         if (w.fillMode === 'length') w.fill.scale.y = Math.max(0.001, progress * w.len);
         else w.fill.scale.setScalar(Math.max(0.01, progress));
       }
+      paintEffects(this.vfx, unitPaint(this.world.units, id));
       if (w.vis?.windupTick)
         w.vis.windupTick(
           this.vfx,
@@ -4070,6 +4137,7 @@ export class Renderer {
           w.vis.chargeAtMuzzle ? weaponPoint(this.scene, this.championVisuals.get(id)) : undefined,
         );
       else genericWindupTick(this.vfx, cx, cz, progress, w.colors);
+      paintEffects(this.vfx, null);
     }
   }
 
@@ -4448,7 +4516,10 @@ export class Renderer {
         if (s.kind === 'shield' && s.until > this.world.time && s.until > until) until = s.until;
       }
       if (!u || u.dead || until === -Infinity) this.endShieldFx(t, !!u && !u.dead);
-      else fx.vis.shieldTick?.(fx.holder, now - fx.bornAt, (until - this.world.time) * 1000);
+      else {
+        fx.vis.shieldTick?.(fx.holder, now - fx.bornAt, (until - this.world.time) * 1000);
+        if (fx.paint) dyeEffect(fx.holder, fx.paint);
+      }
     }
     for (const [id, tz] of this.trackedZones) {
       // A hidden pod shows only while the viewer's team sees it (the
@@ -4460,6 +4531,7 @@ export class Renderer {
         const fill = tz.mesh.userData.fill as THREE.MeshBasicMaterial;
         fill.opacity = 0.14 + 0.04 * Math.sin(now * 0.006 + id);
       }
+      paintEffects(this.vfx, tz.paint);
       tz.vis?.zoneTick?.(
         this.vfx,
         tz.mesh,
@@ -4472,6 +4544,8 @@ export class Renderer {
         tz.colors,
         dtMs,
       );
+      paintEffects(this.vfx, null);
+      if (tz.paint && tz.vis?.zoneTick) dyeEffect(tz.mesh, tz.paint);
     }
     this.updateWindups(now, alpha);
     this.vfx.update(now, dtMs, this.camDirScene);

@@ -15,6 +15,7 @@ import type { SoloCrestAward } from '../net/solo_crests';
 import { schoolColorOf } from '../render/ability_vfx';
 import { aspectColor } from '../render/aspect_colors';
 import { plateHalfWidth } from '../render/champion_plate';
+import { paintOf } from '../render/dye';
 import { Renderer } from '../render/renderer';
 import type { RenderTerrain } from '../render/terrain';
 import { specForRank } from '../sim/combat/casting';
@@ -523,7 +524,8 @@ export function startPresentation(
           range: spec.range,
           halfAngle: spec.halfAngle,
         },
-        schoolColorOf(ab.spec).main,
+        paintOf(u.championId, u.skin)?.hex(schoolColorOf(ab.spec).main) ??
+          schoolColorOf(ab.spec).main,
         { ...selfAt(u) },
         aim,
       );

@@ -7,7 +7,7 @@
 // and age.
 
 import * as THREE from 'three';
-import { basicMat, flatDisc, flatRing } from './shapes';
+import { asSignal, basicMat, flatDisc, flatRing } from './shapes';
 import { SPRITE } from './sprites';
 import type { VfxSystem } from './system';
 
@@ -126,8 +126,8 @@ export function buildStandard(radius: number, hostile: boolean): THREE.Object3D 
   pivot.add(cloth);
   staff.add(pivot);
   const rim = hostile ? OATH.glow : WARD;
-  holder.add(flatRing(radius - 0.12, radius, rim, 0.6, 0.07));
-  holder.add(flatDisc(radius, rim, hostile ? 0.08 : 0.12, 0.05));
+  holder.add(asSignal(flatRing(radius - 0.12, radius, rim, 0.6, 0.07)));
+  holder.add(asSignal(flatDisc(radius, rim, hostile ? 0.08 : 0.12, 0.05)));
   const glow = flatRing(0.3, 0.9, WARD, 0.4, 0.09);
   glow.position.x = STANDARD_OFFSET.x;
   glow.position.z = STANDARD_OFFSET.z;

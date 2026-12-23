@@ -205,6 +205,43 @@ const bodies = [
     ),
   },
   {
+    id: 'dain-blue-ember',
+    family: 'body',
+    about:
+      'Dain in Blue Ember, the skin his takedowns earn: both fists burning blue on a lane of the Star Orchard.',
+    scene: {
+      place: 'orchard',
+      shadow: 10,
+      cast: [{ who: 'dain', skin: 4, at: lane.at(0, 0), face: lane.at(-0.6, -5) }],
+      script: [{ t: 0.05, who: 0, do: 'cast', key: 'E', at: lane.at(0, -3) }],
+    },
+    keep: 4,
+    takes: each(
+      [0.4, 0.75, 1.1],
+      [
+        lane.view([-0.8, -7.4, 2.4], [0, 0, 2.3], 38, 0.012, [0, 0, 2.4]),
+        lane.view([-2.4, -6.6, 1.7], [0, 0, 2.4], 38, 0.012, [0, 0, 2.4]),
+      ],
+    ),
+  },
+  {
+    id: 'dain-blue-emberfall',
+    family: 'body',
+    about:
+      'Emberfall in Blue Ember: the comet Dain calls down falls burning blue, over the warning ring that keeps the colour of his side.',
+    scene: {
+      place: 'orchard',
+      shadow: 16,
+      cast: [{ who: 'dain', skin: 4, at: lane.at(-2.6, -1.5), face: lane.at(1.6, 3) }],
+      script: [{ t: 0.05, who: 0, do: 'cast', key: 'R', at: lane.at(1.6, 3) }],
+    },
+    keep: 3,
+    takes: each(
+      [0.8, 1.15, 1.45, 1.7, 2],
+      [lane.view([-1, -13, 4.6], [0.4, 0, 3], 44), lane.view([-4.2, -11, 3.4], [0.2, 0, 3.2], 46)],
+    ),
+  },
+  {
     id: 'dain-cinder-guard',
     family: 'body',
     about:

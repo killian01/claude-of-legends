@@ -44,7 +44,7 @@ export const SKINS: Readonly<Record<string, readonly SkinDef[]>> = {
     { name: 'Coldsnap', body: 0x3a5a78, accent: 0xa8d8f0 },
     { name: 'Ashen Ring', body: 0x4a4442, accent: 0xd6d0c8 },
     { name: 'Gloamglass', body: 0x2a1f3d, accent: 0xffb36b },
-    earned('Blue Ember', [0x060b1e, 0x1d3066, 0x93abe8], [0x0a2a9a, 0x1c7dff, 0xa6e8ff]),
+    earned('Blue Ember', [0x0d1330, 0x213574, 0xd3e0ff], [0x0a2a9a, 0x1c7dff, 0xa6e8ff]),
   ],
   sylra: [
     { name: 'Default', body: null, accent: 0x64c95e },

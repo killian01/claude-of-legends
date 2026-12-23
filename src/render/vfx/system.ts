@@ -5,9 +5,10 @@
 
 import * as THREE from 'three';
 import type { SfxName } from '../../game/sfx';
+import type { Paint } from '../dye';
 import type { GroundHeight } from '../terrain';
 import { LightningBolts } from './bolts';
-import { type ChartRemap, framed, type SpawnFrame } from './chart_shift';
+import { type ChartRemap, framed, type SpawnFrame, tinted } from './chart_shift';
 import { DebrisField } from './debris';
 import { GroundDecals } from './decals';
 import { ParticleCloud } from './particles';
@@ -43,7 +44,7 @@ export class VfxSystem {
   // Injected by the renderer: plays a sound at a beat of an effect, faded
   // with the distance from the camera like every other combat sound.
   onSound: (name: SfxName, x: number, z: number) => void = () => undefined;
-  private readonly beats: { at: number; fn: () => void; epoch: number }[] = [];
+  private readonly beats: { at: number; fn: () => void; epoch: number; paint: Paint | null }[] = [];
   private readonly lights: LightSlot[] = [];
   // The planet's chart (vfx/chart_shift.ts): the epoch it is in, bumped by
   // every re-center, and the carry from an earlier epoch's points to now.
@@ -61,6 +62,17 @@ export class VfxSystem {
 
   get reducedEffects() {
     return this.reduced;
+  }
+
+  // Whose paint what is spawned from here takes (render/dye.ts: the caster
+  // wears an earned skin), and what that spawns later too. Null leaves the
+  // colours. The host sets it for each cast and clears it after.
+  paintAs(paint: Paint | null): void {
+    this.frame.paint = paint;
+  }
+
+  get painting(): Paint | null {
+    return this.frame.paint ?? null;
   }
 
   // Only decorative layers change. Keep warnings, zone borders,
@@ -112,7 +124,8 @@ export class VfxSystem {
   schedule(delayMs: number, fn: () => void, live = false): void {
     if (this.beats.length >= MAX_BEATS) return;
     const epoch = live ? -1 : (this.firing ?? this.chartEpoch);
-    this.beats.push({ at: performance.now() + delayMs, fn, epoch });
+    const paint = this.frame.paint ?? null;
+    this.beats.push({ at: performance.now() + delayMs, fn, epoch, paint });
   }
 
   // The planet's chart moved: everything alive carried with the ground.
@@ -166,7 +179,7 @@ export class VfxSystem {
     slot.bornAt = now;
     slot.duration = durationMs;
     slot.peak = intensity;
-    slot.light.color.set(color);
+    slot.light.color.set(tinted(this.frame, color));
     slot.light.position.set(x, 3 + (this.groundHeight?.(x, z) ?? 0), z);
   }
 
@@ -334,10 +347,12 @@ export class VfxSystem {
         const stale = beat.epoch >= 0 && beat.epoch !== this.chartEpoch;
         this.frame.map = stale ? (this.chartCarry?.(beat.epoch) ?? null) : null;
         this.firing = beat.epoch >= 0 ? beat.epoch : null;
+        this.frame.paint = beat.paint;
         try {
           beat.fn();
         } finally {
           this.frame.map = null;
+          this.frame.paint = null;
           this.firing = null;
         }
       }

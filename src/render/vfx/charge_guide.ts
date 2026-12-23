@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CastSpec } from '../../sim/combat/casting';
 import type { Vec2 } from '../../sim/types';
 import type { GroundHeight } from '../terrain';
+import { asSignal } from './shapes';
 
 // Only the central disc launches an opponent. Keep both radii fixed
 // throughout the charge. The bright arc at the rim is the clock.
@@ -172,7 +173,8 @@ export function buildChargeGuide(
   hostile: boolean,
   ground: GroundHeight,
 ) {
-  const group = new THREE.Group();
+  // A warning, read by its colour: no skin repaints it.
+  const group = asSignal(new THREE.Group());
   if (spec.kind === 'burst' || (spec.kind === 'cone' && spec.halfAngle <= Math.PI / 2)) {
     const angle = spec.kind === 'cone' ? spec.halfAngle : 0;
     const radius = spec.kind === 'cone' ? spec.range : spec.radius;

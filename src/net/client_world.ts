@@ -956,6 +956,7 @@ export class ClientWorld implements IWorld {
           aftershock: null,
           splashOnHit: null,
           vfx: p.v ?? null,
+          ...(p.sk === undefined ? {} : { casterSkin: p.sk }),
         });
       }
     }
@@ -997,6 +998,7 @@ export class ClientWorld implements IWorld {
           insideIds: new Set(),
           leaveZone: null,
           vfx: z.v ?? null,
+          ...(z.sk === undefined ? {} : { casterSkin: z.sk }),
         });
       }
     }

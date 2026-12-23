@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { ornament } from '../figures/spellwork';
-import { basicMat, flatDisc, flatRing } from './shapes';
+import { asSignal, basicMat, flatDisc, flatRing } from './shapes';
 import { SPRITE } from './sprites';
 import type { VfxSystem } from './system';
 
@@ -63,7 +63,7 @@ export function wickImpact(fx: VfxSystem, x: number, z: number): void {
 export function buildHungLantern(radius: number, hostile: boolean): THREE.Object3D {
   const holder = new THREE.Group();
   holder.add(flatDisc(radius, LAMP.main, 0.12, 0.06));
-  holder.add(flatRing(radius - 0.12, radius, hostile ? 0xff6a4a : LAMP.glow, 0.6, 0.07));
+  holder.add(asSignal(flatRing(radius - 0.12, radius, hostile ? 0xff6a4a : LAMP.glow, 0.6, 0.07)));
   const lantern = ornament('lantern');
   holder.add(lantern);
   const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), basicMat(LAMP.glow, 1));

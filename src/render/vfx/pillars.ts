@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import type { GroundHeight } from '../terrain';
-import { framed, type SpawnFrame } from './chart_shift';
+import { framed, type SpawnFrame, tinted } from './chart_shift';
 
 const POOL = 8;
 
@@ -78,7 +78,7 @@ export class LightPillars {
     slot.peak = peakOpacity;
     slot.mesh.visible = true;
     slot.mesh.position.set(x, this.groundHeight?.(x, z) ?? 0, z);
-    slot.mat.color.set(color);
+    slot.mat.color.set(tinted(this.frame, color));
   }
 
   update(now: number): void {

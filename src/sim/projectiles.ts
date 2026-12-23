@@ -55,6 +55,8 @@ export interface Projectile {
   // sigils, 'championId_A' for champion auto bolts, null for minion and
   // tower bolts. Renderers pick per-source visuals from it; never gameplay.
   vfx: string | null;
+  // The caster's skin as a mirror was told it. Cosmetic; the sim never sets it.
+  casterSkin?: number;
 }
 
 function applySplash(ctx: CombatCtx, p: Projectile, around: Unit): void {

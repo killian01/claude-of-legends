@@ -49,6 +49,8 @@ export interface Zone {
   // Cosmetic source tag ('championId_KEY' or 'sigil_id'). Renderers pick
   // per-ability visuals from it; never gameplay.
   vfx: string | null;
+  // The caster's skin as a mirror was told it. Cosmetic; the sim never sets it.
+  casterSkin?: number;
   // A hidden pod (traps.ts): it ticks by its own rule, bursts into its
   // field when an enemy champion steps on it, and is seen only as
   // trapSeen says (an enemy only under its own reveal zone). Absent on

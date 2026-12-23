@@ -7,11 +7,21 @@
 // with the points it captured then, carried through the spawn frame. On
 // the plane none of this ever runs: the frame's map stays null.
 
+import type { Paint } from '../dye';
+
 export type ChartRemap = (x: number, z: number) => { x: number; z: number };
 
-// The carry applied to whatever is spawned right now, null for none.
+// The carry applied to whatever is spawned right now, null for none, and the
+// paint of whoever casts it (render/dye.ts: an earned skin), absent or null
+// for none.
 export interface SpawnFrame {
   map: ChartRemap | null;
+  paint?: Paint | null;
+}
+
+// A spawn colour through the frame's paint.
+export function tinted(frame: SpawnFrame | undefined, color: number): number {
+  return frame?.paint ? frame.paint.hex(color) : color;
 }
 
 // A spawn point through the frame.

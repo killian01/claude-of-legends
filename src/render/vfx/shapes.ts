@@ -75,7 +75,13 @@ export function zoneBorder(radius: number, hostile: boolean, ally: number, pull 
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.1;
   ring.renderOrder = 5;
-  return ring;
+  return asSignal(ring);
+}
+
+// A danger ring or a team's mark: no skin repaints it (render/dye_object.ts).
+export function asSignal<T extends THREE.Object3D>(object: T): T {
+  object.userData.signal = true;
+  return object;
 }
 
 // A warning telegraph for delayed zones: a dark contrast band under a hard
@@ -84,11 +90,13 @@ export function zoneBorder(radius: number, hostile: boolean, ally: number, pull 
 // the instant it appears; the sweep says how long is left).
 export function telegraphZone(radius: number, rimColor: number, sweepColor: number): THREE.Group {
   const holder = new THREE.Group();
-  holder.add(flatRing(radius - 0.52, radius + 0.14, 0x0a0a0a, 0.55, 0.09));
-  const rim = flatRing(radius - 0.34, radius, rimColor, 0.95, 0.1);
+  // Each part of the warning is a signal; what a spell hangs on the holder
+  // beside them is the spell's own, and painted.
+  holder.add(asSignal(flatRing(radius - 0.52, radius + 0.14, 0x0a0a0a, 0.55, 0.09)));
+  const rim = asSignal(flatRing(radius - 0.34, radius, rimColor, 0.95, 0.1));
   holder.add(rim);
-  holder.add(flatDisc(radius, rimColor, 0.14, 0.08));
-  const sweep = flatDisc(radius, sweepColor, 0.34, 0.11);
+  holder.add(asSignal(flatDisc(radius, rimColor, 0.14, 0.08)));
+  const sweep = asSignal(flatDisc(radius, sweepColor, 0.34, 0.11));
   sweep.scale.setScalar(0.01);
   holder.add(sweep);
   holder.userData.rim = rim;

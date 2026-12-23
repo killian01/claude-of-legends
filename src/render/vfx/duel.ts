@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import type { Vec2 } from '../../sim/types';
 import type { Unit } from '../../sim/unit';
 import { bodyEffectScale, championVisualDef } from '../champions/manifest';
+import type { Paint } from '../dye';
+import { dyeEffect } from '../dye_object';
 import { type Figure, figure } from '../figures/duel';
 import type { SpellVisual } from './catalog';
 import { bombardment } from './eclipse';
@@ -323,13 +325,37 @@ export class DuelMotion {
   private reduced = false;
   private seen = false;
 
-  constructor(private readonly body: THREE.Object3D) {}
+  constructor(
+    private readonly body: THREE.Object3D,
+    private readonly paint: Paint | null = null,
+  ) {}
 
   land(tag: string, fx: VfxSystem, { x, z }: Vec2) {
     if (tag === 'rhoka_Q') fx.rings.spawn(x, z, 2, 0xff794a, 280);
   }
 
   sync(
+    u: Readonly<Unit> & { trail?: string },
+    previous: Vec2,
+    time: number,
+    fx: VfxSystem,
+    own: boolean,
+  ) {
+    const { paint } = this;
+    if (!paint) {
+      this.follow(u, previous, time, fx, own);
+      return;
+    }
+    // What the sync hangs on the body is painted; the body itself is not.
+    const had = new Set(this.body.children);
+    fx.paintAs(paint);
+    this.follow(u, previous, time, fx, own);
+    fx.paintAs(null);
+    for (const child of this.body.children) if (!had.has(child)) dyeEffect(child, paint);
+    if (this.anchor) dyeEffect(this.anchor, paint);
+  }
+
+  private follow(
     u: Readonly<Unit> & { trail?: string },
     previous: Vec2,
     time: number,
@@ -348,7 +374,7 @@ export class DuelMotion {
     this.reduced = fx.reducedEffects;
     const tag = u.activeDash?.vfx ?? u.trail;
     if (u.championId === 'ashvyn') {
-      this.nightbow ??= new Nightbow(this.body);
+      this.nightbow ??= new Nightbow(this.body, this.paint);
       this.nightbow.sync(
         u.passiveStacks === 2,
         this.tag === 'ashvyn_W' && tag !== this.tag,

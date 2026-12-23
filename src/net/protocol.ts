@@ -270,6 +270,9 @@ export interface SnapMobile {
   // Shooter's unit id (projectiles only), so renderers can spawn the bolt
   // at the weapon's muzzle. Cosmetic: hit tests stay on the sim positions.
   s?: number;
+  // The caster's skin, only when it is one that repaints spells (the earned
+  // skin), so a bolt or a field reads right with its caster out of sight.
+  sk?: number;
   // The unit a homing bolt flies at (projectiles only), when that unit is in
   // the recipient's sight: what lets the renderer tell a tower's shot and
   // draw its authored missile rather than a plain bolt. Cosmetic.

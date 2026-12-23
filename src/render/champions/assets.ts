@@ -10,6 +10,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { skinOf } from '../../sim/content/skins';
+import { paintOf } from '../dye';
+import { dyeBodyMesh } from '../dye_object';
 import { teamTinted } from '../team_tint';
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
@@ -421,6 +423,8 @@ export function instantiateChampion(
 ): { root: THREE.Group; rig: THREE.Object3D; anchors: PropAnchor[] } {
   const def = template.def;
   const palette = skinOf(championId, skin);
+  // The earned skin also repaints the body itself (render/dye_object.ts).
+  const paint = paintOf(championId, skin);
   const bodyTint = palette.body ?? teamColor;
   const rig = cloneRig(template.scene);
   rig.traverse((child) => {
@@ -436,6 +440,8 @@ export function instantiateChampion(
     if (def.teamMeshes?.includes(mesh.name) && mat.isMeshLambertMaterial) {
       mat.color.setHex(bodyTint);
       if (palette.body === null) teamTinted(mat);
+    } else if (paint && !def.accentGlowMeshes?.includes(mesh.name)) {
+      dyeBodyMesh(mesh, paint, true);
     }
     if (def.accentGlowMeshes?.includes(mesh.name) && mat.isMeshLambertMaterial) {
       mat.emissive.setHex(palette.accent);
@@ -468,6 +474,10 @@ export function instantiateChampion(
       mesh.userData.sharedGeo = true;
       const own = (mat: THREE.Material): THREE.Material => propMaterial(mat, palette.accent);
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+      const worn = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (paint && !worn.some((m) => propMaterialRole(m.name) === 'accent')) {
+        dyeBodyMesh(mesh, paint, true);
+      }
     });
     // The pose is authored in the manifest, relative to the champion's
     // facing; the anchor follows the bone's position, plus its rotation
