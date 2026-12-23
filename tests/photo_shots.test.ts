@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SHOTS } from '../scripts/photo_shots.mjs';
 import type { View } from '../src/dev/photo_lens';
 import type { Scene } from '../src/dev/photo_sets';
-import { CHAMPIONS } from '../src/sim/content/champions';
+import { CHAMPIONS, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
 
 interface Shot {
   id: string;
@@ -38,7 +38,9 @@ describe('the shots of the game', () => {
     for (const s of shots) {
       expect(s.takes.length + (s.clip ? 1 : 0), s.id).toBeGreaterThan(0);
       if (s.takes.length > 0) expect(s.takes[s.keep ?? 0], s.id).toBeDefined();
-      for (const a of s.scene.cast) expect(CHAMPIONS[a.who], `${s.id}: ${a.who}`).toBeDefined();
+      // One still being built may be pictured: the stage casts it all the same.
+      for (const a of s.scene.cast)
+        expect(CHAMPIONS[a.who] ?? UNRELEASED_CHAMPIONS[a.who], `${s.id}: ${a.who}`).toBeDefined();
     }
   });
 });
