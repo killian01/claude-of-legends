@@ -324,7 +324,8 @@ the parts named for it (the face, the belt, the legs). The hand that makes a ges
 the hand the shot leaves. Both ends of a long weapon are checked against the body
 through the stroke, and a thing held to the mouth is measured at the mouth: a right exit
 does not prove a right grip. The rest grip is taken once the body is attached to the
-scene that will draw it.
+scene that will draw it. For a fast two-handed strike, measure the supporting palm
+between keys through the fastest part of the arc, including the drop into contact.
 
 Whichever route: the weapon is checked in every clip, not in the idle alone. Which way is
 up, which way is forward, which hand, where the second hand is, and that it never crosses
@@ -413,7 +414,10 @@ outlines keep their gate. A robe follows the hips through its own chains, with i
   facing, it floats over the body at every other.
 - At each crossing, draw the game's own plate over the posed body and say which part it
   hides. A held thing that crosses is carried closer before the bar is raised, and its
-  other end is checked against the floor and the returning foot.
+  other end is checked against the floor and the returning foot. Sample the whole
+  return step against the lower edge of the strip at desktop and phone heights.
+  At the centered camera each vertex reaches its highest screen position when its
+  horizontal offset points directly away from the camera.
 - A body longer than it is tall gives its length, its standing head height and the
   span of its planted feet beside its height, and its place in the lineup is written
   with those.

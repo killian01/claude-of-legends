@@ -11,7 +11,13 @@ import type { ChampionTemplate } from './assets';
 // On a rig with legs rooted beside the trunk, moving the belt and
 // snapping a shot to release can leave the entire stride undisturbed.
 // The two mixers own disjoint tracks, even during a crossfade.
-export function independentStride(rig: Object3D, template: ChampionTemplate, prefix: string) {
+export function independentStride(
+  rig: Object3D,
+  template: ChampionTemplate,
+  prefix: string | readonly string[],
+) {
+  const prefixes = typeof prefix === 'string' ? [prefix] : prefix;
+  const calls = template.def.knockClips;
   const mixer = new AnimationMixer(rig);
   const upper = new Map<string, AnimationClip>();
   const lower = new Map<string, AnimationClip>();
@@ -23,10 +29,11 @@ export function independentStride(rig: Object3D, template: ChampionTemplate, pre
       new AnimationClip(
         name,
         clip.duration,
-        clip.tracks.filter((t) => t.name.startsWith(prefix) === legs),
+        clip.tracks.filter((t) => prefixes.some((p) => t.name.startsWith(p)) === legs),
       );
     upper.set(name, split(false));
-    if (leap || name === idle || name === run) lower.set(name, split(true));
+    if (leap || (calls && !calls.includes(name)) || name === idle || name === run)
+      lower.set(name, split(true));
   }
   const stance = mixer.clipAction(lower.get(idle)!).play();
   const stride = mixer.clipAction(lower.get(run)!);
@@ -41,7 +48,7 @@ export function independentStride(rig: Object3D, template: ChampionTemplate, pre
       // or a fall needs its own legs even under a continuing move order.
       const name = shot?.getClip().name;
       const jump = name === leap && !!leap;
-      const authored = name && leap && (!moving || jump) ? lower.get(name) : undefined;
+      const authored = name && (calls || (leap && (!moving || jump))) ? lower.get(name) : undefined;
       const next = authored ? mixer.clipAction(authored) : moving ? stride : stance;
       if (authored && shot) {
         next.setLoop(LoopOnce, 1);
@@ -50,11 +57,11 @@ export function independentStride(rig: Object3D, template: ChampionTemplate, pre
         next.time = shot.time;
       }
       if (next !== current) {
-        if (jump) mixer.stopAllAction();
+        if (jump || (calls && authored)) mixer.stopAllAction();
         else current.fadeOut(FADE_BASE);
         next.enabled = true;
         next.setEffectiveWeight(1).play();
-        if (!jump) next.fadeIn(FADE_BASE);
+        if (!jump && !(calls && authored)) next.fadeIn(FADE_BASE);
         current = next;
       }
       stride.setEffectiveTimeScale(pace);

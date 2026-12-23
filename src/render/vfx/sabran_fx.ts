@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { preloadSiltwight } from '../siltwights';
 import { toonifyMaterials } from '../toon';
+import { preloadSabranShots } from './sabran_shots';
 import { SPRITE } from './sprites';
 import { ramp, setMorphPose } from './sylra_fx';
 import type { VfxSystem } from './system';
@@ -35,7 +36,8 @@ export const CRACK_OPEN_MS = 250;
 let template: THREE.Group | undefined;
 let loading: Promise<void> | undefined;
 
-// The shapes of the spells and the body of the dead (siltwights.ts).
+// The shapes of the spells, what flies from the cage (sabran_shots.ts) and the
+// body of the dead (siltwights.ts).
 export function preloadSabranEffects(): Promise<void> {
   if (loading) return loading;
   const load = (file: string) => new GLTFLoader().loadAsync(`/models/effects/${file}`);
@@ -46,7 +48,7 @@ export function preloadSabranEffects(): Promise<void> {
     .catch((error: unknown) => {
       console.warn('Sabran effects failed to load:', error);
     });
-  loading = Promise.all([shapes, preloadSiltwight()]).then(() => undefined);
+  loading = Promise.all([shapes, preloadSabranShots(), preloadSiltwight()]).then(() => undefined);
   return loading;
 }
 
@@ -509,23 +511,7 @@ export function barrowScar(fx: VfxSystem, holder: THREE.Object3D, x: number, z: 
   once(holder, () => openBarrow(fx, x, z, BARROW_DRAWN_M));
 }
 
-export function tumbleClod(holder: THREE.Object3D, dtMs: number): void {
-  const tumble = holder.userData.tumble as THREE.Object3D | undefined;
-  if (!tumble) return;
-  attachTo(tumble, 'Sabran_Clod_', 1.35);
-  tumble.rotation.x += dtMs * 0.011;
-  tumble.rotation.z += dtMs * 0.007;
-}
-
-export function boltTrail(
-  fx: VfxSystem,
-  x: number,
-  z: number,
-  dtMs: number,
-  holder: THREE.Object3D,
-): void {
-  const turned = holder.userData.turned as THREE.Object3D | undefined;
-  if (turned) attachTo(turned, 'Sabran_Bolt_', 1.25);
+export function boltTrail(fx: VfxSystem, x: number, z: number, dtMs: number): void {
   if (Math.random() > dtMs / 22) return;
   fx.particles.spawn({
     x: x + (Math.random() - 0.5) * 0.3,
@@ -541,32 +527,6 @@ export function boltTrail(
     sprite: SPRITE.glow,
     drag: 1,
   });
-}
-
-// ------------------------------------------------------------- what flies
-
-// The attack's clod of grave earth, tumbling.
-export function buildClod(): THREE.Group {
-  const holder = new THREE.Group();
-  holder.userData.stretch = false;
-  const tumble = new THREE.Group();
-  holder.add(tumble);
-  holder.userData.tumble = tumble;
-  attachTo(tumble, 'Sabran_Clod_', 1.35);
-  return holder;
-}
-
-// W's splinter of grave-glass and the light it trails. The renderer lays a
-// projectile along its local x.
-export function buildGraveBolt(): THREE.Group {
-  const holder = new THREE.Group();
-  holder.userData.stretch = false;
-  const turned = new THREE.Group();
-  turned.rotation.y = Math.PI / 2;
-  holder.add(turned);
-  holder.userData.turned = turned;
-  attachTo(turned, 'Sabran_Bolt_', 1.25);
-  return holder;
 }
 
 // Puts a shape in a holder built before its file was in.

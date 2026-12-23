@@ -1,0 +1,52 @@
+import type { ChampionVisualDef } from './manifest';
+
+// The lower mixer keeps both feet and the split tails on a single clock
+// through Restless Ground. The staff is part of the upper action.
+export const SABRAN_VISUAL: ChampionVisualDef = {
+  url: '/models/champions/sabran.glb',
+  lite: '/models/champions/sabran_lite.glb',
+  height: 4.65,
+  barY: 7.3,
+  clips: {
+    idle: 'Idle',
+    run: 'Walk',
+    attack: 'Attack',
+    cast: 'Cast_Q',
+    windup: 'Idle',
+    hit: 'Hit',
+    death: 'Death',
+  },
+  spellClips: { Q: 'Cast_Q', W: 'Cast_W', E: 'Cast_E', R: 'Cast_R' },
+  knockClips: ['Knock', 'Knock_2', 'Knock_3'],
+  stridePrefix: [
+    'Pelvis',
+    'L_Thigh',
+    'R_Thigh',
+    'L_Shin',
+    'R_Shin',
+    'L_Foot',
+    'R_Foot',
+    'L_Coat',
+    'R_Coat',
+    'L_Rags',
+    'R_Rags',
+    'L_Pleat',
+    'R_Pleat',
+  ],
+  authoredTiming: {
+    attackRelease: 8 / 24,
+    knockRelease: 2 / 24,
+    castFade: { R: 1 / 60 },
+    resumeStride: { E: 18 / 24 },
+    spellRelease: { Q: 6 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
+  },
+  runSpeed: 3.65,
+  muzzle: { side: -0.214, y: 3.735, forward: 2.879 },
+  launches: { A: {}, W: { estimate: { side: -1.204, y: 2.988, forward: 2.993 } } },
+  embeddedMuzzle: { node: 'GraveGlass', position: [0, 0, 0] },
+  castAim: { Q: 'pending', W: 'shot' },
+  skipCastPulse: true,
+  teamMeshes: ['Mantle'],
+  accentGlowMeshes: ['ColdEye', 'GraveGlass'],
+  portrait: { clip: 'idle', time: 0.3, yaw: -0.38, zoom: 0.75 },
+};

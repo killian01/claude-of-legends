@@ -88,6 +88,10 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
 - A rifle changed mounts in one frame: its muzzle jumped four units between two draws.
 - A lantern, a blade and a muzzle were carried out where the plate is drawn, and the
   plate hid them at two or three facings. Each was cleared by the carry, not the bar.
+- A cage cleared the anchor but crossed the bottom of the health strip as the
+  shoe came back. A wider plate on a short screen hid more of it.
+- Both palms held a staff at the top and bottom of a one-frame plunge. In between,
+  the supporting palm left the shaft. Extra poses solved both wrists together.
 - A lowered wrist cleared the bar and put the hammer in the path of the returning boot.
 - A blade grew with its body through the manifest's size alone. The test that holds a
   weapon to the size it was built at sat in a file nobody had run.

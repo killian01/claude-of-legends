@@ -61,19 +61,16 @@ import {
   barrowScar,
   boltImpact,
   boltTrail,
-  buildClod,
-  buildGraveBolt,
   clodImpact,
   crackCharge,
   crackEnd,
   crackScar,
   GRAVE,
   knockScar,
-  SOIL,
   sinkScar,
-  tumbleClod,
   wakeCrack,
 } from './sabran_fx';
+import { graveClod, graveLight } from './sabran_shots';
 import { basicMat, growSweep, pulseRim, telegraphZone } from './shapes';
 import { SNOWBALL_VISUAL } from './snowball';
 import { SPRITE } from './sprites';
@@ -329,9 +326,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   // Sabran, the Graveknock (sabran_fx.ts): grave earth and the cold light of
   // the grave-glass.
   sabran_A: {
-    projectilePalette: { main: SOIL.clod, glow: GRAVE.light },
-    projectile: () => buildClod(),
-    projectileTick: (_fx, _x, _z, dtMs, _colors, _nowMs, holder) => tumbleClod(holder, dtMs),
+    ...graveClod,
     impact: (fx, x, z) => clodImpact(fx, x, z),
   },
   // The zones are the sim's scars: nothing of the default ring is wanted.
@@ -350,10 +345,12 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     },
   },
   sabran_W: {
-    projectilePalette: { main: GRAVE.pale, glow: GRAVE.light },
+    ...graveLight,
     castFx: (fx, x, z) => fx.glowFlash(x, 2.2, z, 2.4, GRAVE.light, 0.2),
-    projectile: () => buildGraveBolt(),
-    projectileTick: (fx, x, z, dtMs, _colors, _nowMs, holder) => boltTrail(fx, x, z, dtMs, holder),
+    projectileTick: (fx, x, z, dtMs, colors, nowMs, holder) => {
+      graveLight.projectileTick?.(fx, x, z, dtMs, colors, nowMs, holder);
+      boltTrail(fx, x, z, dtMs);
+    },
     impact: (fx, x, z) => boltImpact(fx, x, z),
   },
   sabran_E: {
