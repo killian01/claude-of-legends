@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ALL_CHAMPION_VISUALS } from '../src/render/champions/manifest';
+import { SABRAN_VISUAL } from '../src/render/champions/sabran';
 
 interface Node {
   name?: string;
@@ -120,4 +121,20 @@ describe("Dain's stance", () => {
       }
     }
   });
+});
+
+it('Sabran leans on the rod, fingers curled through every action', () => {
+  const { g, bin } = load(SABRAN_VISUAL.url);
+  const p = poseOnFirstFrame(g, bin, 'Idle');
+  expect(p.get('Head')!.z).toBeGreaterThan(p.get('Pelvis')!.z);
+  expect(p.get('Rod')!.z).toBeGreaterThan(p.get('Head')!.z);
+  expect(p.get('GraveGlass')!.y).toBeGreaterThan(p.get('Head')!.y);
+  for (const anim of g.animations) {
+    for (let digit = 0; digit < 5; digit++) {
+      const node = g.nodes.findIndex((n) => n.name === `R_Tip${digit}`);
+      const ch = anim.channels.find((c) => c.target.node === node && c.target.path === 'rotation')!;
+      const q = first(g, bin, anim.samplers[ch.sampler]!.output);
+      expect(Math.abs(q[3]!), anim.name).toBeLessThan(0.99);
+    }
+  }
 });

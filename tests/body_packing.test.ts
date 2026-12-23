@@ -5,12 +5,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { expect, it } from 'vitest';
 import { FADE_BASE, FADE_SHOT } from '../src/render/champions/anim';
 import { measureScene } from '../src/render/champions/assets';
-import { ALL_CHAMPION_VISUALS } from '../src/render/champions/manifest';
 import { PYREFANG_SCALE } from '../src/render/creatures/pyrefang_visual';
 import { VOIDMAUL_SCALE } from '../src/render/creatures/voidmaul_visual';
+import { bodies } from './body_defs';
 
 const files = new Set<string>();
-for (const [id, body] of Object.entries(ALL_CHAMPION_VISUALS)) {
+for (const [id, body] of Object.entries(bodies)) {
   if (id === 'fenn') continue;
   for (const path of [body.url, body.lite, ...(body.props ?? []).map((p) => p.url)])
     if (path) files.add(path);
@@ -121,7 +121,7 @@ if (source) {
     expect(after.bones.map((b) => b.name)).toEqual(before.bones.map((b) => b.name));
     // Uniform scale multiplies the first three rows of every world matrix.
     // Also cover the largest Ascendant holders in creature_shapes.ts.
-    const def = ALL_CHAMPION_VISUALS[id];
+    const def = bodies[id];
     const scale = def
       ? def.height / measureScene(before.scene).getSize(new T.Vector3()).y
       : 1.35 * (id === 'voidmaul' ? 1.1 * VOIDMAUL_SCALE : 1.05 * PYREFANG_SCALE);
@@ -149,7 +149,7 @@ if (source) {
       for (const model of pair) model.mixer.stopAllAction();
     }
 
-    const { idle, run, attack } = ALL_CHAMPION_VISUALS[id]?.clips ?? {
+    const { idle, run, attack } = bodies[id]?.clips ?? {
       idle: 'Idle',
       run: 'Walk',
       attack: 'Attack',

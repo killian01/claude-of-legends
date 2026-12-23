@@ -239,7 +239,8 @@ export class PickStage {
       const distance =
         Math.max(h * 1.59, span * 1.4, (frame * 2.15) / this.camera.aspect) /
         (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
-      const y = h * (this.champion.id === 'vesk' ? 0.55 : 0.4);
+      // Leave room for the cage over both hands on the first frame of R.
+      const y = h * (this.champion.id === 'vesk' || this.champion.id === 'sabran' ? 0.55 : 0.4);
       this.camera.position.set(
         center + Math.sin(turn) * distance,
         y + tilt * distance,

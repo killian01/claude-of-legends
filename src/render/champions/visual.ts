@@ -39,6 +39,7 @@ export class ChampionVisual {
   private readonly runSpeed: number;
   private readonly timing?: ChampionTemplate['def']['authoredTiming'];
   private release?: number;
+  private resumeStride?: number;
   private readonly pursuit?: THREE.AnimationAction;
   private readonly travel?: ChampionVisualDef['flight'];
   private readonly charge?: ReturnType<typeof hornStride>;
@@ -54,6 +55,8 @@ export class ChampionVisual {
   // Per-ability cast overrides (forged creators pick one per spell); an
   // ability without its own falls back to the shared cast action.
   private readonly spellActions: Partial<Record<'Q' | 'W' | 'E' | 'R', THREE.AnimationAction>> = {};
+  private readonly knocks: THREE.AnimationAction[] = [];
+  private nextKnock = 0;
   private base: ChampionBaseState = 'idle';
   private current: THREE.AnimationAction | null = null;
   private shot: THREE.AnimationAction | null = null;
@@ -104,6 +107,10 @@ export class ChampionVisual {
       const clip = name ? tracks.get(name) : undefined;
       return clip ? this.mixer.clipAction(clip) : undefined;
     };
+    for (const name of template.def.knockClips ?? []) {
+      const knock = action(name);
+      if (knock) this.knocks.push(knock);
+    }
     this.baseActions.idle = action(clips.idle);
     this.baseActions.run = action(clips.run);
     this.baseActions.windup = action(clips.windup);
@@ -201,13 +208,16 @@ export class ChampionVisual {
     this.flight = undefined;
     this.shot = a;
     this.release = release;
+    this.resumeStride = release;
     this.combatShot = key === 'attack' || key === 'cast';
     a.setLoop(THREE.LoopOnce, 1);
     a.clampWhenFinished = true;
-    this.startAction(a, FADE_SHOT);
+    // Give a two-frame knock its full lift before the impact frame.
+    const fade = this.knocks.length && release ? Math.min(FADE_SHOT, release / 2) : FADE_SHOT;
+    this.startAction(a, fade);
     a.setDuration(seconds);
-    if (prevShot && prevShot !== a) prevShot.fadeOut(FADE_SHOT);
-    else if (!prevShot) this.current?.fadeOut(FADE_SHOT);
+    if (prevShot && prevShot !== a) prevShot.fadeOut(fade);
+    else if (!prevShot) this.current?.fadeOut(fade);
   }
 
   // Read the same transform that draws the weapon, including a blade's
@@ -250,6 +260,8 @@ export class ChampionVisual {
       action,
       follow ? follow.landing : key ? this.timing?.spellRelease?.[key] : undefined,
     );
+    if (key && action === this.shot)
+      this.resumeStride = this.timing?.resumeStride?.[key] ?? this.release;
     if (
       this.travel?.instant &&
       (!this.pursuit || follow) &&
@@ -276,6 +288,9 @@ export class ChampionVisual {
     action.reset().setEffectiveTimeScale(speed).setEffectiveWeight(1).play();
     action.time = loose;
     this.mixer.update(0);
+    // Sabran plants the pelvis with the upper release. Waiting one draw
+    // would leave the legs in anticipation under a level rod.
+    if (this.knocks.length) this.gait?.update(0, false, 1, action);
     syncPropAnchors(this.root, this.anchors);
   }
 
@@ -308,6 +323,17 @@ export class ChampionVisual {
     ) {
       this.shot.time = Math.max(this.shot.time, this.release);
     }
+  }
+
+  playKnock(): void {
+    if (this.base === 'dead') return;
+    if (this.shot && (!this.resumeStride || this.shot.time < this.resumeStride)) return;
+    const knock = this.knocks[this.nextKnock];
+    if (!knock) return;
+    this.nextKnock = (this.nextKnock + 1) % this.knocks.length;
+    // The leg mixer keeps its clock. A move order cannot cut the return.
+    this.playShot('cast', knock.getClip().duration, knock, this.timing?.knockRelease);
+    this.resumeStride = undefined;
   }
 
   playHit(): void {
@@ -354,11 +380,11 @@ export class ChampionVisual {
     // Authored recovery can last over a second. A movement order blends
     // back to the gait instead of sliding a stationary casting pose.
     if (
-      this.release &&
+      this.resumeStride &&
       input.moving &&
       this.combatShot &&
       this.shot &&
-      this.shot.time >= this.release
+      this.shot.time >= this.resumeStride
     ) {
       if (this.shot === this.movingShot?.cast) this.movingShot.interrupt(FADE_BASE);
       this.shot.fadeOut(FADE_BASE);

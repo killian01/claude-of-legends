@@ -13,6 +13,7 @@ import { previewSpell } from '../src/render/pick_spell';
 import { Renderer } from '../src/render/renderer';
 import { spellVisualOf } from '../src/render/vfx/catalog';
 import { DuelMotion } from '../src/render/vfx/duel';
+import { preloadSabranEffects } from '../src/render/vfx/sabran_fx';
 import { VfxSystem } from '../src/render/vfx/system';
 import { RANGED_THRESHOLD } from '../src/sim/combat/auto_attack';
 import { CHAMPION_LIST, CHAMPIONS, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
@@ -26,6 +27,7 @@ import { idle } from './champion_pose';
 // carries no weapon, so use half the 0.084 wide pearl.
 type Exit = { node: string; point: [number, number, number]; tolerance: number };
 const landmarks: Record<string, Exit> = {
+  sabran: { node: 'Rod', point: [0, 0.345, 0], tolerance: 0.06 },
   sylra: { node: 'Sylra_Staff', point: [0, 0.96, 0], tolerance: 0.05 },
   elowen: { node: 'R_Hand', point: [0, 0.06, 0], tolerance: 0.109 },
   vesk: { node: 'prop', point: [0.126, 1.95, 0], tolerance: 0.063 },
@@ -41,6 +43,15 @@ const exceptions: Record<string, string> = {
   fenn_W:
     'Twin Fangs is a pair of projectiles. Its replacement body has no measured exits here yet.',
 };
+// Hidden kits participate in the handoff contract before becoming pickable.
+vi.mock('../src/render/champions/manifest', async (original) => {
+  const manifest = await original<typeof import('../src/render/champions/manifest')>();
+  return {
+    ...manifest,
+    CHAMPION_VISUALS: manifest.ALL_CHAMPION_VISUALS,
+    championVisualDef: (id: string) => manifest.ALL_CHAMPION_VISUALS[id] ?? null,
+  };
+});
 const roster = [...CHAMPION_LIST, ...Object.values(UNRELEASED_CHAMPIONS)];
 const keys: AbilityKey[] = ['Q', 'W', 'E', 'R'];
 const launches = roster.flatMap((c) => {
@@ -59,14 +70,20 @@ it.each(launches)('$tag has a measured handoff or a reason', async ({ id, key, t
   if (tag in exceptions) {
     expect(exceptions[tag]!.length).toBeGreaterThan(15);
     if (tag in areaLaunches) {
-      const caster = createChampion(1, 0, { x: 0, z: 0 }, CHAMPIONS[id]!);
+      const caster = createChampion(
+        1,
+        0,
+        { x: 0, z: 0 },
+        CHAMPIONS[id] ?? UNRELEASED_CHAMPIONS[id]!,
+      );
       expect(pendingLaunch(caster, { vfx: tag, pos: { x: 1, z: 0 } })).toBeNull();
     }
     return;
   }
+  if (id === 'sabran') await preloadSabranEffects();
   const exit = landmarks[tag] ?? landmarks[id];
   if (!exit) throw Error(`Missing exit for ${tag}`);
-  const def = CHAMPIONS[id]!;
+  const def = CHAMPIONS[id] ?? UNRELEASED_CHAMPIONS[id]!;
   preloadChampion(id, {} as THREE.WebGLRenderer);
   const template = await whenChampionTemplateReady(id);
   if (!template) throw Error(id);

@@ -1,0 +1,188 @@
+import * as THREE from 'three';
+import { expect, it } from 'vitest';
+import { SABRAN_VISUAL as def } from '../src/render/champions/sabran';
+import { attackWindupSeconds } from '../src/sim/combat/auto_attack';
+import { championDef } from '../src/sim/content/champions';
+import { sabranPose } from './sabran_pose';
+
+const kit = championDef('sabran');
+const walk = { moving: true, dead: false, windingUp: false, speed: kit?.base.moveSpeed ?? 3.65 };
+const timing = def.authoredTiming!;
+const wind = attackWindupSeconds(kit?.base.attackSpeed ?? 0.62);
+it('names all twelve gestures and their contacts', async () => {
+  const { template } = await sabranPose();
+  const frames = {
+    Idle: 72,
+    Walk: 24,
+    Attack: 22,
+    Knock: 16,
+    Knock_2: 16,
+    Knock_3: 16,
+    Cast_Q: 20,
+    Cast_W: 18,
+    Cast_E: 24,
+    Cast_R: 30,
+    Hit: 10,
+    Death: 32,
+  };
+  expect(template.clips.size).toBe(12);
+  for (const [name, n] of Object.entries(frames))
+    expect(template.clips.get(name)?.duration).toBeCloseTo(n / 24, 5);
+  expect(Object.values(def.spellClips!)).toEqual(['Cast_Q', 'Cast_W', 'Cast_E', 'Cast_R']);
+  expect(timing.attackRelease).toBe(8 / 24);
+  expect(timing.knockRelease).toBe(2 / 24);
+  expect(timing.spellRelease).toEqual({
+    Q: kit?.abilities.Q.windup ?? 0.25,
+    W: 2 / 24,
+    E: 2 / 24,
+    R: 2 / 24,
+  });
+  expect(def.runSpeed).toBe(walk.speed);
+  expect(wind).toBe(0.35);
+});
+
+it.each([false, true])(
+  'plants each sole and carries the shoe at ground speed, lite %s',
+  async (lite) => {
+    const { rig, template, point, root } = await sabranPose(lite);
+    const mesh = rig.getObjectByName('Sexton') as THREE.SkinnedMesh;
+    const index = mesh.geometry.getAttribute('skinIndex');
+    const mixer = new THREE.AnimationMixer(rig);
+    const action = mixer.clipAction(template.clips.get('Walk')!).setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    const soles = Array.from({ length: index.count }, (_, i) => i).filter((i) =>
+      mesh.skeleton.bones[index.getX(i)]!.name.endsWith('_Foot'),
+    );
+    expect(soles.length).toBeGreaterThan(100);
+    const v = new THREE.Vector3();
+    let min = Infinity;
+    for (let f = 0; f <= 144; f++) {
+      const t = f / 144;
+      mixer.setTime(t);
+      root.updateMatrixWorld(true);
+      for (const i of soles)
+        min = Math.min(min, mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).y);
+      const foot = point(t < 0.5 ? 'L_Foot' : 'R_Foot');
+      expect(foot.y).toBeCloseTo(0.279, 2);
+      expect(foot.z + walk.speed * (t < 0.5 ? t : t - 0.5)).toBeCloseTo(0.768, 2);
+      if (f <= 42) {
+        const shoe = point('Rod', 0, -0.655);
+        expect(Math.abs(shoe.z + walk.speed * t - 1.757)).toBeLessThan(0.009);
+        expect(Math.abs(shoe.y)).toBeLessThan(0.005);
+      }
+    }
+    expect(min).toBeGreaterThan(0);
+    expect(min).toBeLessThan(0.003);
+  },
+);
+
+it.each([false, true])('plants and leans on release, moving %s', async (moving) => {
+  for (const key of ['A', 'Q', 'W', 'E', 'R'] as const) {
+    const { root, visual, point } = await sabranPose();
+    const input = { ...walk, moving };
+    visual.update(300, input);
+    const hip = point('Pelvis');
+    const beat = key === 'A' ? wind : timing.spellRelease![key]!;
+    if (key === 'A') visual.playAttack(wind);
+    else visual.playCast(key);
+    for (let i = 0; i < 20; i++) {
+      if (i === 3 && moving) {
+        root.rotation.y = 1.9;
+        visual.playHit();
+      }
+      visual.update(beat * 50, input);
+    }
+    expect(point('Pelvis').z, key).toBeGreaterThan(hip.z + 0.1);
+    expect(point('Pelvis').y, key).toBeLessThan(hip.y - 0.05);
+    expect(point('Head').z, key).toBeGreaterThan(point('Chest').z);
+    expect(point('Chest').z, key).toBeGreaterThan(point('Pelvis').z);
+    for (const s of ['L_', 'R_']) expect(point(`${s}Foot`).y).toBeCloseTo(0.274, 2);
+    const shoe = point('Rod', 0, -0.655);
+    if (key === 'A' || key === 'W') {
+      const estimate = key === 'A' ? def.muzzle! : def.launches!.W!.estimate!;
+      const exit = new THREE.Vector3();
+      expect(visual.muzzleWorld(exit)).toBe(true);
+      expect(
+        root
+          .worldToLocal(exit)
+          .distanceTo(new THREE.Vector3(estimate.side, estimate.y, estimate.forward)),
+      ).toBeLessThan(0.002);
+      expect(shoe.y).toBeGreaterThan(1.6);
+    } else expect(Math.abs(shoe.y)).toBeLessThan(0.002);
+    if (key === 'E') {
+      visual.update(250, input);
+      expect(point('GraveGlass').y).toBeLessThan(0);
+      visual.update(375, input);
+      expect(point('Head').y).toBeGreaterThan(3);
+    }
+    visual.dispose();
+  }
+});
+
+it('cycles three different knocks over the same continuing stride', async () => {
+  const a = await sabranPose();
+  const b = await sabranPose();
+  const advance = (dt: number) => {
+    for (const actor of [a, b]) actor.visual.update(dt, walk);
+    for (const n of ['Pelvis', 'L_Foot', 'R_Foot', 'L_Rags', 'R_Coat'])
+      expect(a.point(n).distanceTo(b.point(n)), n).toBeLessThan(0.00001);
+  };
+  advance(300);
+  const lifts = [];
+  for (let i = 0; i < 4; i++) {
+    a.visual.playKnock();
+    advance(1000 / 24);
+    lifts.push(a.point('Rod', 0, -0.655).y);
+    advance(1000 / 24);
+    const shoe = a.point('Rod', 0, -0.655);
+    expect(Math.abs(shoe.y)).toBeLessThan(0.003);
+    expect(shoe.z).toBeCloseTo(1.47, 2);
+    for (let f = 0; f < 21; f++) advance(1000 / 24);
+  }
+  expect(lifts[1]!).toBeGreaterThan(lifts[0]! + 0.09);
+  expect(lifts[2]!).toBeGreaterThan(lifts[1]! + 0.09);
+  expect(lifts[3]).toBeCloseTo(lifts[0]!, 4);
+});
+
+it('seats both mixers on the first draw of the instant shot', async () => {
+  const { visual, point } = await sabranPose();
+  visual.update(300, walk);
+  visual.playCast('W');
+  visual.update(16, walk);
+  visual.releasePose('W');
+  expect(point('Pelvis').y).toBeCloseTo(2.091, 3);
+  expect(point('GraveGlass').y).toBeCloseTo(2.988, 3);
+  expect(point('R_Foot').y).toBeCloseTo(0.274, 3);
+});
+
+it('keeps the actual shoe and cage clear between keys, except during Hollow Step', async () => {
+  const { rig, template, root } = await sabranPose();
+  const rod = rig.getObjectByName('SoundingRod') as THREE.Mesh;
+  const vertices = rod.geometry.getAttribute('position');
+  const mixer = new THREE.AnimationMixer(rig);
+  const point = new THREE.Vector3();
+  for (const clip of template.clips.values()) {
+    mixer.stopAllAction();
+    const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    let radius = 0;
+    let lowest = Infinity;
+    for (let i = 0; i <= Math.round(clip.duration * 144); i++) {
+      if (clip.name === 'Cast_E' && i > 2 * 6 && i < 17 * 6) continue;
+      mixer.setTime(i / 144);
+      root.updateMatrixWorld(true);
+      for (let j = 0; j < vertices.count; j++) {
+        point.fromBufferAttribute(vertices, j).applyMatrix4(rod.matrixWorld);
+        radius = Math.max(radius, Math.hypot(point.x, point.z));
+        lowest = Math.min(lowest, point.y);
+      }
+    }
+    expect(lowest, clip.name).toBeGreaterThan(0);
+    if (clip.name === 'Attack') {
+      expect(radius).toBeGreaterThan(3);
+      expect(radius).toBeLessThan(kit?.base.attackRange ?? 5);
+    }
+  }
+});

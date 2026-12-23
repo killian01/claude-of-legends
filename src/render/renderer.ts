@@ -3666,6 +3666,10 @@ export class Renderer {
           : buildZoneMesh(z, this.world, TEAM_TINT[this.look(z.team)], hostile);
         mesh.position.set(z.pos.x, this.groundHeight(z.pos.x, z.pos.z) + 0.1, z.pos.z);
         mesh.visible = !this.world.zoneSeen || this.world.zoneSeen(this.viewerTeam, z);
+        // One new scar per knock, even when several wights climb out.
+        // Recolouring or revealing an old scar must not replay the gesture.
+        if (!drawn && mesh.visible && z.vfx === 'sabran_P' && z.until - this.world.time >= 0.4)
+          this.championVisuals.get(z.sourceId)?.playKnock();
         // Telegraphs must never lose the draw-order lottery against the
         // river's translucent layers: lift catalog meshes above them.
         if (vis?.zone) {

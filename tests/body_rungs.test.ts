@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BodyRung, fitsSkeleton } from '../src/render/champions/body_rung';
-import { ALL_CHAMPION_VISUALS } from '../src/render/champions/manifest';
+import { bodies } from './body_defs';
 
 interface Gltf {
   meshes: {
@@ -37,7 +37,7 @@ const joints = (g: Gltf): string[] =>
 
 // The bodies made for the game from one skinned mesh (Sylra and Elowen are
 // built of several and are not on the rung).
-const LIGHT_BODIES = ['dain', 'ysmer', 'korrath', 'vesk'] as const;
+const LIGHT_BODIES = ['dain', 'ysmer', 'korrath', 'vesk', 'sabran'] as const;
 // At most half of the full body: the rung is worth its swap.
 const MAX_LITE_TRIANGLES = 8000;
 const MAX_LITE_BYTES = 600_000;
@@ -45,9 +45,9 @@ const MAX_LITE_BYTES = 600_000;
 describe('the light bodies', () => {
   it('are named for every made body of one skinned mesh', () => {
     for (const id of LIGHT_BODIES) {
-      expect(ALL_CHAMPION_VISUALS[id]?.lite, id).toBe(`/models/champions/${id}_lite.glb`);
+      expect(bodies[id]?.lite, id).toBe(`/models/champions/${id}_lite.glb`);
     }
-    const named = Object.entries(ALL_CHAMPION_VISUALS)
+    const named = Object.entries(bodies)
       .filter(([, def]) => def.lite)
       .map(([id]) => id);
     expect(named.sort()).toEqual([...LIGHT_BODIES].sort());
@@ -55,7 +55,7 @@ describe('the light bodies', () => {
 
   for (const id of LIGHT_BODIES) {
     it(`${id}: the same body on the same skeleton, at most half its triangles`, () => {
-      const def = ALL_CHAMPION_VISUALS[id]!;
+      const def = bodies[id]!;
       const full = readGltf(def.url);
       const lite = readGltf(def.lite!);
       expect(lite.meshes).toHaveLength(1);

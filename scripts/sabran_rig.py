@@ -1,0 +1,160 @@
+"""Rest joints and weighted cuts of Sabran's coat. All lengths in source millimetres."""
+
+import bpy
+from mathutils import Vector
+from sabran_parts import SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, DIGITS
+
+SIDES = (("L_", 1), ("R_", -1))
+BELT = (0, 6, 514)
+WAIST = (0, 0, 622)
+RIBS = (0, 0, 713)
+NECK = (0, -3, 836)
+GRIP = (40, 0, -20)
+
+
+def pair(point, s):
+    return Vector((point[0] * s, point[1], point[2]))
+
+
+def joints():
+    result = {}
+
+    def add(name, start, end, parent="Root"):
+        result[name] = (Vector(start), Vector(end), parent)
+
+    add("Root", (0, 0, 0), (0, 0, 80), None)
+    add("Pelvis", BELT, WAIST)
+    add("Spine", WAIST, RIBS)
+    add("Chest", RIBS, NECK, "Spine")
+    add("Head", NECK, (0, -15, 980), "Chest")
+    for side, s in SIDES:
+        shoulder, elbow, wrist, hip, knee, ankle = (
+            pair(p, s) for p in (SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE)
+        )
+        add(side + "Clavicle", (0, 10, 772), shoulder, "Chest")
+        for label, a, b, parent in [
+            ("Upper", shoulder, elbow, side + "Clavicle"),
+            ("Fore", elbow, wrist, side + "Upper"),
+            ("Thigh", hip, knee, "Pelvis"),
+            ("Shin", knee, ankle, side + "Thigh"),
+        ]:
+            add(side + label, a, b, parent)
+            add(side + label + "Twist", a.lerp(b, 0.48), b, side + label)
+        add(side + "Foot", ankle, (94 * s, -72, 20), side + "Shin")
+        add(side + "Hand", wrist, wrist + Vector((s * 43, 0, -3)), side + "Fore")
+        for i, p in enumerate(DIGITS):
+            a = wrist + pair(p, s)
+            b = a + Vector((s * 18, -9 if i == 4 else 0, -2))
+            add(side + f"Finger{i}", a, b, side + "Hand")
+            add(side + f"Tip{i}", b, b + (b - a), side + f"Finger{i}")
+        add(side + "Coat", hip, knee, "Pelvis")
+        add(side + "Rags", knee, ankle, side + "Coat")
+        add(side + "Pleat", knee, knee.lerp(ankle, 0.32), side + "Coat")
+    for name, x in [("L_", 85), ("R_", -85), ("C_", 0)]:
+        add(name + "Drape", (x, 67, 735), (x, 80, 560), "Chest")
+        add(name + "Fringe", (x, 80, 560), (x, 95, 390), name + "Drape")
+    # The long axis is -Y in the open hand. The posed right palm turns it upright.
+    grip = pair(WRIST + GRIP, -1)
+    add("Rod", grip, grip + Vector((0, -300, 0)), "R_Hand")
+    add("Tags", grip + Vector((0, -240, 0)), grip + Vector((0, -168, 0)), "Rod")
+    return result
+
+
+def skeleton():
+    arm = bpy.data.armatures.new("Sabran")
+    rig = bpy.data.objects.new("SabranRig", arm)
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, (a, b, parent) in joints().items():
+        bone = arm.edit_bones.new(name)
+        bone.head, bone.tail = a / 1000, b / 1000
+        if parent:
+            bone.parent = arm.edit_bones[parent]
+        else:
+            bone.use_deform = False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return rig
+
+
+def check_rig(rig):
+    actual = rig.data.bones
+    assert set(actual.keys()) == set(joints())
+    paired = [b for b in actual if b.name.startswith("L_")]
+    error = max(abs(b.length - actual["R_" + b.name[2:]].length) for b in paired)
+    centres = max((actual[k].head_local - a / 1000).length for k, (a, b, p) in joints().items())
+    assert error < 1e-6 and centres < 1e-6
+    print("REST", len(actual), "bones", len(paired), "pairs", error, "pivot error", centres)
+
+
+def ramp(a, b, x):
+    return min(1, max(0, (x - a) / (b - a)))
+
+
+def weights(part, p):
+    x, y, z = p
+    if part == "Trunk":
+        return mix(
+            ["Pelvis", "Spine", "Chest", "Head"],
+            [573, 655, 764, 849],
+            z if abs(x) < 72 else min(z, 762),
+        )
+    if part == "Cape":
+        k = min(1, abs(x) / 87)
+        out = {}
+        for prefix, w in [("C_", 1 - k), ("L_" if x > 0 else "R_", k)]:
+            for label, t in mix(["Fringe", "Drape", "Chest"], [491, 643, 740], z).items():
+                name = label if label == "Chest" else prefix + label
+                out[name] = out.get(name, 0) + w * t
+        return out
+    side, name = part[:2], part[2:]
+    x = abs(x)
+    if name == "Flap":
+        return mix(
+            [side + "Rags", side + "Pleat", side + "Coat", side + "Coat", "Pelvis"],
+            [256, 289, 329, 433, 540],
+            z,
+        )
+    if name == "Boot":
+        return mix([side + "Foot", side + "ShinTwist"], [47, 85], z)
+    if name in ("Thigh", "Shin"):
+        k = ramp(491, 331, z) if name == "Thigh" else ramp(268, 130, z)
+        return {side + name: 1 - k, side + name + "Twist": k}
+    if name == "Gusset":
+        return {side + "Clavicle": 1}
+    if name == "Sleeve":
+        return mix(
+            [side + i for i in ("Clavicle", "UpperTwist", "Upper", "Fore", "ForeTwist")],
+            [95, 105, 198, 246, 316],
+            x,
+        )
+    if name == "Palm":
+        return {side + "Hand": 1}
+    i = name[-1]
+    return mix([side + "Finger" + i, side + "Tip" + i], [13, 22], x - WRIST[0] - DIGITS[int(i)][0])
+
+
+def mix(names, stations, x):
+    for i, b in enumerate(stations[1:]):
+        if x < b and names[i] == names[i + 1]:
+            return {names[i]: 1}
+        if x < b:
+            k = ramp(stations[i], b, x)
+            return {names[i]: 1 - k, names[i + 1]: k}
+    return {names[-1]: 1}
+
+
+def skin(rig, body):
+    cuts = [g.name[4:] for g in body.vertex_groups]
+    parts = [cuts[v.groups[0].group] for v in body.data.vertices]
+    body.vertex_groups.clear()
+    groups = {name: body.vertex_groups.new(name=name) for name in joints()}
+    for v, part in zip(body.data.vertices, parts):
+        w = weights(part, v.co * 1000)
+        assert abs(sum(w.values()) - 1) < 1e-6 and len(w) <= 4
+        for key, value in w.items():
+            if value > 0:
+                groups[key].add([v.index], value, "REPLACE")
+    body.parent = rig
+    mod = body.modifiers.new("Skin", "ARMATURE")
+    mod.object = rig

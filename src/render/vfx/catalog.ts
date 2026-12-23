@@ -57,6 +57,7 @@ import {
   standardTick,
 } from './ostrand_fx';
 import { arrowTravel } from './pinning_arrow';
+import { graveClod, graveLight } from './sabran_fx';
 import { basicMat, growSweep, pulseRim, telegraphZone } from './shapes';
 import { SNOWBALL_VISUAL } from './snowball';
 import { SPRITE } from './sprites';
@@ -309,6 +310,8 @@ const BRAMBLES: SpellVisual = {
 
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ...DUEL_SPELLS,
+  sabran_A: graveClod,
+  sabran_W: graveLight,
   rhoka_W: {
     releaseSfx: 'claw_arc',
     release: (fx, x, z) => {

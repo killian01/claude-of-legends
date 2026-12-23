@@ -231,3 +231,39 @@ describe('vertex-painted roster', () => {
     },
   );
 });
+
+it('keeps the Sounding Rod in the right fist and levels its glass on W', async () => {
+  const { sabranPose } = await import('./sabran_pose');
+  const { rig, root, point, template } = await sabranPose();
+  const scene = new THREE.Scene();
+  scene.add(root);
+  const mixer = new THREE.AnimationMixer(rig);
+  const hand = rig.getObjectByName('R_Hand')!;
+  let grip: THREE.Vector3 | undefined;
+  for (const clip of template.clips.values()) {
+    const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    for (let i = 0; i <= Math.round(clip.duration * 24); i++) {
+      scene.scale.z = i % 2 ? -1 : 1;
+      mixer.setTime(i / 24);
+      scene.updateMatrixWorld(true);
+      const local = hand.worldToLocal(
+        rig.getObjectByName('Rod')!.getWorldPosition(new THREE.Vector3()),
+      );
+      grip ??= local;
+      expect(local.distanceTo(grip)).toBeLessThan(0.00001);
+      const shoe = point('SoundingRod', 0, -0.655);
+      const glass = point('GraveGlass');
+      expect(glass.distanceTo(point('Rod', 0, 0.345))).toBeLessThan(0.00001);
+      if (clip.name !== 'Cast_E') expect(shoe.y).toBeGreaterThanOrEqual(0);
+      if (clip.name === 'Cast_W' && i === 2) {
+        expect(Math.abs(glass.y - shoe.y)).toBeLessThan(0.01);
+        expect(glass.z - shoe.z).toBeGreaterThan(4.5);
+      }
+      if (clip.name === 'Walk' && i <= 7) expect(shoe.y).toBeLessThan(0.005);
+      if (clip.name === 'Idle') expect(glass.y).toBeGreaterThan(point('Head').y);
+    }
+    action.stop();
+  }
+});
