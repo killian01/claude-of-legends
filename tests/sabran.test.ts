@@ -317,8 +317,8 @@ describe('a crowd on the planet', () => {
       );
       return sim.units.get(unitIds[0]!)!.pack!.spec;
     };
-    expect(seated('respawn')).toMatchObject({ finishReach: 4, crowd: { each: 0.75, cap: 2.25 } });
-    expect(seated('one_life')).toMatchObject({ finishReach: 4, crowd: { each: 0.3, cap: 0.9 } });
+    expect(seated('respawn')).toMatchObject({ finishReach: 4, crowd: { each: 0.9, cap: 2.7 } });
+    expect(seated('one_life')).toMatchObject({ finishReach: 4, crowd: { each: 0.4, cap: 1.2 } });
     expect(arena().s.pack!.spec).toMatchObject({ finishReach: 0, crowd: { each: 0, cap: 0 } });
     // A body of the planet has four fifths of the health of a 5v5 one.
     expect(seated('respawn').hp).toEqual([80, 270]);
