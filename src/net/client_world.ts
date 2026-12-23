@@ -163,6 +163,7 @@ function materializeUnit(s: SnapUnit): Unit {
     lastDamagedAt: -999,
     lastDealtDamageAt: -999,
     outOfCombatBonus: 0,
+    marchBonus: 0,
     hpScale: 1,
     dmgScale: 1,
     seenByAll: false,
