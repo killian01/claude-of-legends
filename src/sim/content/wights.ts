@@ -55,8 +55,8 @@ export interface PackSpec {
 }
 
 export const SILTWIGHTS: PackSpec = {
-  hp: [110, 380],
-  strike: { base: 12, apRatio: 0.08 },
+  hp: [100, 340],
+  strike: { base: 10, apRatio: 0.06 },
   strikeEvery: 1.2,
   strikeRange: 0.6,
   radius: 0.35,

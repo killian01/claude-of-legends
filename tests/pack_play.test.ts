@@ -21,7 +21,6 @@ import {
 import { validatePlaybook } from '../src/sim/playbook/validate';
 import type { ObsSelf, ObsUnit } from '../src/sim/policy';
 import { Rng } from '../src/sim/rng';
-import { pickTarget } from '../src/sim/royale/bot/fight';
 import { along } from '../src/sim/royale/layout';
 import { Sim } from '../src/sim/sim';
 import type { CombatCtx } from '../src/sim/sim_context';
@@ -225,13 +224,12 @@ describe('the battle royale bot and a pack', () => {
       ...over,
     });
 
-  it('turns on the sexton rather than a nearer champion of the same health', () => {
-    const dain = enemy(2, sph(3), { championId: 'dain', hpFrac: 0.6 });
-    const other = enemy(3, sph(5), { championId: 'sylra', hpFrac: 0.6 });
-    const sexton = enemy(3, sph(5), { championId: 'sabran', hpFrac: 0.6 });
-    const picked = (second: ObsUnit) => pickTarget(sense(scene([dain, second]), normal, null))?.id;
-    expect(picked(other)).toBe(2);
-    expect(picked(sexton)).toBe(3);
+  it('goes for the sexton through its dead', () => {
+    const dead = [0, 0.6].map((d, i) =>
+      enemy(10 + i, sph(2 + d), { kind: 'wight', championId: undefined, radius: 0.35 }),
+    );
+    const o = scene([...dead, enemy(3, sph(5), { championId: 'sabran' })]);
+    expect(play(o, sure(normal), null).a).toMatchObject({ kind: 'attack', targetId: 3 });
   });
 
   it('spends an area spell on a pack with no champion about', () => {
