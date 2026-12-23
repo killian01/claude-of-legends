@@ -13,7 +13,7 @@ import { castSoundOf } from '../src/game/champion_sounds';
 import { SFX_BANK } from '../src/game/sfx_bank';
 import { beatFallback, trailEnd } from '../src/game/spell_audio';
 import { spellVisualOf } from '../src/render/vfx/catalog';
-import { ERUPTION_MS } from '../src/render/vfx/dain_fx';
+import { ERUPTION_MS } from '../src/render/vfx/dain_emberfall';
 import { LANDING_MS, WARD_SINK_MS, WARD_THROW_MS } from '../src/render/vfx/dain_guard';
 import { OVERGROWTH_MS } from '../src/render/vfx/sylra_fx';
 import { CHAMPION_LIST } from '../src/sim/content/champions';

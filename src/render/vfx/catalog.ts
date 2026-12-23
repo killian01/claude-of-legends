@@ -11,7 +11,9 @@ import type { SfxName } from '../../game/sfx';
 import type { IWorld } from '../../world_api';
 import { resolveLook } from '../ability_vfx';
 import { wallContact } from '../champions/heavy_melee';
-import { blazingJab, buildEmberfallComet, emberfallEruption } from './dain_fx';
+import { buildEmberfallComet, type EmberfallComet, emberfallEruption } from './dain_emberfall';
+import { flurryClash } from './dain_flurry';
+import { blazingJab } from './dain_fx';
 import { cinderLeap } from './dain_guard';
 import { DUEL_SPELLS } from './duel';
 import {
@@ -324,8 +326,9 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   },
 
   // Dain R: a comet called down on a telegraphed zone. The rock falls in at
-  // an angle for the whole fuse, then the impact layers flash, shockwaves,
-  // shrapnel, a fire pillar, smoke, and a scorch that outlives the fight.
+  // an angle for the whole fuse, then the impact: a flash, a wave, sparks and
+  // smoke round the eruption built in Blender (dain_emberfall.ts), and a scorch
+  // that outlives the fight.
   dain_R: {
     zone: (radius, _colors, hostile) => {
       const holder = telegraphZone(radius, hostile ? 0xff5a3a : 0xffa53e, 0xff8a4a);
@@ -343,15 +346,15 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       rock.position.y = 40;
       holder.add(rock);
       holder.userData.rock = rock;
-      // The authored comet (dain_fx.ts) takes the plain rock's place once
+      // The authored comet (dain_emberfall.ts) takes the plain rock's place once
       // its file is in; the rock stays as the fallback.
       const comet = buildEmberfallComet();
       if (comet) {
         rock.remove(core);
         core.geometry.dispose();
         (core.material as THREE.Material).dispose();
-        rock.add(comet);
-        rock.userData.spin = comet.userData.spin;
+        rock.add(comet.root);
+        rock.userData.comet = comet;
       }
       return holder;
     },
@@ -364,22 +367,21 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       const rock = holder.userData.rock as THREE.Group | undefined;
       if (!rock) return;
       // A zone built before the comet's file came in takes it up now.
-      if (!rock.userData.spin) {
+      if (!rock.userData.comet) {
         const comet = buildEmberfallComet();
         if (comet) {
           for (const child of rock.children) disposeEffect(child);
           rock.clear();
           rock.rotation.set(0, 0, 0);
-          rock.add(comet);
-          rock.userData.spin = comet.userData.spin;
+          rock.add(comet.root);
+          rock.userData.comet = comet;
         }
       }
       const fall = 1 - (1 - p) ** 2;
       rock.position.set(9 * (1 - fall), 0.7 + 42 * (1 - fall), 0);
-      const spin = rock.userData.spin as THREE.Object3D | undefined;
-      if (spin) {
-        // The authored comet turns about its own tail, which keeps its lean.
-        spin.rotation.y += 0.09;
+      const comet = rock.userData.comet as EmberfallComet | undefined;
+      if (comet) {
+        comet.tick(ageMs);
       } else {
         rock.rotation.x += 0.11;
         rock.rotation.y += 0.07;
@@ -402,17 +404,14 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       }
     },
     detonate: (fx, x, z, radius) => {
-      fx.glowFlash(x, 1.4, z, 11, 0xffffff, 0.18);
-      fx.glowFlash(x, 1.4, z, 9, FIRE.glow, 0.5);
-      fx.sparkBurst(x, 0.8, z, FIRE.main, 30, 14, { life: 0.7, gravity: 20, size: 0.8 });
-      fx.debris.burst(x, z, 0x4a3228, 14, { speed: 8, up: 12 });
-      fx.rings.spawn(x, z, radius * 1.25, FIRE.main, 750, { width: 0.3 });
-      fx.schedule(140, () => fx.rings.spawn(x, z, radius * 1.6, FIRE.glow, 700, { alpha: 0.7 }));
-      fx.schedule(300, () => fx.rings.spawn(x, z, radius, 0xffffff, 520, { alpha: 0.5 }));
-      fx.pillars.spawn(x, z, radius * 0.7, 9, 0xff9a4a, 750, 0.5);
-      fx.decals.spawn(x, z, radius * 1.1, 'scorch', 9000, { alpha: 0.9 });
+      // The flash is short and warm, so the fire under it is seen, not a
+      // white disc.
+      fx.glowFlash(x, 1.4, z, 7, FIRE.glow, 0.16);
+      fx.sparkBurst(x, 0.8, z, FIRE.main, 40, 16, { life: 0.8, gravity: 20, size: 0.7 });
+      fx.rings.spawn(x, z, radius * 1.1, FIRE.main, 620, { width: 0.3, alpha: 0.6 });
+      fx.decals.spawn(x, z, radius * 1.1, 'scorch', 9000, { alpha: 0.7 });
       fx.smokePuffs(x, z, 0x8a6a52, 8, radius * 0.7);
-      fx.lightPulse(x, z, 0xff8a3a, 40, 600);
+      fx.lightPulse(x, z, 0xff8a3a, 26, 700);
       fx.onShake(0.55);
       // The blast, the spikes and the column's two seconds, in one sound
       // (played here, so it never waits on the eruption's file).
@@ -801,35 +800,12 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     },
   },
 
-  // Dain E (kits-v2): the fists ignite. Embers climb the body, the hands
-  // snap alight one after the other; nothing flies anywhere until he swings.
+  // Dain E: Ember Flurry, built in Blender (dain_flurry.ts). His fists meet
+  // in a burst of fire; the cinder worn on both hands while the strike is armed
+  // and the blow that breaks it follow the armed strike itself (embers.ts).
   dain_E: {
-    castFx: (fx, x, z) => {
-      fx.glowFlash(x, 1.2, z, 2.2, FIRE.glow, 0.24);
-      fx.rings.spawn(x, z, 1.4, FIRE.main, 380, { alpha: 0.6 });
-      for (let i = 0; i < 12; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = 0.45 + Math.random() * 0.4;
-        fx.particles.spawn({
-          x: x + Math.cos(a) * r,
-          y: 0.35 + Math.random() * 0.8,
-          z: z + Math.sin(a) * r,
-          vx: Math.cos(a) * 0.6,
-          vy: 2.4 + Math.random() * 1.6,
-          vz: Math.sin(a) * 0.6,
-          life: 0.5,
-          size0: 0.4,
-          size1: 0.12,
-          color0: 0xffc07a,
-          color1: 0xff5a20,
-          alpha0: 0.95,
-          sprite: SPRITE.glow,
-        });
-      }
-      fx.schedule(90, () => fx.glowFlash(x + 0.45, 1.1, z, 0.9, 0xffe0a0, 0.16));
-      fx.schedule(190, () => fx.glowFlash(x - 0.45, 1.1, z, 0.9, 0xffe0a0, 0.16));
-      fx.lightPulse(x, z, FIRE.main, 10, 320);
-    },
+    castFx: (fx, x, z, dirX, dirZ, _colors, _fromX, _fromZ, body) =>
+      flurryClash(fx, x, z, dirX, dirZ, body?.holder),
   },
 
   // Korrath W (kits-v2): the maul hits the ground at his feet and a dust

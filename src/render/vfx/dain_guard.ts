@@ -71,17 +71,43 @@ export function wardSink(ageMs: number): { pose: number; opacity: number } {
   return { pose: GUARD_POSES.wardStand * (1 - t * t), opacity: 1 - t * t };
 }
 
-// One part of the file on its own, its geometry shared, its look the game's:
-// the fire and the sheath added with soft rims, the slabs their painted
-// basalt unlit (its light is baked into its paint), the scorch drawn over the
-// ground by its paint's alpha.
-function guardPart(name: string): THREE.Object3D | undefined {
-  const found = cinderGuardTemplate()?.getObjectByName(name);
+// Fire that both glows and covers: added over what is behind it, and hiding it
+// as far as it burns, so it keeps its orange on pale stone where fire only
+// added washes out to white. Its rim goes soft like softRim's.
+export const FIRE_COVER = 0.85;
+export function coverFire(material: THREE.MeshBasicMaterial): void {
+  softRim(material);
+  const rim = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'dain-cover-fire';
+  material.blending = THREE.CustomBlending;
+  material.blendSrc = THREE.OneFactor;
+  material.blendDst = THREE.OneMinusSrcAlphaFactor;
+  material.onBeforeCompile = (shader, renderer) => {
+    rim.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <alphatest_fragment>',
+      'diffuseColor.rgb *= diffuseColor.a;\n' +
+        `diffuseColor.a = ${FIRE_COVER} * min(1.0, diffuseColor.r);\n` +
+        '#include <alphatest_fragment>',
+    );
+  };
+}
+
+// One part of an ember file on its own, its geometry shared, its look the
+// game's: fire added with soft rims, rock its painted basalt unlit (its light
+// is baked into its paint), a scorch drawn over the ground by its paint's
+// alpha. Ember Flurry's file (dain_flurry.ts) is made of the same matter.
+export function cinderPart(
+  template: THREE.Object3D | undefined,
+  name: string,
+  kind: 'fire' | 'flame' | 'rock' | 'ground',
+): THREE.Object3D | undefined {
+  const found = template?.getObjectByName(name);
   if (!found) return undefined;
   const copy = found.clone(true);
   copy.position.set(0, 0, 0);
-  const ground = name === 'Dain_GuardScorch';
-  const solid = name === 'Dain_GuardWard';
+  const ground = kind === 'ground';
+  const solid = kind === 'rock';
   copy.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!(mesh as { isMesh?: boolean }).isMesh) return;
@@ -99,10 +125,30 @@ function guardPart(name: string): THREE.Object3D | undefined {
       blending: ground || solid ? THREE.NormalBlending : THREE.AdditiveBlending,
       toneMapped: false,
     });
-    if (!ground && !solid) softRim(material);
+    if (kind === 'flame') coverFire(material);
+    else if (kind === 'fire') softRim(material);
     mesh.material = material;
   });
   return copy;
+}
+
+function guardPart(name: string): THREE.Object3D | undefined {
+  const kind = name === 'Dain_GuardScorch' ? 'ground' : name === 'Dain_GuardWard' ? 'rock' : 'fire';
+  return cinderPart(cinderGuardTemplate(), name, kind);
+}
+
+// Rock fresh out of the fire: its paint lifted toward orange, more the hotter
+// it is (0 is the paint as it was made).
+export function heatRock(root: THREE.Object3D, heat: number): void {
+  root.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!(mesh as { isMesh?: boolean }).isMesh) return;
+    (mesh.material as THREE.MeshBasicMaterial).color.setRGB(
+      1 + 4 * heat,
+      1 + 1.6 * heat,
+      1 + 0.5 * heat,
+    );
+  });
 }
 
 // The landing, where the sim has him: the wall of flame, the scorch, the
@@ -219,11 +265,12 @@ export class CinderWard {
       const at = wardThrow(age, from);
       setMorphPose(ward, at.pose);
       setOpacity(ward, at.opacity);
+      // Broken open, they fly hot and cool as they land.
+      heatRock(ward, 1 - age / WARD_THROW_MS);
       ward.visible = at.opacity > 0.02;
     });
     fx.glowFlash(x, fx.groundAt(x, z) + 0.4, z, 1.6, HOT, 0.12);
     fx.lightPulse(x, z, FLAME, 12, 380);
-    fx.debris.burst(x, z, 0x2a1d18, 10, { speed: 7, up: 7, size: 0.22 });
     fx.onShake(0.14);
   }
 

@@ -184,6 +184,9 @@ describe('visible spells', () => {
 
   it('distinguishes rupture from natural expiry, drops the charge and goes quiet in fog', () => {
     const v = fx();
+    // The guard's own rings: the spent fists draw theirs at the splash's edge.
+    const guardRings = () =>
+      vi.mocked(v.rings.spawn).mock.calls.filter((c) => c[2] === GUARD_RADIUS).length;
     const unit = createChampion(6, 0, at, DAIN);
     const holder = new THREE.Group();
     const left = new THREE.Bone();
@@ -208,17 +211,17 @@ describe('visible spells', () => {
     expect(holder.getObjectByName('fist')).toBeUndefined();
     expect(holder.getObjectByName('guard')).toBeDefined();
     aura.sync(unit, 4, v);
-    expect(v.rings.spawn).toHaveBeenCalledTimes(1);
+    expect(guardRings()).toBe(1);
     // Held out, the slabs sink: a quiet end, never the break.
     expect(v.onSound).toHaveBeenLastCalledWith('guard_sink', at.x, at.z);
     aura.sync({ ...unit, fire: [9, 0] }, 6, v);
     aura.sync(unit, 7, v);
-    expect(v.rings.spawn).toHaveBeenCalledTimes(3);
+    expect(guardRings()).toBe(3);
     expect(v.onSound).toHaveBeenLastCalledWith('cinder_break', at.x, at.z);
     aura.sync({ ...unit, fire: [12, 12] }, 9, v);
     holder.visible = false;
     aura.sync(unit, 9.2, v);
-    expect(v.rings.spawn).toHaveBeenCalledTimes(4);
+    expect(guardRings()).toBe(4);
     expect(v.onSound).toHaveBeenCalledTimes(5);
     expect(holder.children).toEqual([left]);
   });

@@ -5,7 +5,8 @@
 //
 //   node scripts/present_champion.mjs <championId> <outDir> [--size 1600x1000] [--keep]
 //     [--keys Q,R] (only those beats, `none` for the standing and the stride alone)
-//     [--near x,y,z] (the close camera's offset, for a taller frame)
+//     [--near x,y,z,up] (the close camera's offset, for a taller frame; `up` raises
+//     what it looks at, for the face and the hands from close)
 //     [--alone Q=dx,dz,back,near|view] (that key cast with the champion alone,
 //     aimed dx,dz from its spot, from `back` units behind it so a dash ends
 //     there, the lens riding along; repeatable)
@@ -41,7 +42,7 @@ const ALL_BEATS = [
   { name: 'attack', ticks: 30, every: 2 },
   { name: 'Q', ticks: 36, every: 2 },
   { name: 'W', ticks: 36, every: 2 },
-  { name: 'E', ticks: 36, every: 2 },
+  { name: 'E', ticks: 60, every: 2 },
   { name: 'R', ticks: 60, every: 2 },
 ];
 
@@ -59,6 +60,8 @@ process.argv.forEach((arg, i) => {
   const [dx, dz, back, camera] = spec.split(',');
   alone.set(key, [Number(dx), Number(dz), Number(back ?? 0), camera ?? 'near']);
 });
+// The tick each beat's armed strike is ordered on.
+const strikeAt = new Map();
 const BEATS = only ? ALL_BEATS.filter((b) => only.includes(b.name)) : ALL_BEATS;
 
 mkdirSync(outDir, { recursive: true });
@@ -159,9 +162,13 @@ try {
       alone.get(beat.name) ?? null,
     );
     if (!ok) console.error(`${beat.name}: refused`);
+    // A key that arms the next strike is shown with that strike.
+    if (!alone.has(beat.name) && beat.name !== 'attack') strikeAt.set(beat.name, 12);
     let best = { size: -1, file: '' };
     const first = frame;
     for (let t = 0; t < beat.ticks; t += beat.every) {
+      if (t === strikeAt.get(beat.name))
+        await page.evaluate((key) => window.__present.strikeAfter(key), beat.name);
       await page.evaluate((n) => window.__present.step(n), beat.every);
       const file = join(burstDir, `frame-${String(frame++).padStart(4, '0')}.png`);
       await shoot(file);

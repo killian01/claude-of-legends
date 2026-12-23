@@ -44,6 +44,20 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-23',
+    title: 'Dain knocks his fists together, and they catch fire',
+    body: [
+      'Ember Flurry has a look of its own. Dain slams his knuckles together, sparks fly, and ' +
+        'molten rock closes over both his hands. They burn for 3 seconds, or until his next ' +
+        'attack lands.',
+      'That attack breaks the rock on whoever he hits: the pieces fly, and a crown of fire ' +
+        'burns everyone within 2 m of them. If you see his fists burning, step away from your ' +
+        'friends, or keep out of his reach until they go out.',
+    ],
+    image: 'dain-ember-fists.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
+    day: '2026-12-23',
     title: 'It snows on the Star Orchard, and you can throw it',
     body: [
       'Until January 6 the Star Orchard is white, and drifts of snow lie along its three lanes. ' +

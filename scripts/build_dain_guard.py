@@ -296,12 +296,12 @@ def landing():
 # ------------------------------------------------------------------ ward
 
 
-def slab(seed, width, height, depth, v0=0.0):
+def slab(seed, width, height, depth, v0=0.0, cuts=5):
     """One slab of cinder, in its own frame (x across, y outward, z up):
     a cracked block broken at its edges, and per point its paint."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=5, use_grid_fill=True)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
     for v in bm.verts:
         x, y, z = v.co
         p = Vector((x * width, y * depth, (z + 0.5) * height))
@@ -446,13 +446,13 @@ def sheath():
 # ---------------------------------------------------------------- scorch
 
 
-def scorch():
+def scorch(name='Dain_GuardScorch', radius=LAND_RADIUS, cracks=9, material=CHAR, rng=rng, kind='scorch', crack=0.09):
     rings, segs = 16, 72
     bm = bmesh.new()
     centre = bm.verts.new((0.0, 0.0, 0.0))
     grid = []
     for i in range(1, rings + 1):
-        r = LAND_RADIUS * (i / rings) ** 0.85
+        r = radius * (i / rings) ** 0.85
         grid.append([
             bm.verts.new((math.cos(j / segs * math.tau) * r, math.sin(j / segs * math.tau) * r, 0.0))
             for j in range(segs)
@@ -461,20 +461,20 @@ def scorch():
         bm.faces.new((centre, grid[0][j], grid[0][(j + 1) % segs]))
     grid_faces(bm, grid, True)
     # Cracks running out from his feet, forking as they go.
-    cracks = [(rng.uniform(0, math.tau), rng.uniform(0.6, 1.0)) for _ in range(9)]
+    runs = [(rng.uniform(0, math.tau), rng.uniform(0.6, 1.0)) for _ in range(cracks)]
     bm.verts.index_update()
     paint = []
     for v in bm.verts:
         x, y = v.co.x, v.co.y
         r = math.hypot(x, y)
         a = math.atan2(y, x)
-        s = r / LAND_RADIUS
+        s = r / radius
         heat = 0.0
-        for a0, reach in cracks:
+        for a0, reach in runs:
             wander = a0 + 0.25 * noise.noise(Vector((r * 1.5, a0, 0.7)))
             d = abs(math.atan2(math.sin(a - wander), math.cos(a - wander))) * max(r, 0.3)
             along = 1 - smooth((s - reach * 0.7) / (reach * 0.3 + 0.01))
-            heat = max(heat, along * math.exp(-((d / 0.09) ** 2)))
+            heat = max(heat, along * math.exp(-((d / crack) ** 2)))
         # The heart he struck stays hottest.
         heat = max(heat, 0.9 * (1 - smooth(s / 0.25)))
         heat = min(1.0, heat + 0.12 * max(0.0, noise.noise(Vector((x * 4, y * 4, 3.3)))))
@@ -486,7 +486,7 @@ def scorch():
         ragged = 0.75 + 0.25 * noise.noise(Vector((x * 2.5, y * 2.5, 5.1)))
         alpha = max(0.7 * edge * ragged, k) * (1 - smooth((s - 0.92) / 0.08))
         paint.append((*rgb, min(1.0, max(0.0, alpha))))
-    return new_object('Dain_GuardScorch', bm, paint, 'scorch', CHAR)
+    return new_object(name, bm, paint, kind, material)
 
 
 def main():
@@ -522,4 +522,6 @@ def main():
         print(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons))
 
 
-main()
+# build_dain_flurry.py borrows the rock, the paint and the scorch above.
+if __name__ == '__main__':
+    main()
