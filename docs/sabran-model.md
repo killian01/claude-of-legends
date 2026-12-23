@@ -193,3 +193,53 @@ The browser stage and the live renderer on a PC remain unseen. Review
 the first visible wight, E at both endpoints, the plate, team and skin
 tints, cloth during interrupted gestures, the two releases with full and
 reduced effects, and the result beside the lineup before release.
+
+## The village
+
+The portrait's reaching foreground corpse is the reference. Keep the low stance,
+about four skulls high, at the existing instance scales (1.08 for the small dead,
+1.74 across and 1.62 tall for the Mourner). At 59 degrees, separate the pale
+crown, shoulder blades and hooked hands with tarred blue-black cloth. Silt
+collects at the joints. Grave-glass is the accent, coloured by side. The
+Mourner has a second shard and a carved headstone fused to its right arm.
+
+The two rigid meshes share a painted atlas (512 square at most), the same
+matrix table and the same draw. Budgets include the clods and the headstone,
+1600 triangles full and 600 light. The table stays at 24 Hz.
+
+| Clip | Frames | Action |
+| --- | ---: | --- |
+| climb | 13 | Hand first, skull next, haul out by 0.5 s |
+| idle | 24 | Sway and chatter on a loop |
+| walk | 18 | Alternating plants, 1.7 m per cycle at plain scale |
+| strike | 14 | Lift, drive down at frame 6.5 on the given windup, recover |
+| crumble | 32 | Break apart, settle and sink, light fades from 30 to 85 percent |
+
+Rebuild with Blender 4.2 from the repository root.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P scripts/build_siltwights.py -- public/models/creatures/siltwight.glb
+pnpm vitest run --maxWorkers=2 tests/siltwights.test.ts tests/body_packing.test.ts
+```
+
+The two indexed meshes cost 1,593 and 600 triangles, with 2,030 and 949
+vertices. The old file was 342,340 bytes. This one is 268,592 bytes
+(120,662 gzip at level 6), including the 47,009 byte JPEG. The animation
+texture has 69 columns by 101 rows, three columns per rigid part. Every
+triangle names one part. The socket and shard islands store the intensity
+of the light. The instance supplies the hue.
+
+At the first idle frame a plain body stands 1.35 m to the crown. The hands
+clear it by 3.2 and 6.5 pixels in the front-facing lift at the 1080p match
+camera. Check this in projection. A raised hand pointing at the camera
+can still disappear against the head. Through each nine-frame plant the
+exported sole is at zero and the drift is under 0.2 mm at plain scale.
+The renderer counts stride distance at each instance's width, including
+the Mourner's. On crumble frame 22 every piece rests within 0.016 source
+metres of the floor on either mesh. Keep the rear hem on the light mesh
+as it sets the height of the rag bundle when the pieces settle.
+
+Review the eight facings in Blender with camera offset (0, 40, 24),
+zoom 0.85 and vertical field of view 50 degrees. In a match on PC recheck
+the team light, the halo on snow, a crowded melee and the transition
+between the 24 nearest light bodies and the distant cards.

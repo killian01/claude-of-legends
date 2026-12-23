@@ -17,11 +17,13 @@ const PAINTED = 0;
 const LIT = 1;
 const MOURNERS = 2;
 
-const BONE = 0xb7a57c;
-const SILT = 0x46382a;
-const DARK_BONE = 0x6e5c42;
-const HOLLOW = 0x17110c;
-const STONE = 0x596068;
+const SECOND_LIGHT = 3;
+
+const BONE = 0xf3e6c6;
+const SHROUD = 0x182b32;
+const DARK_BONE = 0xb49870;
+const HOLLOW = 0x0d131b;
+const STONE = 0xb9ae8e;
 
 type Point = readonly [number, number];
 
@@ -39,56 +41,67 @@ export function flatGeometry(): THREE.BufferGeometry {
       }
     }
   };
-  for (const side of [-1, 1]) {
-    // A leg, then an arm hanging to its claws.
+  // The hooked arms flank the shroud. Leave the elbows and feet open.
+  for (const s of [-1, 1]) {
     shape(
       DARK_BONE,
       PAINTED,
-      [side * 0.06, 0.46],
-      [side * 0.18, 0.46],
-      [side * 0.3, 0],
-      [side * 0.18, 0],
+      [s * 0.073, 0.5],
+      [s * 0.165, 0.52],
+      [s * 0.226, 0],
+      [s * 0.154, 0.044],
     );
+    shape(BONE, PAINTED, [s * 0.19, 0.88], [s * 0.287, 0.9], [s * 0.435, 0.63], [s * 0.39, 0.56]);
+    const hand = 0.32 - s * 0.076;
     shape(
       DARK_BONE,
       PAINTED,
-      [side * 0.2, 0.86],
-      [side * 0.3, 0.8],
-      [side * 0.48, 0.34],
-      [side * 0.39, 0.32],
+      [s * 0.394, 0.65],
+      [s * 0.453, 0.62],
+      [s * 0.444, hand],
+      [s * 0.384, hand],
     );
-    shape(BONE, PAINTED, [side * 0.37, 0.36], [side * 0.52, 0.36], [side * 0.47, 0.18]);
+    shape(
+      BONE,
+      PAINTED,
+      [s * 0.344, hand + 0.034],
+      [s * 0.498, hand + 0.047],
+      [s * 0.456, hand - 0.146],
+      [s * 0.36, hand - 0.063],
+    );
+    shape(0, s < 0 ? LIT : SECOND_LIGHT, [s * 0.08, 0.84], [s * 0.27, 1.28], [s * 0.237, 0.94]);
   }
-  shape(SILT, PAINTED, [-0.17, 0.42], [0.17, 0.42], [0.27, 0.86], [-0.27, 0.86]);
-  shape(BONE, PAINTED, [-0.17, 0.62], [0.17, 0.62], [0.19, 0.68], [-0.19, 0.68]);
-  shape(BONE, PAINTED, [-0.2, 0.75], [0.2, 0.75], [0.22, 0.81], [-0.22, 0.81]);
+  shape(SHROUD, PAINTED, [0, 0.25], [-0.256, 0.835], [0, 0.961], [0.256, 0.835]);
+  for (const y of [0.57, 0.7]) {
+    shape(BONE, PAINTED, [-0.19, y + 0.027], [0.185, y], [0.19, y + 0.057], [-0.19, y + 0.086]);
+  }
+  shape(0, LIT, [-0.087, 0.81], [-0.043, 0.53], [0.037, 0.703]);
   shape(
     BONE,
     PAINTED,
-    [-0.11, 0.9],
-    [0.11, 0.9],
-    [0.18, 1.05],
-    [0.09, 1.17],
-    [-0.09, 1.17],
-    [-0.18, 1.05],
+    [-0.098, 0.81],
+    [0.098, 0.81],
+    [0.171, 1.023],
+    [0.105, 1.15],
+    [-0.105, 1.15],
+    [-0.171, 1.023],
   );
-  for (const side of [-1, 1]) {
-    shape(HOLLOW, PAINTED, [side * 0.02, 1.02], [side * 0.11, 1.0], [side * 0.08, 1.09]);
-    shape(0, LIT, [side * 0.045, 1.03], [side * 0.09, 1.025], [side * 0.075, 1.065]);
+  for (const s of [-1, 1]) {
+    shape(HOLLOW, PAINTED, [s * 0.012, 0.975], [s * 0.097, 0.917], [s * 0.138, 1.021]);
+    shape(0, LIT, [s * 0.048, 0.973], [s * 0.09, 0.95], [s * 0.101, 0.992]);
   }
-  // The shard standing out of the chest.
-  shape(0, LIT, [0.04, 0.62], [0.13, 0.84], [0.2, 1.3], [0.02, 0.86]);
-  // A Mourner's headstone, held as a club.
+  shape(HOLLOW, PAINTED, [-0.07, 0.893], [0.07, 0.893], [0, 0.848]);
+  // The pointed stone rises diagonally from the right wrist.
   shape(
     STONE,
     MOURNERS,
-    [0.34, 0.02],
-    [0.66, 0.02],
-    [0.66, 0.46],
-    [0.58, 0.57],
-    [0.42, 0.57],
-    [0.34, 0.46],
+    [0.379, 0.338],
+    [0.554, 0.227],
+    [0.842, 0.66],
+    [0.82, 0.819],
+    [0.663, 0.77],
   );
+  shape(SHROUD, MOURNERS, [0.49, 0.384], [0.772, 0.555], [0.752, 0.738], [0.664, 0.689]);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
@@ -107,7 +120,7 @@ export function flatMaterial(): THREE.Material {
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
-        if ( position.z > 0.5 && position.z < 1.5 ) vColor.rgb = wCard.rgb;`,
+        if ( position.z == 1.0 || position.z == 3.0 ) vColor.rgb = wCard.rgb;`,
       )
       .replace(
         '#include <project_vertex>',
