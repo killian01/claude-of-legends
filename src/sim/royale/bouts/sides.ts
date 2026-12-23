@@ -60,9 +60,10 @@ export function towardEnd(heart: Vec3, axis: Vec3, side: Side, m: number, radius
 export const LEAD_FIGHT_S = 4;
 
 // The ally each side goes with (ObsRoyale.anchor), by team: its first
-// person standing who is on the move or in a fight, else its first standing
-// bot, else its first standing champion, in unit id order. A person who
-// stands idle is never waited on. All of it is on everyone's screen.
+// person standing who is on the move or in a fight, else its strongest
+// standing bot (Unit.stature), else its first standing champion, in unit id
+// order. A person who stands idle is never waited on. All of it is on
+// everyone's screen.
 export function sideLeads(sim: Sim): Map<number, number> {
   const out = new Map<number, number>();
   const rank = new Map<number, number>();
@@ -73,7 +74,7 @@ export function sideLeads(sim: Sim): Map<number, number> {
       u.path.length > 0 ||
       sim.time - u.lastDealtDamageAt <= LEAD_FIGHT_S ||
       sim.time - u.lastDamagedAt <= LEAD_FIGHT_S;
-    const r = bot ? 1 : active ? 0 : 2;
+    const r = bot ? 1 - u.stature / 100 : active ? 0 : 2;
     if (r < (rank.get(u.team) ?? 3)) {
       rank.set(u.team, r);
       out.set(u.team, u.id);

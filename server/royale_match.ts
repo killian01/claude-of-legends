@@ -127,6 +127,8 @@ export interface RoyalePlayer {
 interface SeatState {
   unitId: number;
   team: number;
+  // Its body as the clients were last told it (followSides).
+  radius: number;
   name: string;
   championId: string;
   // A bot plays it now.
@@ -228,6 +230,7 @@ export class RoyaleMatch {
         championId: s.championId,
         bot: s.clientId === null,
         heldFor: null,
+        radius: this.sim.units.get(unitId)?.radius ?? 0,
       });
     });
     seats.forEach((s, i) => {
@@ -396,14 +399,17 @@ export class RoyaleMatch {
 
   // The champions that changed sides this tick (src/sim/change_side.ts, The
   // Hunt): the seat and the person on it go with them, so that person's
-  // orders and sight are their new side's from here on.
+  // orders and sight are their new side's from here on. A champion whose body
+  // grew or shrank (royale/bouts/stature.ts) is told again too.
   private followSides(): void {
     for (const s of this.seats.values()) {
-      const team = this.sim.units.get(s.unitId)?.team;
-      if (team === undefined || team === s.team) continue;
-      s.team = team;
-      for (const p of this.players.values()) if (p.unitId === s.unitId) p.team = team;
+      const u = this.sim.units.get(s.unitId);
+      if (!u || (u.team === s.team && u.radius === s.radius)) continue;
+      s.radius = u.radius;
       this.reidentify(s.unitId);
+      if (u.team === s.team) continue;
+      s.team = u.team;
+      for (const p of this.players.values()) if (p.unitId === s.unitId) p.team = u.team;
     }
   }
 

@@ -23,5 +23,6 @@ export function watchRecord(w: SnapWatch): SnapUnit {
     z: w.at[2],
     h: w.h,
     m: w.m,
+    ...(w.sta !== undefined ? { sta: w.sta } : {}),
   };
 }

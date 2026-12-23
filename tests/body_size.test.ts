@@ -9,6 +9,7 @@ import {
   GIANT_SHARE,
   GROW_MS,
   giantSize,
+  grownSize,
   SHRINK_MS,
 } from '../src/render/body_size';
 import { CHAMPION_VISUALS } from '../src/render/champions/manifest';
@@ -41,6 +42,25 @@ describe('the size of a body', () => {
     for (let t = 0; t <= GROW_MS; t += 16) {
       expect(b.step(1000 + t, true, false, true)).toBeLessThanOrEqual(GIANT_SHARE);
     }
+  });
+
+  it('grows with each step its takedowns are worth, and its bar does not', () => {
+    const b = new BodySize(4);
+    b.step(0, false, false);
+    // Seen growing: past the new size for a moment, then at it.
+    const seen: number[] = [];
+    for (let t = 0; t <= GROW_MS; t += 16) seen.push(b.step(1000 + t, false, false, false, 2));
+    expect(Math.max(...seen)).toBeGreaterThan(grownSize(2) + 0.01);
+    expect(b.step(1000 + GROW_MS, false, false, false, 2)).toBeCloseTo(grownSize(2), 9);
+    expect(b.bar).toBe(1);
+    expect(b.overhead(5)).toBeCloseTo(4 * grownSize(2) + 1, 9);
+    // A fall keeps the size it fell at; back from it, what it kept.
+    expect(b.step(3000, false, true, false, 1)).toBeCloseTo(grownSize(2), 9);
+    expect(b.step(8000, false, false, false, 1)).toBeCloseTo(grownSize(1), 9);
+    // On top of the giant's own, and seen at once that way when first seen.
+    const giant = new BodySize(4);
+    expect(giant.step(0, true, false, false, 5)).toBeCloseTo(giant.full * grownSize(5), 9);
+    expect(giant.bar).toBeCloseTo(GIANT_SHARE, 9);
   });
 
   it('makes a giant of every champion, the small ones too', () => {

@@ -11,6 +11,7 @@ import {
   HUNTED_SUB,
   LEAD_QUIET_S,
   STALE_S,
+  STRONGER,
 } from '../src/ui/fray_told';
 import { SELF, snapOf } from './fray_fixture';
 
@@ -42,6 +43,36 @@ describe('what a game tells', () => {
     expect(texts(w.step(tick({ own: 3 })))).toEqual(['+1']);
     expect(w.step(tick({ own: 3 }))).toEqual([]);
     expect(texts(w.step(tick({ own: 5 })))).toEqual(['+2']);
+  });
+
+  it('says with it that the takedown made the viewer stronger, when it did', () => {
+    const w = new FrayWatch();
+    w.step(tick({ own: 2, stature: 1 }));
+    expect(w.step(tick({ own: 3, stature: 2 }))).toMatchObject([
+      { text: '+1', also: STRONGER, big: true },
+    ]);
+    // A hand in one is seen on the champion, and not said.
+    expect(w.step(tick({ time: 25, own: 3, stature: 2.5 }))).toEqual([]);
+    // As strong as it gets, a takedown is a point and no more.
+    w.step(tick({ time: 30, own: 3, stature: 5 }));
+    expect(w.step(tick({ time: 35, own: 4, stature: 5 }))).toMatchObject([
+      { text: '+1', also: null },
+    ]);
+    // A fall takes some back: nothing to say.
+    expect(w.step(tick({ time: 40, own: 4, stature: 2 }))).toEqual([]);
+  });
+
+  it('says what a takedown made of the viewer where it is no point, else who is down', () => {
+    const w = new FrayWatch();
+    w.step(tick());
+    // The death is heard a tick after the light on the champion grew.
+    w.step(tick({ time: 20.05, stature: 1 }));
+    expect(w.step(tick({ time: 20.1, stature: 1, downed: 'Wren' }))).toMatchObject([
+      { text: '', also: STRONGER, big: true },
+    ]);
+    expect(w.step(tick({ time: 25, stature: 1, downed: 'Loam' }))).toMatchObject([
+      { text: 'Loam is down', also: null, big: false },
+    ]);
   });
 
   it('says a point taken, lost and taken from the viewer, with its sound', () => {
@@ -177,6 +208,7 @@ describe('the one line', () => {
   const line = (text: string, rank: number, holdS = 2): FrayTold => ({
     text,
     sub: null,
+    also: null,
     big: false,
     about: null,
     tone: 'none',

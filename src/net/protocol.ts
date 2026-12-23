@@ -237,6 +237,9 @@ export interface SnapUnit {
   // The battle royale: the Heartwood Graft a champion carries (CONTEXT.md:
   // Graft), shown on it to everyone who sees it; every record while held.
   hw?: string;
+  // A Thornfray: what a champion's takedowns made of it, in steps and halves
+  // of one (CONTEXT.md: Stature); every record while it has any.
+  sta?: number;
 }
 
 // A ring's clock on the wire (ADR 0022): the ring, the live creature's id

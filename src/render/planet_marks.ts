@@ -25,6 +25,7 @@ import { PlanetGoals } from './planet_goals';
 import { PlanetGrace } from './planet_grace';
 import { PlanetGraftAura } from './planet_graft_aura';
 import { type Pillar, PlanetPillars } from './planet_pillars';
+import { PlanetStature } from './planet_stature';
 import type { PlanetGround } from './planet_terrain';
 import { tileOf } from './planet_tiles';
 import { onRoyaleCue, type RoyaleCue } from './royale_cues';
@@ -167,6 +168,9 @@ export class PlanetMarks {
   readonly graftAura: PlanetGraftAura;
   // A Thornfray bout's goals (planet_goals.ts), fed by the stage.
   readonly goals: PlanetGoals;
+  // What the takedowns made of the champions (planet_stature.ts), fed by the
+  // renderer.
+  readonly stature: PlanetStature;
   private readonly owned: { dispose(): void }[] = [];
   // Caches that opened before the list said so: hidden at once.
   private readonly hidden = new Set<number>();
@@ -207,6 +211,9 @@ export class PlanetMarks {
     this.goals = new PlanetGoals((p, lift, scale) => this.standing(p, lift, scale));
     this.group.add(this.goals.group);
     this.owned.push(this.goals);
+    this.stature = new PlanetStature((p, lift, scale) => this.standing(p, lift, scale));
+    this.group.add(this.stature.group);
+    this.owned.push(this.stature);
     const glow = glowTexture();
     this.owned.push(glow);
     this.sparkTexture = glow;

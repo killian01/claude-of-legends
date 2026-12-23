@@ -169,6 +169,7 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
         const hw = heartwoodOf(other);
         if (hw) row.heartwood = hw;
       }
+      if (other.stature > 0) row.stature = other.stature;
     }
     // The observable telegraph: a visible champion mid-windup announces
     // where the cast lands. Bursts and cones land on the caster.
@@ -305,6 +306,7 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
       drinking: draughtLeft(u, sim.time),
       struckAt: u.lastHitByChampion !== 0 ? u.lastHitAt : null,
       ...(selfStatuses ? { statuses: selfStatuses } : {}),
+      ...(u.stature > 0 ? { stature: u.stature } : {}),
       // The owner's coach order, additive: absent for every uncoached seat.
       ...(u.coachOrder ? { coachOrder: u.coachOrder } : {}),
       // On the planet (additive v0 fields): the third coordinate, where the

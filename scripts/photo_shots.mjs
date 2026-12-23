@@ -467,6 +467,46 @@ const modes = [
     ),
   },
   {
+    id: 'thornfray-stronger',
+    family: 'mode',
+    about:
+      'A champion that took three others down, in Team Takedowns, one of the games of the Thornfray: Ostrand stands over them in a crown of thorns of golden light, as strong as anyone gets.',
+    scene: {
+      place: 'planet',
+      game: 'team_takedowns',
+      region: 'ruins',
+      on: [80, 0.5, 0.5],
+      turn: 90,
+      shadow: 14,
+      cast: across([
+        ['ostrand', [0, 0], [1.2, -8]],
+        ['fenn', [-2.9, -2], [0, 0]],
+        ['maera', [-4.2, 5.6], [0, 0]],
+        ['ashvyn', [3.4, -1.2], [0, 0]],
+        ['sylra', [5, 6.4], [0, 0]],
+        ['nisk', [0.6, -3.4], [0, 0]],
+      ]).map((a, i) => ({ ...a, stature: [4.5, 0, 0.5, 0, 2, 0][i] })),
+      script: [
+        { t: 0.1, who: 1, do: 'fall' },
+        { t: 0.2, who: 3, do: 'fall' },
+        { t: 0.3, who: 5, do: 'fall' },
+        { t: 1.6, who: 0, do: 'grow', steps: 5 },
+      ],
+    },
+    keep: 0,
+    takes: each(
+      [2.4],
+      [
+        point.view([3.8, -8.6, 2.6], [0, 0, 1.7], 45),
+        point.view([3.2, -9.8, 2.4], [0.2, 0, 1.9], 42),
+        point.view([4.6, -8.8, 3.2], [0.1, 0, 1.7], 43),
+        point.view([-3.4, -9, 2.4], [0, 0, 1.8], 44),
+        point.view([1.6, -10.8, 2.2], [0, 0, 2], 40),
+        point.view([3, -9, 4], [0.1, -0.2, 1.6], 42),
+      ],
+    ),
+  },
+  {
     id: 'team-takedowns',
     family: 'mode',
     about:

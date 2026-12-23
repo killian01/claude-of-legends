@@ -25,6 +25,7 @@ import {
   PACK_LEAST,
   PACK_LOW_HP,
   PACK_M,
+  PACK_STATURE,
   PACK_STRIKERS,
   PREY_MOST,
   SCATTER_M,
@@ -133,7 +134,9 @@ export function strikers(sense: Sense, hunter: ObsUnit, floor: number): Readonly
     ...sense.allies.map((a) => ({ id: a.id, hpFrac: a.hpFrac, d: dist(p3(a), at) })),
   ];
   const fit = all.filter((c) => c.hpFrac >= floor).sort((a, b) => a.d - b.d || a.id - b.id);
-  const more = Math.floor((sense.obs.time - sense.huntAt) / PACK_GROWS_S);
+  const more =
+    Math.floor((sense.obs.time - sense.huntAt) / PACK_GROWS_S) +
+    Math.floor((hunter.stature ?? 0) / PACK_STATURE);
   const most = hunter.hpFrac < PACK_LOW_HP ? PACK_FINISH : PACK_STRIKERS + more;
   return new Set(fit.slice(0, most).map((c) => c.id));
 }

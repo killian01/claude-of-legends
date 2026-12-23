@@ -113,6 +113,7 @@ export function unitRecord(u: Unit, time: number, team: number, known: Set<numbe
   };
   if (u.pos.y !== undefined) snap.y = round2(u.pos.y);
   if (u.kind === 'champion') snap.l = u.level;
+  if (u.stature > 0) snap.sta = u.stature;
   if (u.dead) snap.d = 1;
   const fire = emberTimes(u, time);
   if (fire) snap.fire = fire;

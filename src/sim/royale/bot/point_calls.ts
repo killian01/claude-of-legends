@@ -19,7 +19,6 @@ import {
   POINT_NEAR_M,
   POINT_SETTLE_SHARE,
   POINT_THREAT_M,
-  SIDE_JOIN_ODDS,
 } from '../../content/bots/bout_skills';
 import type { BoutBots } from '../../content/bouts/types';
 import { dist, type Vec3 } from '../../geo';
@@ -28,7 +27,7 @@ import { insideCap } from '../dusk';
 import type { BoutErrand } from './bout_calls';
 import { isGraced } from './fight';
 import { p3, type Sense } from './sense';
-import { allyFight, fallBack, sideOdds } from './side_calls';
+import { allyFight, fallBack, joinOdds, sideOdds } from './side_calls';
 import { holdStill, moveTo } from './travel';
 
 export interface PointNeed {
@@ -110,7 +109,7 @@ function spare(sense: Sense): BoutErrand {
   const foe =
     allyFight(sense) ??
     sense.enemies.find((e) => !isGraced(sense, e.id) && insideCap(sense.now, p3(e)));
-  if (foe && sideOdds(sense, p3(foe)) >= SIDE_JOIN_ODDS) {
+  if (foe && sideOdds(sense, p3(foe)) >= joinOdds(sense, p3(foe))) {
     return { why: 'point-press', action: moveTo(sense, p3(foe)) };
   }
   return { why: 'point-watch', action: moveTo(sense, sense.now.center) };

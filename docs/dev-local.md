@@ -137,7 +137,8 @@ several minutes on software WebGL. The Thornfray's screens alone, with no server
 demo's: `/planet.html?fray=points&moment=play` (every game; the moments are `countdown`, `call`,
 `play`, `last`, `outside`, `down`, `won`, `lost` and `end`, and in The Hunt `warn`,
 `chased` and `burning`;
-`__planetDemo.world.giant = 1` makes the viewer the hunter).
+`__planetDemo.world.giant = 1` makes the viewer the hunter, and `__planetDemo.world.stature[0] = 3`
+makes the viewer three steps strong).
 
 `scripts/photo_shoot.mjs` takes pictures and short films of the game with nothing of the
 interface in them, from any height: each shot of `scripts/photo_shots.mjs` is a scene of the

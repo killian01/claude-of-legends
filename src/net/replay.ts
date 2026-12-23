@@ -8,7 +8,7 @@
 import { parseCoachOrder } from '../sim/coach';
 import { attachBot, botPolicy } from '../sim/content/bots';
 import { attachRoyaleBot, royaleBotPolicy } from '../sim/content/bots/royale';
-import { BOUT_KINDS, boutFingerprint, boutKindOf } from '../sim/content/bouts';
+import { boutFingerprint, kindRecorded } from '../sim/content/bouts';
 import { BOUT_ENGINE_VERSION, BOUT_SEATS } from '../sim/content/bouts/match';
 import type { BoutKind } from '../sim/content/bouts/types';
 import { contentMatches } from '../sim/content/fingerprint';
@@ -339,17 +339,18 @@ function peopleIn(record: Pick<ReplayRecord, 'picks' | 'royale'>): SeatedPeople 
 // seated in pick order at the flat arc, its bot skill dealt from the
 // match's seed (the same in every round), the house seats' bots attached.
 // The Sim's
-// own seed is the bout's (bouts/ledger.ts boutSeed). Throws on a kind this
-// build does not know.
+// own seed is the bout's (bouts/ledger.ts boutSeed). The kind is the one the
+// record names, as it was then (content/bouts/index.ts kindRecorded); throws
+// on one this build does not know.
 export function buildBoutSim(
   planet: RoyalePlanet,
   record: Pick<ReplayRecord, 'seed' | 'picks' | 'royale'>,
-  kinds: readonly BoutKind[] = BOUT_KINDS,
+  kinds?: readonly BoutKind[],
 ): { sim: Sim; unitIds: number[] } {
   const royale = record.royale;
   const bout = royale?.bout;
   if (!royale || !bout) throw new Error('not a bout record');
-  const kind = boutKindOf(bout.kind, kinds);
+  const kind = kindRecorded(bout, kinds);
   if (!kind) throw new Error(`no bout kind ${bout.kind}`);
   const layout = royaleLayoutOf(planet.layout);
   const yard = yardOf(layout, bout.region, kind.yard.radius);
@@ -393,8 +394,9 @@ export function buildBoutSim(
 // Whether a battle royale's record still plays out the match it recorded:
 // the version this build speaks and the royale rules it runs (a record
 // without them was made before they were written down, and is refused).
-// A bout's also its kind's own version, its kind's data fingerprint and the
-// engine's version, each as this build has them.
+// A bout's also its kind's own version and its kind's data fingerprint, one
+// this build still has (content/bouts/index.ts kindRecorded), and the
+// engine's version.
 export function royaleReplayPlayable(
   record: {
     version?: unknown;
@@ -407,20 +409,14 @@ export function royaleReplayPlayable(
         }
       | undefined;
   },
-  kinds: readonly BoutKind[] = BOUT_KINDS,
+  kinds?: readonly BoutKind[],
 ): boolean {
   if (record.version !== REPLAY_VERSION || record.royale?.rules !== ROYALE_RULES_VERSION) {
     return false;
   }
   const bout = record.royale.bout;
   if (bout === undefined) return true;
-  const kind = typeof bout.kind === 'string' ? boutKindOf(bout.kind, kinds) : undefined;
-  return (
-    kind !== undefined &&
-    bout.version === kind.version &&
-    bout.fingerprint === boutFingerprint(kind) &&
-    bout.engine === BOUT_ENGINE_VERSION
-  );
+  return kindRecorded(bout, kinds) !== undefined && bout.engine === BOUT_ENGINE_VERSION;
 }
 
 // The royale replay loader: a battle royale's record rebuilt on the
@@ -430,7 +426,7 @@ export function royaleReplayPlayable(
 export function loadRoyaleReplay(
   planet: RoyalePlanet,
   record: Pick<ReplayRecord, 'version' | 'seed' | 'picks' | 'royale'>,
-  kinds: readonly BoutKind[] = BOUT_KINDS,
+  kinds?: readonly BoutKind[],
 ): { sim: Sim; unitIds: number[] } | null {
   const royale = record.royale;
   if (!royale || !royaleReplayPlayable(record, kinds)) return null;
