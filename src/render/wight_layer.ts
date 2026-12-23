@@ -30,6 +30,8 @@ export interface WightPlace {
   moving: boolean;
   speed: number;
   dtMs: number;
+  // The light of its master's earned skin (dye.ts), absent for any other.
+  light?: number;
 }
 
 export class WightLayer {

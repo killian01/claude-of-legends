@@ -7,6 +7,8 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { Paint } from '../dye';
+import { dyeEffect } from '../dye_object';
 import { preloadSiltwight } from '../siltwights';
 import { toonifyMaterials } from '../toon';
 import { preloadSabranShots } from './sabran_shots';
@@ -150,21 +152,32 @@ interface Pools {
   pieces: Record<Kind, Piece[]>;
 }
 
-const pools = new WeakMap<VfxSystem, Pools>();
+// A painted material cannot be unpainted: each earned skin's paint has pools
+// of its own, under '' the plain ones.
+const pools = new WeakMap<VfxSystem, Map<string, Pools>>();
 
 // One object lives in the effects' timed list for as long as they do: its
 // tick runs every piece, and its parent is the scene they stand in, so the
 // planet's chart carries each like any effect (renderer rechart).
-function poolsOf(fx: VfxSystem): Pools {
-  let found = pools.get(fx);
+function poolsOf(fx: VfxSystem, paint: Paint | null): Pools {
+  let byPaint = pools.get(fx);
+  if (!byPaint) {
+    byPaint = new Map();
+    pools.set(fx, byPaint);
+  }
+  const key = paint?.key ?? '';
+  let found = byPaint.get(key);
   if (found) return found;
   const keeper = new THREE.Group();
   keeper.name = 'Sabran_Pools';
   keeper.userData.chartFixed = true;
   found = { keeper, pieces: { star: [], crack: [], ring: [], maw: [] } };
-  pools.set(fx, found);
+  byPaint.set(key, found);
   const own = found;
+  // The keeper outlives every cast, so it takes nobody's paint.
+  if (paint) fx.paintAs(null);
   fx.timed.attach(keeper, Number.MAX_SAFE_INTEGER, () => stepPools(own, performance.now()));
+  if (paint) fx.paintAs(paint);
   return found;
 }
 
@@ -186,12 +199,14 @@ function stepPools(own: Pools, now: number): void {
 // The next piece of a kind: a resting one, a new one under the ceiling, or
 // the oldest standing. Null while the file is on its way.
 function take(fx: VfxSystem, kind: Kind, prefix: string): Piece | null {
-  const own = poolsOf(fx);
+  const paint = fx.painting ?? null;
+  const own = poolsOf(fx, paint);
   const list = own.pieces[kind];
   let piece = list.find((p) => !p.live);
   if (!piece && list.length < CEILING[kind]) {
     const root = shape(prefix);
     if (!root) return null;
+    if (paint) dyeEffect(root, paint);
     piece = { root, bornAt: 0, lifeMs: 0, live: false, tick: () => undefined };
     list.push(piece);
     own.keeper.parent?.add(root);
@@ -217,7 +232,11 @@ function begin(piece: Piece, tick: (ageMs: number) => void): void {
 
 // How many of a kind stand, for the tests.
 export function standingOf(fx: VfxSystem, kind: Kind): number {
-  return pools.get(fx)?.pieces[kind].filter((p) => p.live).length ?? 0;
+  let n = 0;
+  for (const own of pools.get(fx)?.values() ?? []) {
+    n += own.pieces[kind].filter((p) => p.live).length;
+  }
+  return n;
 }
 
 // ------------------------------------------------------------- the beats

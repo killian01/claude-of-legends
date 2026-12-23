@@ -14,6 +14,7 @@ import {
 } from '../src/render/siltwight_clips';
 import { flatGeometry, markWhole, WHOLE_NEAREST } from '../src/render/siltwight_flat';
 import {
+  DEAD_LIGHT,
   MOURNER_SIZE,
   PLAIN_SIZE,
   SiltwightField,
@@ -443,6 +444,18 @@ describe('the dead in the match', () => {
     const [body, , bars] = scene.children[0]!.children as THREE.InstancedMesh[];
     expect(body?.count).toBe(2);
     expect(bars?.count).toBe(1);
+  });
+
+  it("takes the light of its master's earned skin on the viewer's side, never on a foe's", () => {
+    const scene = new THREE.Group();
+    const layer = new WightLayer(scene, fx().stub, standIn);
+    layer.place(1, seen, { ...place, light: 0x123456 }, 0, 0xffffff, 20, 0);
+    layer.place(2, seen, { ...place, light: 0x123456 }, 1, 0xffffff, 20, 0);
+    layer.draw(16);
+    const body = scene.children[0]!.children[0] as THREE.InstancedMesh;
+    const glow = body.geometry.getAttribute('wGlow');
+    const of = (i: number) => new THREE.Color(glow.getX(i), glow.getY(i), glow.getZ(i)).getHex();
+    expect([of(0), of(1)]).toEqual([0x123456, DEAD_LIGHT[1]]);
   });
 
   it('falls apart when struck down, and only leaves the picture when lost from sight', () => {

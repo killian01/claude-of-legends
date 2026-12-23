@@ -40,6 +40,11 @@ export const MOURNER_SIZE = { wide: 1.74, tall: 1.62 } as const;
 // those still crumbling.
 export const WIGHT_ROOM = 192;
 
+// The light one of the dead gives off, as the viewer sees it.
+function lightOf(w: { look: 0 | 1; light?: number }): number {
+  return (w.look === 0 ? w.light : undefined) ?? DEAD_LIGHT[w.look]!;
+}
+
 function sizeVariation(seed: number): number {
   return 0.93 + seed * 0.14;
 }
@@ -110,6 +115,9 @@ export interface WightShown {
   mourner: boolean;
   // 0 the viewer's side, 1 a foe's.
   look: 0 | 1;
+  // The light of its master's earned skin, worn on the viewer's side alone:
+  // a foe's dead stay red whatever their master wears.
+  light?: number;
   moving: boolean;
   speed: number;
   dtMs: number;
@@ -407,6 +415,7 @@ export class SiltwightField {
     w.yaw = shown.yaw;
     w.mourner = shown.mourner;
     w.look = shown.look;
+    w.light = shown.light;
     w.bar = shown.bar;
     w.moving = shown.moving;
     if (shown.moving) {
@@ -484,7 +493,7 @@ export class SiltwightField {
         size.set(s.wide * own, s.tall * own, s.wide * own),
       );
       const light = shardLight(this.anim, w.diedAt, now);
-      tint.setHex(DEAD_LIGHT[w.look] ?? 0x46c4ff);
+      tint.setHex(lightOf(w));
       const breathe = 0.88 + 0.12 * Math.sin(now / 240 + w.seed * 6.3);
       // Under the ground there is nothing to light yet.
       const out = w.roseAt === null ? 1 : Math.min(1, (now - w.roseAt) / 450);
@@ -513,10 +522,7 @@ export class SiltwightField {
         const reach = (w.mourner ? 1.25 : 0.82) * (fallen ? 0.7 : 1);
         at.makeScale(reach, reach, 1).setPosition(w.x, w.y + chest, w.z);
         this.halo.setMatrixAt(lights, at);
-        this.halo.setColorAt(
-          lights,
-          tint.setHex(DEAD_LIGHT[w.look] ?? 0x46c4ff).multiplyScalar(power),
-        );
+        this.halo.setColorAt(lights, tint.setHex(lightOf(w)).multiplyScalar(power));
         lights++;
       }
       if (w.bar && w.diedAt === null) {

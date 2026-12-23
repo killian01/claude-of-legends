@@ -145,6 +145,7 @@ export const SKINS: Readonly<Record<string, readonly SkinDef[]>> = {
     { name: 'Ashbell', body: 0x4f4a45, accent: 0xff9a4a },
     { name: 'Mirewarden', body: 0x2f4536, accent: 0xb6e86a },
     { name: 'Gloamglass', body: 0x231d38, accent: 0xc9b4ff },
+    earned('Candlebone', [0x6a5a40, 0xcbb88c, 0xf8efd4], [0x8a4a00, 0xffc41e, 0xfff0b0]),
   ],
 };
 

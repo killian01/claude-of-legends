@@ -4923,7 +4923,8 @@ export class Renderer {
     if (!moving && u.facing && now >= t.swingUntil) t.yaw = Math.atan2(u.facing.x, u.facing.z);
     const { x, y, z } = t.mesh.position;
     const color = waveColor(u.team === this.viewerTeam, u.hp, u.stats.armor, 0);
-    const at = { x, y, z, yaw: t.yaw, moving, speed, dtMs };
+    const light = unitPaint(this.world.units, u.ownerId)?.main;
+    const at = { x, y, z, yaw: t.yaw, moving, speed, dtMs, light };
     this.wights.place(id, u, at, this.look(u.team), color, this.world.time, now);
   }
 

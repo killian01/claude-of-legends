@@ -396,8 +396,9 @@ describe('the clod of grave-earth', () => {
 });
 
 describe('the content tables', () => {
-  it('has four skins, a price and the lowest health on the roster', () => {
-    expect(SKINS.sabran).toHaveLength(4);
+  it('has five skins, the fifth earned, a price and the lowest health on the roster', () => {
+    expect(SKINS.sabran).toHaveLength(5);
+    expect(SKINS.sabran![4]!.earned).toBeDefined();
     expect(CHAMPION_PRICES.sabran).toBe(500);
     const s = championDef('sabran')!;
     expect(s.base.hp).toBeLessThan(520);

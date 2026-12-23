@@ -7,6 +7,7 @@ import { readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { type Paint, paintOf } from '../src/render/dye';
 import {
   AUTHORED,
   BARROW_DRAWN_M,
@@ -73,8 +74,15 @@ describe('the shapes of the spells', () => {
 function effects() {
   const scene = new THREE.Scene();
   const quiet = () => undefined;
+  const frame: { map: null; paint: Paint | null } = { map: null, paint: null };
   const fx = {
-    timed: new TimedEffects(scene),
+    timed: new TimedEffects(scene, frame),
+    get painting() {
+      return frame.paint;
+    },
+    paintAs(paint: Paint | null) {
+      frame.paint = paint;
+    },
     debris: { burst: quiet },
     particles: { spawn: quiet },
     rings: { spawn: quiet },
@@ -122,6 +130,38 @@ describe('the pools', () => {
     expect([crack.position.x, crack.position.z]).toEqual([2, 3]);
     expect(crack.rotation.y).toBeCloseTo(Math.atan2(4, 3));
     expect(crack.scale.z).toBeCloseTo(5 / AUTHORED.crackLength);
+  });
+});
+
+// How much warmer than cold the light of a laid crack is drawn.
+function warmth(root: THREE.Object3D): number {
+  let sum = 0;
+  let n = 0;
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || lookOf(mesh.name || (mesh.parent?.name ?? '')) !== 'glow') return;
+    const color = mesh.geometry.getAttribute('color');
+    for (let i = 0; i < color.count; i++, n++) sum += color.getX(i) - color.getZ(i);
+  });
+  return sum / n;
+}
+
+describe('the shapes under an earned skin', () => {
+  it('wear the paint they were cast under, and only those', () => {
+    const { scene, fx } = effects();
+    const paint = paintOf('sabran', 4)!;
+    // The skin's cast first: what the pools are made under stays theirs.
+    fx.paintAs(paint);
+    wakeCrack(fx, 0, 0, 0, 7);
+    fx.paintAs(null);
+    wakeCrack(fx, 5, 0, 5, 7);
+    const [skinned, plain] = scene.children.filter((o) => o.name === 'Sabran_Crack_');
+    expect(warmth(plain!)).toBeLessThan(0);
+    expect(warmth(skinned!)).toBeGreaterThan(0);
+    // And still so once their time has moved on.
+    fx.timed.update(performance.now() + 100);
+    expect(warmth(plain!)).toBeLessThan(0);
+    expect(standingOf(fx, 'crack')).toBe(2);
   });
 });
 
