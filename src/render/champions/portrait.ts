@@ -10,6 +10,7 @@ import { skinOf } from '../../sim/content/skins';
 import {
   type ChampionTemplate,
   instantiateChampion,
+  preloadChampion,
   preloadChampionAssets,
   setPropsArmed,
   syncPropAnchors,
@@ -223,6 +224,9 @@ export async function resultPortrait(
   teamColor: number,
   won: boolean,
 ): Promise<string | null> {
+  // A page with no match behind it (the Champions page) has loaded no model
+  // yet: ask for this one.
+  preloadChampion(id, ensureRig().gl);
   const template = await whenChampionTemplateReady(id);
   if (!template) return null;
   const r = ensureRig();

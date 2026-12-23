@@ -16,6 +16,12 @@ export type Ramp = readonly [number, number, number];
 export interface EarnedLook {
   cloth: Ramp;
   spell: Ramp;
+  // The hues, in degrees, of a champion's own skin where it is not a human
+  // one: kept as it is, so the costume's change shows against it.
+  hide?: readonly [number, number, number];
+  // How far pale spell colours are tinted too, 0 to 1, for a champion whose
+  // own spells are nearly white and would otherwise show no change.
+  wash?: number;
 }
 
 export interface SkinDef {
@@ -27,8 +33,13 @@ export interface SkinDef {
   earned?: EarnedLook;
 }
 
-function earned(name: string, cloth: Ramp, spell: Ramp): SkinDef {
-  return { name, body: cloth[1], accent: spell[2], earned: { cloth, spell } };
+function earned(
+  name: string,
+  cloth: Ramp,
+  spell: Ramp,
+  more?: Pick<EarnedLook, 'hide' | 'wash'>,
+): SkinDef {
+  return { name, body: cloth[1], accent: spell[2], earned: { cloth, spell, ...more } };
 }
 
 export const SKINS: Readonly<Record<string, readonly SkinDef[]>> = {
@@ -37,7 +48,7 @@ export const SKINS: Readonly<Record<string, readonly SkinDef[]>> = {
     { name: 'Obsidian Ward', body: 0x2b2b33, accent: 0xb8c4d6 },
     { name: 'Dawnplate', body: 0xc9a84a, accent: 0xf0e3b0 },
     { name: 'Gloamglass', body: 0x1f2a44, accent: 0x8fe8ff },
-    earned('Goldvein', [0x0d0a09, 0x2f2620, 0xd9a94a], [0x7a4300, 0xffa915, 0xfff0a8]),
+    earned('Magmaheart', [0x060507, 0x1a1418, 0xe8581c], [0x6a0400, 0xff3008, 0xffa858]),
   ],
   dain: [
     { name: 'Default', body: null, accent: 0xe07a3a },
@@ -51,28 +62,32 @@ export const SKINS: Readonly<Record<string, readonly SkinDef[]>> = {
     { name: 'Nightbloom', body: 0x3a2b52, accent: 0xb07ee8 },
     { name: 'Amber Grove', body: 0x6b5a2e, accent: 0xe8c862 },
     { name: 'Gloamglass', body: 0x1d3a3a, accent: 0xa8ffb8 },
-    earned('Rimebloom', [0x122438, 0x3f7598, 0xe6f7ff], [0x1c5a86, 0x66c8f0, 0xe8fbff]),
+    earned('Rimebloom', [0x24485f, 0x78b8d8, 0xf4fdff], [0x1c5a86, 0x66c8f0, 0xe8fbff]),
   ],
   fenn: [
     { name: 'Default', body: null, accent: 0x9a63d8 },
     { name: 'Ghostedge', body: 0x9aa8b0, accent: 0xe8f0f5 },
     { name: 'Crimson Hour', body: 0x5c2430, accent: 0xe86a6a },
     { name: 'Gloamglass', body: 0x2b1a40, accent: 0xe0a8ff },
-    earned('Greenfang', [0x07130a, 0x1f3d26, 0xa8d468], [0x0f5016, 0x45d62a, 0xe4ff8a]),
+    earned('Sunfang', [0x0b0906, 0x1d1810, 0xffd23a], [0x8a6200, 0xffdc12, 0xfffbd0]),
   ],
   elowen: [
     { name: 'Default', body: null, accent: 0xbfe4f0 },
     { name: 'Deepmist', body: 0x2e4452, accent: 0x7fb8cc },
     { name: 'Sunveil', body: 0xb08a3e, accent: 0xf5e3a8 },
     { name: 'Gloamglass', body: 0x1a2f4a, accent: 0xd8f6ff },
-    earned('Rosedawn', [0x45203a, 0xb4607c, 0xffe4cc], [0x9a3450, 0xff8298, 0xffe2bc]),
+    earned('Rosedawn', [0x581440, 0xd4487c, 0xffa890], [0x9a1a50, 0xff4f86, 0xffb0b4], {
+      wash: 0.8,
+    }),
   ],
   vesk: [
     { name: 'Default', body: null, accent: 0xc9b458 },
     { name: 'Ironsight', body: 0x44484f, accent: 0xaab4c0 },
     { name: 'Verdigris', body: 0x3e6650, accent: 0x8fd0a8 },
     { name: 'Gloamglass', body: 0x2e2a1a, accent: 0xffe27a },
-    earned('Redline', [0x0b0b10, 0x292127, 0xc43244], [0x6a0612, 0xff2438, 0xffc0a8]),
+    earned('Redline', [0x0b0b10, 0x292127, 0xc43244], [0x6a0612, 0xff2438, 0xffc0a8], {
+      hide: [62, 135, 0.56],
+    }),
   ],
   ashvyn: [
     { name: 'Default', body: null, accent: 0x5f5f8a },
@@ -107,7 +122,9 @@ export const SKINS: Readonly<Record<string, readonly SkinDef[]>> = {
     { name: 'Gloamthorn', body: 0x2f3a2a, accent: 0xc6e86a },
     { name: 'Pepperpot', body: 0x8a3a22, accent: 0xf2b84a },
     { name: 'Gloamglass', body: 0x20331a, accent: 0xd6ff7a },
-    earned('Nightshade', [0x13081b, 0x46194a, 0xf070c8], [0x6a0856, 0xec2cb0, 0xffbcee]),
+    earned('Nightshade', [0x13081b, 0x46194a, 0xf070c8], [0x6a0856, 0xec2cb0, 0xffbcee], {
+      hide: [62, 135, 0.44],
+    }),
   ],
   ostrand: [
     { name: 'Default', body: null, accent: 0xb83a3a },

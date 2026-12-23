@@ -37,6 +37,33 @@ function skinness(r: number, g: number, b: number): number {
   );
 }
 
+// How much a colour reads as a champion's own hide: within its hues, and
+// lit more than a cloth of the same green: each champion says how lit.
+function hideness(
+  r: number,
+  g: number,
+  b: number,
+  hide: readonly [number, number, number],
+): number {
+  const [from, to, lit] = hide;
+  const max = Math.max(r, g, b);
+  const chroma = max - Math.min(r, g, b);
+  if (chroma <= 0) return 0;
+  const sixth =
+    max === r
+      ? ((g - b) / chroma + 6) % 6
+      : max === g
+        ? (b - r) / chroma + 2
+        : (r - g) / chroma + 4;
+  const hue = 60 * sixth;
+  return (
+    smooth(from - 8, from + 4, hue) *
+    (1 - smooth(to - 4, to + 8, hue)) *
+    smooth(0.15, 0.25, chroma / max) *
+    smooth(lit - 0.06, lit + 0.06, max)
+  );
+}
+
 type Stop = readonly [number, Rgb];
 
 function along(stops: readonly Stop[], t: number): Rgb {
@@ -74,6 +101,8 @@ function clothStops([shadow, mid, light]: Ramp): Stop[] {
 export class Paint {
   private readonly spell: readonly Stop[];
   private readonly cloth: readonly Stop[];
+  private readonly hide: EarnedLook['hide'];
+  private readonly wash: number;
   private readonly hexes = new Map<number, number>();
   // Colours mixed with a team's tint already: painted again they would lose it.
   private readonly kept = new Set<number>();
@@ -88,6 +117,8 @@ export class Paint {
   ) {
     this.spell = fireStops(look.spell);
     this.cloth = clothStops(look.cloth);
+    this.hide = look.hide;
+    this.wash = look.wash ?? 0;
     this.main = look.spell[1];
     this.light = look.spell[2];
   }
@@ -108,6 +139,18 @@ export class Paint {
     return [mix(r, to[0], w), mix(g, to[1], w), mix(b, to[2], w)];
   }
 
+  // A colour the engine paints with, as opposed to a texture's pixel: pale
+  // ones are tinted too where the skin asks (`wash`). A texture is left to
+  // the colour that lies on it, so nothing is tinted twice.
+  private tint(r: number, g: number, b: number): Rgb {
+    const out = this.srgb(r, g, b);
+    if (!this.wash) return out;
+    const max = Math.max(r, g, b);
+    const w = this.wash * smooth(0.35, 0.7, max);
+    const to = along(this.spell, 0.46 * (max + luma(r, g, b)));
+    return [mix(out[0], to[0], w), mix(out[1], to[1], w), mix(out[2], to[2], w)];
+  }
+
   // A colour of the body, in sRGB: what glows or burns takes the spell's
   // ramp, lifted so it still reads on a dark costume; skin stays skin; the
   // rest takes the costume's, by how light it was.
@@ -115,9 +158,10 @@ export class Paint {
     const max = Math.max(r, g, b);
     const chroma = max - Math.min(r, g, b);
     const s = max > 0 ? chroma / max : 0;
-    const glow = smooth(0.58, 0.82, s) * smooth(0.6, 0.85, max);
+    const own = this.hide ? hideness(r, g, b, this.hide) : 0;
+    const glow = smooth(0.58, 0.82, s) * smooth(0.6, 0.85, max) * (1 - own);
     const lit = along(this.spell, 0.22 + 0.82 * ((max + luma(r, g, b)) / 2));
-    const worn = 0.9 - 0.72 * skinness(r, g, b);
+    const worn = 0.9 * (1 - own) - 0.72 * skinness(r, g, b) * (1 - own);
     const cloth = along(this.cloth, luma(r, g, b));
     return [
       mix(mix(r, cloth[0], worn), lit[0], glow),
@@ -131,7 +175,7 @@ export class Paint {
     if (this.kept.has(color)) return color;
     let out = this.hexes.get(color);
     if (out === undefined) {
-      const [r, g, b] = this.srgb(...channels(color));
+      const [r, g, b] = this.tint(...channels(color));
       out = (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
       this.hexes.set(color, out);
     }
@@ -141,7 +185,7 @@ export class Paint {
   // A three colour, which is linear and may be brighter than white.
   color(c: THREE.Color): THREE.Color {
     if (this.kept.size && this.kept.has(c.getHex())) return c;
-    return repaint(c, (r, g, b) => this.srgb(r, g, b));
+    return repaint(c, (r, g, b) => this.tint(r, g, b));
   }
 
   bodyColor(c: THREE.Color): THREE.Color {

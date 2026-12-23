@@ -155,6 +155,15 @@ export function dyeEffect(root: THREE.Object3D, paint: Paint): void {
   for (const child of root.children) dyeEffect(child, paint);
 }
 
+// A white material over vertex colours is no colour of its own: painting it
+// would paint the body a second time, the champion's own skin with it.
+function multipliesOnly(material: Painted): boolean {
+  return (
+    (material as { vertexColors?: boolean }).vertexColors === true &&
+    material.color?.getHex() === 0xffffff
+  );
+}
+
 // One mesh of a champion's body, its materials already its own: the costume
 // takes the cloth ramp, what glows the spell's.
 export function dyeBodyMesh(mesh: THREE.Mesh, paint: Paint, tint: boolean): void {
@@ -164,6 +173,6 @@ export function dyeBodyMesh(mesh: THREE.Mesh, paint: Paint, tint: boolean): void
   }
   for (const material of materials) {
     if (material.map) material.map = paintedTexture(material.map, paint, 'body');
-    else if (tint && material.color) paint.bodyColor(material.color);
+    else if (tint && material.color && !multipliesOnly(material)) paint.bodyColor(material.color);
   }
 }
