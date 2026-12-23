@@ -11,6 +11,7 @@ import type { SfxName } from '../../game/sfx';
 import type { IWorld } from '../../world_api';
 import { resolveLook } from '../ability_vfx';
 import { wallContact } from '../champions/heavy_melee';
+import { flurryClash } from './dain_flurry';
 import { blazingJab, buildEmberfallComet, emberfallEruption } from './dain_fx';
 import { cinderLeap } from './dain_guard';
 import { DUEL_SPELLS } from './duel';
@@ -801,35 +802,12 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     },
   },
 
-  // Dain E (kits-v2): the fists ignite. Embers climb the body, the hands
-  // snap alight one after the other; nothing flies anywhere until he swings.
+  // Dain E: Ember Flurry, built in Blender (dain_flurry.ts). His fists meet
+  // in a burst of fire; the cinder worn on both hands while the strike is armed
+  // and the blow that breaks it follow the armed strike itself (embers.ts).
   dain_E: {
-    castFx: (fx, x, z) => {
-      fx.glowFlash(x, 1.2, z, 2.2, FIRE.glow, 0.24);
-      fx.rings.spawn(x, z, 1.4, FIRE.main, 380, { alpha: 0.6 });
-      for (let i = 0; i < 12; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = 0.45 + Math.random() * 0.4;
-        fx.particles.spawn({
-          x: x + Math.cos(a) * r,
-          y: 0.35 + Math.random() * 0.8,
-          z: z + Math.sin(a) * r,
-          vx: Math.cos(a) * 0.6,
-          vy: 2.4 + Math.random() * 1.6,
-          vz: Math.sin(a) * 0.6,
-          life: 0.5,
-          size0: 0.4,
-          size1: 0.12,
-          color0: 0xffc07a,
-          color1: 0xff5a20,
-          alpha0: 0.95,
-          sprite: SPRITE.glow,
-        });
-      }
-      fx.schedule(90, () => fx.glowFlash(x + 0.45, 1.1, z, 0.9, 0xffe0a0, 0.16));
-      fx.schedule(190, () => fx.glowFlash(x - 0.45, 1.1, z, 0.9, 0xffe0a0, 0.16));
-      fx.lightPulse(x, z, FIRE.main, 10, 320);
-    },
+    castFx: (fx, x, z, dirX, dirZ, _colors, _fromX, _fromZ, body) =>
+      flurryClash(fx, x, z, dirX, dirZ, body?.holder),
   },
 
   // Korrath W (kits-v2): the maul hits the ground at his feet and a dust

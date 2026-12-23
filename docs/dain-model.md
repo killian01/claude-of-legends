@@ -164,6 +164,28 @@ to black at its rims), so the game draws it additive with soft edges:
 The furrow glows on for 2.6 s, then is gone. `tests/dain_effects.test.ts` holds the
 file and its beats to the sim's dash.
 
+## Ember Flurry
+
+`scripts/build_dain_flurry.py` builds `public/models/effects/dain_ember_flurry.glb`
+(about 14,600 triangles, 1 MB, six meshes) from nothing, with the rock, the paint and the
+scorch of `scripts/build_dain_guard.py`. `src/render/vfx/dain_flurry.ts` plays it:
+
+- the clash, a star of thirty tongues opening where the fists meet (frame 2 of `Cast_E`);
+- the gauntlet, eleven splinters of cracked cinder round each hand, and the flame that
+  streams back off it (five poses, the last one the first again), both laid along the
+  forearm every frame for as long as the strike is armed;
+- the blow, on the body his swing went for (`Embers.swing`, told by the attack note): two
+  crowns of flame thrown to the splash's radius (2), a gout and nine embers through them,
+  the rock flying to pieces, and a burnt star that stays for 3.4 s.
+
+Its fire is drawn over what is behind it as well as added to it (`coverFire` in
+`dain_guard.ts`), so it stays orange on pale paving where fire only added turns white.
+`tests/dain_flurry.test.ts` holds the file to the sim's splash and the blow to the struck
+body. The news picture is the stage's frame 6 (`burst/frame-0006.png`):
+
+    node scripts/present_champion.mjs dain <dir> --keys E --alone E=-0.5,-0.9,0,near \
+        --near -2,1.2,2.2,1.5 --size 1280x720 --keep
+
 ## The light rung
 
 On a page drawing a match a few frames a second, once the quality dial has stepped down

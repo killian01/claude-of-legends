@@ -59,6 +59,8 @@ const ally: Unit = sim.addChampion(0, { ...ALLY_AT }, championId === 'maera' ? '
 
 function topUp(): void {
   for (const u of sim.units.values()) {
+    // The orchard's towers hold their fire: the stage shows the spell alone.
+    if (u.kind === 'tower') u.stats.attackRange = 0;
     if (u.kind !== 'champion') continue;
     u.level = 11;
     u.abilityRanks = { Q: 3, W: 3, E: 3, R: 2 };
@@ -127,8 +129,12 @@ renderer.flashMarker = () => {};
 const view = (params.get('view') ?? '0,4.2,9').split(',').map(Number);
 // The portrait distance: the champion alone fills more than half the frame.
 const near = (params.get('near') ?? '0,2.4,6.4').split(',').map(Number);
+// A fourth number raises what the lens looks at, for a close frame on the face
+// and the hands.
+let lift = 0;
 function lens(close: boolean): void {
   const v = close ? near : view;
+  lift = v[3] ?? 0;
   cam.cameraOffset.set(v[0] ?? 0, v[1] ?? 10, v[2] ?? 14);
 }
 lens(false);
@@ -143,7 +149,7 @@ function face(dx: number, dz: number): void {
 
 function aimCamera(at: Vec2): void {
   renderer.lookAtPoint(at.x, at.z);
-  if (cam.freeCam) cam.freeCam.y = cam.groundHeight(at.x, at.z) + 1.6;
+  if (cam.freeCam) cam.freeCam.y = cam.groundHeight(at.x, at.z) + 1.6 + lift;
 }
 const FOCUS: Vec2 = { x: 76.5, z: 73.5 };
 aimCamera(FOCUS);
@@ -174,6 +180,27 @@ function step(ticks: number): void {
   if (following) aimCamera(hero.pos);
   hideOverheads();
   renderer.render(1);
+}
+
+// Whether a key arms the next strike rather than striking itself.
+function arms(key: AbilityKey): boolean {
+  const spec = hero.champion?.abilities[key].spec as { effects?: { kind: string }[] } | undefined;
+  return spec?.effects?.some((e) => e.kind === 'empower') === true;
+}
+
+// Such a key is shown on the open paving, one foe already within reach at the
+// picture's right: what is seen is the arming and then the blow, never a walk.
+const ARMED_FOE = { x: 2.5, z: 0.6 };
+function castArmed(key: AbilityKey): boolean {
+  place(true);
+  const foe = foes[1];
+  if (!foe) return false;
+  hero.pos = { ...STAND_AT };
+  foe.pos = { x: STAND_AT.x + ARMED_FOE.x, z: STAND_AT.z + ARMED_FOE.z };
+  lens(false);
+  aimCamera({ x: STAND_AT.x + ARMED_FOE.x / 2, z: STAND_AT.z });
+  face(ARMED_FOE.x, ARMED_FOE.z - 2.5);
+  return sim.castAbility(hero.id, key, { ...hero.pos });
 }
 
 // What the driver asks for. Each returns false when the sim refused it.
@@ -237,6 +264,7 @@ const present = {
     return true;
   },
   cast(key: AbilityKey): boolean {
+    if (arms(key)) return castArmed(key);
     place();
     lens(false);
     aimCamera(FOCUS);
@@ -250,6 +278,14 @@ const present = {
       sim.castAbility(hero.id, key, { ...target.pos }) ||
       sim.castAbility(hero.id, key, { ...hero.pos })
     );
+  },
+  // The strike a key has armed (Ember Flurry), thrown at the foe beside it from
+  // where the champion stands: false for a key that arms none.
+  strikeAfter(key: AbilityKey): boolean {
+    const target = foes[1];
+    if (!target || !arms(key)) return false;
+    sim.orderAttack(hero.id, target.id);
+    return true;
   },
   // Whether a flight of `key` from `from` toward `aim` is refused for its
   // line (the sim's rule), for finding a ledge to aim across.

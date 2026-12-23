@@ -1692,6 +1692,7 @@ export class Renderer {
       const attacker = this.world.units.get(atk.unitId);
       const target = this.world.units.get(atk.targetId);
       if (!t?.mesh.visible) continue;
+      t.embers?.swing(() => this.world.units.get(atk.targetId)?.pos ?? null);
       if (isStill(t.kind)) {
         // A building neither turns toward what it shoots nor hops at it
         // (src/render/structure_fire.ts): the cue that it fired is the

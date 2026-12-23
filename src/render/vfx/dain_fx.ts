@@ -29,6 +29,7 @@ const COMET_LEAN = -Math.atan2(9, 42);
 let template: THREE.Group | undefined;
 let jabTemplate: THREE.Group | undefined;
 let guardTemplate: THREE.Group | undefined;
+let flurryTemplate: THREE.Group | undefined;
 let loading: Promise<void> | undefined;
 
 // Cinder Guard's file (scripts/build_dain_guard.py), played by dain_guard.ts.
@@ -36,6 +37,13 @@ export const CINDER_GUARD_FILE = 'dain_cinder_guard.glb';
 export function cinderGuardTemplate(): THREE.Group | undefined {
   if (!guardTemplate) void preloadDainEffects();
   return guardTemplate;
+}
+
+// Ember Flurry's file (scripts/build_dain_flurry.py), played by dain_flurry.ts.
+export const EMBER_FLURRY_FILE = 'dain_ember_flurry.glb';
+export function emberFlurryTemplate(): THREE.Group | undefined {
+  if (!flurryTemplate) void preloadDainEffects();
+  return flurryTemplate;
 }
 
 export const BLAZING_JAB_FILE = 'dain_blazing_jab.glb';
@@ -64,6 +72,11 @@ export function preloadDainEffects(): Promise<void> {
     load('dain_cinder_guard.glb')
       .then((g) => {
         guardTemplate = g.scene;
+      })
+      .catch(warn),
+    load('dain_ember_flurry.glb')
+      .then((g) => {
+        flurryTemplate = g.scene;
       })
       .catch(warn),
   ]).then(() => undefined);

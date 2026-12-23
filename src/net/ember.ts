@@ -11,7 +11,8 @@ export function emberTimes(unit: Readonly<Unit>, now: number): EmberTimes | unde
   for (const s of unit.statuses) {
     if (s.until <= now) continue;
     if (s.kind === 'shield' && (s.burst || s.cinder) && s.remaining > 0) guard = s.until;
-    if (s.kind === 'empower' && s.hits > 0) flurry = s.until;
+    // Armed twice over, the first is the one his next strike spends.
+    if (s.kind === 'empower' && s.hits > 0) flurry ||= s.until;
   }
   return guard || flurry ? [guard, flurry] : undefined;
 }
