@@ -43,6 +43,21 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-24',
+    title: 'Sabran raises the dead to fight for him',
+    body: [
+      'Sabran, the Graveknock, is our fourteenth champion. This grave keeper strikes the ' +
+        'ground, and the drowned dead of his village climb out to do the fighting. Stay behind ' +
+        'them, because alone he is frail. Raise more of them where the fight is, point them all ' +
+        'at one enemy, or sink into the earth and come up where one of them stands.',
+      'Play him to earn Candlebone, his skin of pale bone and candle light. Kills and assists ' +
+        'with him add up: it takes 50 if it is your first earned skin, 200 after that. In ' +
+        'Respawn and in Thornfray three count as one, and Practice does not count.',
+    ],
+    image: 'sabran.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
     day: '2026-12-23',
     title: 'Play a champion, earn its new look, spells and all',
     body: [

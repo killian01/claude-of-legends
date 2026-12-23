@@ -167,10 +167,10 @@ the fighting; alone, Sabran is frail. The fourteenth champion; the long form is
 `docs/design/sabran.md`.
 
 - Passive, Restless Ground: dead climb out by themselves, faster in a fight and when anything falls nearby.
-- Q, Wake the Village: a cone strike that raises three from the struck ground.
-- W, Marked for Earth: a mark on a foe or a place; the dead go to it and strike harder.
-- E, Hollow Step: one of the dead takes the place left behind as Sabran steps back.
-- R, Open the Barrow: a charged strike that opens the ground; the dead pour out and grow into Mourners.
+- Q, Wake the Village: a crack runs along the ground to the aim and three climb out along it.
+- W, Marked for Earth: a bolt that marks an enemy; every one of the dead goes for it, faster.
+- E, Hollow Step: Sabran sinks into the ground and climbs out where the farthest of the dead stood; that one is lost.
+- R, Open the Barrow: a charged strike splits the ground; six climb out and every one is a Mourner for a while.
 
 ## Coverage check
 
