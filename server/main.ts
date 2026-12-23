@@ -14,7 +14,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { pipeline } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
-import { COMMONS_ROUTE } from '../src/net/commons';
+import { COMMONS_ROUTE, type Place } from '../src/net/commons';
 import { missionsAt } from '../src/net/missions';
 import {
   SOLO_HOST_PROTOCOL,
@@ -1123,6 +1123,11 @@ function finishProgress(owner: number, result: Finish): void {
   });
 }
 
+// Somebody's match is on their screen, for the Commons.
+function tellStarted(owner: number, place: Place, champion: string): void {
+  recordSocial(() => commons.started(owner, place, champion, Date.now()));
+}
+
 // Points land on the account or the Guest behind the seat (ADR 0027).
 function bankPoints(owner: number, delta: number): number | null {
   return isGuestId(owner)
@@ -1263,6 +1268,7 @@ const royale = new RoyaleService({
     return award;
   },
   finishProgress,
+  started: tellStarted,
   appendSeat: (rec) => appendJsonl(SEATS_FILE, rec),
   seatOver: (clientId) => {
     const c = clients.get(clientId);
@@ -1300,6 +1306,7 @@ const thornfray = new ThornfrayService({
   },
   newcomer: (owner) => isRoyaleNewcomer(royaleVeterans, owner),
   finishProgress,
+  started: tellStarted,
   appendSeat: (rec) => appendJsonl(SEATS_FILE, rec),
   seatOver: (clientId) => {
     const c = clients.get(clientId);
@@ -3807,7 +3814,8 @@ wss.on('connection', (ws, req) => {
       // report's load time. Never a match command.
       case 'loaded': {
         if (client.matchId === null) break;
-        matches.get(client.matchId)?.match.markLoaded(id, doorOnWire(msg.ms));
+        const champion = matches.get(client.matchId)?.match.markLoaded(id, doorOnWire(msg.ms));
+        if (champion) tellStarted(client.accountId, 'classic', champion);
         break;
       }
       // A first step done, or the guide hidden (src/ui/first_steps.ts):

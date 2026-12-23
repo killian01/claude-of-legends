@@ -58,6 +58,11 @@ describe('the gathering', () => {
     expect(start.royale?.tf).toMatchObject({ g: 'last_standing', b: 0, n: ROUNDS, s: 0 });
     expect(h.last(2, 'match_start')?.royale?.tf?.s).toBe(1);
     expect(a.matchId).not.toBeNull();
+    // Told once it is on their screen, and once.
+    expect(h.starts).toEqual([]);
+    h.say(a, { t: 'loaded', ms: 900 });
+    h.say(a, { t: 'loaded', ms: 900 });
+    expect(h.starts).toEqual([[1, 'last_standing', 'fenn']]);
     expect(b.matchId).toBe(a.matchId);
     expect(h.service.load()).toBe(THORNFRAY_MATCH_WEIGHT);
     // The two people sit on the first two seats, the bots on the rest.

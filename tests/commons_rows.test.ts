@@ -41,7 +41,23 @@ describe('the rows of the Commons', () => {
       'Ash earned Briarheart, won Hold the Points',
     );
     expect(at({ kind: 'lobby' })).toBe('Ash opened a lobby');
+    expect(at({ place: 'classic', kind: 'started' })).toBe('Ash started a 5v5');
+    expect(at({ place: 'hunt', kind: 'started' })).toBe('Ash started The Hunt');
     expect(placeName('thornfray')).toBe('Thornfray');
+  });
+
+  it('says a match began until it says how it went', () => {
+    const start = row('Ash', { place: 'classic', kind: 'started' });
+    expect(said(state([start, row('Ash', { place: 'classic', kind: 'played' })]))).toEqual([
+      'Ash played a 5v5',
+    ]);
+    expect(said(state([start, row('Ash', { place: 'hunt', kind: 'started' })]))).toEqual([
+      'Ash started 2 matches',
+    ]);
+    // Somebody else's row in between leaves both.
+    expect(
+      said(state([start, row('Rain', { place: 'hunt' }), row('Ash', { place: 'classic' })])),
+    ).toEqual(['Ash started a 5v5', 'Rain won The Hunt', 'Ash won a 5v5']);
   });
 
   it('folds a run of one person into one row, the rarest first', () => {

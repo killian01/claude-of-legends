@@ -15,6 +15,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { validSoloKey } from '../src/game/solo_invite';
+import type { Place } from '../src/net/commons';
 import type { SoloResume } from '../src/net/progress';
 import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol';
 import type { RoyaleResult, RoyaleVariant } from '../src/net/royale_wire';
@@ -104,6 +105,8 @@ export interface RoyaleDeps {
   // Banks points on a line (ADR 0027), answering the new total or null.
   bank(owner: number, delta: number): number | null;
   finishProgress?(owner: number, result: Finish): void;
+  // A person's match is on their screen, the first time it is.
+  started?(owner: number, place: Place, championId: string): void;
   earnSoloCrest?(owner: number, championId: string): SoloCrestAward | undefined;
   // A Respawn end's tally for a line's seat (ADR 0033): raises the line's
   // best when the tally beats it, answering the best held before, or null
@@ -288,9 +291,11 @@ export class RoyaleService {
       case 'leave':
         this.walkOut(client, entry, 'menu');
         return true;
-      case 'loaded':
-        entry.match.markLoaded(client.id, doorOnWire(msg.ms));
+      case 'loaded': {
+        const champion = entry.match.markLoaded(client.id, doorOnWire(msg.ms));
+        if (champion) this.deps.started?.(client.accountId, entry.match.variant, champion);
         return true;
+      }
       case 'step': {
         const step = stepOnWire(msg.id);
         if (step !== null) entry.match.noteStep(client.id, step);

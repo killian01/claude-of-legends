@@ -18,6 +18,7 @@
 // Transport-agnostic: main.ts hands it the socket's messages first and its
 // deps.
 
+import type { Place } from '../src/net/commons';
 import type { FrayResult } from '../src/net/fray_wire';
 import { type ClientMsg, type ServerMsg, stepOnWire } from '../src/net/protocol';
 import type { FrayGame, FrayGameId } from '../src/sim/content/bouts/games';
@@ -107,6 +108,8 @@ export interface ThornfrayDeps {
   // Banks points on a line (ADR 0027), answering the new total or null.
   bank(owner: number, delta: number): number | null;
   finishProgress?(owner: number, result: Finish): void;
+  // A person's match is on their screen, the first time it is.
+  started?(owner: number, place: Place, championId: string): void;
   // Whether an owner never banked a battle royale award.
   newcomer?(owner: number): boolean;
   appendSeat(rec: SeatReport): void;
@@ -275,9 +278,11 @@ export class ThornfrayService {
       case 'leave':
         this.leaveSeat(client, entry, 'menu');
         return true;
-      case 'loaded':
-        m.markLoaded(client.id, doorOnWire(msg.ms));
+      case 'loaded': {
+        const champion = m.markLoaded(client.id, doorOnWire(msg.ms));
+        if (champion) this.deps.started?.(client.accountId, entry.m.game.id, champion);
         return true;
+      }
       case 'step': {
         const step = stepOnWire(msg.id);
         if (step !== null) m.noteStep(client.id, step);

@@ -133,9 +133,9 @@ describe('the seat report', () => {
     const p = match.players.get(1)!;
     expect(p.stats.orders).toBe(0);
     for (let i = 0; i < 20; i++) match.tick();
-    match.markLoaded(1, 4200);
+    expect(match.markLoaded(1, 4200)).toBe(match.sim.units.get(p.unitId)!.championId);
     const loadedAt = p.stats.loadedTick;
-    match.markLoaded(1, 9000);
+    expect(match.markLoaded(1, 9000)).toBeNull();
     // Only the first word counts, and the wait it came with.
     expect(p.stats.loadedTick).toBe(loadedAt);
     expect(p.stats.doorMs).toBe(4200);

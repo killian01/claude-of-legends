@@ -160,8 +160,8 @@ names. You can cancel from Events before the ten-minute window.
 The chat on the landing and the home (`server/commons.ts`) is public:
 anyone who opens the site can read it, without an account. It shows your
 name, a picture of a champion you play, what you write there, and what you
-do in public: a match won or played, a personal best, a badge, a private
-lobby opened (never its code). While you wait for a 5v5 or a Thornfray, are
+do in public: a match started, won or played, a personal best, a badge, a
+private lobby opened (never its code). While you wait for a 5v5 or a Thornfray, are
 open to a 5v5, or play in a battle royale or a 5v5 that others may still
 join, it can show your name with a button to join you. That last part is
 held in memory only.

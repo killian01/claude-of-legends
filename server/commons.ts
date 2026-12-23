@@ -41,8 +41,10 @@ export const HIDDEN_TO_BAR = 5;
 export const BAR_MS = 7 * DAY;
 export const REPORT_GAP_MS = 10_000;
 export const REPORTS_PER_DAY = 20;
-// A lobby opened again within this is not told again.
+// A lobby opened again within this is not told again, nor the same game
+// entered again.
 const LOBBY_GAP_MS = 10 * MINUTE;
+const STARTED_GAP_MS = 15 * MINUTE;
 // People open to a 5v5, and places in all, shown at once.
 const DUELS_SHOWN = 6;
 // The last lines a whole list is picked among; a page further behind than
@@ -504,6 +506,21 @@ export class CommonsService {
   }
 
   // --- what people do ---
+
+  // Somebody's match is on their screen: most of what is played is never
+  // played to its end, and a list of ends alone would look empty.
+  started(owner: number, place: Place, champion: string | null, now: number): void {
+    if (
+      this.one(
+        "SELECT 1 FROM commons WHERE owner=? AND kind='started' AND place=? AND at>?",
+        owner,
+        place,
+        now - STARTED_GAP_MS,
+      )
+    )
+      return;
+    this.insert({ owner, at: now, kind: 'started', champion, place });
+  }
 
   // told: what the community made of the result (server/social.ts finish).
   finished(owner: number, result: Finish, told: string | null, now: number): void {

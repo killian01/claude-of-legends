@@ -91,6 +91,7 @@ export interface ShownRow {
 
 function resultWords(r: ChatRow): { rank: number; text: string }[] {
   const place = r.place ?? 'classic';
+  if (r.kind === 'started') return [{ rank: 6, text: `started ${inA(place)}` }];
   if (r.mark === 'first') return [{ rank: 0, text: `first victory in ${inA(place)}` }];
   const out: { rank: number; text: string }[] = [];
   if (r.kind === 'won') out.push({ rank: 3, text: `won ${inA(place)}` });
@@ -117,11 +118,14 @@ function runWords(run: readonly ChatRow[]): string {
       });
     }
   }
-  const all = [...said].map(([text, s]) => ({ text, ...s }));
+  let all = [...said].map(([text, s]) => ({ text, ...s }));
+  // How it went says more than that it began.
+  if (all.some((w) => w.rank < 6)) all = all.filter((w) => w.rank < 6);
   // A run of wins, or of matches, is counted rather than listed.
   for (const [rank, many] of [
     [3, 'won'],
     [5, 'played'],
+    [6, 'started'],
   ] as const) {
     const same = all.filter((w) => w.rank === rank);
     const times = same.reduce((n, w) => n + w.times, 0);
@@ -151,7 +155,7 @@ function liveWords(r: LiveRow): string {
 }
 
 const isAction = (r: ChatRow): boolean =>
-  r.kind === 'won' || r.kind === 'played' || r.kind === 'lobby';
+  r.kind === 'started' || r.kind === 'won' || r.kind === 'played' || r.kind === 'lobby';
 
 // The list at one moment, oldest first.
 export function shownRows(state: CommonsState, now: number): ShownRow[] {

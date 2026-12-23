@@ -42,6 +42,7 @@ export function thornfrayHarness(
   const replays = new Map<number, RoyaleReplay>();
   const logs: string[] = [];
   const finishes: (Finish & { owner: number })[] = [];
+  const starts: [owner: number, place: string, championId: string][] = [];
   const fake = fakeFactory({ boutS: FAKE_BOUT_S, resultS: FAKE_RESULT_S });
   let now = 1_000_000;
   let nextId = 100;
@@ -71,6 +72,7 @@ export function thornfrayHarness(
     now: () => now,
     log: (line) => logs.push(line),
     finishProgress: (owner, result) => finishes.push({ owner, ...result }),
+    started: (...start) => starts.push(start),
     ...(opts.elsewhere ? { seatedElsewhere: opts.elsewhere } : {}),
   });
   const connect = (id: number, name: string, account = id, guest = false): RoyaleClient => {
@@ -144,6 +146,7 @@ export function thornfrayHarness(
     replays,
     logs,
     finishes,
+    starts,
     connect,
     close,
     say,

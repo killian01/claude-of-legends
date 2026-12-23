@@ -561,11 +561,13 @@ export class RoyaleMatch {
     p.stats.recovery?.order();
   }
 
-  markLoaded(clientId: number, doorMs: number | null = null): void {
+  // Answers the seat's champion the first time, null every other time.
+  markLoaded(clientId: number, doorMs: number | null = null): string | null {
     const p = this.players.get(clientId);
-    if (!p || p.stats.loadedTick !== null) return;
+    if (!p || p.stats.loadedTick !== null) return null;
     p.stats.loadedTick = this.sim.tickCount;
     p.stats.doorMs = doorMs;
+    return this.sim.units.get(p.unitId)?.championId ?? null;
   }
 
   noteStep(clientId: number, id: WireStepId | 'off'): void {

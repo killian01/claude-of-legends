@@ -322,12 +322,14 @@ export class Match {
 
   // The client says its match is on screen (the 'loaded' message): the
   // first time only, so the seat report can tell a slow load from a
-  // player who saw the match and did nothing.
-  markLoaded(clientId: number, doorMs: number | null = null): void {
+  // player who saw the match and did nothing. Answers the champion of a
+  // person's seat that time, null every other time.
+  markLoaded(clientId: number, doorMs: number | null = null): string | null {
     const p = this.players.get(clientId);
-    if (!p || p.stats.loadedTick !== null) return;
+    if (!p || p.stats.loadedTick !== null) return null;
     p.stats.loadedTick = this.sim.tickCount;
     p.stats.doorMs = doorMs;
+    return p.coach ? null : (this.sim.units.get(p.unitId)?.championId ?? null);
   }
 
   // A first step the client did, or 'off' (ClientMsg step), checked on

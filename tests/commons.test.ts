@@ -327,6 +327,20 @@ describe('reading the Commons', () => {
     expect(w.whole(2).rows[1]?.n).toBeUndefined();
   });
 
+  it('tells of a match as it starts, once in a while for the same game', () => {
+    const w = setup();
+    w.s.started(1, 'classic', 'fenn', T);
+    w.s.started(1, 'classic', 'fenn', T + 60_000);
+    w.s.started(1, 'hunt', 'dain', T + 2 * 60_000);
+    w.s.started(1, 'classic', 'vesk', T + 16 * 60_000);
+    w.pass(16 * 60_000);
+    expect(w.whole(2).rows).toMatchObject([
+      { kind: 'started', place: 'classic', champion: 'fenn' },
+      { kind: 'started', place: 'hunt', champion: 'dain' },
+      { kind: 'started', place: 'classic', champion: 'vesk' },
+    ]);
+  });
+
   it('tells of an opened lobby once in a while, and never its code', () => {
     const w = setup();
     w.s.openedLobby(1, T);

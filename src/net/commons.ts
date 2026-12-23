@@ -32,7 +32,9 @@ export type LineKind =
   | 'call'
   // Someone pressed Join on a call.
   | 'answer'
-  // Done: a match won or played to its end, a private lobby opened.
+  // Done: a match entered, one won or played to its end, a private lobby
+  // opened.
+  | 'started'
   | 'won'
   | 'played'
   | 'lobby';

@@ -76,6 +76,7 @@ function harness(
   const seats: SeatReport[] = [];
   const banked = new Map<number, number>();
   const finishes: { owner: number; result: Finish }[] = [];
+  const starts: [owner: number, place: string, championId: string][] = [];
   const bests = new Map<number, number>();
   const raised: [owner: number, tally: number][] = [];
   const raiseBest = (owner: number, tally: number): number | null => {
@@ -114,6 +115,7 @@ function harness(
     },
     earnSoloCrest: opts.earnSoloCrest,
     finishProgress: (owner, result) => finishes.push({ owner, result }),
+    started: (...start) => starts.push(start),
     ...(opts.bests === 'none' ? {} : { raiseBest }),
     ...(opts.elsewhere ? { seatedElsewhere: opts.elsewhere } : {}),
     blocked: opts.blocked,
@@ -172,6 +174,7 @@ function harness(
     seats,
     banked,
     finishes,
+    starts,
     bests,
     raised,
     replays,
@@ -188,6 +191,19 @@ function harness(
     },
   };
 }
+
+describe("a match on its player's screen", () => {
+  it('is told once, under its rule set and with the champion played', () => {
+    const h = harness();
+    const a = h.connect(1, 'ash', true);
+    h.enter(a, 'one_life', 'dain');
+    h.step(1);
+    expect(h.starts).toEqual([]);
+    h.say(a, { t: 'loaded', ms: 900 });
+    h.say(a, { t: 'loaded', ms: 900 });
+    expect(h.starts).toEqual([[-1, 'one_life', 'dain']]);
+  });
+});
 
 describe('joining the same public Solo match by invitation', () => {
   it('discards ambiguous links and never carries an invite through replay picks', () => {
