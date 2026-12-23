@@ -269,7 +269,7 @@ describe('the pause menu', () => {
     expect(hud).toContain('fillPauseMenu(this.escapeOverlay, {');
     expect([PAUSE_TITLE, PAUSE_RESUME, PAUSE_FULLSCREEN, PAUSE_LEAVE]).toEqual([
       'Paused view',
-      'Resume (Esc)',
+      'Resume',
       'Toggle fullscreen',
       'Leave match',
     ]);

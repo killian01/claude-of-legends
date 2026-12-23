@@ -59,6 +59,7 @@ function menu(
     ladder: document.createElement('div'),
     feedback: document.createElement('div'),
     wait: document.createElement('div'),
+    touch: false,
     onResume: vi.fn(),
     onLeave: vi.fn(),
     onFullscreen: vi.fn(),

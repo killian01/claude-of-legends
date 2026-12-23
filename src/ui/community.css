@@ -411,6 +411,12 @@ button.community-link:focus-visible {
   top: 60px;
   right: 10px;
 }
+/* With the thumb controls the 5v5's minimap takes that corner: the pill
+   stands under it, over the spells, and covers no base. */
+.hud.compact.thumbs.lanes .co-quick {
+  top: 180px;
+  right: 12px;
+}
 @media (max-width: 600px) {
   .community {
     right: 10px;

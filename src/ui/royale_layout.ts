@@ -89,6 +89,11 @@ export function stepsBox(width: number): ScreenBox {
 export const COMPACT_STEPS_TOP_PX = 60;
 export const COMPACT_STEPS_LEFT_PX = 84;
 export const COMPACT_STEPS_RIGHT_PX = 140;
+// With the thumb controls the allies' portraits stand in a column beside
+// the map (ui/combat_hud.ts: 132 px in, 25 wide): the band ends before them.
+export const COMPACT_ALLIES_IN_PX = 132;
+export const COMPACT_ALLIES_FACE_PX = 25;
+export const COMPACT_STEPS_BY_ALLIES_PX = COMPACT_ALLIES_IN_PX + COMPACT_ALLIES_FACE_PX + 8;
 export const COMPACT_STEPS_H_PX: readonly [number, number] = [33, 42];
 export const COMPACT_MENU_RIGHT_PX = 76;
 export const COMPACT_MAP_W_PX = 114;

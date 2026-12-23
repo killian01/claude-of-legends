@@ -121,6 +121,7 @@ import {
   stepHints,
 } from './hints_fade';
 import { HudHealthBar } from './hud_health';
+import { keyed } from './keyed';
 import { buildLadderBox, type LadderBox } from './ladder_box';
 import {
   closeLaneCard,
@@ -179,6 +180,7 @@ import {
 } from './objective_line';
 import { fillPauseMenu, pauseWaitLine, settlePauseFocus } from './pause_menu';
 import { firstPointsText, pointsWord, popText } from './points_text';
+import { foeNear } from './quiet_moment';
 import {
   type RangeStepsState,
   rangeStepLine,
@@ -197,6 +199,7 @@ import {
   ANNOUNCE_Z,
   announceMaxWidthCss,
   COMPACT_ANNOUNCE_TOP_PX,
+  COMPACT_STEPS_BY_ALLIES_PX,
   COMPACT_STEPS_H_PX,
   COMPACT_STEPS_LEFT_PX,
   COMPACT_STEPS_RIGHT_PX,
@@ -1123,11 +1126,13 @@ const CSS = `
    the champion's nameplate (ui/royale_layout.ts compactStepsBox). The lane
    card and the nudge stand under it while it shows, at its height
    (--steps-h, kept by the HUD; compactUnderStepsBox). */
+.hud.compact { --band-right: ${COMPACT_STEPS_RIGHT_PX}px; }
+.hud.compact.thumbs:has(> .hud-allies > div) { --band-right: ${COMPACT_STEPS_BY_ALLIES_PX}px; }
 .hud.compact .hud-steps, .hud.compact .hud-steps.below {
   top: calc(${COMPACT_STEPS_TOP_PX}px + env(safe-area-inset-top, 0px));
   left: calc(${COMPACT_STEPS_LEFT_PX}px + var(--safe-left, env(safe-area-inset-left, 0px)));
   transform: none; width: max-content;
-  max-width: calc(100% - ${COMPACT_STEPS_LEFT_PX + COMPACT_STEPS_RIGHT_PX}px
+  max-width: calc(100% - ${COMPACT_STEPS_LEFT_PX}px - var(--band-right)
     - var(--safe-left, env(safe-area-inset-left, 0px))
     - env(safe-area-inset-right, 0px));
   padding: 4px 6px 4px 10px; gap: 8px; }
@@ -1165,7 +1170,7 @@ const CSS = `
   top: calc(${COMPACT_STEPS_TOP_PX}px + env(safe-area-inset-top, 0px)); bottom: auto;
   left: calc(${COMPACT_STEPS_LEFT_PX}px + var(--safe-left, env(safe-area-inset-left, 0px)));
   transform: none; font-size: ${COMPACT_TOAST_FONT_PX}px; line-height: 1.3; padding: 5px 10px;
-  max-width: calc(100% - ${COMPACT_STEPS_LEFT_PX + COMPACT_STEPS_RIGHT_PX}px
+  max-width: calc(100% - ${COMPACT_STEPS_LEFT_PX}px - var(--band-right)
     - var(--safe-left, env(safe-area-inset-left, 0px))
     - env(safe-area-inset-right, 0px));
   text-wrap: balance; }
@@ -1825,7 +1830,7 @@ export class Hud {
     attachTooltip(goldBox, () => [
       'Gold',
       'Earned from minions, kills, towers, and over time.',
-      'Spend it in the shop (P) at your fountain.',
+      `Spend it in the ${keyed('shop', 'P', coarsePointer)} at your fountain.`,
     ]);
     const mainRow = el('div', 'hud-main');
     // No gold in a battle royale: loot is the build (ADR 0031).
@@ -2158,7 +2163,11 @@ export class Hud {
     this.shopGoldText = el('span', '', '0g');
     shopGoldBox.append(el('span', 'hud-coin'), this.shopGoldText);
     this.shopStatus = el('div', 'hud-shop-status');
-    const shopClose = el('button', 'hud-shop-close', 'Close (P)') as HTMLButtonElement;
+    const shopClose = el(
+      'button',
+      'hud-shop-close',
+      keyed('Close', 'P', coarsePointer),
+    ) as HTMLButtonElement;
     shopClose.type = 'button';
     shopClose.addEventListener('click', () => this.toggleShop());
     shopHead.append(shopGoldBox, this.shopStatus, shopClose);
@@ -2480,6 +2489,7 @@ export class Hud {
       ladder: this.pauseLadder.root,
       feedback: this.pauseFeedback.root,
       wait: this.pauseWait,
+      touch: coarsePointer,
       onResume: () => this.toggleEscapeMenu(),
       onFullscreen: () => toggleGameFullscreen(),
       onLeave: () => onExit('menu'),
@@ -2938,12 +2948,20 @@ export class Hud {
     else this.rootEl.style.setProperty('--hints-feed-top', `${top}px`);
   }
 
+  // Nothing to fight on the screen: no target held, no enemy champion near.
+  private quiet(): boolean {
+    const self = this.world.units.get(this.selfId);
+    if (!self || this.targetFrame.classList.contains('open')) return false;
+    return self.dead || !foeNear(self, this.world.units.values());
+  }
+
   private stepNudge(guideUp: boolean): void {
     if (this.nudge.done && !this.nudgeEl.classList.contains('on')) return;
     // After the lane card, never beside it: one card in the slot at a time.
     const blocked =
       guideUp ||
       this.nudgeBlocked() ||
+      !this.quiet() ||
       laneCardAhead(this.laneCard, this.guideMode, this.world.time);
     this.nudge = stepNudge(this.nudge, this.world.time, blocked);
     this.nudgeEl.classList.toggle('on', nudgeVisible(this.nudge, blocked));
