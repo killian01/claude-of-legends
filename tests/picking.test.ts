@@ -54,11 +54,13 @@ describe('pickEnemyAt', () => {
 
   it("picks a foe's wight as it does a minion, after a champion", () => {
     const sim = new Sim(3);
-    const champ = sim.addChampion(1, { x: 75, z: 75 });
+    const champ = sim.addChampion(1, { x: 75, z: 75 }, 'sabran');
     sim.addChampion(0, { x: 72, z: 75 });
     const wight = createWight(900, champ, { x: 75.4, z: 75 }, SILTWIGHTS, sim.time);
     sim.units.set(wight.id, wight);
     sim.tick();
+    // Where the two are clicked from: the tick has walked the wight.
+    wight.pos = { x: 75.4, z: 75 };
     expect(pickEnemyOnScreen(sim, 0, 750, 750, project)?.id).toBe(champ.id);
     wight.pos = { x: 70, z: 75 };
     expect(pickEnemyOnScreen(sim, 0, 700, 750, project)?.id).toBe(wight.id);
