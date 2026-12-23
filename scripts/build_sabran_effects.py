@@ -158,23 +158,26 @@ def crack(glow, char, start, end, width, sway, steps=5, taper=True, bright=1.0):
 
 
 def chunk(out, at, size, tilt=None, color=MUD, lit=MUD_LIT, squash=0.62, amp=0.28):
-    """A torn lump of earth: a rough block, paler on top."""
+    """A torn lump of earth: knobbed all round, no two sides alike, paler on top."""
     rot = tilt or (Matrix.Rotation(rng.uniform(0, 6.3), 3, 'Y')
                    @ Matrix.Rotation(rng.uniform(-0.6, 0.6), 3, 'X'))
+    long = V(rng.uniform(0.85, 1.45), squash, rng.uniform(0.75, 1.2))
+    # Five knobs round its middle, a peak and a keel: ten faces, none square.
+    units = [V(math.sin(t), rng.uniform(-0.35, 0.35), math.cos(t))
+             for t in (2 * math.pi * k / 5 + rng.uniform(-0.35, 0.35) for k in range(5))]
+    units += [V(rng.uniform(-0.45, 0.45), 1, rng.uniform(-0.45, 0.45)),
+              V(rng.uniform(-0.45, 0.45), -1, rng.uniform(-0.45, 0.45))]
     corners = []
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            for sz in (-1, 1):
-                v = V(sx, sy * squash, sz)
-                v += V(rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)) * amp
-                corners.append(rot @ (v * size) + at)
-    faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    for unit in units:
+        r = 1.3 * (1 + rng.uniform(-1.3, 1.1) * amp)
+        v = V(unit.x * long.x, unit.y * long.y, unit.z * long.z) * r
+        corners.append(rot @ (v * size) + at)
+    faces = [f for k in range(5) for f in ((k, (k + 1) % 5, 5), ((k + 1) % 5, k, 6))]
     for face in faces:
         pts = [corners[i] for i in face]
         n = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
         shade = mix(color, lit, max(0.0, n.y) * 0.9 + rng.uniform(0, 0.15))
-        ids = [out.vert(p, shade) for p in pts]
-        out.quad(*ids)
+        out.tri(*[out.vert(p, shade) for p in pts])
 
 
 # ------------------------------------------------------------- the star

@@ -259,6 +259,29 @@ function wisps(fx: VfxSystem, x: number, z: number, radius: number, count: numbe
   }
 }
 
+// The light let out all at once: a tight column of motes leaping, soft all the
+// way round, so it never shows the edge of a shape.
+function column(fx: VfxSystem, x: number, z: number, height: number, count: number): void {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * 0.45;
+    fx.particles.spawn({
+      x: x + Math.cos(a) * r,
+      y: 0.2 + Math.random() * 0.8,
+      z: z + Math.sin(a) * r,
+      vy: height * (0.8 + Math.random() * 1.6),
+      life: 0.35 + Math.random() * 0.35,
+      size0: 0.45 + Math.random() * 0.4,
+      size1: 0.04,
+      color0: GRAVE.pale,
+      color1: GRAVE.deep,
+      alpha0: 0.75,
+      sprite: SPRITE.glow,
+      drag: 1.6,
+    });
+  }
+}
+
 // How the star of a knock stands at a moment: its light bright at once and
 // going out over seconds, the torn ground staying longer, the clods popping
 // up and settling back in.
@@ -380,7 +403,7 @@ export function openBarrow(fx: VfxSystem, x: number, z: number, radius: number):
   fx.lightPulse(x, z, GRAVE.light, 22, 900);
   fx.onShake(0.6);
   fx.rings.spawn(x, z, radius * 1.45, GRAVE.light, 620, { alpha: 0.7, width: 0.22 });
-  fx.pillars.spawn(x, z, 0.6, 6, GRAVE.light, 420, 0.3);
+  column(fx, x, z, 5, 16);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     const px = x + Math.cos(a) * radius;
@@ -416,8 +439,9 @@ export function openBarrow(fx: VfxSystem, x: number, z: number, radius: number):
 export function grave(fx: VfxSystem, x: number, z: number, rising: boolean): void {
   throwEarth(fx, x, z, 2);
   wisps(fx, x, z, 0.8, 8);
-  fx.glowFlash(x, 0.7, z, 3, GRAVE.light, 0.24);
-  fx.pillars.spawn(x, z, 0.75, rising ? 5.5 : 3.5, GRAVE.light, rising ? 520 : 340, 0.45);
+  // Small enough that whoever stands there is still seen.
+  fx.glowFlash(x, 0.5, z, 2.1, GRAVE.light, 0.16);
+  column(fx, x, z, rising ? 4.5 : 3, rising ? 14 : 9);
   fx.lightPulse(x, z, GRAVE.light, 12, 380);
   const piece = take(fx, 'maw', 'Sabran_Maw_');
   if (!piece) return;
@@ -563,11 +587,17 @@ export function clodImpact(fx: VfxSystem, x: number, z: number): void {
 }
 
 export function boltImpact(fx: VfxSystem, x: number, z: number): void {
-  fx.glowFlash(x, 1.1, z, 3, GRAVE.light, 0.24);
+  fx.glowFlash(x, 1.1, z, 2.4, GRAVE.light, 0.2);
   fx.sparkBurst(x, 1, z, GRAVE.light, 14, 8, { life: 0.4, size: 0.4 });
-  fx.pillars.spawn(x, z, 0.7, 5, GRAVE.light, 420, 0.5);
-  fx.rings.spawn(x, z, 2, GRAVE.light, 420, { alpha: 0.7 });
   fx.lightPulse(x, z, GRAVE.light, 14, 360);
+}
+
+// The mark taking: the ground answers under the victim itself, where the bolt
+// only says where it was last seen flying.
+export function markStruck(fx: VfxSystem, x: number, z: number): void {
+  fx.rings.spawn(x, z, 2, GRAVE.light, 420, { alpha: 0.7 });
+  column(fx, x, z, 3.5, 10);
+  throwEarth(fx, x, z, 0.6);
 }
 
 // ------------------------------------------------------------- the mark
@@ -590,7 +620,7 @@ export function tickMark(mark: THREE.Object3D, nowMs: number, size = 1): void {
   if (!found) return;
   for (const part of found.children) {
     if (part.name.startsWith('Sabran_Mark_Shard')) {
-      part.position.y = headY + 0.75 + 0.14 * Math.sin(nowMs / 170);
+      part.position.y = headY + 0.55 + 0.14 * Math.sin(nowMs / 170);
       part.rotation.y = nowMs / 420;
     } else {
       part.rotation.y = nowMs / (part.name.startsWith('Sabran_Mark_Tags') ? 620 : -900);

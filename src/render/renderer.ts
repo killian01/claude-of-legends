@@ -180,7 +180,7 @@ import { Embers } from './vfx/embers';
 import { arrowFlight } from './vfx/nightbow';
 import { PinChains } from './vfx/pinning_arrow';
 import { projectileTrail } from './vfx/projectile_trail';
-import { buildMark, preloadSabranEffects, tickMark } from './vfx/sabran_fx';
+import { buildMark, markStruck, preloadSabranEffects, tickMark } from './vfx/sabran_fx';
 import { SPRITE } from './vfx/sprites';
 import { preloadSylraEffects } from './vfx/sylra_fx';
 import { VfxSystem } from './vfx/system';
@@ -3269,6 +3269,11 @@ export class Renderer {
         visible &&
         !u.dead &&
         u.statuses.some((s) => s.kind === 'hunted' && s.until > this.world.time);
+      // A mark that comes on in sight answers under its victim; one walking
+      // back into sight does not replay it.
+      if (hunted && wasVisible && !t.huntedMark?.visible && !this.vfx.reducedEffects) {
+        markStruck(this.vfx, u.pos.x, u.pos.z);
+      }
       if (hunted && !t.huntedMark) {
         t.huntedMark = buildMark(t.barY);
         t.mesh.add(t.huntedMark);
