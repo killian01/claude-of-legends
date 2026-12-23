@@ -38,25 +38,26 @@ interface Frame {
   server: Vec2;
 }
 
-function person(): RoyalePerson {
+function person(clientId = 1, championId = 'dain'): RoyalePerson {
   return {
-    clientId: 1,
-    owner: 1,
-    name: 'p1',
+    clientId,
+    owner: clientId,
+    name: `p${clientId}`,
     guest: true,
-    pick: { championId: 'dain', sigils: ['riftstep', 'mend'], skin: 0 },
+    pick: { championId, sigils: ['riftstep', 'mend'], skin: 0 },
   };
 }
 
 // A Respawn match on the Wanderseed on one side (one seat, or a second
-// one with nobody playing it), a mirror world with the planet's ground and
+// one, a Korrath nobody plays: no house draw, so no champion that hides), a mirror world with the planet's ground and
 // pads on the other, `oneWayMs` between them, and up to `jitterMs` more on
 // each message, in order as a socket keeps them. One millisecond at a time:
 // orders land, ticks run and send their snapshots, snapshots arrive,
 // frames draw. Returned once landed and the play's snapshots arrive.
 function served(seats = 1, oneWayMs = ONE_WAY_MS, seed = 11, jitterMs = 0) {
   const planet = loadPlanet();
-  const match = new RoyaleMatch(1, seed, 'respawn', [person()], royaleFactory(loadPlanet), seats);
+  const people = seats > 1 ? [person(), person(2, 'korrath')] : [person()];
+  const match = new RoyaleMatch(1, seed, 'respawn', people, royaleFactory(loadPlanet), seats);
   const sim = match.sim as unknown as Sim;
   const seat = match.players.get(1)!;
   const champ = sim.units.get(seat.unitId)!;
