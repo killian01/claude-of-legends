@@ -76,6 +76,12 @@ SPELL_LENGTHS = {
     "gauntlet_tail": 0.36,
     "wick_tail": 0.26,
     "spark_tail": 0.35,
+    "cast_wake_village": 0.24,
+    "grave_crack": 0.72,
+    "grave_knock": 0.38,
+    "cast_marked_earth": 0.44,
+    "cast_hollow_step": 0.68,
+    "cast_open_barrow": 1.5,
 }
 
 
@@ -532,5 +538,49 @@ def design_spell(v, name):
         v.sweep(0, 247, 988, 0.172, 0.34)
         v.gust(0.26, 0.106, 0.92, 0.55)
         v.ring(0.29, 659, 0.162, 0.35, 0.19)
+
+    # Sabran. An iron-shod staff on stony ground, coffin wood and the cold
+    # ring of the grave-glass in its cage.
+    elif name == "cast_wake_village":
+        v.drum(0, 0.9)
+        v.wood(0.004, 0.62, 2.1)
+        v.ring(0.012, 311, 0.05, 0.3, 0.85)
+        v.ring(0.052, 466, 0.035, 0.17, 0.9)
+    elif name == "grave_crack":
+        for i, t in enumerate((0, 0.05, 0.103, 0.16, 0.22)):
+            v.wood(t, 0.78 - i * 0.09, 1.8 + 0.22 * i)
+            v.burst(t, 0.001, 0.03, 200, 1400, 0.6)
+        v.burst(0, 0.03, 0.19, 60, 240, 0.95)
+        v.splinters(0.02, 0.36, 14, 0.4)
+        v.sweep(0.19, 392, 784, 0.15, 0.19, 0.035)
+    elif name == "grave_knock":
+        v.drum(0, 0.82)
+        v.wood(0, 1.0, 0.64)
+        v.wood(0.082, 0.42, 0.7)
+        v.splinters(0.015, 0.2, 7, 0.26)
+        v.ring(0.02, 233, 0.085, 0.13, 0.2)
+    elif name == "cast_marked_earth":
+        v.sweep(0, 196, 784, 0.07, 0.34, 0.004)
+        v.ring(0.028, 784, 0.14, 0.36, 0.3)
+        v.ring(0.047, 1175, 0.096, 0.2, 0.5)
+        v.gust(0.09, 0.07, 0.7, 1.2)
+    elif name == "cast_hollow_step":
+        v.sweep(0, 330, 62, 0.16, 0.5, 0.003, 0.14)
+        v.burst(0, 0.01, 0.1, 90, 520, 0.82)
+        v.splinters(0.02, 0.18, 9, 0.35)
+        v.burst(0.3, 0.006, 0.12, 100, 900, 0.88)
+        v.sweep(0.3, 98, 392, 0.12, 0.34, 0.03)
+        v.wood(0.33, 0.6, 1.7)
+    elif name == "cast_open_barrow":
+        v.drum(0, 1.32)
+        v.wood(0.004, 1.1, 2.4)
+        v.burst(0, 0.04, 0.34, 50, 220, 1.2)
+        for i in range(8):
+            v.wood(0.03 + i * 0.045, 0.55, 1.6 + 0.16 * (i % 3))
+        v.splinters(0.05, 0.62, 30, 0.45)
+        v.ring(0.06, 123, 0.7, 0.45, 0.6)
+        v.ring(0.092, 185, 0.5, 0.2, 0.8)
+        v.sweep(0.25, 196, 311, 0.42, 0.22, 0.2, 0.06)
+        v.burst(0.7, 0.2, 0.28, 90, 600, 0.36)
     else:
         raise ValueError(f"No spell recipe for {name}")

@@ -21,7 +21,9 @@ import { ATTACK_SOUNDS, CAST_SOUNDS } from '../src/sim/content/sounds';
 
 const DIR = join(process.cwd(), 'public', 'sfx');
 const FILE_MAX_KB = 80;
-const BANK_MAX_KB = 3000;
+// The bank loads at low priority behind the map and the bodies; a champion's
+// casts add about 100 KB of it.
+const BANK_MAX_KB = 3200;
 
 // Duration in the Ogg end-of-stream granule, without a decoder.
 function seconds(file: string) {

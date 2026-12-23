@@ -339,6 +339,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     zoneTick: (fx, holder, x, z) => knockZoneTick(fx, holder, x, z),
   },
   sabran_Q: {
+    releaseSfx: 'grave_crack',
     windupTick: (fx, x, z, progress) => crackCharge(fx, x, z, progress),
     release: (fx, fromX, fromZ, aimX, aimZ) => {
       const end = crackEnd(fromX, fromZ, aimX, aimZ);

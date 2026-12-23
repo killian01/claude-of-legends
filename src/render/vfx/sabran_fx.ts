@@ -464,6 +464,7 @@ export function knockZoneTick(fx: VfxSystem, holder: THREE.Object3D, x: number, 
   if (holder.userData.struck) return;
   holder.userData.struck = true;
   knockStar(fx, x, z);
+  fx.onSound('grave_knock', x, z);
 }
 
 export function tumbleClod(holder: THREE.Object3D, dtMs: number): void {
