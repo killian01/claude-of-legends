@@ -212,6 +212,21 @@ export function packEdge(
   return away ? offset(me, away, EDGE_STEP_M) : null;
 }
 
+// The nearest of the foe's dead a bot's own attack reaches as it stands,
+// so a bot with nothing better in reach strikes them back.
+export function deadInReach(me: Vec2, s: ObsSelf, units: readonly ObsUnit[]): ObsUnit | null {
+  const reach = s.attackRange ?? 5;
+  let best: ObsUnit | null = null;
+  let bestD = Number.POSITIVE_INFINITY;
+  for (const w of foeDead(units)) {
+    const d = dist(me, w);
+    if (d > reach + w.radius || d >= bestD) continue;
+    best = w;
+    bestD = d;
+  }
+  return best;
+}
+
 // How the sexton itself presses its keys, one at most a slot.
 export function sextonCast(me: Vec2, s: ObsSelf, units: readonly ObsUnit[]): PackCast | null {
   if (s.recalling) return null;

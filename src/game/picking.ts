@@ -60,6 +60,7 @@ function kindPriority(u: Readonly<Unit>): number {
   if (u.kind === 'champion') return 0;
   if (
     u.kind === 'minion' ||
+    u.kind === 'wight' ||
     u.kind === 'warden' ||
     u.kind === 'camp' ||
     u.kind === 'creature' ||
@@ -74,6 +75,7 @@ function kindPriority(u: Readonly<Unit>): number {
 function bodyHeight(u: Readonly<Unit>): number {
   if (u.kind === 'champion') return 1.2;
   if (u.kind === 'minion') return 0.6;
+  if (u.kind === 'wight') return u.mourner ? 0.6 : 0.4;
   if (u.kind === 'warden' || u.kind === 'creature' || u.kind === 'post') return 1.4;
   if (u.kind === 'camp') {
     return u.campKind === 'barkmaw' ? 1.3 : u.campKind === 'brackenlings' ? 0.5 : 0.8;

@@ -5,7 +5,11 @@ import { STRIKEPOSTS } from '../sim/content/strikeposts';
 import type { Unit } from '../sim/unit';
 import { creatureName } from './objective_line';
 
-type Subject = Pick<Unit, 'kind' | 'campKind' | 'postKind' | 'creatureId' | 'aspect' | 'ascendant'>;
+type Subject = Pick<
+  Unit,
+  'kind' | 'campKind' | 'postKind' | 'creatureId' | 'aspect' | 'ascendant'
+> &
+  Partial<Pick<Unit, 'mourner'>>;
 
 const marks = {
   tower: `<path d="M11 41h26l-4-5H15zM16 33h16l-3-14H19zM13 11l5 3 6-9 6 9 5-3-3 6H16z"/>
@@ -71,6 +75,8 @@ export function targetBadge(target: Subject, allied: boolean) {
       const aspect = target.aspect && !target.ascendant ? ` (${ASPECTS[target.aspect].name})` : '';
       return badge(target.creatureId, name + aspect);
     }
+    case 'wight':
+      return badge('minion', target.mourner ? 'Mourner' : 'Siltwight');
     default:
       return badge('minion', 'Minion');
   }

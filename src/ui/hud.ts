@@ -3162,6 +3162,8 @@ export class Hud {
     const enemyTowers: Readonly<Unit>[] = [];
     for (const o of this.world.units.values()) {
       if (o.dead || o.id === u.id) continue;
+      // A summoned body draws a tower's fire as a minion does.
+      if (o.kind === 'wight' && o.team === this.selfTeam) allyMinions.push(o);
       if (o.kind === 'minion') {
         if (o.team === this.selfTeam) allyMinions.push(o);
         else if (dist(o, u.pos) <= STEPS_MINION_NEAR_M) enemyMinionNear = true;

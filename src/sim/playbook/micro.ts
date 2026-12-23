@@ -368,7 +368,10 @@ export function buildSlotContext(
       (u) =>
         !u.friendly &&
         ((u.kind === 'champion' && hypot(u.x - s.x, u.z - s.z) <= RECALL_CLEAR_CHAMP_RANGE) ||
-          ((u.kind === 'minion' || u.kind === 'warden' || u.kind === 'creature') &&
+          ((u.kind === 'minion' ||
+            u.kind === 'wight' ||
+            u.kind === 'warden' ||
+            u.kind === 'creature') &&
             hypot(u.x - s.x, u.z - s.z) <= RECALL_CLEAR_MINION_RANGE)),
     ) &&
     !(obs.lastSeen ?? []).some(

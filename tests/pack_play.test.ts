@@ -12,6 +12,7 @@ import { championDef } from '../src/sim/content/champions';
 import { dist, type Vec3 } from '../src/sim/geo';
 import {
   clearPackCast,
+  deadInReach,
   packEdge,
   packStand,
   sextonCast,
@@ -109,6 +110,14 @@ describe('a great pack is not stood in', () => {
   it('holds when a champion can be struck now', () => {
     const prey = champ(2, 'sabran', at(73, 75));
     expect(packEdge(ME, self('vesk'), [...around, prey], 10)).toBeNull();
+  });
+});
+
+describe('the dead are struck back when there is nothing better', () => {
+  it('takes the nearest one its attack reaches as it stands', () => {
+    const units = [foeWight(5, at(79, 75)), foeWight(6, at(77, 75)), foeWight(7, at(95, 75))];
+    expect(deadInReach(ME, self('vesk'), units)?.id).toBe(6);
+    expect(deadInReach(ME, self('vesk'), units.slice(2))).toBeNull();
   });
 });
 
@@ -237,6 +246,12 @@ describe('the battle royale bot and a pack', () => {
     expect(read.why).toBe('pack');
     expect(read.a.kind).toBe('cast');
     expect(sense(o, normal, null).enemies).toHaveLength(0);
+  });
+
+  it('strikes back at one or two of the dead with nobody else about', () => {
+    const wights = [enemy(10, sph(3), { kind: 'wight', championId: undefined, radius: 0.35 })];
+    const read = play(scene(wights, { struckAt: 19.5 }), sure(normal), null);
+    expect(read.a).toEqual({ kind: 'attack', targetId: 10 });
   });
 
   it('plays its own pack: cracks the ground on a champion in reach', () => {

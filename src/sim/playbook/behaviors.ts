@@ -44,7 +44,7 @@ import {
   WARDEN_PREP_S,
 } from './micro';
 import { fightOdds } from './odds';
-import { isSexton, packStand, sextonInReach } from './pack_play';
+import { deadInReach, isSexton, packStand, sextonInReach } from './pack_play';
 import { clockMeans } from './triggers';
 import type { Alone, Behavior, CreatureName, LaneId, Stance, TargetRule } from './types';
 import { lastHit, manageWave } from './wave';
@@ -654,7 +654,8 @@ function farm(ctx: SlotContext): Action | null {
   if (minion && dist(s.x, s.z, minion) <= FARM_RANGE) {
     return { kind: 'attack', targetId: minion.id };
   }
-  return null;
+  const dead = deadInReach(s, s, ctx.obs.units);
+  return dead ? { kind: 'attack', targetId: dead.id } : null;
 }
 
 // Jungle detour: with no enemy champion in sight and no minion to farm, a

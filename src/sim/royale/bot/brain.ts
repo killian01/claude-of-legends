@@ -50,7 +50,7 @@ import {
   POD_WARY_M,
   RANGED_MIN_RANGE,
 } from '../../playbook/micro';
-import { clearPackCast, packEdge, packStand } from '../../playbook/pack_play';
+import { clearPackCast, deadInReach, packEdge, packStand } from '../../playbook/pack_play';
 import type { Action, Observation, ObsRoyale, ObsUnit } from '../../policy';
 import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
@@ -192,7 +192,11 @@ function facePack(sense: Sense): Action | null {
     return { kind: 'cast', key: c.key, x: at.x, y: at.y, z: at.z };
   }
   const edge = packEdge(sense.me, s, obs.units, obs.time) as Vec3 | null;
-  return edge && depthInside(sense.now, edge) > 2 ? move(edge) : null;
+  if (edge && depthInside(sense.now, edge) > 2) return move(edge);
+  // Struck with no champion to answer: its own attack on the dead.
+  const busy = sense.enemies.some((e) => dist(sense.me, p3(e)) <= sense.attackRange + 2);
+  const dead = sense.struck && !busy ? deadInReach(sense.me, s, obs.units) : null;
+  return dead ? { kind: 'attack', targetId: dead.id } : null;
 }
 
 // The sidestep: a bolt on course, a hostile zone underfoot, a telegraph
