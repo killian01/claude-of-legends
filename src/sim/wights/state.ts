@@ -7,6 +7,9 @@ import type { Vec2 } from '../types';
 // A summoner's side of its pack.
 export interface PackState {
   spec: PackSpec;
+  // What its bodies' health is scaled by: the planet's share of it and what
+  // takedowns made of the summoner, never a round's extra health. 1 in 5v5.
+  hpScale: number;
   // The last knock, and the rises the fallen nearby owe the next one.
   knockAt: number;
   owed: number;
@@ -49,6 +52,7 @@ export interface WightState {
 export function newPackState(spec: PackSpec): PackState {
   return {
     spec,
+    hpScale: 1,
     knockAt: -999,
     owed: 0,
     heading: null,

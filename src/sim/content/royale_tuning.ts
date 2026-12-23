@@ -104,8 +104,11 @@ export const PLANET_TUNING: Readonly<Record<string, PlanetTuning>> = {
   // 2026-11-27), and about 11 takedowns a Respawn seat, beside Ostrand's.
   ysmer: { hp: 1.15, dmg: 1.4 },
   // Behind the release switch: at 1 and 1 Sabran won 81% of the landing
-  // duels and 68% after the calm; 0.9 and 1 give 60% and 52% (royale_duel
-  // --only sabran --with sabran, seeds 1 to 24). Where many fight, its dead
+  // duels and 68% after the calm; 0.87 and 1, with the dead at four fifths
+  // of their 5v5 health, give 56% and 43% (royale_duel --only sabran --with
+  // sabran, seeds 1 to 24). With a round's extra health on the dead it took
+  // 13 of 41 rounds of last standing and 18 of The Hunt; without, 7 and 3
+  // (scripts/thornfray_measure.ts, seeds 1 to 64). Where many fight, its dead
   // were cut down before most had struck twice. Finishing the weakest in
   // reach, and a harder strike in a crowd where the fallen come back, take
   // it from 4.4 takedowns a seat in Respawn to 16.3 (royale_report, seeds 1
@@ -114,9 +117,9 @@ export const PLANET_TUNING: Readonly<Record<string, PlanetTuning>> = {
   // takedowns there, with none the eleventh of fourteen (seeds 1 to 72).
   // Read again on release.
   sabran: {
-    hp: 0.9,
+    hp: 0.87,
     dmg: 1,
-    pack: { finishReach: 4, crowd: { each: 0.3, cap: 0.9 } },
+    pack: { hp: [80, 270], finishReach: 4, crowd: { each: 0.3, cap: 0.9 } },
     packWithReturns: { crowd: { each: 0.75, cap: 2.25 } },
   },
 };

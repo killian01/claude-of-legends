@@ -68,7 +68,7 @@ Numbers are a first guess, to be balanced with the headless tools.
   staff's foot to the aim point (range 7, a line a foe sees open in a quarter second), and 3
   Siltwights climb out along it, the last at the aim point. Cooldown 6 s, low mana. This is
   how the crowd is put where the fight is, not only before Sabran.
-- **Siltwights** (what every rise makes): about 110 health at level 1, 380 at 18; a weak
+- **Siltwights** (what every rise makes): 100 health at level 1, 340 at 18; a weak
   melee strike (about 12 + 8% of Sabran's ability power, every 1.2 s); move speed 3.6; no
   timer. A minion's wave clears one in two or three hits, a champion's auto in one to two.
   **At most 16 per Sabran.** A rise past 16 fuses into the oldest plain wight, which becomes
@@ -130,6 +130,10 @@ Once a foe reaches it, it dies.
     nobody else there is no bonus.
   What a foe does: meet Sabran alone, keep the wounded out of the pack's reach, or thin the
   pack first.
+- **A wight's health on the Wanderseed** is 80 to 270, with the planet's share of Sabran's
+  and what takedowns made of it, never a round's extra health (1.8 times in last standing,
+  four times as the giant): with it the dead stood between Sabran and the last foe long
+  enough to win those rounds.
 
 ## On a phone
 

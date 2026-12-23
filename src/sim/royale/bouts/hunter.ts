@@ -92,6 +92,7 @@ export function dress(mode: RoyaleMode, u: Unit, h: BoutHunter | null): void {
   const own = mode.ownScales(u);
   u.hpScale = own.hp * (h?.health ?? 1);
   u.dmgScale = own.dmg * (h?.damage ?? 1);
+  if (u.pack) u.pack.hpScale = own.pack;
   u.radius = u.champion!.base.radius * (h?.body ?? 1) * own.body;
   u.bitePct = h?.bite ?? 0;
   u.seenByAll = h !== null;

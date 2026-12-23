@@ -405,7 +405,8 @@ export class RoyaleMode {
   // What a champion's health and damage are scaled by on the planet, times a
   // bout's own health (BoutKind.health) when its kind names one, and by what
   // its takedowns made of it (bouts/stature.ts), its body too.
-  ownScales(u: Unit): { hp: number; dmg: number; body: number } {
+  // `pack` is what its dead's health is scaled by: never a round's extra.
+  ownScales(u: Unit): { hp: number; dmg: number; body: number; pack: number } {
     const tuning = planetTuning(u.championId);
     const hp = ROYALE_HP_SCALE * tuning.hp;
     const health = this.bout?.kind.health;
@@ -414,6 +415,7 @@ export class RoyaleMode {
       hp: (health !== undefined ? hp * health : hp) * grown.health,
       dmg: tuning.dmg * grown.damage,
       body: grown.body,
+      pack: ROYALE_HP_SCALE * tuning.hp * grown.health,
     };
   }
 
@@ -428,6 +430,7 @@ export class RoyaleMode {
     u.hpScale = own.hp;
     u.dmgScale = own.dmg;
     if (u.pack) {
+      u.pack.hpScale = own.pack;
       const { pack, packWithReturns } = planetTuning(u.championId);
       const returns = this.variant === 'respawn' ? packWithReturns : undefined;
       u.pack.spec = { ...u.pack.spec, ...pack, ...returns };

@@ -7,18 +7,27 @@ import { CHAMPION_PRICES } from '../server/laurels';
 import { ccChips } from '../server/snapshot';
 import { buildRoyaleSim } from '../src/net/replay';
 import { slowPct } from '../src/sim/combat/status';
+import { HUNT } from '../src/sim/content/bouts/hunt';
+import { HUNTER } from '../src/sim/content/bouts/hunter';
+import { LAST_STANDING } from '../src/sim/content/bouts/last_standing';
+import { STATURE, statureShares } from '../src/sim/content/bouts/stature';
+import type { BoutKind } from '../src/sim/content/bouts/types';
 import { championDef } from '../src/sim/content/champions';
 import { LANER_PLAYBOOK } from '../src/sim/content/playbooks/laner';
+import { planetTuning } from '../src/sim/content/royale_tuning';
 import { SKINS } from '../src/sim/content/skins';
 import { SILTWIGHTS } from '../src/sim/content/wights';
 import { dist } from '../src/sim/geo';
 import { buildObservation } from '../src/sim/observe';
+import { dress, setHunter } from '../src/sim/royale/bouts/hunter';
+import { ROYALE_HP_SCALE } from '../src/sim/royale/types';
 import { Sim } from '../src/sim/sim';
 import type { CombatCtx } from '../src/sim/sim_context';
 import type { TeamId, Vec2 } from '../src/sim/types';
 import { createMinion, type Unit } from '../src/sim/unit';
 import { rise, wightsOf } from '../src/sim/wights/rise';
 import { loadPlanet } from './royale_planet';
+import { boutPicks, buildBout, idle, land } from './thornfray_fixture';
 
 const C: Vec2 = { x: 75, z: 75 };
 
@@ -311,6 +320,63 @@ describe('a crowd on the planet', () => {
     expect(seated('respawn')).toMatchObject({ finishReach: 4, crowd: { each: 0.75, cap: 2.25 } });
     expect(seated('one_life')).toMatchObject({ finishReach: 4, crowd: { each: 0.3, cap: 0.9 } });
     expect(arena().s.pack!.spec).toMatchObject({ finishReach: 0, crowd: { each: 0, cap: 0 } });
+    // A body of the planet has four fifths of the health of a 5v5 one.
+    expect(seated('respawn').hp).toEqual([80, 270]);
+    expect(seated('one_life').hp).toEqual([80, 270]);
+    expect(arena().s.pack!.spec.hp).toEqual([100, 340]);
+  });
+});
+
+describe("a body and a round's extra health", () => {
+  // A round of Thornfray landed, every seat Sabran and nobody deciding.
+  function round(kind: BoutKind) {
+    const picks = boutPicks(3, 8, kind).map(({ bot: _bot, ...p }) => ({
+      ...p,
+      championId: 'sabran',
+    }));
+    const { sim, unitIds } = buildBout({ kind, seed: 3, picks });
+    land(sim);
+    idle(sim, unitIds);
+    const s = sim.units.get(unitIds[0]!)!;
+    // One body, then what a summoner's own shares make of it on the next tick.
+    const body = (): Unit => dead(sim, s.id)[0] ?? rise(ctxOf(sim), s, s.pos)!;
+    return { sim, s, mode: sim.royaleMode!, body };
+  }
+  // What a body has on the planet whatever the round: its own figures and
+  // the planet's share of its master's, nothing of a round's.
+  function planet(s: Unit): number {
+    const [low, high] = s.pack!.spec.hp;
+    const share = ROYALE_HP_SCALE * planetTuning('sabran').hp;
+    return (low + ((high - low) * (s.level - 1)) / 17) * share;
+  }
+
+  it("takes none of the last one standing's", () => {
+    const { s, body } = round(LAST_STANDING);
+    expect(LAST_STANDING.health).toBeGreaterThan(1);
+    expect(body().maxHp).toBeCloseTo(planet(s), 6);
+  });
+
+  it("takes none of the hunter's, its master four times as sturdy", () => {
+    const { sim, s, mode, body } = round(HUNT);
+    setHunter(mode, sim, null);
+    const before = body().maxHp;
+    const own = s.maxHp;
+    setHunter(mode, sim, s.id);
+    ticks(sim, 6);
+    expect(s.maxHp).toBeCloseTo(own * HUNTER.health, 4);
+    expect(body().maxHp).toBeCloseTo(before, 6);
+    expect(body().maxHp).toBeCloseTo(planet(s), 6);
+  });
+
+  it('grows with what takedowns made of its master, as its master does', () => {
+    const { sim, s, mode, body } = round(LAST_STANDING);
+    const before = body().maxHp;
+    s.stature = 2;
+    dress(mode, s, null);
+    ticks(sim, 6);
+    const grown = statureShares(STATURE, 2, false).health;
+    expect(grown).toBeGreaterThan(1);
+    expect(body().maxHp).toBeCloseTo(before * grown, 6);
   });
 });
 

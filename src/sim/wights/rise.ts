@@ -29,7 +29,7 @@ function standingOnMap(ctx: CombatCtx): number {
 export function bodyHp(owner: Unit, pack: PackState): number {
   const [low, high] = pack.spec.hp;
   const t = Math.min(17, Math.max(0, owner.level - 1)) / 17;
-  return (low + (high - low) * t) * owner.hpScale;
+  return (low + (high - low) * t) * pack.hpScale;
 }
 
 // Makes a body a Mourner or a plain one again, its health keeping its share.
