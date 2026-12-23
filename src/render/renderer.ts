@@ -180,7 +180,7 @@ import { Embers } from './vfx/embers';
 import { arrowFlight } from './vfx/nightbow';
 import { PinChains } from './vfx/pinning_arrow';
 import { projectileTrail } from './vfx/projectile_trail';
-import { preloadSabranEffects } from './vfx/sabran_fx';
+import { buildMark, preloadSabranEffects, tickMark } from './vfx/sabran_fx';
 import { SPRITE } from './vfx/sprites';
 import { preloadSylraEffects } from './vfx/sylra_fx';
 import { VfxSystem } from './vfx/system';
@@ -278,6 +278,9 @@ interface TrackedUnit {
   fumbleMark: THREE.Sprite | null;
   // Ostrand's Sworn: a red pennant over the hunted head (sworn_pennant.ts).
   swornMark: THREE.Group | null;
+  // Sabran's Marked for Earth on its victim (vfx/sabran_fx.ts), created the
+  // first time it is hunted.
+  huntedMark: THREE.Group | null;
   rootMark: THREE.Mesh | null;
   pinChains?: PinChains;
   // The battle royale's hunted (ui/royale_hunted.ts markAuras): a ring at
@@ -3048,6 +3051,7 @@ export class Renderer {
           stunMark: null,
           fumbleMark: null,
           swornMark: null,
+          huntedMark: null,
           rootMark: null,
           markAura: null,
           wrathMark: null,
@@ -3261,6 +3265,15 @@ export class Renderer {
         t.swornMark.visible = sworn;
         if (sworn) flutterPennant(t.swornMark, nowMs);
       }
+      const hunted =
+        visible &&
+        !u.dead &&
+        u.statuses.some((s) => s.kind === 'hunted' && s.until > this.world.time);
+      if (hunted && !t.huntedMark) {
+        t.huntedMark = buildMark(t.barY);
+        t.mesh.add(t.huntedMark);
+      }
+      if (t.huntedMark) t.huntedMark.visible = hunted;
       const rooted = visible && !stunned && isRooted(u, this.world.time);
       const pinned =
         visible &&
@@ -4335,6 +4348,7 @@ export class Renderer {
       }
 
       if (t.kind === 'wight') this.placeWight(id, t, moving, speed, dtMs, now);
+      if (t.huntedMark?.visible) tickMark(t.huntedMark, now);
       const anim = t.mesh.userData.anim as AnimParts | undefined;
       creature?.update(dtMs, { moving, speed }, (at) =>
         this.vfx.particles.spawn({

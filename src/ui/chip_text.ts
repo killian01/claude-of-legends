@@ -36,6 +36,7 @@ const STATUS_WORDS: Readonly<Record<Status['kind'], [word: string, tip: string]>
   shield: ['Shield', 'Shield'],
   mark: ['Mark', 'Marked'],
   sworn: ['Sworn', 'Sworn: Ostrand hunts this champion'],
+  hunted: ['Hunted', 'Marked for Earth: the dead are after you'],
   dot: ['Burn', 'Burning'],
   grievous: ['Grievous', 'Grievous wounds, less healing'],
   stealth: ['Hidden', 'Hidden'],
