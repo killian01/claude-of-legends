@@ -17,9 +17,12 @@
 // Usage:
 //   node scripts/champion_matrix.mjs [--mode seat|field] [--seeds 4]
 //     [--from 1] [--max-ticks 48000] [--workers N] [--only a,b,c]
-//     [--dist dist-champions] [--row ysmer]
+//     [--dist dist-champions] [--row ysmer] [--with sabran]
 // `--row` plays only the pairings of that one champion: its row of the
 // matrix against the whole roster, read in a fraction of the time.
+// `--with` adds a champion still behind its release switch to the field. A
+// house style that goes with one champion is played on its seat, as a
+// house bot would.
 
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -38,6 +41,9 @@ const firstSeed = Number(opt('--from', '1'));
 const maxTicks = Number(opt('--max-ticks', String(20 * 60 * 40)));
 const only = opt('--only', '');
 const row = opt('--row', '');
+const withIds = opt('--with', '')
+  .split(',')
+  .map((s) => s.trim());
 const mode = opt('--mode', 'seat');
 const distName = opt('--dist', 'dist-champions');
 const root = process.cwd();
@@ -89,7 +95,9 @@ function playPair(mod, a, b) {
         for (let i = 0; i < TEAM; i++) {
           const unit = sim.addChampion(team, undefined, line[i], i % 3);
           unit.sigils = ['riftstep', 'mend'];
-          const style = mod.HOUSE_STYLES.find((s) => s.id === styles[i]);
+          const style =
+            mod.HOUSE_STYLES.find((s) => s.champion === line[i]) ??
+            mod.HOUSE_STYLES.find((s) => s.id === styles[i]);
           sim.attachPolicy(unit.id, style.policy);
         }
       }
@@ -130,7 +138,7 @@ if (!isMainThread) {
       "export { Sim } from '../src/sim/sim';",
       "export { fillTeam } from '../src/sim/fill';",
       "export { Rng } from '../src/sim/rng';",
-      "export { CHAMPION_LIST } from '../src/sim/content/champions';",
+      "export { CHAMPION_LIST, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';",
       "export { HOUSE_STYLES, drawHouseStyle } from '../src/sim/content/bots/house';",
       '',
     ].join('\n'),
@@ -147,7 +155,8 @@ if (!isMainThread) {
   const require = createRequire(import.meta.url);
   const mod = require(bundle);
   const wanted = only ? only.split(',').map((s) => s.trim()) : null;
-  const roster = mod.CHAMPION_LIST.filter((c) => !wanted || wanted.includes(c.id));
+  const added = withIds.map((id) => mod.UNRELEASED_CHAMPIONS[id]).filter(Boolean);
+  const roster = [...mod.CHAMPION_LIST, ...added].filter((c) => !wanted || wanted.includes(c.id));
   const ids = roster.map((c) => c.id);
   const allPairs = [];
   for (let i = 0; i < ids.length; i++) {

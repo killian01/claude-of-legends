@@ -129,7 +129,7 @@ export class HuntGauge {
       if (e.type !== 'death') continue;
       const by = this.unitIds.indexOf(e.killerId);
       if (e.unitId === id && by >= 0) this.row.felled[by]! += 1;
-      else if (e.killerId === id) {
+      else if (e.killerId === id && this.unitIds.includes(e.unitId)) {
         now.caught++;
         now.firstS ??= now.lengthS;
         this.row.caught[now.seat]! += 1;

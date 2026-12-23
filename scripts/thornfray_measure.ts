@@ -270,7 +270,8 @@ export function playRound(
     hunt.onTick(sim, events);
     gauge.onEvents(events, sim.time);
     for (const e of events) {
-      if (e.type !== 'death') continue;
+      // A seat's fall: a summoned body's is not one.
+      if (e.type !== 'death' || !unitIds.includes(e.unitId)) continue;
       firstFallS ??= sim.time - mode.state.dropEndsAt;
       const fell = sim.units.get(e.unitId)!;
       const beside = unitIds.some((id) => {
