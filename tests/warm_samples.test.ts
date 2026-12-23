@@ -11,6 +11,8 @@
 
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { warmUnit } from '../src/render/body_dress';
+import { buildMinionMesh } from '../src/render/minion_shapes';
 import type { SpellVisual } from '../src/render/vfx/catalog';
 import type { VfxSystem } from '../src/render/vfx/system';
 import {
@@ -19,13 +21,16 @@ import {
   runSteps,
   sampleSpellArt,
   sliced,
+  spellsOf,
   texturesOf,
   WARM_ART_AGES_S,
   WARM_BODIES,
+  WARM_MINIONS,
   type WarmArt,
   type WarmFiles,
   warmFights,
 } from '../src/render/warm_samples';
+import type { Unit } from '../src/sim/unit';
 
 function fakeFx() {
   const fx = {
@@ -113,6 +118,27 @@ describe("a spell's art sampled", () => {
       sampleSpellArt(vis, fakeFx() as unknown as VfxSystem, () => undefined),
     ).not.toThrow();
     expect(calls).toEqual(['impact']);
+  });
+});
+
+describe('a match whose ten champions are known', () => {
+  it("samples their spells and what is no champion's, nobody else's", () => {
+    const catalog = { dain_Q: {}, sylra_R_left: {}, torv_E: {}, snowball: {} };
+    const spells = spellsOf(catalog, ['dain', 'sylra', 'torv'], ['sylra']);
+    expect(Object.keys(spells)).toEqual(['sylra_R_left', 'snowball']);
+  });
+
+  it('builds each kind of minion the lanes send', () => {
+    const kinds = WARM_MINIONS.map((m) => {
+      const { holder } = buildMinionMesh(warmUnit(m as Partial<Unit>), 0x3a7bd5);
+      let meshes = 0;
+      holder.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) meshes++;
+      });
+      expect(meshes).toBeGreaterThan(0);
+      return JSON.stringify([m.radius! >= 0.75, m.stats!.attackRange]);
+    });
+    expect(new Set(kinds).size).toBe(4);
   });
 });
 
@@ -298,6 +324,7 @@ describe('the fights warmed', () => {
         },
       }),
       championIds: ['torv', 'sylra'],
+      bodies: WARM_BODIES,
       art: {},
       catalog: { dain_A: { impact: () => undefined }, dain_R: { zone: () => made() } },
       makeFx: () => fx as unknown as VfxSystem,

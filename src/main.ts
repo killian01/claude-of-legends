@@ -267,11 +267,17 @@ function errorText(err: unknown): string {
 // a short grace to: only a line too slow for them shows the procedural
 // figure, and only until each model lands. forgedIds: the forged
 // champions this match brought, waited on beside the roster's.
+// The card stays over the match until its first picture: `lift` takes it
+// away then, or at once when nothing is going to be drawn.
+interface CoveredOrchard extends LoadedOrchard {
+  lift(drawn?: Promise<unknown>): void;
+}
+
 async function loadOrchard(
   viewerTeam: TeamId,
   forgedIds: readonly string[] = [],
   decorate?: (card: HTMLElement) => void,
-): Promise<LoadedOrchard | null> {
+): Promise<CoveredOrchard | null> {
   const { root, card } = screen(container);
   const line = el('p', 'menu-sub', 'Loading the terrain');
   // The terrain is most of the wait, the champions the rest.
@@ -314,7 +320,14 @@ async function loadOrchard(
       },
     );
     showDone(1);
-    return { orchard, terrain };
+    root.classList.add('menu-over');
+    const lift = (drawn: Promise<unknown> = Promise.resolve()): void => {
+      void untilDrawn(drawn, FIRST_FRAME_WAIT_MS, (run, ms) => {
+        const id = window.setTimeout(run, ms);
+        return () => window.clearTimeout(id);
+      }).then(() => root.remove());
+    };
+    return { orchard, terrain, lift };
   } catch (err) {
     stopTurnAsk();
     root.remove();
@@ -326,7 +339,6 @@ async function loadOrchard(
     return null;
   } finally {
     stopTurnAsk();
-    root.remove();
   }
 }
 
@@ -563,6 +575,7 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
       guide: 'play',
       range,
     });
+    loaded.lift(pres.drawn);
     const TICK_MS = DT * 1000;
     // The match's clock (src/game/practice_clock.ts): it holds while the
     // turn wall, the pause menu or the opening shop stands over the match,
@@ -730,6 +743,7 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
       // and the tour's frames stay clean (ADR 0026).
       { terrain: loaded.terrain, guide: 'watch' },
     );
+    loaded.lift(pres.drawn);
     let speed = 1;
     let next = 0;
     // A seek in progress: the tick to reach, stepped silently.
@@ -930,6 +944,7 @@ async function runSpectate(matchId: number, team: TeamId): Promise<PostMatchActi
         const changed = world.applyServer(msg);
         if (!view && world.units.size > 0) {
           view = startSpectator(container, world, team, () => finish('menu'), loaded.terrain);
+          loaded.lift(view.drawn);
         }
         if (changed && view) {
           const kills: { unitId: number; killerId: number }[] = [];
@@ -960,6 +975,7 @@ async function runSpectate(matchId: number, team: TeamId): Promise<PostMatchActi
       if (finished) return;
       finished = true;
       paced.stop();
+      loaded.lift();
       view?.dispose();
       view = null;
       if (ws.readyState === ws.OPEN) {
@@ -1170,7 +1186,10 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
         showLoadingTeams();
       });
       loadingCard = null;
-      if (finished) return;
+      if (finished) {
+        loaded?.lift();
+        return;
+      }
       if (!loaded) {
         finish('menu');
         return;
@@ -1193,6 +1212,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
         scores: world.scores,
       });
       pres = opened;
+      loaded.lift(opened.drawn);
       // The match's first picture: the server's seat report reads its load
       // time off this (server/seat_report.ts, PRIVACY.md).
       tellLoaded(opened.drawn, (msg) => {

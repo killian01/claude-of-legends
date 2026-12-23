@@ -1,15 +1,15 @@
 // What stands in front of a match until its first frame is on the canvas.
-// The planet holds that frame while its shader programs link
+// The renderer holds that frame while its shader programs link
 // (render/program_warmup.ts), and a WebGL canvas never drawn on is black:
-// the card that was up before the match (the battle royale's joining card)
-// stays over it until the renderer says the frame is drawn
+// the card that was up before the match (the battle royale's joining card,
+// the Star Orchard's loading card) stays over it until the renderer says the frame is drawn
 // (Renderer.drawn), so nobody looks at a black screen with the HUD over
 // it. The wait is bounded, so a renderer that never draws (a lost
 // context, a failure) never leaves the card up.
 
 import { WARM_HOLD_MS } from '../render/program_warmup';
 
-// The longest a card waits for the first frame: the planet's hold, and a
+// The longest a card waits for the first frame: the renderer's hold, and a
 // second and a half for the frame after it.
 export const FIRST_FRAME_WAIT_MS = WARM_HOLD_MS + 1500;
 

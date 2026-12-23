@@ -154,7 +154,7 @@ describe("the Voidmaul's art held", () => {
     expect(source).toMatch(/restore: async \(\) => \{[\s\S]*?this\.shaderHold\.forget\(\);/);
     // The warm-up waits for the Voidmaul's model and samples its art.
     expect(source).toContain('voidmaul: preloadVoidmaul,');
-    expect(source).toContain('art: VOIDMAUL_WARM_ART,');
+    expect(source).toMatch(/art: \{\s*\.\.\.VOIDMAUL_WARM_ART,/);
     expect(source).toContain('hold: (root) => this.shaderHold.take(root),');
   });
 });

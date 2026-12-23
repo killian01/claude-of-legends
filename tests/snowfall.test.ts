@@ -18,8 +18,9 @@ import {
 } from '../src/net/replay';
 import { SNOW_FROM, SNOW_UNTIL, snowsOn } from '../src/net/snow_days';
 import { fogDimShader } from '../src/render/fog_dim';
-import { snowDepth, snowShader } from '../src/render/snow_cover';
+import { FIELD_CELLS, snowDepth, snowField, snowShader } from '../src/render/snow_cover';
 import { heapGeometry, PILE, packedBall } from '../src/render/snow_drift';
+import { Snowfall } from '../src/render/snowfall';
 import {
   DRIFT_ALONG,
   DRIFT_REFILL_S,
@@ -75,6 +76,28 @@ describe('the Snowfall', () => {
     // The fog still finds its own places after it.
     expect(fogDimShader(shader)).toBe(true);
     expect(snowShader({ vertexShader: '', fragmentShader: '' })).toBe(false);
+  });
+
+  it('reads its snow once a pixel, off a picture that repeats without a seam', () => {
+    const { vertexShader, fragmentShader } = THREE.ShaderLib.standard;
+    const shader = { vertexShader, fragmentShader };
+    snowShader(shader);
+    expect(shader.fragmentShader.split('texture2D( colSnowField').length - 1).toBe(1);
+    const field = snowField();
+    const at = (i: number, j: number, c: number) =>
+      field[((j % FIELD_CELLS) * FIELD_CELLS + (i % FIELD_CELLS)) * 2 + c]!;
+    let inside = 0;
+    let edge = 0;
+    for (let j = 0; j < FIELD_CELLS; j++) {
+      edge = Math.max(edge, Math.abs(at(FIELD_CELLS, j, 0) - at(FIELD_CELLS - 1, j, 0)));
+      for (let i = 1; i < FIELD_CELLS; i++) {
+        inside = Math.max(inside, Math.abs(at(i, j, 0) - at(i - 1, j, 0)));
+      }
+    }
+    expect(edge).toBeLessThanOrEqual(inside);
+    // Bare places and snowed ones both.
+    expect(Math.min(...field.filter((_, k) => k % 2 === 0))).toBeLessThan(0.3 * 255);
+    expect(Math.max(...field.filter((_, k) => k % 2 === 0))).toBeGreaterThan(0.6 * 255);
   });
 
   it('snows on its days alone, both ends included', () => {
@@ -257,7 +280,7 @@ describe('the drift as it is drawn', () => {
     }
     const heap = heapGeometry().getAttribute('position');
     const reach: number[] = [];
-    for (let i = heap.count - 60; i < heap.count; i++) {
+    for (let i = heap.count - 40; i < heap.count; i++) {
       expect(heap.getY(i)).toBeLessThan(0);
       reach.push(Math.hypot(heap.getX(i), heap.getZ(i)));
     }
@@ -272,5 +295,66 @@ describe('the drift as it is drawn', () => {
       }
       expect(y - r).toBeLessThan(under);
     }
+  });
+});
+
+describe('the drifts in view', () => {
+  const drifts = [
+    { x: 20, z: 20, full: true },
+    { x: 26, z: 22, full: true },
+    { x: 160, z: 160, full: true },
+  ];
+  const stage = () => {
+    const fall = new Snowfall(drifts, () => 0);
+    const [, heaps, balls, held] = fall.group.children as [
+      THREE.Points,
+      THREE.InstancedMesh,
+      THREE.InstancedMesh,
+      THREE.InstancedMesh,
+    ];
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 500);
+    const lookAt = (x: number, z: number): void => {
+      camera.position.set(x, 20, z + 14);
+      camera.lookAt(x, 0, z);
+      fall.look(camera);
+    };
+    const step = (views = drifts, seconds = 0): void =>
+      fall.update(seconds, views, { x: 20, z: 20 }, [], { lean: false, pixels: 800, now: 0 });
+    return { fall, heaps, balls, held, lookAt, step };
+  };
+  const places = (m: THREE.InstancedMesh): number[] => {
+    const at = new THREE.Matrix4();
+    return Array.from({ length: m.count }, (_, i) => {
+      m.getMatrixAt(i, at);
+      return at.elements[12]!;
+    });
+  };
+
+  it('are the only ones drawn, each with its balls and its own grain', () => {
+    const { heaps, balls, held, lookAt, step } = stage();
+    step();
+    lookAt(22, 20);
+    expect(places(heaps)).toEqual([20, 26]);
+    expect(balls.count).toBe(2 * PILE.length);
+    expect(held.count).toBe(0);
+    lookAt(160, 160);
+    expect(places(heaps)).toEqual([160]);
+    expect(balls.count).toBe(PILE.length);
+    // Its grain is the same whatever its rank among the ones drawn.
+    expect(heaps.geometry.getAttribute('grainSlot').getX(0)).toBe(2);
+    expect(balls.geometry.getAttribute('grainSlot').getX(0)).toBe(2 * PILE.length);
+    lookAt(90, 90);
+    expect(heaps.count + balls.count).toBe(0);
+  });
+
+  it('lose their balls when taken and keep the heap', () => {
+    const { heaps, balls, lookAt, step } = stage();
+    step();
+    lookAt(22, 20);
+    const taken = drifts.map((d, i) => ({ ...d, full: i !== 0 }));
+    step(taken, 1);
+    lookAt(22, 20);
+    expect(heaps.count).toBe(2);
+    expect(balls.count).toBe(PILE.length);
   });
 });

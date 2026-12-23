@@ -1,7 +1,8 @@
-// The planet's shader programs linked before its first frame. Three links
+// A match's shader programs linked before its first frame. Three links
 // a program the first time something draws with it, and that first draw
 // then waits for the link: the planet's first frame linked some thirty
-// programs at once, a stall of seconds on a phone at every match's start
+// programs at once and the Star Orchard's fifty, with a dozen more on the
+// walk to lane, a stall of seconds on a phone at every match's start
 // (and on Play the next match). The warm-up hands the whole scene to the
 // GPU's compiler in one go (three's compile) and holds the draw until the
 // programs report they are linked, which the browser does off the page's
@@ -49,7 +50,7 @@ export function whenLinked(
   return check();
 }
 
-// How long the planet's first frame may wait for its programs.
+// How long a match's first frame may wait for its programs.
 export const WARM_HOLD_MS = 2500;
 
 // A warm-up's hold over the draw.

@@ -58,6 +58,8 @@ export interface SpectatorView {
   onWorldTick(notes?: WorldNotes): void;
   // A seat changing hands (ui/seat_lines.ts): a line at the top left.
   pushSeatLine(line: SeatLine): void;
+  // The first picture on the canvas (Renderer.drawn).
+  readonly drawn: Promise<void>;
   dispose(): void;
 }
 
@@ -133,6 +135,7 @@ export function startSpectator(
   rafId = requestAnimationFrame(frame);
 
   return {
+    drawn: renderer.drawn,
     onWorldTick(notes?: WorldNotes): void {
       ease.tick(world.time, performance.now());
       renderer.onSimTick(ease.gapS);

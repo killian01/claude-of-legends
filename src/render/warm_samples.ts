@@ -1,11 +1,11 @@
-// One of everything a fight can put on the planet, built off screen so its
+// One of everything a fight can put on the map, built off screen so its
 // shader programs link before it first appears (program_warmup.ts links
 // what the stage holds at its start; program_keeper.ts keeps every program
 // once linked). Without it, the first cast of each spell, the first Rising
 // and the first champion of each kind seen link their programs in the
 // frame they appear: a stall of a second or more on a phone, mid-fight.
 // The samples go into a scene of their own with a VFX system of its own,
-// are compiled against the planet's scene (its lights, its fog) and then
+// are compiled against the match's scene (its lights, its fog) and then
 // released: nothing of them is ever drawn.
 
 import * as THREE from 'three';
@@ -74,14 +74,17 @@ export function sampleSpellArt(
   tryHook(() => vis.shieldEnd?.(fx, 0, 0));
 }
 
-// The bodies a planet match can show besides its champions, as the
-// renderer's unit builder reads them: each Rising and its Ascendant, the
-// Warden, and each camp.
+// The bodies a match can show besides its champions, as the renderer's
+// unit builder reads them: each Rising and its Ascendant, the Warden, each
+// camp, and on the Star Orchard each kind of minion.
 export interface WarmBody {
-  kind: 'creature' | 'warden' | 'camp';
+  kind: 'creature' | 'warden' | 'camp' | 'minion';
   creatureId?: CreatureId;
   ascendant?: boolean;
   campKind?: CampKind;
+  // What tells a minion's kind (minion_shapes.ts).
+  radius?: number;
+  stats?: { attackRange: number };
 }
 
 export const WARM_BODIES: readonly WarmBody[] = [
@@ -94,6 +97,29 @@ export const WARM_BODIES: readonly WarmBody[] = [
   { kind: 'camp', campKind: 'brackenlings' },
   { kind: 'camp', campKind: 'barkmaw' },
 ];
+
+// The melee minion, the siege, the caster and the Vanguard.
+export const WARM_MINIONS: readonly WarmBody[] = [
+  { kind: 'minion', radius: 0.5, stats: { attackRange: 1.5 } },
+  { kind: 'minion', radius: 0.5, stats: { attackRange: 4 } },
+  { kind: 'minion', radius: 0.5, stats: { attackRange: 7 } },
+  { kind: 'minion', radius: 0.8, stats: { attackRange: 1.5 } },
+];
+
+// The part of the catalog a match of known champions can draw: the spells
+// of those `playing`, and what is no champion's (a snowball).
+export function spellsOf(
+  catalog: Readonly<Record<string, SpellVisual>>,
+  champions: readonly string[],
+  playing: readonly string[],
+): Record<string, SpellVisual> {
+  const owner = (key: string): string => key.slice(0, Math.max(0, key.indexOf('_')));
+  return Object.fromEntries(
+    Object.entries(catalog).filter(
+      ([key]) => !champions.includes(owner(key)) || playing.includes(owner(key)),
+    ),
+  );
+}
 
 // A creature's art drawn outside the spell catalog, built for a sample:
 // the Voidmaul's slam and crush with their stones, its rift and the rift's
@@ -191,9 +217,9 @@ export async function runSteps(
   return ran;
 }
 
-// What the warm-up needs of the renderer: the planet's compile (bent, then
-// linked against the planet's scene, then kept), its unit and champion
-// builders, the creatures' art and the spells' art to sample, a VFX system
+// What the warm-up needs of the renderer: its compile (bent on the planet,
+// then linked against the match's scene, then kept), its unit and champion
+// builders, the champions and the bodies the match can show, the creatures' art and the spells' art to sample, a VFX system
 // for the samples' scene, the files the samples wait for, the pause between
 // steps and the pause while every step left waits for its files, and
 // whether the match is gone. `hold` (shader_hold.ts) hands back the
@@ -205,6 +231,7 @@ export interface FightWarmHost {
   body(body: WarmBody): THREE.Object3D | null;
   champion(id: string): { root: THREE.Object3D; dispose(): void } | null;
   championIds: readonly string[];
+  bodies: readonly WarmBody[];
   art: Readonly<Record<string, () => WarmArt | null>>;
   catalog: Readonly<Record<string, SpellVisual>>;
   hold?(root: THREE.Object3D): THREE.Object3D[];
@@ -226,8 +253,8 @@ export async function warmFights(host: FightWarmHost): Promise<number> {
   if (host.gone()) return 0;
   const scene = new THREE.Scene();
   const fx = host.makeFx(scene);
-  // The samples' own lights would count as more lights than the planet
-  // has: hidden, the programs see the planet's.
+  // The samples' own lights would count as more lights than the match
+  // has: hidden, the programs see the match's.
   for (const light of fx.pooledLights()) light.visible = false;
   const steps: WarmStep[] = [];
   // A step builds its samples through `add`, and hands `after` whatever
@@ -278,7 +305,7 @@ export async function warmFights(host: FightWarmHost): Promise<number> {
       after(() => cv.dispose());
     });
   }
-  for (const body of WARM_BODIES) {
+  for (const body of host.bodies) {
     step({ kind: 'body', body }, (add) => {
       const built = host.body(body);
       if (built) add(built);

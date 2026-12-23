@@ -14,7 +14,7 @@ const SHADE = 0xa9c4e6;
 function buildSnowball(radius: number): THREE.Object3D {
   const holder = new THREE.Group();
   const ball = new THREE.Mesh(
-    lumpGeometry(radius, 18, 0.07),
+    lumpGeometry(radius, 10, 0.07),
     new THREE.MeshStandardMaterial({
       color: 0xd5e3f6,
       roughness: 0.85,

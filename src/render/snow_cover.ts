@@ -2,8 +2,10 @@
 // Snowfall): the map's own materials whiten where they face the sky, in
 // patches, thin on the paved lanes where the fight is read and thick on the
 // grass, the crowns and the roofs. No mesh is added and no picture is
-// loaded: a few instructions in the materials the map already draws, on
-// every rung of the quality ladder. Presentation only.
+// loaded: one read of a small picture made here and a few instructions in
+// the materials the map already draws, on every rung of the quality ladder.
+// It runs on every pixel of the map, so it stays that small. Presentation
+// only.
 
 import * as THREE from 'three';
 
@@ -43,6 +45,56 @@ export function snowNoise(cells = NOISE_CELLS): Uint8Array {
   return out;
 }
 
+// The noise as a picture that repeats, for what reads it at one scale (the
+// drifts' grain).
+export function snowNoisePicture(): THREE.DataTexture {
+  return repeating(new THREE.DataTexture(snowNoise(), NOISE_CELLS, NOISE_CELLS));
+}
+
+function repeating(picture: THREE.DataTexture): THREE.DataTexture {
+  picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
+  picture.magFilter = THREE.LinearFilter;
+  picture.minFilter = THREE.LinearMipmapLinearFilter;
+  picture.generateMipmaps = true;
+  picture.needsUpdate = true;
+  return picture;
+}
+
+// The ground one snow picture covers, meters, and how many times the fine
+// noise repeats across it.
+export const FIELD_M = 31.5;
+const FINE_ACROSS = 5;
+export const FIELD_CELLS = 256;
+
+// The wide noise and the fine one laid together ahead of time, two bytes a
+// point: where the snow lies (both, weighed), then the fine one alone. A
+// pixel of the map reads it once instead of reading the noise twice.
+export function snowField(cells = FIELD_CELLS): Uint8Array {
+  const noise = snowNoise();
+  const cell = (i: number, j: number): number =>
+    noise[((j % NOISE_CELLS) * NOISE_CELLS + (i % NOISE_CELLS)) * 4]!;
+  const read = (u: number, v: number): number => {
+    const [x, y] = [u * NOISE_CELLS, v * NOISE_CELLS];
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    const [fx, fy] = [x - i, y - j];
+    const top = cell(i, j) * (1 - fx) + cell(i + 1, j) * fx;
+    const low = cell(i, j + 1) * (1 - fx) + cell(i + 1, j + 1) * fx;
+    return top * (1 - fy) + low * fy;
+  };
+  const out = new Uint8Array(cells * cells * 2);
+  for (let j = 0; j < cells; j++) {
+    for (let i = 0; i < cells; i++) {
+      const [u, v] = [i / cells, j / cells];
+      // Turned a quarter against the wide one, so the two never line up.
+      const fine = read(v * FINE_ACROSS, u * FINE_ACROSS);
+      const k = (j * cells + i) * 2;
+      out[k] = Math.round(read(u, v) * 0.66 + fine * 0.34);
+      out[k + 1] = Math.round(fine);
+    }
+  }
+  return out;
+}
+
 // How much snow a material of the export takes, 0 for none: what glows, the
 // water and the see-through stay bare.
 export function snowDepth(m: THREE.Material): number {
@@ -66,16 +118,16 @@ const VERTEX_BODY = /* glsl */ `
 }
 `;
 const FRAGMENT_PARS = /* glsl */ `
-uniform sampler2D colSnowNoise;
+uniform sampler2D colSnowField;
 uniform float colSnowDepth;
 varying vec3 vColSnowAt;
 `;
 const FRAGMENT_BODY = /* glsl */ `
 {
-  float snowUp = inverseTransformDirection( normal, viewMatrix ).y;
-  float snowWide = texture2D( colSnowNoise, vColSnowAt.xz / 31.0 ).r;
-  float snowFine = texture2D( colSnowNoise, vColSnowAt.zx / 6.3 ).r;
-  float snowLies = smoothstep( 0.27, 0.56, snowWide * 0.66 + snowFine * 0.34 + ( colSnowDepth - 0.6 ) * 0.5 );
+  float snowUp = dot( normal, viewMatrix[ 1 ].xyz );
+  vec2 snowField = texture2D( colSnowField, vColSnowAt.xz / ${FIELD_M.toFixed(1)} ).rg;
+  float snowFine = snowField.g;
+  float snowLies = smoothstep( 0.27, 0.56, snowField.r + ( colSnowDepth - 0.6 ) * 0.5 );
   float snow = colSnowDepth * snowLies * smoothstep( 0.24, 0.66, snowUp + ( snowFine - 0.5 ) * 0.35 );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.72, 0.80, 0.93 ) * ( 0.86 + 0.2 * snowFine ), snow );
   roughnessFactor = mix( roughnessFactor, 0.82, snow );
@@ -100,16 +152,13 @@ export function snowShader(shader: { vertexShader: string; fragmentShader: strin
 }
 
 export class SnowCover {
-  private readonly noise: THREE.DataTexture;
+  private readonly field: THREE.DataTexture;
   private readonly laid = new WeakSet<THREE.Material>();
 
   constructor() {
-    this.noise = new THREE.DataTexture(snowNoise(), NOISE_CELLS, NOISE_CELLS);
-    this.noise.wrapS = this.noise.wrapT = THREE.RepeatWrapping;
-    this.noise.magFilter = THREE.LinearFilter;
-    this.noise.minFilter = THREE.LinearMipmapLinearFilter;
-    this.noise.generateMipmaps = true;
-    this.noise.needsUpdate = true;
+    this.field = repeating(
+      new THREE.DataTexture(snowField(), FIELD_CELLS, FIELD_CELLS, THREE.RGFormat),
+    );
   }
 
   // Every material under a root of the map's scenery, once each.
@@ -132,7 +181,7 @@ export class SnowCover {
     m.onBeforeCompile = (shader, renderer) => {
       before.call(m, shader, renderer);
       if (!snowShader(shader)) return;
-      shader.uniforms.colSnowNoise = { value: this.noise };
+      shader.uniforms.colSnowField = { value: this.field };
       shader.uniforms.colSnowDepth = { value: depth };
     };
     m.customProgramCacheKey = () => `${key}|snow`;
@@ -140,6 +189,6 @@ export class SnowCover {
   }
 
   dispose(): void {
-    this.noise.dispose();
+    this.field.dispose();
   }
 }

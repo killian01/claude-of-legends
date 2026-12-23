@@ -126,7 +126,7 @@ function glowTexture(): THREE.Texture {
 // The renderer orients projectiles along +x and stretches the whole holder
 // while they fly, so the core is authored pointing down +x.
 export function buildProjectileMesh(
-  p: Readonly<Projectile>,
+  p: Pick<Projectile, 'radius' | 'vfx'>,
   world: IWorld,
   teamLight: number,
 ): THREE.Object3D {

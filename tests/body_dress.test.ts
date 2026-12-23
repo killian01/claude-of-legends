@@ -125,7 +125,7 @@ describe('a warm-up sample and the live body it stands for', () => {
     // into sight, all build through buildBody.
     const warm = between('private warmFights(', '\n  }\n');
     expect(warm.match(/this\.buildBody\(/g)).toHaveLength(2);
-    expect(warm).toContain('this.buildBody(warmUnit(body))');
+    expect(warm).toContain('this.buildBody(warmUnit(body as Partial<Unit>))');
     expect(between('  onSimTick(gapS = DT): void {', '\n  }\n')).toContain('this.buildBody(u)');
     // buildBody dresses through bodyDress and dressBody, and nothing else
     // in the renderer turns a body toon on its own.

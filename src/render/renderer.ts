@@ -195,7 +195,15 @@ import { VoidmaulRifts } from './voidmaul_rifts';
 import type { VoidmaulSpawnBeat } from './voidmaul_spawn';
 import { VOIDMAUL_WARM_ART } from './voidmaul_warm';
 import { buildWardenMesh } from './warden_shape';
-import { sliced, texturesOf, type WarmBody, warmFights } from './warm_samples';
+import {
+  sliced,
+  spellsOf,
+  texturesOf,
+  WARM_BODIES,
+  WARM_MINIONS,
+  type WarmBody,
+  warmFights,
+} from './warm_samples';
 
 // How much of a frame the fights' warm-up may take before it waits for
 // the next, milliseconds: light samples share a frame, a heavy one waits.
@@ -203,6 +211,9 @@ const WARM_SLICE_MS = 4;
 // How often the warm-up looks again while every sample left waits for a
 // file.
 const WARM_IDLE_MS = 100;
+// How often the scoreboard is looked for before the ten champions are known.
+const WARM_ROSTER_MS = 500;
+const WARM_BOLT = { vfx: null, radius: 0.3 };
 const TEAM_LIGHT: readonly number[] = [0x9dbcf5, 0xf5a3a3];
 // A plate moves up the screen, a height up from the ground: the play camera
 // looks down on it.
@@ -636,7 +647,7 @@ export class Renderer {
   private readonly shaderHold = new ShaderHold();
   private readonly holdScene = new THREE.Scene();
   // The planet's programs linking before its first frame
-  // (program_warmup.ts); null on the plane.
+  // (program_warmup.ts).
   private readonly warmup: ProgramWarmup | null = null;
   private disposed = false;
   // The first frame on the canvas: what a card in front of the match waits
@@ -1035,36 +1046,46 @@ export class Renderer {
     this.onSimTick();
     // First sync has no history: snap prev onto curr so nothing lerps from 0,0.
     for (const t of this.tracked.values()) t.prev = { ...t.curr };
-    if (this.planet) {
-      const planet = this.planet;
-      this.warmup = new ProgramWarmup((until) => {
-        // Bent first: the bend keys a material's program apart.
-        planet.bendScene(this.scene);
-        this.gl.compile(this.scene, this.camera);
-        const linking = [...(this.gl.info.programs ?? [])];
-        this.programs.keep(linking);
-        // The wait ends with the hold, or with the renderer: the first
-        // frame links whatever is left.
-        const linked = whenLinked(
-          linking,
-          () => this.gl.info.programs ?? [],
-          (ms) => new Promise((done) => window.setTimeout(done, ms)),
-          () => this.disposed || performance.now() >= until,
-        );
-        // Then the fights' art, a piece a frame, while the match plays.
-        void linked.then(() => this.warmFights(planet));
-        return linked;
-      }, performance.now());
-    }
+    this.warmup = new ProgramWarmup((until) => {
+      // Bent first: the bend keys a material's program apart.
+      this.planet?.bendScene(this.scene);
+      // The whole map at once, what the camera has not met yet included:
+      // a walk to lane then links nothing on its way.
+      this.gl.compile(this.scene, this.camera);
+      const linking = [...(this.gl.info.programs ?? [])];
+      this.programs.keep(linking);
+      // The wait ends with the hold, or with the renderer: the first
+      // frame links whatever is left.
+      const linked = whenLinked(
+        linking,
+        () => this.gl.info.programs ?? [],
+        (ms) => new Promise((done) => window.setTimeout(done, ms)),
+        () => this.disposed || performance.now() >= until,
+      );
+      // Then the fights' art, a piece a frame, while the match plays.
+      void linked.then(() => this.warmFights());
+      return linked;
+    }, performance.now());
   }
 
   // Every spell's art, every Rising and every champion built off screen
-  // and compiled against the planet's scene (warm_samples.ts), so the
-  // first of each in a fight finds its programs linked.
-  private warmFights(planet: PlanetStage): void {
+  // and compiled against the match's scene (warm_samples.ts), so the
+  // first of each in a fight finds its programs linked. On the planet
+  // anybody may land; the Star Orchard's ten are known, and only they and
+  // their spells are built.
+  private warmFights(): void {
+    const { planet } = this;
+    const all = Object.keys(CHAMPION_VISUALS);
+    const playing = new Set(this.world.scoreboard().map((row) => row.championId));
+    // Online the scoreboard can come after the first snapshots.
+    if (!planet && playing.size === 0) {
+      if (!this.disposed) window.setTimeout(() => this.warmFights(), WARM_ROSTER_MS);
+      return;
+    }
+    const championIds = planet ? all : all.filter((id) => playing.has(id));
     void warmFights({
       compile: (scene) => {
-        planet.bendScene(scene);
+        planet?.bendScene(scene);
         this.gl.compile(scene, this.camera, this.scene);
         this.programs.keep(this.gl.info.programs ?? []);
         for (const texture of texturesOf(scene)) this.gl.initTexture(texture);
@@ -1072,7 +1093,7 @@ export class Renderer {
       // Built and dressed the way a live one is (buildBody, body_dress.ts),
       // so the programs match.
       body: (body: WarmBody) => {
-        const { holder } = this.buildBody(warmUnit(body));
+        const { holder } = this.buildBody(warmUnit(body as Partial<Unit>));
         // The rigged models too, which a live one swaps in.
         if (body.creatureId === 'pyrefang') {
           const visual = createPyrefangVisual(null, holder.scale.x);
@@ -1094,10 +1115,19 @@ export class Renderer {
           },
         };
       },
-      championIds: Object.keys(CHAMPION_VISUALS),
-      // The Voidmaul's slam, crush and rift (voidmaul_warm.ts).
-      art: VOIDMAUL_WARM_ART,
-      catalog: SPELL_VFX,
+      championIds,
+      bodies: planet ? WARM_BODIES : [...WARM_BODIES, ...WARM_MINIONS],
+      // The Voidmaul's slam, crush and rift (voidmaul_warm.ts), and the
+      // plain bolt of whoever has no art of its own.
+      art: {
+        ...VOIDMAUL_WARM_ART,
+        bolt: () => ({
+          root: buildProjectileMesh(WARM_BOLT, this.world, 0xffffff),
+          age: () => undefined,
+          dispose: () => undefined,
+        }),
+      },
+      catalog: planet ? SPELL_VFX : spellsOf(SPELL_VFX, all, championIds),
       // Stand-ins taken before the compile bends the sample, compiled with
       // it, kept after it is released (shader_hold.ts).
       hold: (root) => this.shaderHold.take(root),
@@ -4119,7 +4149,7 @@ export class Renderer {
       return;
     }
     const now = performance.now();
-    // The planet's programs still linking: the picture waits for them.
+    // The map's programs still linking: the picture waits for them.
     if (this.warmup?.holds(now)) {
       this.dial.gap();
       return;
@@ -4625,6 +4655,7 @@ export class Renderer {
     if (!draw) return;
     this.dial.settle();
     this.placePlates();
+    this.snowfall?.look(this.camera);
     this.gl.render(this.scene, this.camera);
     this.programs.keep(this.gl.info.programs ?? []);
     this.shown();

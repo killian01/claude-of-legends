@@ -2,7 +2,9 @@
 // docs/design/snowfall.md): the flakes in the air around the camera, the
 // snowdrifts along the lanes, full or taken, and the ball at the side of
 // whoever holds one. The snow that lies on the map is snow_cover.ts's. Four
-// draws in all, their buffers made once. Presentation only.
+// draws in all, their buffers made once, and only the drifts in view are in
+// them: the lanes are long and at most a few show at a time. Presentation
+// only.
 
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -20,6 +22,8 @@ const SINK_S = 0.18;
 const RISE_S = 0.9;
 // What is left of a mound whose snow was taken.
 const SPENT = 0.2;
+// A drift and the shadows of its balls, meters around its foot.
+const DRIFT_AROUND = 3.5;
 
 const flakeVertex = /* glsl */ `
 uniform float time;
@@ -83,14 +87,23 @@ export class Snowfall {
   private readonly mounds: THREE.InstancedMesh;
   private readonly balls: THREE.InstancedMesh;
   private readonly held: THREE.InstancedMesh;
-  // Each drift as drawn, 0 taken to 1 full.
+  // Each drift as drawn, 0 taken to 1 full, and its own matrices: the heap's,
+  // then its balls'.
   private readonly fill: number[] = [];
+  private readonly placed: { foot: THREE.Vector3; parts: THREE.Matrix4[] }[];
+  // The drifts in view, a bit each; -1 until the first look.
+  private inView = -1;
+  private readonly frustum = new THREE.Frustum();
+  private readonly seen = new THREE.Matrix4();
+  private readonly around = new THREE.Sphere(new THREE.Vector3(), DRIFT_AROUND);
   private readonly at = new THREE.Matrix4();
   private readonly turn = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly spot = new THREE.Vector3();
   private readonly size = new THREE.Vector3();
   private laid = false;
+  // A drift's matrices changed since the buffers were written.
+  private moved = false;
 
   constructor(
     private readonly drifts: readonly DriftView[],
@@ -137,10 +150,24 @@ export class Snowfall {
     this.mounds.receiveShadow = true;
     this.balls = new THREE.InstancedMesh(packedBall(), snow, drifts.length * PILE.length);
     this.balls.castShadow = true;
-    this.held = new THREE.InstancedMesh(this.balls.geometry, snow, HOLDERS);
+    this.held = new THREE.InstancedMesh(packedBall(), snow, HOLDERS);
     this.held.castShadow = true;
     this.held.count = 0;
-    for (const m of [this.mounds, this.balls, this.held]) m.frustumCulled = false;
+    for (const m of [this.mounds, this.balls, this.held]) {
+      // look() leaves out the drifts out of view, one by one.
+      m.frustumCulled = false;
+      m.geometry.setAttribute(
+        'grainSlot',
+        new THREE.InstancedBufferAttribute(
+          Float32Array.from({ length: m.instanceMatrix.count }, (_, i) => i),
+          1,
+        ),
+      );
+    }
+    this.placed = drifts.map((d) => ({
+      foot: new THREE.Vector3(d.x, heightAt(d.x, d.z), d.z),
+      parts: [this.mounds, ...PILE].map(() => new THREE.Matrix4()),
+    }));
     this.group.name = 'snowfall';
     this.group.add(this.flakes, this.mounds, this.balls, this.held);
     for (const d of drifts) this.fill.push(d.full ? 1 : 0);
@@ -179,7 +206,46 @@ export class Snowfall {
     if (n > 0) this.held.instanceMatrix.needsUpdate = true;
   }
 
-  // Written again only while one of them sinks or fills.
+  // The camera stands where the frame is drawn from: the drifts it sees are
+  // the ones drawn, in the picture and in the sun's shadows. The buffers are
+  // written again only when others come into view, or one sinks or fills.
+  look(camera: THREE.Camera): void {
+    camera.updateMatrixWorld();
+    this.group.updateWorldMatrix(true, false);
+    this.frustum.setFromProjectionMatrix(
+      this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    let inView = 0;
+    this.placed.forEach(({ foot }, i) => {
+      this.around.center.copy(foot).applyMatrix4(this.group.matrixWorld);
+      if (this.frustum.intersectsSphere(this.around)) inView |= 1 << i;
+    });
+    if (inView === this.inView && !this.moved) return;
+    this.inView = inView;
+    this.moved = false;
+    const heapSlot = this.mounds.geometry.getAttribute('grainSlot') as THREE.BufferAttribute;
+    const ballSlot = this.balls.geometry.getAttribute('grainSlot') as THREE.BufferAttribute;
+    let heaps = 0;
+    let balls = 0;
+    this.placed.forEach(({ parts }, i) => {
+      if ((inView & (1 << i)) === 0) return;
+      this.mounds.setMatrixAt(heaps, parts[0]!);
+      heapSlot.setX(heaps++, i);
+      // A drift just taken has no ball left to draw.
+      if (this.fill[i] === 0) return;
+      for (let k = 1; k < parts.length; k++) {
+        this.balls.setMatrixAt(balls, parts[k]!);
+        ballSlot.setX(balls++, i * PILE.length + k - 1);
+      }
+    });
+    this.mounds.count = heaps;
+    this.balls.count = balls;
+    for (const a of [this.mounds.instanceMatrix, this.balls.instanceMatrix, heapSlot, ballSlot]) {
+      a.needsUpdate = true;
+    }
+  }
+
+  // Placed again only while one of them sinks or fills.
   private stepDrifts(seconds: number, drifts: readonly DriftView[]): void {
     let moved = !this.laid;
     drifts.forEach((d, i) => {
@@ -191,25 +257,21 @@ export class Snowfall {
     });
     if (!moved) return;
     this.laid = true;
+    this.moved = true;
     const { spot, size: scale } = this;
     this.drifts.forEach((d, i) => {
       const f = this.fill[i]!;
-      const y = this.heightAt(d.x, d.z);
+      const { foot, parts } = this.placed[i]!;
       this.turn.setFromAxisAngle(this.up, i * 1.9);
       const heap = SPENT + (1 - SPENT) * f;
-      this.at.compose(spot.set(d.x, y, d.z), this.turn, scale.set(1, heap, 1));
-      this.mounds.setMatrixAt(i, this.at);
+      parts[0]!.compose(foot, this.turn, scale.set(1, heap, 1));
+      const c = Math.cos(i * 1.9);
+      const s = Math.sin(i * 1.9);
       PILE.forEach(([px, py, pz, r], k) => {
-        const c = Math.cos(i * 1.9);
-        const s = Math.sin(i * 1.9);
-        const grown = r * f;
-        spot.set(d.x + px * c + pz * s, y + py * heap, d.z - px * s + pz * c);
-        this.at.compose(spot, this.turn, scale.setScalar(Math.max(grown, 1e-4)));
-        this.balls.setMatrixAt(i * PILE.length + k, this.at);
+        spot.set(d.x + px * c + pz * s, foot.y + py * heap, d.z - px * s + pz * c);
+        parts[k + 1]!.compose(spot, this.turn, scale.setScalar(Math.max(r * f, 1e-4)));
       });
     });
-    this.mounds.instanceMatrix.needsUpdate = true;
-    this.balls.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
@@ -218,6 +280,7 @@ export class Snowfall {
     this.flakes.material.dispose();
     this.mounds.geometry.dispose();
     this.balls.geometry.dispose();
+    this.held.geometry.dispose();
     (this.mounds.material as THREE.Material).dispose();
     for (const m of [this.mounds, this.balls, this.held]) m.dispose();
   }

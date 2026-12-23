@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { snowNoisePicture } from './snow_cover';
 
 // The balls sunk in a full drift, ready to be taken: where, and how big.
 export const PILE: readonly (readonly [number, number, number, number])[] = [
@@ -48,7 +49,7 @@ function paint(g: THREE.BufferGeometry, open: (x: number, y: number, z: number) 
 
 // A ball pressed by hand: flattened here and there, never round.
 export function packedBall(): THREE.BufferGeometry {
-  const ball = new THREE.SphereGeometry(1, 26, 16);
+  const ball = new THREE.SphereGeometry(1, 16, 10);
   ball.deleteAttribute('uv');
   ball.deleteAttribute('normal');
   // Welded where the sphere closes, or the light would show a seam there.
@@ -66,8 +67,8 @@ export function packedBall(): THREE.BufferGeometry {
 
 // The heap: steep at its middle, thin and ragged at its foot, lumps on it.
 export function heapGeometry(): THREE.BufferGeometry {
-  const rings = 20;
-  const around = 60;
+  const rings = 12;
+  const around = 40;
   const pos: number[] = [0, 0.74, 0];
   const index: number[] = [];
   for (let r = 1; r <= rings; r++) {
@@ -103,39 +104,32 @@ export function heapGeometry(): THREE.BufferGeometry {
 }
 
 const GRAIN_PARS = /* glsl */ `
+uniform sampler2D driftGrainMap;
 varying vec3 vDriftAt;
 float driftHash( vec3 p ) {
   p = fract( p * 0.3183099 + vec3( 0.71, 0.113, 0.419 ) );
   p *= 17.0;
   return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
 }
-float driftNoise( vec3 x ) {
-  vec3 i = floor( x );
-  vec3 f = fract( x );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix(
-    mix( mix( driftHash( i ), driftHash( i + vec3( 1, 0, 0 ) ), f.x ),
-         mix( driftHash( i + vec3( 0, 1, 0 ) ), driftHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-    mix( mix( driftHash( i + vec3( 0, 0, 1 ) ), driftHash( i + vec3( 1, 0, 1 ) ), f.x ),
-         mix( driftHash( i + vec3( 0, 1, 1 ) ), driftHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
-}
-float driftHeight( vec3 p ) {
-  return driftNoise( p * 6.0 ) * 0.5 + driftNoise( p * 19.0 + 4.0 ) * 0.28 + driftNoise( p * 47.0 ) * 0.22;
+float driftHeight( vec2 at ) {
+  return texture2D( driftGrainMap, at ).r;
 }
 `;
-// The grain leans the normal as a bump map does, its height read again one
-// pixel over each way, and fades with distance before it could shimmer.
+// The grain is the snow's own noise picture laid from above and slid along
+// the sides. It leans the normal as a bump map does, its height read again
+// one pixel over each way, and fades with distance before it could shimmer.
 const GRAIN_BODY = /* glsl */ `
 float driftNear = 1.0 - smoothstep( 14.0, 40.0, length( vViewPosition ) );
-float driftGrain = driftHeight( vDriftAt );
+vec2 driftOn = ( vDriftAt.xz + vDriftAt.y * vec2( 0.83, 0.57 ) ) * 1.5;
+float driftGrain = driftHeight( driftOn );
 {
   vec3 sx = dFdx( -vViewPosition );
   vec3 sy = dFdy( -vViewPosition );
   vec3 r1 = cross( sy, normal );
   vec3 r2 = cross( normal, sx );
   float det = dot( sx, r1 );
-  float hx = driftHeight( vDriftAt + dFdx( vDriftAt ) ) - driftGrain;
-  float hy = driftHeight( vDriftAt + dFdy( vDriftAt ) ) - driftGrain;
+  float hx = driftHeight( driftOn + dFdx( driftOn ) ) - driftGrain;
+  float hy = driftHeight( driftOn + dFdy( driftOn ) ) - driftGrain;
   vec3 lean = sign( det ) * ( hx * r1 + hy * r2 ) * 0.058 * driftNear;
   normal = normalize( abs( det ) * normal - lean );
 }
@@ -152,6 +146,8 @@ const GRAIN_GLINT = /* glsl */ `
 }
 `;
 
+// Drawn by instanced meshes alone, each instance with its `grainSlot`: its
+// own place in the grain, whatever its rank among the ones drawn.
 export function snowMatter(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
     color: 0xdfe6f0,
@@ -160,17 +156,17 @@ export function snowMatter(): THREE.MeshStandardMaterial {
     emissive: 0x3a4a60,
     emissiveIntensity: 0.18,
   });
+  const grain = snowNoisePicture();
+  m.addEventListener('dispose', () => grain.dispose());
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.driftGrainMap = { value: grain };
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec3 vDriftAt;\nvoid main() {')
+      .replace('void main() {', 'attribute float grainSlot;\nvarying vec3 vDriftAt;\nvoid main() {')
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-vDriftAt = transformed;
-#ifdef USE_INSTANCING
-  // Each at its own size and its own place in the grain.
-  vDriftAt = transformed * length( instanceMatrix[ 0 ].xyz ) + vec3( float( gl_InstanceID ) * 3.7 );
-#endif`,
+// Each at its own size and its own place in the grain.
+vDriftAt = transformed * length( instanceMatrix[ 0 ].xyz ) + vec3( grainSlot * 3.7 );`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `${GRAIN_PARS}\nvoid main() {`)

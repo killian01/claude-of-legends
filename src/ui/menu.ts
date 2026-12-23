@@ -95,6 +95,8 @@ const CSS = `
   background: radial-gradient(ellipse at center, #1c2c4a 0%, #0a1120 75%);
   font-family: system-ui, sans-serif; color: #c9d9ee; z-index: 10;
 }
+/* A loading card kept over the match until its first picture. */
+.menu.menu-over { z-index: 50; }
 
 @keyframes menu-card-in {
   from { opacity: 0; transform: translateY(14px); }
