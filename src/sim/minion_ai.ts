@@ -22,7 +22,7 @@ const ACQUIRE_PERIOD_TICKS = 10;
 const WAYPOINT_REACHED = 3;
 
 function targetRank(u: Unit): number {
-  if (u.kind === 'minion') return 0;
+  if (u.kind === 'minion' || u.kind === 'wight') return 0;
   if (u.kind === 'tower' || u.kind === 'sanctum') return 1;
   return 2;
 }

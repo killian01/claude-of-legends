@@ -13,6 +13,7 @@ import type { CombatCtx } from '../sim_context';
 import { isInvulnerable } from '../structure_rules';
 import type { DamageType } from '../types';
 import type { Unit } from '../unit';
+import { noteFight, summonerOf } from '../wights/hooks';
 import { type Contact, contact, duelTarget } from './contact';
 import { absorbWithShields, armorBonus, cancelRecall, isUntargetable, mrBonus } from './status';
 
@@ -72,7 +73,9 @@ export function dealDamage(
     // The planet's tuning (content/royale_tuning.ts): a champion's damage
     // to champions, scaled per champion on the Wanderseed; 1 everywhere
     // else, where x * 1 is the number it always was.
-    if (source.kind === 'champion' && target.kind === 'champion') amount *= source.dmgScale;
+    if ((source.kind === 'champion' || source.kind === 'wight') && target.kind === 'champion') {
+      amount *= source.dmgScale;
+    }
     // The Oathfield's guard (oathfield.ts): its raiser, inside, takes less
     // from champions outside.
     amount *= oathfieldGuard(ctx.walls, source, target);
@@ -113,6 +116,16 @@ export function dealDamage(
     }
   }
   target.hp -= after;
+  noteFight(ctx, source, target);
+  // A blow of one of the dead counts as its summoner's (ADR 0038): the
+  // assist here, the takedown below. It pulls no tower and no minion onto
+  // the summoner.
+  const summoner = summonerOf(ctx, source);
+  if (summoner && target.kind === 'champion' && summoner.team !== target.team) {
+    const seen = target.recentDamagers.find((r) => r.id === summoner.id);
+    if (seen) seen.at = ctx.time;
+    else target.recentDamagers.push({ id: summoner.id, at: ctx.time });
+  }
   if (onDamage && duelTarget(target)) contact(ctx, sourceId, target.id, onDamage);
   if (source) source.lastDealtDamageAt = ctx.time;
   ctx.events.push({
@@ -172,7 +185,10 @@ export function dealDamage(
     // takes it, like the genre.
     let creditId = sourceId;
     const executor = ctx.units.get(sourceId);
-    if (
+    if (summoner && summoner.team !== target.team) {
+      // Brought down by one of the dead: its summoner's.
+      creditId = summoner.id;
+    } else if (
       target.kind === 'champion' &&
       (executor?.kind !== 'champion' || executor.team === target.team)
     ) {
@@ -184,6 +200,10 @@ export function dealDamage(
         ctx.time - target.lastHitAt <= KILL_CREDIT_WINDOW_S
       ) {
         creditId = contributor.id;
+      } else {
+        // With no champion's own blow to name, the last summoner whose dead
+        // hit it inside the window takes it.
+        creditId = lastSummoner(ctx, target) ?? creditId;
       }
     }
     ctx.killers.set(target.id, creditId);
@@ -193,4 +213,16 @@ export function dealDamage(
   // The battle royale's Grafts answering a hit taken (content/grafts.ts):
   // nothing for a champion holding none, so nothing in the 5v5.
   if (target.grafts.length > 0) runGraftDamaged(ctx, target, source, after, via);
+}
+
+function lastSummoner(ctx: CombatCtx, victim: Unit): number | null {
+  let best: number | null = null;
+  let bestAt = ctx.time - KILL_CREDIT_WINDOW_S;
+  for (const r of victim.recentDamagers) {
+    const u = ctx.units.get(r.id);
+    if (!u?.pack || u.team === victim.team || r.at < bestAt) continue;
+    best = r.id;
+    bestAt = r.at;
+  }
+  return best;
 }

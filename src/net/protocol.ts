@@ -229,6 +229,13 @@ export interface SnapUnit {
   asc?: 1;
   // A camp body's kind (content/camps.ts), in the identity block.
   ck?: CampKind;
+  // A Siltwight (ADR 0038, net/wight_wire.ts): its summoner and the match
+  // time it climbed out, identity block; 1 while it is a Mourner and the
+  // way it faces (0 to 255 turns from east toward north), every record.
+  o?: number;
+  bn?: number;
+  mo?: 1;
+  f?: number;
   // The battle royale (ADR 0031), identity block only: the seat's name,
   // a person's or an invented one, and 1 when a bot holds the seat. Sent
   // again whenever the seat changes hands (a drop in, a person leaving).

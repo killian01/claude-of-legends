@@ -23,6 +23,7 @@ import {
 import type { CampSpot, GameMap } from './content/map';
 import { copy, dist, shift, tangent } from './geo';
 import { landingOn } from './ground';
+import { nearestNeutralFoe } from './neutral_foe';
 import type { CombatCtx } from './sim_context';
 import { perTeam, TWO_TEAMS } from './teams';
 import type { TeamId, Vec2 } from './types';
@@ -74,21 +75,6 @@ export function campStands(spot: Vec2, kind: CampKind): Vec2[] {
   return out;
 }
 
-function nearestHostileChampion(ctx: CombatCtx, from: Unit, range: number): Unit | null {
-  let best: Unit | null = null;
-  let bestD = Number.POSITIVE_INFINITY;
-  for (const u of ctx.units.values()) {
-    if (u.kind !== 'champion' || u.dead || ctx.dead.has(u.id)) continue;
-    if (!hostile(from, u)) continue;
-    const d = dist(u.pos, from.pos);
-    if (d <= range && d < bestD) {
-      bestD = d;
-      best = u;
-    }
-  }
-  return best;
-}
-
 export function stepCamps(ctx: CombatCtx, states: CampState[]): void {
   for (const state of states) {
     if (state.unitIds.length === 0) {
@@ -123,11 +109,13 @@ export function stepCamps(ctx: CombatCtx, states: CampState[]): void {
         const target = c.attackTargetId !== null ? ctx.units.get(c.attackTargetId) : undefined;
         const targetOk =
           target &&
+          // One of the dead is left for a champion who steps in.
+          target.kind !== 'wight' &&
           !target.dead &&
           !ctx.dead.has(target.id) &&
           dist(target.pos, state.spot) <= CAMP_LEASH_RANGE;
         if (!targetOk) {
-          const next = nearestHostileChampion(ctx, c, CAMP_LEASH_RANGE);
+          const next = nearestNeutralFoe(ctx, c, CAMP_LEASH_RANGE);
           c.attackTargetId = next ? next.id : null;
         }
       } else {

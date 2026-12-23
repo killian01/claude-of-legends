@@ -71,7 +71,8 @@ export function applyFountainRegen(ctx: CombatCtx, map: GameMap): void {
         u.mana = Math.min(u.maxMana, u.mana + u.maxMana * FOUNTAIN_MANA_FRAC_PER_S * DT);
       } else if (fountain.crescent) {
         const tower = fountain.crescent;
-        if (u.neutral || (u.kind !== 'champion' && u.kind !== 'minion')) continue;
+        if (u.neutral || (u.kind !== 'champion' && u.kind !== 'minion' && u.kind !== 'wight'))
+          continue;
         if (ctx.time + 1e-8 < (u.nextCrescentHitAt ?? 0)) continue;
         if (!inCrescentRange(fountain, u.pos) || isUntargetable(u, ctx.time)) continue;
         const { x, z } = u.pos;

@@ -24,6 +24,7 @@ import {
 } from './content/rings';
 import { copy, dist } from './geo';
 import { landingOn } from './ground';
+import { nearestNeutralFoe } from './neutral_foe';
 import type { CombatCtx } from './sim_context';
 import { DT } from './types';
 import { createCreature, hostile, scaleNeutral, type Unit } from './unit';
@@ -70,21 +71,6 @@ export function ringAspect(state: RingState, index = state.riseIndex): AspectId 
 
 export function isAscendantRise(state: RingState, index = state.riseIndex): boolean {
   return index >= creatureDefOf(state).aspects.length;
-}
-
-function nearestHostileChampion(ctx: CombatCtx, from: Unit, range: number): Unit | null {
-  let best: Unit | null = null;
-  let bestD = Number.POSITIVE_INFINITY;
-  for (const u of ctx.units.values()) {
-    if (u.kind !== 'champion' || u.dead || ctx.dead.has(u.id)) continue;
-    if (!hostile(from, u)) continue;
-    const d = dist(u.pos, from.pos);
-    if (d <= range && d < bestD) {
-      bestD = d;
-      best = u;
-    }
-  }
-  return best;
 }
 
 export function stepRings(ctx: CombatCtx, states: RingState[]): void {
@@ -138,9 +124,13 @@ export function stepRings(ctx: CombatCtx, states: RingState[]): void {
     if (angry) {
       const target = c.attackTargetId !== null ? ctx.units.get(c.attackTargetId) : undefined;
       const targetOk =
-        target && !target.dead && !ctx.dead.has(target.id) && dist(target.pos, site) <= site.leash;
+        target &&
+        target.kind !== 'wight' &&
+        !target.dead &&
+        !ctx.dead.has(target.id) &&
+        dist(target.pos, site) <= site.leash;
       if (!targetOk) {
-        const next = nearestHostileChampion(ctx, c, site.leash);
+        const next = nearestNeutralFoe(ctx, c, site.leash);
         c.attackTargetId = next ? next.id : null;
       }
     } else {

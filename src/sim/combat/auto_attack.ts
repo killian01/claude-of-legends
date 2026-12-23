@@ -15,6 +15,7 @@ import { ringGoal } from '../oathfield';
 import { passiveOf, runItemAttackHits } from '../passives';
 import type { CombatCtx } from '../sim_context';
 import { hostile, type Unit } from '../unit';
+import { bodyStrike, bodyStruck, towerShare, towerSplash } from '../wights/hooks';
 import { contact } from './contact';
 import { dealDamage } from './damage';
 import { applyEffects } from './effects';
@@ -127,6 +128,15 @@ function strike(ctx: CombatCtx, u: Unit, target: Unit): void {
     hpPct = towerShotHpPct(u.passiveStacks);
     u.passiveStacks += 1;
   }
+  // One of the dead strikes with magic, and a structure takes only a share.
+  const body = u.kind === 'wight';
+  if (body) ad = bodyStrike(ctx, u, target);
+  // A tower takes a share of a body's health whatever its attack damage,
+  // and the same from one more standing beside it.
+  if (u.kind === 'tower' && target.kind === 'wight') {
+    ad = 0;
+    hpPct = towerShare(ctx, target);
+  }
   // A neutral body's bite (content/rings.ts): a share of a champion's max
   // health on top of the strike, so a tank does not shrug it off.
   if (u.bitePct > 0 && target.kind === 'champion') hpPct += u.bitePct;
@@ -135,6 +145,8 @@ function strike(ctx: CombatCtx, u: Unit, target: Unit): void {
   // same rule serves melee strikes and ranged bolts.
   const empower = u.kind === 'champion' ? consumeEmpower(u, ctx.time) : null;
   if (u.stats.attackRange > RANGED_THRESHOLD) {
+    const beside = u.kind === 'tower' && target.kind === 'wight' ? towerSplash(ctx, target) : null;
+    if (beside) towerBolt(ctx, u, beside, towerShare(ctx, beside));
     const id = ctx.allocId();
     ctx.projectiles.set(id, {
       id,
@@ -172,7 +184,8 @@ function strike(ctx: CombatCtx, u: Unit, target: Unit): void {
       vfx: u.kind === 'champion' && u.championId ? `${u.championId}_A` : null,
     });
   } else {
-    dealDamage(ctx, u.id, target, ad, 'physical', 'attack');
+    dealDamage(ctx, u.id, target, ad, body ? 'magic' : 'physical', 'attack');
+    if (body) bodyStruck(ctx, u, target);
     if (hpPct > 0) dealDamage(ctx, u.id, target, hpPct * target.maxHp, 'true', 'attack');
     if (empower) {
       const power = { ad: u.stats.ad, ap: u.stats.ap, scale: empower.scale };
@@ -190,6 +203,35 @@ function strike(ctx: CombatCtx, u: Unit, target: Unit): void {
     passiveOf(u)?.onAttackHit?.(ctx, u, target);
     runItemAttackHits(ctx, u, target);
   }
+}
+
+// The second bolt of a tower's shot into a pack: a share of the body's
+// health, and nothing else.
+function towerBolt(ctx: CombatCtx, tower: Unit, target: Unit, share: number): void {
+  const id = ctx.allocId();
+  ctx.projectiles.set(id, {
+    id,
+    sourceId: tower.id,
+    team: tower.team,
+    pos: copy(tower.pos),
+    dir: { x: 0, z: 0 },
+    speed: BOLT_SPEED,
+    radius: 0.35,
+    maxRange: Number.POSITIVE_INFINITY,
+    traveled: 0,
+    homingTargetId: target.id,
+    pierce: false,
+    hitIds: new Set(),
+    power: { ad: 0, ap: 0 },
+    onHit: [{ kind: 'damage', base: 0, maxHpPct: share, dtype: 'true' }],
+    allyEffects: [],
+    chain: null,
+    leaveWall: null,
+    aftershock: null,
+    splashOnHit: null,
+    via: 'attack',
+    vfx: null,
+  });
 }
 
 // Windup upkeep, run for every unit before orders: cancel on stun, on an

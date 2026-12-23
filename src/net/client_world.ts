@@ -16,6 +16,7 @@ import type { ChampionDef } from '../sim/content/champions';
 import { ITEMS } from '../sim/content/items';
 import type { GameMap, WardenPit } from '../sim/content/map';
 import { creatureOfRing } from '../sim/content/rings';
+import { SILTWIGHTS } from '../sim/content/wights';
 import { DECISION_CAP, hasDecisionToken, spendDecisionToken } from '../sim/decision_budget';
 import { draughtLeft } from '../sim/draught';
 import { type FavorStacks, NO_FAVORS } from '../sim/favors';
@@ -50,6 +51,7 @@ import type {
 } from './royale_wire';
 import { type DrawnSelf, pathOfPairs, SelfPredictor } from './self_predict';
 import { watchRecord } from './watch_body';
+import { applyWight } from './wight_wire';
 
 const SAP = ITEMS.sapdraught?.drink;
 const DRAUGHT_PER_SECOND = SAP ? SAP.heal / SAP.seconds : 1;
@@ -160,6 +162,12 @@ function materializeUnit(s: SnapUnit): Unit {
     passiveStacks: 0,
     actedAt: -999,
     lurk: null,
+    pack: null,
+    ownerId: s.o ?? 0,
+    bornAt: s.bn ?? 0,
+    mourner: false,
+    facing: null,
+    wight: null,
     lastDamagedAt: -999,
     lastDealtDamageAt: -999,
     outOfCombatBonus: 0,
@@ -214,7 +222,8 @@ function materializeUnit(s: SnapUnit): Unit {
     lastHitByChampion: 0,
     lastHitAt: -999,
     // Mirrors the sim's per-kind sight so the client fog overlay matches.
-    sightRange: s.k === 'champion' ? 12 : s.k === 'tower' ? 10 : 8,
+    sightRange:
+      s.k === 'champion' ? 12 : s.k === 'tower' ? 10 : s.k === 'wight' ? SILTWIGHTS.sightRange : 8,
     goldBounty: 0,
     xpBounty: 0,
     sigils: [],
@@ -827,6 +836,7 @@ export class ClientWorld implements IWorld {
       unit.trail = s.trail;
       if (unit.championId === 'ashvyn') unit.passiveStacks = s.twin ? 2 : 0;
       applyWireStatuses(unit, s.st, ccUntil);
+      if (unit.kind === 'wight') applyWight(unit, s);
       // Windup telegraph mirror: the renderer reads pendingSpell to draw
       // the charge and its aim for every visible champion.
       unit.pendingSpell = s.w

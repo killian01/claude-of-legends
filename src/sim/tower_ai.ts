@@ -72,7 +72,7 @@ export function stepTowerAi(ctx: CombatCtx): void {
       }
       u.attackTargetId = null;
     }
-    const target = nearest(ctx, u, ['minion']) ?? nearest(ctx, u, ['champion']);
+    const target = nearest(ctx, u, ['minion', 'wight']) ?? nearest(ctx, u, ['champion']);
     u.attackTargetId = target ? target.id : null;
     // Heat (the ramping shot damage) resets on every target change.
     if (u.attackTargetId !== before) u.passiveStacks = 0;

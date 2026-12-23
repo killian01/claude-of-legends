@@ -40,6 +40,8 @@ const exceptions: Record<string, string> = {
   ...areaLaunches,
   fenn_W:
     'Twin Fangs is a pair of projectiles. Its replacement body has no measured exits here yet.',
+  sabran_A: 'Sabran is behind the release switch and has no body yet to measure an exit on.',
+  sabran_W: 'Sabran is behind the release switch and has no body yet to measure an exit on.',
 };
 const roster = [...CHAMPION_LIST, ...Object.values(UNRELEASED_CHAMPIONS)];
 const keys: AbilityKey[] = ['Q', 'W', 'E', 'R'];

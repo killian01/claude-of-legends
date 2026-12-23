@@ -211,7 +211,7 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
     const friendly = z.team === u.team;
     // One rule with the wire: an enemy pod only while a reveal zone of the
     // team covers it (traps.ts).
-    if (!sim.zoneSeen(u.team, z)) continue;
+    if (z.drawnOnly || !sim.zoneSeen(u.team, z)) continue;
     zones.push({
       x: z.pos.x,
       z: z.pos.z,

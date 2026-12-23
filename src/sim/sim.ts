@@ -112,6 +112,8 @@ import { createChampion, hostile, staticFootprint, type Unit, type UnitKind } fr
 import { computeVisibility, pointSight, seesPoint } from './vision';
 import { clampThroughWalls, stepWalls, type Wall } from './walls';
 import { FIRST_WAVE_AT, spawnWave, WAVE_EVERY } from './waves';
+import { noteFallen } from './wights/hooks';
+import { stepWights } from './wights/step';
 import type { Zone } from './zones';
 import { stepZones } from './zones';
 
@@ -1201,6 +1203,11 @@ export class Sim {
 
     stepMinionAi(ctx, this.nav, this.map, this.tickCount);
     stepTowerAi(ctx);
+    stepWights(ctx, this.tickCount, {
+      sees: (team, id) => this.isVisible(team, id),
+      huntsNeutrals: royale !== null,
+      playing: royale === null || royale.state.stage === 'play',
+    });
     stepAttackMove(this);
     stepIdleDefense(this);
     stepWindups(ctx);
@@ -1251,6 +1258,8 @@ export class Sim {
       } else {
         grantKillRewards(ctx, u, killerId);
       }
+      // What the fall owes a summoner standing near (wights/).
+      noteFallen(ctx, u, killerId);
       if (u.kind === 'champion') {
         const killer = this.units.get(killerId);
         if (killer && killer.kind === 'champion' && killer.team !== u.team) {
