@@ -18,6 +18,8 @@ import {
   type WightModel,
   type WightShown,
 } from '../src/render/siltwights';
+import type { VfxSystem } from '../src/render/vfx/system';
+import { FRESH_S, WightLayer } from '../src/render/wight_layer';
 
 // The shipped file's JSON chunk and binary chunk.
 function glb(path: string) {
@@ -233,5 +235,53 @@ describe('the field of the dead', () => {
     field.draw(clipMs(anim, 'crumble') - 1);
     expect(meshes(field)[0]?.count).toBe(1);
     expect(meshes(field)[1]?.count).toBe(0);
+  });
+});
+
+describe('the dead in the match', () => {
+  // Effects that only count what was thrown up.
+  function fx() {
+    const thrown: number[] = [];
+    const stub = {
+      debris: { burst: (x: number) => thrown.push(x) },
+      smokePuffs: () => undefined,
+    } as unknown as VfxSystem;
+    return { stub, thrown };
+  }
+  const seen = { hp: 100, maxHp: 100, mourner: false, bornAt: 10 };
+  const place = { x: 3, y: 0, z: 1, yaw: 0, moving: false, speed: 0, dtMs: 16 };
+
+  it('climbs out only when it has just risen, and shows health once hurt', () => {
+    const scene = new THREE.Group();
+    const { stub, thrown } = fx();
+    const layer = new WightLayer(scene, stub, standIn);
+    layer.place(1, seen, place, 0, 0xffffff, 10 + FRESH_S + 1, 0);
+    expect(thrown).toHaveLength(0);
+    layer.place(2, { ...seen, hp: 40 }, place, 1, 0xffffff, 10.1, 0);
+    expect(thrown.length).toBeGreaterThan(0);
+    layer.draw(16);
+    const [body, , bars] = scene.children[0]?.children as THREE.InstancedMesh[];
+    expect(body?.count).toBe(2);
+    expect(bars?.count).toBe(1);
+  });
+
+  it('falls apart when struck down, and only leaves the picture when lost from sight', () => {
+    const scene = new THREE.Group();
+    const layer = new WightLayer(scene, fx().stub, standIn);
+    layer.place(1, seen, place, 0, 0xffffff, 20, 0);
+    layer.place(2, seen, place, 0, 0xffffff, 20, 0);
+    layer.remove(1, true, 100);
+    layer.remove(2, false, 100);
+    layer.draw(116);
+    expect(layer.standing).toBe(0);
+    expect((scene.children[0]?.children[0] as THREE.InstancedMesh).count).toBe(1);
+  });
+
+  it('draws nothing while its model is on the way', () => {
+    const scene = new THREE.Group();
+    const layer = new WightLayer(scene, fx().stub, () => null);
+    layer.place(1, seen, place, 0, 0xffffff, 10, 0);
+    layer.draw(16);
+    expect(scene.children).toHaveLength(0);
   });
 });
