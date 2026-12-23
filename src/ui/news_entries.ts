@@ -44,6 +44,24 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-23',
+    title: 'In the Thornfray, every takedown makes you stronger',
+    body: [
+      'Take a champion down in any of the four games and you are stronger at once. You hit ' +
+        'harder, you have more health, you even grow a little, and the blow gives back some of ' +
+        'the health you had lost. A hand in a takedown counts for half. Golden thorns rise ' +
+        'around your feet, and everyone can read them: the taller the crown, the stronger the ' +
+        'champion, up to five steps.',
+      'You can lose it. A fall takes half of it back, and whoever brings down someone stronger ' +
+        'takes their place, one step above them. So when you see the tallest crown of the ' +
+        'fight, that is the one to bring down, however far behind you are.',
+      'In The Hunt the giant grows with each champion it catches. The house fighters play by ' +
+        'all of it too, and they go for the strongest first.',
+    ],
+    image: 'thornfray-stronger.webp',
+    link: { label: 'Play Thornfray', to: 'play' },
+  },
+  {
+    day: '2026-12-23',
     title: 'The 5v5 gets to its first fight sooner',
     body: [
       'A 5v5 used to open with a long walk. Now, for the first minute, every champion and ' +
