@@ -562,33 +562,34 @@ const snow = [
     id: 'opening-march',
     family: 'change',
     about:
-      'The Opening march of a 5v5 on the Star Orchard: Ashvyn and Korrath run at each other over the middle of the map, their first minions at their heels.',
+      'The Opening march of a 5v5 on the Star Orchard: Ashvyn and Sylra run at each other over the middle of the map, their first minions at their heels.',
     scene: {
       place: 'orchard',
       shadow: 16,
       snow: true,
       waves: true,
       // The match's own clock: the first waves are about to meet.
-      settle: 26.4,
+      settle: 26,
       cast: [
         { who: 'ashvyn', at: midway.at(8, -4), face: midway.at(8, -12) },
-        { who: 'korrath', team: 1, at: midway.at(8, 0), face: midway.at(8, 12) },
+        { who: 'sylra', team: 1, at: midway.at(8, 0), face: midway.at(8, 12) },
       ],
-      // Set down past the snowdrifts, so neither carries a snowball.
+      // Set down past the snowdrifts, so neither carries a snowball. Sylra comes
+      // on a slant toward the lens: her face is seen under the hat.
       script: [
-        { t: 0.5, who: 1, do: 'place', at: midway.at(-1, -10.8) },
-        { t: 0.5, who: 1, do: 'move', at: midway.at(-1, 8) },
-        { t: 0.8, who: 0, do: 'place', at: midway.at(-1.4, 4.4) },
-        { t: 0.8, who: 0, do: 'move', at: midway.at(-1.4, -10) },
+        { t: 0.1, who: 1, do: 'place', at: midway.at(4.1, -14.3) },
+        { t: 0.1, who: 1, do: 'move', at: midway.at(-6.7, 4.8) },
+        { t: 1.2, who: 0, do: 'place', at: midway.at(-1.4, 4.4) },
+        { t: 1.2, who: 0, do: 'move', at: midway.at(-1.4, -10) },
       ],
     },
-    keep: 2,
+    keep: 1,
     takes: [
-      { t: 1.6, ev: 0.3, view: midway.view([-8.6, -2.2, 1], [0, -2, 2.15], 46) },
-      { t: 1.6, ev: 0.3, view: midway.view([-8.4, -3.4, 1], [0, -1.9, 2.15], 47) },
-      { t: 1.55, ev: 0.3, view: midway.view([-8.8, -1.8, 1.2], [0, -2.45, 2.15], 48.5) },
-      { t: 1.5, ev: 0.3, view: midway.view([-8.4, -2.6, 0.8], [0, -1.9, 2.2], 48) },
-      { t: 1.65, ev: 0.3, view: midway.view([-8.6, -2.6, 1.1], [0, -2, 2.1], 46) },
+      { t: 2, ev: 0.35, view: midway.view([-8.6, -2.6, 1], [0, -2.5, 2.15], 46) },
+      { t: 1.95, ev: 0.35, view: midway.view([-8.6, -2.4, 0.9], [0, -2.6, 2.2], 45) },
+      { t: 2, ev: 0.35, view: midway.view([-8.7, -1.8, 0.8], [0, -2.6, 2.25], 46) },
+      { t: 2, ev: 0.35, view: midway.view([-8.4, -3.2, 1.2], [0, -2.4, 2.1], 46) },
+      { t: 2.05, ev: 0.35, view: midway.view([-8.6, -2.2, 0.9], [0, -2.5, 2.2], 45) },
     ],
   },
   {
