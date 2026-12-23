@@ -148,7 +148,7 @@ PAINT = {
     'silt': ((0.07, 0.05, 0.035), (0.22, 0.15, 0.09), (0.46, 0.35, 0.21)),
     'rag': ((0.025, 0.024, 0.028), (0.11, 0.09, 0.075), (0.23, 0.18, 0.13)),
     'weed': ((0.035, 0.07, 0.035), (0.12, 0.21, 0.09), (0.30, 0.40, 0.17)),
-    'slab': ((0.12, 0.13, 0.15), (0.34, 0.35, 0.36), (0.56, 0.57, 0.55)),
+    'slab': ((0.13, 0.15, 0.17), (0.28, 0.31, 0.34), (0.47, 0.50, 0.52)),
     'dark': ((0.01, 0.008, 0.008), (0.03, 0.022, 0.018), (0.06, 0.045, 0.03)),
     'glow': ((0.75, 0.75, 0.75), (0.9, 0.9, 0.9), (1.0, 1.0, 1.0)),
 }
@@ -182,7 +182,7 @@ def paint_texture():
         grain = 0.5 * octave(h, w, 5) + 0.3 * octave(h, w, 16) + 0.2 * gen.random((h, w))
         grain = np.clip((grain - 0.5) * 2.1 + 0.5, 0, 1)
         low, mid, high = (np.array(c, np.float32) for c in PAINT[name])
-        if name == 'bone':
+        if name in ('bone', 'slab'):
             grain = 0.5 + (grain - 0.5) * 0.55
         t = grain[..., None]
         col = np.where(t < 0.5, low + (mid - low) * (t * 2), mid + (high - mid) * (t * 2 - 1))
@@ -202,13 +202,6 @@ def paint_texture():
         if name == 'weed':
             streak = 0.7 + 0.6 * octave(h, w, 3)
             col = col * np.clip(streak, 0.6, 1.25)[..., None]
-        if name == 'slab':
-            # A name scratched on the stone, worn past reading.
-            for row in (0.72, 0.52, 0.34):
-                y = int(row * h)
-                for x in range(int(w * 0.2), int(w * 0.8), 3):
-                    if gen.random() < 0.75:
-                        col[y - 2 : y + 3, x : x + 2] *= 0.35
         img[y0:y1, x0:x1, :3] = np.clip(col, 0, 1)
 
     image = bpy.data.images.new('siltwight', TEX, TEX, alpha=False)
@@ -595,10 +588,11 @@ def build_mourner():
     across = V(1, 0, 0) - axis * axis.x
     across.normalize()
     deep = axis.cross(across).normalized()
-    half_w, half_d = 0.17, 0.052
+    half_w, half_d = 0.145, 0.045
     foot = grip - axis * 0.05
-    profile = [(-0.62, 0.0), (-1.0, 0.16), (-1.0, 0.47), (-0.7, 0.6), (0.0, 0.66), (0.7, 0.6),
-               (1.0, 0.47), (1.0, 0.16), (0.62, 0.0)]
+    # A square foot and a round head: the outline alone says headstone.
+    profile = [(-1.0, 0.0), (-1.0, 0.44), (-0.82, 0.57), (-0.46, 0.65), (0.0, 0.68), (0.46, 0.65),
+               (0.82, 0.57), (1.0, 0.44), (1.0, 0.0)]
     front = [rough(foot + across * (u * half_w) + axis * v + deep * half_d, 0.012)
              for u, v in profile]
     back = [rough(foot + across * (u * half_w) + axis * v - deep * half_d, 0.012)
@@ -612,6 +606,14 @@ def build_mourner():
     for k in range(1, n - 1):
         tri(front[0], front[k], front[k + 1], 'slab', 'slab', variant=1)
         tri(back[0], back[k + 1], back[k], 'slab', 'slab', variant=1)
+    # The name once cut in it, worn to three dark strokes on each face.
+    for row, reach in ((0.47, 0.34), (0.35, 0.66), (0.24, 0.54)):
+        for side in (1, -1):
+            lift = deep * (half_d + 0.014) * side
+            left = foot + across * (-reach * half_w) + axis * row + lift
+            right = foot + across * (reach * half_w) + axis * row + lift
+            thick = axis * 0.034
+            quad(left, right, right + thick, left + thick, 'dark', 'slab', variant=1)
     for k in range(1 if LOW else 3):
         hanging(foot + axis * (0.2 + 0.17 * k) + across * rng.uniform(-0.12, 0.12) - deep * 0.06,
                 0.2, 0.06, 'slab', variant=1)

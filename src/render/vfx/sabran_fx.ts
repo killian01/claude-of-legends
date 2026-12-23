@@ -15,7 +15,7 @@ import type { VfxSystem } from './system';
 
 // The light of the grave-glass, and the earth it comes out of.
 export const GRAVE = { light: 0x5fc4ff, pale: 0xcdeeff, deep: 0x1c5fd0 } as const;
-export const SOIL = { clod: 0x7a5a3c, dark: 0x5a4230, silt: 0x8a7258, bone: 0xc4b48c } as const;
+export const SOIL = { clod: 0xa88458, dark: 0x86664a, silt: 0x8a7258, bone: 0xc4b48c } as const;
 
 // The shapes' own measures, as built (tests/sabran_effects.test.ts).
 export const AUTHORED = {
@@ -225,13 +225,13 @@ export function throwEarth(fx: VfxSystem, x: number, z: number, much = 1): void 
   fx.debris.burst(x, z, SOIL.clod, Math.round(4 * much), {
     speed: 3.4,
     up: 7.5,
-    size: 0.08,
+    size: 0.065,
     life: 1,
   });
   fx.debris.burst(x, z, SOIL.dark, Math.round(2 * much), {
     speed: 2.2,
     up: 9,
-    size: 0.1,
+    size: 0.08,
     life: 0.9,
   });
   fx.smokePuffs(x, z, SOIL.silt, Math.round(2 * much), 0.5 * much);
@@ -580,7 +580,7 @@ export function attachTo(holder: THREE.Object3D, prefix: string, scale: number):
 }
 
 export function clodImpact(fx: VfxSystem, x: number, z: number): void {
-  fx.debris.burst(x, z, SOIL.clod, 6, { speed: 4.5, up: 7, size: 0.12, life: 0.8 });
+  fx.debris.burst(x, z, SOIL.clod, 6, { speed: 4.5, up: 7, size: 0.1, life: 0.8 });
   fx.smokePuffs(x, z, SOIL.silt, 3, 0.9);
   fx.rings.spawn(x, z, 1.3, SOIL.silt, 260, { alpha: 0.45, width: 0.4 });
   fx.glowFlash(x, 0.8, z, 1.1, GRAVE.light, 0.12);
