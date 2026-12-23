@@ -14,7 +14,7 @@ import { nearestNeutralFoe } from './neutral_foe';
 import type { Rng } from './rng';
 import type { CombatCtx } from './sim_context';
 import { DT, type Vec2 } from './types';
-import { createWarden, scaleNeutral, type Unit } from './unit';
+import { createWarden, scaleNeutral } from './unit';
 
 // 720 s: the Warden is the last creature to rise (docs/plan-rings.md), the
 // match's prize after the rings' Pyrefang (4:00) and Voidmaul (6:30); it
