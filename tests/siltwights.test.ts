@@ -260,7 +260,7 @@ describe('the dead in the match', () => {
     layer.place(2, { ...seen, hp: 40 }, place, 1, 0xffffff, 10.1, 0);
     expect(thrown.length).toBeGreaterThan(0);
     layer.draw(16);
-    const [body, , bars] = scene.children[0]?.children as THREE.InstancedMesh[];
+    const [body, , bars] = scene.children[0]!.children as THREE.InstancedMesh[];
     expect(body?.count).toBe(2);
     expect(bars?.count).toBe(1);
   });
@@ -274,7 +274,7 @@ describe('the dead in the match', () => {
     layer.remove(2, false, 100);
     layer.draw(116);
     expect(layer.standing).toBe(0);
-    expect((scene.children[0]?.children[0] as THREE.InstancedMesh).count).toBe(1);
+    expect((scene.children[0]!.children[0] as THREE.InstancedMesh).count).toBe(1);
   });
 
   it('draws nothing while its model is on the way', () => {

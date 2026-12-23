@@ -3,7 +3,7 @@
 // throw earth. The renderer keeps the wight's place, facing and visibility as
 // it does any unit's; nothing here reads the world.
 
-import * as THREE from 'three';
+import type * as THREE from 'three';
 import { loadedSiltwight, SiltwightField, type WightModel, type WightShown } from './siltwights';
 import type { ChartRemap } from './vfx/chart_shift';
 import { SOIL, throwEarth } from './vfx/sabran_fx';
