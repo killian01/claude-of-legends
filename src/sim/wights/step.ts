@@ -18,6 +18,7 @@ import { DT, type TeamId } from '../types';
 import { hostile, type Unit } from '../unit';
 import { crumble, summonerOf } from './hooks';
 import { refreshBody, rise, setMourner } from './rise';
+import { drawScar } from './scar';
 import type { PackState } from './state';
 import { crescentPlace, headingOf, noteHeading, spread, walkToward, wayTo } from './steer';
 
@@ -117,36 +118,8 @@ function knock(ctx: CombatCtx, owner: Unit, pack: PackState, standing: number): 
     const side = i === 0 ? 0 : (i % 2 === 1 ? 1 : -1) * Math.ceil(i / 2);
     rise(ctx, owner, offset(owner.pos, rotate(ahead, side * 0.6, owner.pos), spec.ahead));
   }
-  drawKnock(ctx, owner, landingOn(ctx.ground, struck) ?? owner.pos);
-}
-
-// The struck ground, drawn for whoever sees it; no rule reads it.
-function drawKnock(ctx: CombatCtx, owner: Unit, at: Unit['pos']): void {
-  const id = ctx.allocId();
-  ctx.zones.set(id, {
-    id,
-    sourceId: owner.id,
-    team: owner.team,
-    pos: { ...at },
-    radius: 0.7,
-    until: ctx.time + 0.6,
-    tickEvery: 1,
-    nextTickAt: ctx.time + 1,
-    power: { ad: 0, ap: 0 },
-    onEnter: [],
-    onTick: [],
-    allyOnTick: [],
-    detonateAt: null,
-    onDetonate: [],
-    entered: new Set(),
-    reveal: false,
-    boundary: null,
-    boundaryNextAt: new Map(),
-    insideIds: new Set(),
-    leaveZone: null,
-    vfx: `${owner.championId}_P`,
-    drawnOnly: true,
-  });
+  const at = landingOn(ctx.ground, struck) ?? owner.pos;
+  drawScar(ctx, owner, at, 0.7, 0.6, `${owner.championId}_P`);
 }
 
 // Whether the dead may go for this unit at all.

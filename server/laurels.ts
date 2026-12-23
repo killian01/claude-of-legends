@@ -36,6 +36,7 @@ export const CHAMPION_PRICES: Readonly<Record<string, number>> = {
   nisk: 500,
   ostrand: 500,
   ysmer: 500,
+  sabran: 500,
 };
 
 // What a match pays. The fixed part is deliberately the small one: it is
@@ -109,8 +110,10 @@ export function playableAt(collection: readonly string[], at: number): string[] 
 }
 
 // What this champion costs, or null when it is not for sale (a starter,
-// or an id that is not a roster champion at all).
+// an id that is not a roster champion at all, or one still behind the
+// release switch, whose price waits for it).
 export function championPrice(championId: string): number | null {
+  if (!CHAMPION_LIST.some((c) => c.id === championId)) return null;
   return CHAMPION_PRICES[championId] ?? null;
 }
 

@@ -97,6 +97,8 @@ export const PLANET_TUNING: Readonly<Record<string, PlanetTuning>> = {
   // 54%; 1.4 gives 47% and 58% (royale_duel --only ysmer, seeds 1 to 16,
   // 2026-11-27), and about 11 takedowns a Respawn seat, beside Ostrand's.
   ysmer: { hp: 1.15, dmg: 1.4 },
+  // Behind the release switch: to be measured (royale_duel --with sabran).
+  sabran: { hp: 1, dmg: 1 },
 };
 
 const NEUTRAL: PlanetTuning = { hp: 1, dmg: 1 };

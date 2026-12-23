@@ -75,8 +75,8 @@ export function rise(ctx: CombatCtx, owner: Unit, at: Vec2): Unit | null {
     refreshBody(owner, pack, into);
     return into;
   }
-  const open = landingOn(ctx.ground, at);
-  const pos = open && ctx.ground.lineOfWalk(owner.pos, open) ? open : owner.pos;
+  // Struck ground that is wall or water: the nearest open ground.
+  const pos = landingOn(ctx.ground, at) ?? owner.pos;
   const id = ctx.allocId();
   const w = createWight(id, owner, copy(pos), spec, ctx.time);
   w.hp = bodyHp(owner, pack);

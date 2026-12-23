@@ -51,7 +51,8 @@ export function castWait(
   }
   for (const s of u.statuses) {
     if (s.until <= ready) continue;
-    if (s.kind === 'root' && (recast || def.spec.kind === 'dash')) reason = 'Rooted';
+    const moves = def.spec.kind === 'dash' || def.spec.kind === 'hollow';
+    if (s.kind === 'root' && (recast || moves)) reason = 'Rooted';
     else if (s.kind === 'airborne') reason = 'Airborne';
     else if (s.kind === 'stun') reason = 'Stunned';
     else continue;

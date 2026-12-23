@@ -93,6 +93,12 @@ export const SKINS: Readonly<Record<string, readonly SkinDef[]>> = {
     { name: 'Mirelamp', body: 0x2c4034, accent: 0xcfe67a },
     { name: 'Gloamglass', body: 0x1c2240, accent: 0x9fd4ff },
   ],
+  sabran: [
+    { name: 'Default', body: null, accent: 0x6fc8ff },
+    { name: 'Ashbell', body: 0x4f4a45, accent: 0xff9a4a },
+    { name: 'Mirewarden', body: 0x2f4536, accent: 0xb6e86a },
+    { name: 'Gloamglass', body: 0x231d38, accent: 0xc9b4ff },
+  ],
 };
 
 // Resolves a skin index to a valid SkinDef (unknown champion or out-of-range

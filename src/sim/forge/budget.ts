@@ -205,6 +205,7 @@ export function costOfEffect(e: EffectSpec): number {
     // Roster-only effects: the forge's bounds never admit them.
     case 'swear':
     case 'swap':
+    case 'hunt':
       return 0;
     case 'empower': {
       // Several strikes are paid one each, up to the window's pace; a
@@ -303,6 +304,11 @@ export function costOfCast(spec: CastSpec, castRange: number): number {
       const payload = costOfEffects(b.onEnter) + costOfEffects(b.onTick) * ticks * C.zoneTickWeight;
       return payload * (0.8 + b.radius * 0.15) * (1 + castRange * 0.012) * C.trapWeight;
     }
+    // Roster-only, the summoned dead: the forge never admits them.
+    case 'crack':
+    case 'hollow':
+    case 'barrow':
+      return 0;
   }
 }
 

@@ -1331,7 +1331,7 @@ export class Renderer {
     };
     if (p.castRange > 0.5)
       add(new THREE.Mesh(new THREE.RingGeometry(p.castRange - 0.12, p.castRange, 48), mat(0.55)));
-    if (p.kind === 'skillshot' || p.kind === 'dash') {
+    if (p.kind === 'skillshot' || p.kind === 'dash' || p.kind === 'crack') {
       const len = p.range ?? p.castRange;
       const width = Math.max(0.5, (p.radius ?? 0.3) * 2);
       const geo = new THREE.PlaneGeometry(width, len, 1, this.lineSegments(len));
@@ -3848,10 +3848,10 @@ export class Renderer {
       followCaster = true;
       if (spec.kind === 'dash') shownAim = clampAim(spec.range);
       group.add(guide.group);
-    } else if (spec.kind === 'skillshot' || spec.kind === 'dash') {
+    } else if (spec.kind === 'skillshot' || spec.kind === 'dash' || spec.kind === 'crack') {
       followCaster = true;
       len = spec.range;
-      width = Math.max(0.8, (spec.kind === 'skillshot' ? spec.radius : 0.5) * 2);
+      width = Math.max(0.8, (spec.kind === 'dash' ? 0.5 : spec.radius) * 2);
       if (spec.kind === 'dash') {
         shownAim = clampAim(spec.range);
         len = Math.hypot(shownAim.x - u.pos.x, shownAim.z - u.pos.z) || spec.range;

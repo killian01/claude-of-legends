@@ -102,6 +102,9 @@ export interface ChampionDef {
   // The basic attack's sound, one of the palette (content/sounds.ts): a
   // forged creator's pick. Absent, the model's weapon decides.
   attackSound?: AttackSoundId;
+  // The basic attack bursts on what it hits: every other foe within `radius`
+  // takes `share` of the strike (Sabran's clod of grave-earth).
+  attackSplash?: { radius: number; share: number };
   // The release switch: a champion still being built carries `false` and
   // is dealt nowhere (no select screen, no bot seat, no royale pool, no
   // id a host accepts); only UNRELEASED_CHAMPIONS, which the match's

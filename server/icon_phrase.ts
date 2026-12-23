@@ -21,6 +21,9 @@ const DELIVERY: Record<CastSpec['kind'], string> = {
   trap: 'a hidden pod that bursts underfoot',
   oathfield: 'a ring of stone raised around the caster',
   champion_target: 'a lantern-lit exchange with one champion',
+  crack: 'a crack splitting the ground as the dead climb out',
+  hollow: 'sinking into the earth to rise elsewhere',
+  barrow: 'a ring of open graves around the caster',
 };
 
 // The effect kinds worth drawing, in the order they should be mentioned;
@@ -45,6 +48,7 @@ const EFFECT_WORDS: readonly { kind: EffectSpec['kind']; word: string }[] = [
   { kind: 'grievous', word: 'wound-deepening' },
   { kind: 'buff', word: 'empowerment' },
   { kind: 'mark', word: 'a mark that detonates' },
+  { kind: 'hunt', word: 'a mark the dead hunt' },
   { kind: 'empower', word: 'an empowered next blow' },
 ];
 
@@ -66,6 +70,10 @@ function effectLists(spec: CastSpec): readonly (readonly EffectSpec[] | undefine
       return [spec.onHit];
     case 'burst':
       return [spec.effects, spec.selfEffects];
+    case 'crack':
+    case 'hollow':
+    case 'barrow':
+      return [];
     case 'dash':
       return [spec.onLand, spec.selfEffects, spec.passThrough];
     case 'wall':
