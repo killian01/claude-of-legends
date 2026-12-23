@@ -27,12 +27,13 @@ const wait = (sim: Sim, s: number): void => {
 const turn = (sim: Sim) => hunterTurn(sim.royale!.bout)!;
 const counts = (sim: Sim) => [...sim.royale!.bout!.counts];
 
-// A Hunt landed with nobody deciding, nor striking back on its own, nor an
-// Elowen, who mends herself. `people`: the seats no bot plays.
+// A Hunt landed with nobody deciding, nor striking back on its own, so no
+// Sabran, whose dead do; nor an Elowen, who mends herself. `people`: the
+// seats no bot plays.
 function landed(seed = 3, people: readonly number[] = []) {
   const picks = boutPicks(seed, 8, HUNT).map((p, i) => {
     const { bot: _bot, ...person } = p;
-    const championId = p.championId === 'elowen' ? 'vesk' : p.championId;
+    const championId = ['elowen', 'sabran'].includes(p.championId!) ? 'vesk' : p.championId;
     return { ...(people.includes(i) ? person : p), championId };
   });
   const { sim, unitIds } = buildBout({ kind: HUNT, seed, picks });

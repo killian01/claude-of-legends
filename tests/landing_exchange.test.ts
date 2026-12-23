@@ -161,7 +161,7 @@ if (process.env.COL_QUIET_BENCH === '1') {
 }
 
 it('allows a single deliberate cache order during a quiet landing', () => {
-  const seat = enter(4, 7, 3, 'walk');
+  const seat = enter(7, 7, 3, 'walk');
   expect(seat.loaded).toBe(3);
   expect(seat.onTime).toBe(false);
   expect(seat.walked).toBe(true);

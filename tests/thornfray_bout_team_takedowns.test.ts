@@ -36,7 +36,8 @@ function played(seed: number) {
   let standing = 0;
   while (!b.ranking) {
     for (const e of sim.tick()) {
-      if (e.type !== 'death') continue;
+      // A seat's fall: what a champion raised falls without being one.
+      if (e.type !== 'death' || !unitIds.includes(e.unitId)) continue;
       firstFall ??= sim.time - landAt;
       falls++;
       if (!beside(unitIds.indexOf(e.unitId))) alone++;

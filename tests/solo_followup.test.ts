@@ -185,7 +185,7 @@ function run(seed: number, choice: Choice, delay = 6, pick = true) {
   };
 }
 it('uses the first Graft, follows Dain’s jab through a second strike and hits the same bot', () => {
-  const follow = run(109, 'guide');
+  const follow = run(110, 'guide');
   expect(follow.graft).toBeTruthy();
   expect(follow.held).toBe(true);
   expect(follow.sent).toBeGreaterThan(follow.combo);

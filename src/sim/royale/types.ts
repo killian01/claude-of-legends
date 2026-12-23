@@ -156,7 +156,9 @@ export const CLAMOR_S = 3;
 // ready and starts its own chain of hits.
 // 37: a Solo Respawn seat can change its Arrival pick on another
 // takeover, without drawing or paying a second Arrival reward.
-export const ROYALE_RULES_VERSION = 37;
+// 38: Sabran joins the pool the house seats are dealt from, with his
+// planet tuning, his build and the dead he raises.
+export const ROYALE_RULES_VERSION = 38;
 
 // One of the Dusk's caps: a circle on the sphere, its radius a chord.
 export interface DuskCap {

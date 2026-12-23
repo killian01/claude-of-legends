@@ -22,6 +22,7 @@
 // under 32, the Fevertide.
 // Both Solo games again under 33, Cinder Guard on a visible threat.
 // Solo Respawn under 34, two opening plans and bot picks on landing.
+// All three again under 38, Sabran joining the pool.
 //
 // A red run means a seam moved the battle royale: a changed order of random
 // draws in the Dusk, the Seedfalls, the caches, the Grafts, the drop or the
@@ -50,9 +51,9 @@ interface Golden {
 }
 
 const GOLDEN = {
-  respawnSolo7: { landed60: 3941590327, end: 560100227 },
-  oneLifeSolo7: { landed60: 47694720, end: 2812483043 },
-  oneLifeTrios5: { landed60: 1970350917, end: 124218922 },
+  respawnSolo7: { landed60: 1316959817, end: 2157868764 },
+  oneLifeSolo7: { landed60: 2744513789, end: 3520032319 },
+  oneLifeTrios5: { landed60: 298509413, end: 297842486 },
 } satisfies Record<string, Golden>;
 
 const AFTER_LANDING_TICKS = Math.round(60 / DT);
