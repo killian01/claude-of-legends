@@ -50,6 +50,7 @@ import {
   POD_WARY_M,
   RANGED_MIN_RANGE,
 } from '../../playbook/micro';
+import { clearPackCast, packEdge, packStand } from '../../playbook/pack_play';
 import type { Action, Observation, ObsRoyale, ObsUnit } from '../../policy';
 import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
@@ -180,6 +181,20 @@ function guard(sense: Sense, seconds: number, clearance: number): Action | null 
   return { kind: 'cast', key: 'W', x: me.x, y: me.y, z: me.z };
 }
 
+// A summoned pack with no champion to answer first (pack_play.ts): an area
+// spell onto it, or a step back to its edge.
+function facePack(sense: Sense): Action | null {
+  const { s, obs } = sense;
+  if (s.attackSwingUntil != null && s.attackSwingUntil > obs.time) return null;
+  const c = clearPackCast(sense.me, s, obs.units);
+  if (c) {
+    const at = c.aim as Vec3;
+    return { kind: 'cast', key: c.key, x: at.x, y: at.y, z: at.z };
+  }
+  const edge = packEdge(sense.me, s, obs.units, obs.time) as Vec3 | null;
+  return edge && depthInside(sense.now, edge) > 2 ? move(edge) : null;
+}
+
 // The sidestep: a bolt on course, a hostile zone underfoot, a telegraph
 // landing here. The skill decides whether the bot reacts at all.
 export function dodge(sense: Sense, rng: Rng): Action | null {
@@ -304,6 +319,11 @@ function fight(sense: Sense, target: ObsUnit, rng: Rng): Action {
   if (c) return c;
   const sigil = fightSigil(sense, target);
   if (sigil) return sigil;
+  // A sexton with its dead on the foe stands behind them (pack_play.ts).
+  if (sense.def?.passive.pack && (s.attackReadyAt ?? 0) > obs.time) {
+    const stand = packStand(sense.me, s, obs.units, target);
+    if (stand && depthInside(sense.now, stand as Vec3) > 2) return move(stand as Vec3);
+  }
   // Its attacks would miss (CONTEXT.md: Fumble): it gives ground until the
   // fumble passes instead of swinging at nothing.
   if (fumbled(s, obs.time)) {
@@ -619,6 +639,9 @@ export function decide(
   const swing = sense.s.attackSwingUntil;
   const sidestep = swing != null && swing > obs.time ? null : dodge(sense, rng);
   if (sidestep) return why('dodge', sidestep);
+
+  const pack = facePack(sense);
+  if (pack) return why('pack', pack);
 
   // What the bout's kind asks first (bout_calls.ts boutStep).
   const first = boutStep(sense, rng);

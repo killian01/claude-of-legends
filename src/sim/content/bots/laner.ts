@@ -19,6 +19,9 @@ export interface BotDef {
   // Present when the policy is a playbook: attached through
   // Sim.attachPlaybook so the active play is traced (ADR 0013).
   playbook?: PlaybookDef;
+  // Present when the style goes with one champion: posted on that
+  // champion's house seats rather than drawn.
+  champion?: string;
 }
 
 export const LANER: BotDef = {

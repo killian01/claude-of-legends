@@ -16,6 +16,15 @@ import { onFountain } from '../fountain';
 import type { Action, Observation, ObsSelf, ObsUnit } from '../policy';
 import type { Rng } from '../rng';
 import { type ActiveKit, resolveKit } from './kit';
+import {
+  clearPackCast,
+  isSexton,
+  KEEP_PACK_AT,
+  ownDead,
+  packEdge,
+  sextonCast,
+  sextonInReach,
+} from './pack_play';
 import type { KitDef } from './types';
 
 type ChampionDef = NonNullable<(typeof CHAMPIONS)[string]>;
@@ -171,7 +180,8 @@ export function abilityRange(def: AbilityDef): number {
 // not dash in.
 export function pickCast(ctx: SlotContext, champ: ObsUnit, engage = true): Action | null {
   const { s, obs, def, hints, enemyChampions } = ctx;
-  if (!def) return null;
+  // A sexton's keys are pressed by the pack's own rules (packPress).
+  if (!def || def.passive.pack) return null;
   const dc = hypot(champ.x - s.x, champ.z - s.z);
 
   // The ultimate first, behind its gates: a held R is a threat, a wasted
@@ -343,13 +353,17 @@ export function buildSlotContext(
   const ccdTarget = enemyChampions
     .filter((u) => hardCCd(u, obs.time) && dist(s.x, s.z, u) <= CHAMPION_ATTACK_RANGE)
     .sort((a, b) => dist(s.x, s.z, a) - dist(s.x, s.z, b))[0];
-  const champ = ccdTarget ?? nearest(enemyChampions, s.x, s.z);
+  const sexton = sextonInReach(s, enemyChampions, CHAMPION_ATTACK_RANGE);
+  const champ = ccdTarget ?? sexton ?? nearest(enemyChampions, s.x, s.z);
   const atFountain = onFountain(fountain, { x: s.x, z: s.z });
   // A neutral body in reach counts like a minion: a bot that opened a
   // recall beside the creature it had been hitting was bitten out of the
   // channel, tried again, and stood there until the body reset (the rings'
   // round two, measured on the house bots).
+  // And a sexton with its dead about does not throw them away.
+  const keepsPack = isSexton(s.championId) && ownDead(obs.units, s.id).length >= KEEP_PACK_AT;
   const recallClear = (): boolean =>
+    !keepsPack &&
     !obs.units.some(
       (u) =>
         !u.friendly &&
@@ -505,6 +519,24 @@ export function dodge(ctx: SlotContext): Action | null {
     return { kind: 'move', x: mx, z: mz };
   }
   return null;
+}
+
+// A summoned pack (pack_play.ts): the sexton works its keys by the dead it
+// has standing, and everyone else spends an area spell on a pack with no
+// champion to spend it on.
+export function packPress(ctx: SlotContext): Action | null {
+  const { s, obs } = ctx;
+  const cast = isSexton(s.championId) ? sextonCast(s, s, obs.units) : null;
+  return cast ? { kind: 'cast', key: cast.key, x: cast.aim.x, z: cast.aim.z } : null;
+}
+
+export function clearPack(ctx: SlotContext): Action | null {
+  const { s, obs } = ctx;
+  const cast = clearPackCast(s, s, obs.units);
+  if (cast) return { kind: 'cast', key: cast.key, x: cast.aim.x, z: cast.aim.z };
+  const edge = packEdge(s, s, obs.units, obs.time);
+  if (!edge || ctx.inTowerReach(edge.x, edge.z)) return null;
+  return { kind: 'move', x: edge.x, z: edge.z };
 }
 
 // ADR 0005: a banked recast is the way home. Press it the moment staying

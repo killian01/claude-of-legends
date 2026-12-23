@@ -15,6 +15,7 @@ import { root } from '../../exact';
 import { addScaled, dirTo, dist, dot, norm, scale, unit, type Vec3 } from '../../geo';
 import { abilityRange, CHAMPION_ATTACK_RANGE, hardCCd, readySigil } from '../../playbook/micro';
 import { LEVEL_WEIGHT } from '../../playbook/odds';
+import { isSexton, sextonCast } from '../../playbook/pack_play';
 import type { Action, ObsUnit } from '../../policy';
 import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
@@ -101,6 +102,8 @@ export function royaleOdds(sense: Sense, target?: ObsUnit, within = ODDS_RADIUS)
 // down). A low enemy close by still comes first.
 export const TARGET_HP_WEIGHT = 4;
 export const TARGET_M_WEIGHT = 0.6;
+// What a sexton in reach weighs over another target, about five meters.
+export const SEXTON_PULL = 3;
 
 // Whether an enemy in sight is in its Grace (ObsRoyale.graced,
 // royale/grace.ts): nothing touches it until it runs out or the enemy
@@ -152,8 +155,10 @@ export function pickTarget(
     const ccd = hardCCd(e, sense.obs.time) && d <= CHAMPION_ATTACK_RANGE;
     const pull = carriesBurr(sense, e.id) ? BURR_TARGET_PULL : 0;
     const crowd = sense.hunting ? PREY_CROWD * crowdOf(sense, e) : 0;
+    // A sexton is worth more than its dead, and than whoever stands with it.
+    const sexton = isSexton(e.championId) ? SEXTON_PULL : 0;
     const score =
-      (ccd ? -10 : 0) + e.hpFrac * TARGET_HP_WEIGHT + d * TARGET_M_WEIGHT - pull + crowd;
+      (ccd ? -10 : 0) + e.hpFrac * TARGET_HP_WEIGHT + d * TARGET_M_WEIGHT - pull + crowd - sexton;
     if (score < bestScore || (score === bestScore && best !== null && e.id < best.id)) {
       best = e;
       bestScore = score;
@@ -248,6 +253,13 @@ export function pickCast(
 ): Action | null {
   const { s, def, hints } = sense;
   if (!def) return null;
+  // A sexton's keys are pressed by the pack's own rules (pack_play.ts),
+  // with the skill's scatter like any aim.
+  if (def.passive.pack) {
+    const c = sextonCast(sense.me, s, sense.obs.units);
+    if (!c) return null;
+    return cast(c.key, scatter(c.aim as Vec3, sense.skill.aimError, rng, sense.layout.radius));
+  }
   const at = p3(target);
   const d = dist(sense.me, at);
   if (ult && s.abilityReady.R && s.recastArmed !== 'R') {

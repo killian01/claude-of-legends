@@ -73,6 +73,11 @@ export interface ObsUnit {
   // the face every viewer reads off the screen, so a policy may pick its
   // target by role.
   championId?: string;
+  // Summoned bodies only (additive v0 fields, ADR 0038): the unit that
+  // raised it, and true while it stands as a Mourner, both read off it on
+  // screen.
+  ownerId?: number;
+  mourner?: boolean;
   // Champions only: the items in its bag (additive v0 field, plan-bots
   // phase 12): what a viewer reads by clicking a visible champion.
   items?: readonly string[];

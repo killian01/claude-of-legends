@@ -52,7 +52,7 @@ function acted(sim: Sim, unitId: number, def: PlaybookDef, ticks: number): Set<s
 }
 
 describe('the house styles', () => {
-  it('are six valid playbooks in the registry, the Laner still the default', () => {
+  it('are seven valid playbooks in the registry, the Laner still the default', () => {
     expect(HOUSE_STYLE_IDS).toEqual([
       'laner',
       'brawler',
@@ -60,6 +60,7 @@ describe('the house styles', () => {
       'objective',
       'jungler',
       'gentle',
+      'sexton',
     ]);
     for (const def of HOUSE_STYLES) {
       expect(BOTS[def.id]).toBe(def);
@@ -88,8 +89,10 @@ describe('the house styles', () => {
       expect(seats.filter((s) => CHAMPIONS[s.championId]!.role === 'Support')).toHaveLength(1);
       expect(houseSeats([], new Rng(seed))).toEqual(seats);
     }
-    // Every style but the Gentle player, which is posted and never drawn.
-    expect([...styles].sort()).toEqual(HOUSE_STYLE_IDS.filter((id) => id !== 'gentle').sort());
+    // Every style but the two posted and never drawn: the Gentle player, and
+    // the Sexton, which goes with its champion.
+    const posted = ['gentle', 'sexton'];
+    expect([...styles].sort()).toEqual(HOUSE_STYLE_IDS.filter((id) => !posted.includes(id)).sort());
     const drawn = new Set<string>();
     const rng = new Rng(3);
     for (let i = 0; i < 40; i++) drawn.add(drawHouseStyle(rng));

@@ -44,6 +44,7 @@ import {
   WARDEN_PREP_S,
 } from './micro';
 import { fightOdds } from './odds';
+import { isSexton, packStand, sextonInReach } from './pack_play';
 import { clockMeans } from './triggers';
 import type { Alone, Behavior, CreatureName, LaneId, Stance, TargetRule } from './types';
 import { lastHit, manageWave } from './wave';
@@ -282,6 +283,8 @@ function pickTarget(ctx: SlotContext, rule: TargetRule): ObsUnit | null {
     const focus = order?.kind === 'focus' ? cands.find((u) => u.id === order.targetId) : undefined;
     if (focus) return focus;
   }
+  const sexton = sextonInReach(s, cands, ctx.attackRange + KITE_APPROACH);
+  if (sexton) return sexton;
   const near = cands.filter((u) => dist(s.x, s.z, u) <= FIGHT_TARGET_RADIUS);
   const byDistance = (a: ObsUnit, b: ObsUnit): number => dist(s.x, s.z, a) - dist(s.x, s.z, b);
   if (rule === 'lowest' && near.length > 0) {
@@ -359,6 +362,12 @@ function fight(
   const securing = champ.hpFrac < KILL_SECURE_HP_FRAC && dc <= range + 1;
   const swinging = s.attackSwingUntil != null && s.attackSwingUntil > obs.time;
   if (swinging) return { kind: 'noop' };
+  // A sexton with its dead on the foe stands behind them.
+  const stand = isSexton(s.championId) ? packStand(s, s, obs.units, champ) : null;
+  const atEase = !((s.attackReadyAt ?? 0) <= obs.time && dc <= range + 0.5);
+  if (stand && atEase && !ctx.inTowerReach(stand.x, stand.z)) {
+    return { kind: 'move', x: stand.x, z: stand.z };
+  }
   if (mode === 'poke') {
     if (cast) return cast;
     if (threat && td < range) return kiteStep(ctx, threat);

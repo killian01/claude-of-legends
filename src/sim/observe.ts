@@ -158,6 +158,10 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
       row.vx = vel.vx;
       row.vz = vel.vz;
     }
+    if (other.kind === 'wight') {
+      row.ownerId = other.ownerId;
+      if (other.mourner) row.mourner = true;
+    }
     if (other.kind === 'champion') {
       const visible = visibleStatuses(other, sim.time);
       if (visible) row.statuses = visible;
