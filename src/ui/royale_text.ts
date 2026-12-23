@@ -317,6 +317,7 @@ const PASSIVE_SHORT: Readonly<Record<string, string>> = {
   doombrand: '+12% damage to targets under 30%',
   skyshear: '+12% move speed for 1.5 s on champion hits',
   tempest_core: '+12% ability damage to targets above 70%',
+  throngbreaker: '+8 armor and magic resist per foe champion close, up to three',
 };
 
 export function passiveLine(itemId: string): string | null {

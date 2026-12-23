@@ -51,11 +51,8 @@ describe('painted icon manifest', () => {
     expect(listed(GRAFT_ICON_IMAGES)).toEqual(paintingsIn('grafts'));
   });
 
-  it('paints every Bough and Heartwood the drop offers', () => {
-    // The Boughs and Heartwoods are painted; the Sprouts join this line as
-    // their paintings land.
+  it('paints every Graft the drop offers, of every grade', () => {
     for (const g of Object.values(GRAFTS)) {
-      if (g.grade === 'sprout') continue;
       expect(GRAFT_ICON_IMAGES.has(g.id), g.id).toBe(true);
     }
   });
@@ -63,7 +60,7 @@ describe('painted icon manifest', () => {
   it('addresses a Graft painting only when it ships', () => {
     expect(graftImageUrl('quakestep')).toMatch(/^\/icons\/grafts\/quakestep\.webp/);
     expect(graftImageUrl('keen_edge')).toMatch(/^\/icons\/grafts\/keen_edge\.webp/);
-    expect(graftImageUrl('quick_sap')).toBeNull();
+    expect(graftImageUrl('no_such_graft')).toBeNull();
   });
 
   it('paints all four abilities of every released champion', () => {

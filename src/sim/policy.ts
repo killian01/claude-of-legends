@@ -504,6 +504,10 @@ export interface Observation {
   // The forests' camps as the team knows them (additive v0 field, ADR
   // 0023; see ObsCamp).
   camps?: readonly ObsCamp[];
+  // The Snowfall (additive v0 field, only in a match it snows in): the
+  // drifts, full or taken, as everyone sees them, and whether this
+  // champion holds a snowball (src/sim/snowfall.ts).
+  snow?: { held: boolean; drifts: readonly { x: number; z: number; full: boolean }[] };
   // Threats in flight and on the ground, filtered by team vision (additive
   // v0 fields; a policy that ignores them keeps its old behavior).
   projectiles?: readonly ObsProjectile[];

@@ -17,6 +17,7 @@ import {
   recastHome,
   type SlotContext,
 } from './micro';
+import { takeSnow } from './snow';
 import { holds } from './triggers';
 import type { PlaybookDef } from './types';
 
@@ -26,6 +27,7 @@ export const REFLEX_IDS = {
   recastHome: 'reflex:recast-home',
   level: 'reflex:level',
   holdRecall: 'reflex:hold-recall',
+  snow: 'reflex:snow',
 } as const;
 export const IDLE_ID = 'idle';
 
@@ -34,6 +36,7 @@ const REFLEXES: readonly { id: string; run: (ctx: SlotContext) => Action | null 
   { id: REFLEX_IDS.recastHome, run: recastHome },
   { id: REFLEX_IDS.level, run: levelUp },
   { id: REFLEX_IDS.holdRecall, run: holdRecall },
+  { id: REFLEX_IDS.snow, run: takeSnow },
 ];
 
 export type PlayTrace = (playId: string, unitId: number) => void;

@@ -23,8 +23,8 @@ export const SELL_REFUND = 0.7;
 export const DEFAULT_SKILLS: readonly SkillKey[] = ['Q', 'W', 'E'];
 export const MAX_BUILD = 12;
 
-// The builds the engine shipped with, as lists: the three hand-written
-// plans of the scripted Laner (damage, magic, the defensive shell), long
+// The role builds, as lists: the three hand-written plans of the scripted
+// Laner (damage, magic, the defensive shell) and the fighters' own, long
 // enough that a fed bot keeps spending. A kit that names no build gets the
 // one for its champion's role.
 export const DAMAGE_BUILD: readonly string[] = [
@@ -54,11 +54,17 @@ export const SHELL_BUILD: readonly string[] = [
   'stone_bulwark',
   'spirit_ward',
   'worldheart',
-  // A fighter's legendary, its Stone Bulwark grown into it, once it is sold.
-  ...(THRONGBREAKER_RELEASED ? ['throngbreaker'] : []),
   'titan_cleaver',
   'swiftplate',
   'swift_treads',
+];
+
+// A fighter wades in: its Stone Bulwark first and grown at once into
+// Throngbreaker, whose Fray pays for standing among foes, then the shell.
+export const FIGHTER_BUILD: readonly string[] = [
+  'stone_bulwark',
+  ...(THRONGBREAKER_RELEASED ? ['throngbreaker'] : []),
+  ...SHELL_BUILD.filter((id) => id !== 'stone_bulwark'),
 ];
 
 const BUILD_BY_ROLE: Readonly<Record<ChampionRole, readonly string[]>> = {
@@ -68,7 +74,7 @@ const BUILD_BY_ROLE: Readonly<Record<ChampionRole, readonly string[]>> = {
   Mage: MAGIC_BUILD,
   Battlemage: MAGIC_BUILD,
   Tank: SHELL_BUILD,
-  Fighter: SHELL_BUILD,
+  Fighter: FIGHTER_BUILD,
   Support: SHELL_BUILD,
 };
 
@@ -293,6 +299,12 @@ export function nextKitStep(
   const needsSlot = step.consumes === 0;
   if (!needsSlot || free > 0) {
     return gold >= effectiveItemCost(step.id, bag) ? { kind: 'buy', itemId: step.id } : null;
+  }
+  // Parts in the bag that already combine toward it make their own room:
+  // joined first, or one would be sold here and bought again next.
+  const part = stepToward(target, bag, false);
+  if (part.consumes > 0) {
+    return gold >= effectiveItemCost(part.id, bag) ? { kind: 'buy', itemId: part.id } : null;
   }
   // The bag is full and the purchase needs a slot.
   const unwanted = unwantedSlots(build, bag);

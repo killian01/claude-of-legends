@@ -27,6 +27,9 @@ export type Status =
   // The holder's basic attacks miss while it lasts (CONTEXT.md: Fumble):
   // the swing is spent and nothing lands. Its spells still do.
   | { kind: 'fumble'; until: number }
+  // A snowball in hand (snowfall.ts), thrown at the next enemy champion the
+  // holder attacks.
+  | { kind: 'snowball'; until: number }
   // burst: a detonation payload fired when the shield breaks or expires
   // (combat/shield_burst.ts); plain shields carry none.
   | {

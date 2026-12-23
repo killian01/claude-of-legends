@@ -270,6 +270,8 @@ function placeCamera(): void {
   }
   const { eye, look } = aimLens();
   r.freeCam = new THREE.Vector3(look.x, look.y, sim.map.size - look.z);
+  // The falling snow gathers where the camera looks, from the first picture.
+  r.camFocus = toDrawn([view.look[0], view.look[2]]);
   r.cameraOffset.copy(eye).sub(look);
 }
 

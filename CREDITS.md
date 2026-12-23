@@ -135,11 +135,11 @@ The sources stay in `art_src/logo/` (ignored, like the other raw art).
 ## Painted ability, item, sigil and Graft icons (`public/icons/`)
 
 The paintings that beat the procedural icon painter: every ability,
-all 29 items (the Sapdraught among them), all four sigils, and every
-Bough and Heartwood Graft card (Quakestep, Dusksap, Giantfell,
+all 30 items (the Sapdraught among them), all four sigils, and every
+Graft card (Quakestep, Dusksap, Giantfell,
 Thornhide, Bloodsap, Second Breath, Stoneblood, Hunter's Eye, Last
 Rush, Reaping Graft, Chainsap, Overgrowth, Rootbound, Thornburst,
-Sapstride), and the first Sprout, Keen Edge.
+Sapstride, and the Sprouts Keen Edge, Quick Sap and Deep Roots).
 They follow the art contract in docs/design/icon-art-style.md, whose
 subject lines come from our own kit and item records (ADR 0004). The
 generators hand back 512px PNG; what ships is the WebP conversion from

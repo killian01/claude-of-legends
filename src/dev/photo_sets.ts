@@ -65,6 +65,8 @@ export interface Scene {
   // from the start.
   waves?: boolean;
   camps?: boolean;
+  // It snows (CONTEXT.md: Snowfall).
+  snow?: boolean;
 }
 
 export interface PhotoSet {
@@ -86,7 +88,7 @@ export async function buildSet(scene: Scene): Promise<PhotoSet> {
 
 async function orchardSet(scene: Scene): Promise<PhotoSet> {
   const { orchard, terrain } = await loadStarOrchardMatch(() => {});
-  const sim = orchardSim(orchard, scene.seed ?? 7);
+  const sim = orchardSim(orchard, scene.seed ?? 7, undefined, scene.snow === true);
   // Nobody's fog: the picture is taken from no side.
   sim.isVisible = () => true;
   if (!scene.waves) {

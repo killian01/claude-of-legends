@@ -25,6 +25,7 @@ import { CHAMPION_LIST } from './champions';
 import { ITEM_LIST } from './items';
 import { RINGS_CONTENT } from './rings';
 import { SIGIL_LIST } from './sigils';
+import * as SNOWFALL from './snowfall';
 import type { StarOrchard } from './star_orchard';
 import { WARDEN_CONTENT } from './warden';
 
@@ -108,6 +109,8 @@ export function contentFingerprint(orchard: StarOrchard): string {
       warden: WARDEN_CONTENT,
       // The forests' camps (content/camps.ts).
       camps: CAMPS_CONTENT,
+      // The Snowfall's numbers, whether or not it snows (content/snowfall.ts).
+      snowfall: { ...SNOWFALL },
       map: orchard.map,
       terrain: {
         revision: orchard.revision,

@@ -6,7 +6,7 @@
 // of checkpoints out, then done; the viewer terminates the worker when it
 // leaves.
 
-import { applyReplayEvent, buildMatchSim, type ReplayRecord } from '../net/replay';
+import { applyReplayEvent, buildRecordSim, type ReplayRecord } from '../net/replay';
 import type { StarOrchard } from '../sim/content/star_orchard';
 import type { SimSnapshot } from '../sim/snapshot';
 import type { TeamId } from '../sim/types';
@@ -27,7 +27,7 @@ export function runReplayPass(
   rec: ReplayRecord,
   post: (msg: ReplayWorkerOut) => void,
 ): void {
-  const { sim, unitIds } = buildMatchSim(orchard, rec.seed, rec.picks, rec.forged ?? []);
+  const { sim, unitIds } = buildRecordSim(orchard, rec);
   const unitTeams = new Map<number, TeamId>();
   rec.picks.forEach((p, i) => {
     unitTeams.set(unitIds[i]!, p.team);

@@ -103,6 +103,7 @@ export const ITEM_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'skyshear',
   'worldheart',
   'runeblade',
+  'throngbreaker',
   'sapdraught',
 ]);
 
@@ -125,6 +126,8 @@ export const GRAFT_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'thornburst',
   'sapstride',
   'keen_edge',
+  'quick_sap',
+  'deep_roots',
 ]);
 
 export function abilityImageUrl(championId: string | null | undefined, key: string): string | null {

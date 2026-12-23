@@ -32,6 +32,7 @@ import {
 } from '../src/net/protocol';
 import { REPLAY_VERSION } from '../src/net/replay';
 import { RANKED_GOAL, seasonAt } from '../src/net/season';
+import { snowsOn } from '../src/net/snow_days';
 import { contentFingerprint } from '../src/sim/content/fingerprint';
 import type { ForgedChampionDef } from '../src/sim/forge/forged_def';
 import { validateForged } from '../src/sim/forge/validate';
@@ -225,6 +226,7 @@ import {
 import { leaveAbsentToBots } from './select_absent';
 import { COOKIE_NAME, SESSION_TTL_MS, SessionStore } from './sessions';
 import { CATCH_UP_PROBE_MS, pacedEvents, SnapPace } from './snap_pace';
+import { round2 } from './snapshot';
 import { CommunityService, chatLine, SocialError } from './social';
 import { MessageBudget, ProbeClock } from './socket_budget';
 import { BOOT_OPEN_RETRY, openWithRetry } from './sqlite_open';
@@ -1001,8 +1003,12 @@ function forgedPayload(match: Match): {
 
 // The match's team count on match_start (ADR 0030), absent for the 5v5's
 // two so its wire does not change.
-function teamsPayload(match: Match): { teams?: number } {
-  return match.sim.teamCount === TWO_TEAMS ? {} : { teams: match.sim.teamCount };
+function teamsPayload(match: Match): { teams?: number; snow?: number[] } {
+  const drifts = match.sim.drifts?.flatMap((d) => [round2(d.x), round2(d.z)]);
+  return {
+    ...(match.sim.teamCount === TWO_TEAMS ? {} : { teams: match.sim.teamCount }),
+    ...(drifts ? { snow: drifts } : {}),
+  };
 }
 
 // Both queues (classic and Forge) start their matches the same way; the
@@ -1027,7 +1033,7 @@ function onMatchReady(forge: boolean) {
     // socket closed during the select still counts.
     const gentle = gentleTeams(source === 'queue' && !forge, picks);
     const seated = fillWithBots(picks, seed, TEAM_SIZE, pool, gentle);
-    const match = new Match(seed, seated);
+    const match = new Match(seed, seated, snowsOn(new Date()));
     // The bot seats played for an account, read off the picks, so a seat
     // whose player left during the select keeps its bot's Record
     // (server/bot_record_seats.ts).
@@ -4050,6 +4056,7 @@ setInterval(() => {
                 // A forged id means nothing outside its match: the replay
                 // carries the definitions themselves (ADR 0010).
                 ...forgedPayload(entry.match),
+                ...(entry.match.snow ? { snow: true as const } : {}),
               });
               replayId = matchId;
               pruneNumberedJson(REPLAYS_DIR, REPLAY_KEEP, heldReplayIds());

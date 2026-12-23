@@ -11,6 +11,7 @@
 
 import { hintsFor } from '../src/sim/content/bots/hints';
 import { CHAMPION_LIST, CHAMPIONS } from '../src/sim/content/champions';
+import { ITEM_PASSIVES } from '../src/sim/content/item_passives';
 import { ITEM_LIST } from '../src/sim/content/items';
 import { STAR_ORCHARD_SIZE } from '../src/sim/content/star_orchard';
 import { MAX_BUILD, roleBuild } from '../src/sim/playbook/kit';
@@ -106,7 +107,7 @@ function catalog(): string {
       .join(' ');
   return ITEM_LIST.map(
     (i) =>
-      `${i.id} (${i.name}, ${i.cost}g, tier ${i.tier}${i.buildsFrom ? `, from ${i.buildsFrom.join('+')}` : ''}): ${stat(i.stats as Record<string, number | undefined>)}`,
+      `${i.id} (${i.name}, ${i.cost}g, tier ${i.tier}${i.buildsFrom ? `, from ${i.buildsFrom.join('+')}` : ''}): ${stat(i.stats as Record<string, number | undefined>)}${ITEM_PASSIVES[i.id] ? `; ${ITEM_PASSIVES[i.id]!.description}` : ''}`,
   ).join('\n ');
 }
 

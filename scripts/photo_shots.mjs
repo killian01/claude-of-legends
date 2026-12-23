@@ -548,4 +548,54 @@ const films = [
   },
 ];
 
-export const SHOTS = [...places, ...bodies, ...creatures, ...modes, ...films];
+// ----------------------------------------------------------------- snow
+
+// By a drift of the west lane, the forest under snow behind it.
+const drift = frame([58.9, 162.6], [1, -1]);
+const BEHIND_LENS = drift.at(-0.5, -10.5);
+
+const snow = [
+  {
+    id: 'snow-drift',
+    family: 'change',
+    about:
+      'Snow on the Star Orchard, the 5v5 map: Sylra raises a hand to the snowball circling her, beside a full snowdrift, the forest white behind.',
+    scene: {
+      place: 'orchard',
+      shadow: 14,
+      snow: true,
+      // She takes her ball from the drift before this one, which stays full.
+      cast: [{ who: 'sylra', at: [52.8, 150.3], face: BEHIND_LENS }],
+      script: [
+        { t: 0, who: 0, do: 'place', at: drift.at(2, 0.5) },
+        { t: 0.05, who: 0, do: 'face', at: BEHIND_LENS },
+        // Her hand goes up; what she calls rises behind the lens.
+        { t: 2.85, who: 0, do: 'cast', key: 'R', at: BEHIND_LENS },
+      ],
+    },
+    keep: 0,
+    takes: [
+      { t: 3.9, ev: 0.2, view: drift.view([0.2, -6.9, 1.6], [0.95, 0, 1.92], 42.5) },
+      { t: 3.6, ev: 0.2, view: drift.view([-0.3, -6.9, 2.1], [0.95, 0, 1.88], 42.5) },
+    ],
+  },
+  {
+    id: 'snow-bridge',
+    family: 'map',
+    about:
+      'Snow on the Star Orchard, the 5v5 map: Ashvyn on a white bridge, the forest and the blue base under snow ahead.',
+    scene: {
+      place: 'orchard',
+      snow: true,
+      cast: [{ who: 'ashvyn', at: [114, 80.8], face: [126, 74] }],
+    },
+    keep: 0,
+    takes: [
+      { t: 0.7, view: span.view([0.4, -8, 3.4], [-1.6, 0, 3.6], 44) },
+      { t: 0.7, view: span.view([1.8, -7, 4.4], [-1.6, 0, 3.4], 46) },
+      { t: 0.7, view: span.view([1.2, -10.5, 5.6], [-2, 0, 3.6], 40) },
+    ],
+  },
+];
+
+export const SHOTS = [...places, ...snow, ...bodies, ...creatures, ...modes, ...films];

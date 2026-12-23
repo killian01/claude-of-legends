@@ -63,4 +63,5 @@ describe('a recorded 5v5', () => {
 // from 62 to 54 base damage. The extended Orchard courts shift the map
 // by 40 m, move the spawns and Sanctums and place the guardians 10 m
 // from each Sanctum. Their plinths change the bots' opening paths.
-const PINNED = 2698965335;
+// Moved when Throngbreaker went on sale: house fighters buy toward it first.
+const PINNED = 3260227268;

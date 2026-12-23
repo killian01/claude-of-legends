@@ -196,7 +196,7 @@ The one consumable: bought at the fountain for 50 gold, carried in a bag slot, d
 _Avoid_: potion, flask, and the names other games give theirs
 
 **Item passive**:
-The one signature effect a finished tier 3 item carries beside its stats, granted once however many copies are owned (src/sim/content/item_passives.ts): Heartbeat (Worldheart) heals out of combat, Deathmark (Doombrand) finishes targets under 30% health, Gale (Skyshear) quickens on champion hits, and Firstbolt (Tempest Core) adds 12% to ability damage on a target above 70% health, so the spell that opens a fight hits hardest. Fray (Throngbreaker, behind its release switch) adds 8 armor and magic resist for each foe champion within 7 m, up to three, so a fighter grows tougher the deeper it wades in.
+The one signature effect a finished tier 3 item carries beside its stats, granted once however many copies are owned (src/sim/content/item_passives.ts): Heartbeat (Worldheart) heals out of combat, Deathmark (Doombrand) finishes targets under 30% health, Gale (Skyshear) quickens on champion hits, and Firstbolt (Tempest Core) adds 12% to ability damage on a target above 70% health, so the spell that opens a fight hits hardest. Fray (Throngbreaker) adds 8 armor and magic resist for each foe champion within 7 m, up to three, so a fighter grows tougher the deeper it wades in.
 _Avoid_: unique, mythic, aura
 
 **Decision budget**:
@@ -775,6 +775,22 @@ the hit that would fell it fills it again, and left alone a few seconds it fills
 back on its spot. One stands bare, one plated, so a kit reads against no resistance and
 against a tank's. Pays nothing.
 _Avoid_: dummy, target dummy, training dummy
+
+**Snowfall**:
+The 5v5's event at the turn of the year: on its days it snows on the Star Orchard, Snowdrifts lie
+along the lanes and champions throw Snowballs. The host reads the calendar as it makes the match
+(ADR 0037); the Range, the Arena and sparring have no weather.
+_Avoid_: winter event, Christmas mode, blizzard
+
+**Snowdrift**:
+A mound of snow by a lane, four of them a lane, that gives a Snowball to the champion walking over
+it with an empty hand and lies full again a little later. Everyone sees which are full.
+_Avoid_: snow pile, pickup
+
+**Snowball**:
+What a Snowdrift gives: held a while, seen by all, and thrown by itself at the first enemy
+champion its holder attacks, from past any attack's reach. It hurts a little and slows.
+_Avoid_: snow charge, projectile
 
 **Forge queue**:
 The matchmaking queue where forged champions are allowed, alongside roster champions. Every

@@ -84,6 +84,7 @@ import {
   type SimSnapshot,
   thawUnits,
 } from './snapshot';
+import { createDrifts, type Drift, type DriftView, driftViews, stepSnowfall } from './snowfall';
 import {
   BASIC_MAX_RANK,
   effectiveRank,
@@ -207,6 +208,9 @@ export interface SimOptions {
   // Strikeposts standing in the team's base and nothing else on the move,
   // no waves, no camps, no ring creatures, no Warden.
   range?: { team: TeamId };
+  // The Snowfall (CONTEXT.md; snowfall.ts, ADR 0037): snowdrifts along the
+  // lanes. Told by the host, which reads the calendar.
+  snow?: boolean;
 }
 
 // A team's fading memory of one enemy champion (Sim.lastSeen): where it
@@ -275,6 +279,8 @@ export class Sim {
   readonly favors: Favors;
   // The battle royale's rules and state, null in every other match.
   readonly royaleMode: RoyaleMode | null;
+  // The Snowfall's drifts, null in a match without it.
+  readonly drifts: Drift[] | null;
 
   constructor(
     seed: number,
@@ -323,7 +329,13 @@ export class Sim {
         ring.nextRiseAt = DROP_S + this.royaleMode.risingAt(ring.creature);
       }
     }
+    this.drifts = options.snow ? createDrifts(this.map, this.ground) : null;
     this.visibility = computeVisibility(this.map, this.units, 0, undefined, teamCount);
+  }
+
+  // The snowdrifts as everyone sees them (IWorld), null without the snow.
+  snowDrifts(): readonly DriftView[] | null {
+    return this.drifts ? driftViews(this.drifts, this.time) : null;
   }
 
   // The battle royale's state (royale/types.ts), null in every other match.
@@ -674,6 +686,7 @@ export class Sim {
     this.favors.restore(s.favors);
     this.laneSightings.restore(s.laneSightings);
     if (this.royaleMode && s.royale) this.royaleMode.restore(s.royale);
+    if (this.drifts && s.drifts) this.drifts.splice(0, this.drifts.length, ...s.drifts);
     this.events = [];
   }
 
@@ -704,6 +717,7 @@ export class Sim {
       favors: this.favors.snapshot(),
       laneSightings: this.laneSightings.snapshot(),
       royale: this.royaleMode ? this.royaleMode.snapshot() : null,
+      drifts: this.drifts,
     };
   }
 
@@ -1155,6 +1169,7 @@ export class Sim {
 
     runBotDecisions(this, this.policies);
     runRemoteDecisions(this, this.remoteSeats);
+    if (this.drifts) stepSnowfall(ctx, this.drifts, (team, id) => this.isVisible(team, id));
 
     // The Range's posts fill and stand back once left alone; the Range
     // sends no waves and raises no neutral body.
