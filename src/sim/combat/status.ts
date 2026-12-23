@@ -65,6 +65,9 @@ export type Status =
   // The holder is Ostrand's Sworn (sworn.ts): one per source, renewed by
   // the source's hits.
   | { kind: 'sworn'; until: number; sourceId: number }
+  // Sabran's Marked for Earth, as it is seen on its victim: the hunting
+  // itself is the pack's (sim/wights/state.ts mark).
+  | { kind: 'hunted'; until: number }
   | {
       kind: 'dot';
       until: number;

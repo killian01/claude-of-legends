@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_RUN_SPEED, desiredBaseState, runTimeScale } from '../src/render/champions/anim';
 import { ALL_CHAMPION_VISUALS, CHAMPION_VISUALS } from '../src/render/champions/manifest';
 import { pinTrackToFirstKey } from '../src/render/champions/tracks';
-import { CHAMPIONS, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
+import { CHAMPIONS, championDef, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
+import { bodies } from './body_defs';
 
 interface GlbMeta {
   animations: string[];
@@ -75,7 +76,7 @@ describe('champion visual manifest', () => {
       expect(CHAMPION_VISUALS[id]).toBeUndefined();
   });
 
-  for (const [championId, def] of Object.entries(ALL_CHAMPION_VISUALS)) {
+  for (const [championId, def] of Object.entries(bodies)) {
     describe(championId, () => {
       const meta = readGlbMeta(def.url);
 
@@ -83,6 +84,7 @@ describe('champion visual manifest', () => {
         for (const clip of [
           ...Object.values(def.clips),
           ...Object.values(def.spellClips ?? {}),
+          ...(def.knockClips ?? []),
           ...(def.inPlaceClips ?? []),
         ]) {
           expect(meta.animations, `clip ${clip}`).toContain(clip);
@@ -133,6 +135,7 @@ describe('champion visual manifest', () => {
 // never come back.
 const PAINTED_BODIES = ['fenn', 'ostrand', 'nisk', 'torv', 'maera', 'rhoka'];
 const OWN_BODIES = [
+  'sabran',
   'korrath',
   'vesk',
   'sylra',
@@ -147,7 +150,7 @@ const PACK_BODIES = ['knight', 'barbarian', 'mage', 'rogue_hooded', 'skeleton_ro
 describe('the bodies made for the game', () => {
   it('stay on their own file, at a body weight, with the clips the manifest plays', () => {
     for (const id of OWN_BODIES) {
-      const def = ALL_CHAMPION_VISUALS[id];
+      const def = bodies[id];
       expect(def?.url, id).toBe(`/models/champions/${id}.glb`);
       if (!def) continue;
       const path = fileURLToPath(new URL(`../public${def.url}`, import.meta.url));
@@ -170,9 +173,9 @@ describe('the bodies made for the game', () => {
     // champion's plain move speed the renderer must play the clip at that
     // ratio, inside its stretch, or the feet slide (a sprint under a walk).
     for (const id of OWN_BODIES) {
-      const moveSpeed = CHAMPIONS[id]?.base.moveSpeed;
+      const moveSpeed = championDef(id)?.base.moveSpeed ?? (id === 'sabran' ? 3.65 : undefined);
       // A def without one plays at the renderer's default (Elowen floats).
-      const runSpeed = ALL_CHAMPION_VISUALS[id]?.runSpeed ?? DEFAULT_RUN_SPEED;
+      const runSpeed = bodies[id]?.runSpeed ?? DEFAULT_RUN_SPEED;
       expect(moveSpeed, id).toBeDefined();
       if (moveSpeed === undefined) continue;
       const pace = moveSpeed / runSpeed;
@@ -219,7 +222,7 @@ describe('the bodies made for the game', () => {
 
   it('never fall back to a pack body', () => {
     for (const id of OWN_BODIES) {
-      const url = ALL_CHAMPION_VISUALS[id]?.url ?? '';
+      const url = bodies[id]?.url ?? '';
       for (const pack of PACK_BODIES) expect(url, id).not.toContain(`/${pack}.glb`);
     }
   });

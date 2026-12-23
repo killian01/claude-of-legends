@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { CHAMPION_PRICES } from '../server/laurels';
+import { ccChips } from '../server/snapshot';
 import { slowPct } from '../src/sim/combat/status';
 import { championDef } from '../src/sim/content/champions';
 import { SKINS } from '../src/sim/content/skins';
@@ -91,6 +92,23 @@ describe('Marked for Earth', () => {
     expect(dist(from, w.pos)).toBeGreaterThan(SILTWIGHTS.moveSpeed * 0.5 * 1.2);
     ticks(sim, 60);
     expect(s.pack!.mark).toBeNull();
+  });
+});
+
+describe('the mark as it is seen', () => {
+  it('stands on the victim for as long as the dead hunt it, and rides the wire', () => {
+    const { sim, s } = arena();
+    const marked = sim.addChampion(1 as TeamId, { x: 79, z: 75 }, 'torv');
+    marked.holding = true;
+    sim.tick();
+    sim.castAbility(s.id, 'W', marked.pos);
+    ticks(sim, 12);
+    const on = marked.statuses.filter((st) => st.kind === 'hunted');
+    expect(on).toHaveLength(1);
+    expect(on[0]!.until).toBe(s.pack!.mark!.until);
+    expect(ccChips(marked, sim.time)).toContainEqual({ k: 'hunted' });
+    ticks(sim, 60);
+    expect(marked.statuses.some((st) => st.kind === 'hunted')).toBe(false);
   });
 });
 

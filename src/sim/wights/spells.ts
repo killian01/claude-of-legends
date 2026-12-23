@@ -3,6 +3,7 @@
 // the Barrow. The casts themselves go through combat/casting.ts.
 
 import { clampToRange } from '../combat/aim';
+import { addStatus } from '../combat/status';
 import { copy, dist, lerp, offset, rotate } from '../geo';
 import type { CombatCtx } from '../sim_context';
 import type { Vec2 } from '../types';
@@ -102,5 +103,10 @@ export function markPrey(
 ): void {
   const source = ctx.units.get(sourceId);
   const pack = (source?.pack ? source : summonerOf(ctx, source))?.pack;
-  if (pack) pack.mark = { targetId: target.id, until: ctx.time + duration, msPct };
+  if (!pack) return;
+  const until = ctx.time + duration;
+  pack.mark = { targetId: target.id, until, msPct };
+  // One mark to a victim: a new one renews it.
+  target.statuses = target.statuses.filter((s) => s.kind !== 'hunted');
+  addStatus(target, { kind: 'hunted', until });
 }

@@ -11,6 +11,9 @@ export function footprint(
   if (unit.kind === 'sanctum') return 0;
   if (unit.kind === 'tower') return 2.8;
   if (unit.kind === 'champion') return 2.25 * unit.radius * bodyEffectScale(unit.championId);
+  // A wight casts no sun shadow (siltwights.ts): this is all that stands it
+  // on the ground.
+  if (unit.kind === 'wight') return 3 * unit.radius;
   return 1.75 * unit.radius;
 }
 

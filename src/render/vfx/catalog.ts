@@ -57,6 +57,20 @@ import {
   standardTick,
 } from './ostrand_fx';
 import { arrowTravel } from './pinning_arrow';
+import {
+  barrowScar,
+  boltImpact,
+  boltTrail,
+  clodImpact,
+  crackCharge,
+  crackEnd,
+  crackScar,
+  GRAVE,
+  knockScar,
+  sinkScar,
+  wakeCrack,
+} from './sabran_fx';
+import { graveClod, graveLight } from './sabran_shots';
 import { basicMat, growSweep, pulseRim, telegraphZone } from './shapes';
 import { SNOWBALL_VISUAL } from './snowball';
 import { SPRITE } from './sprites';
@@ -309,6 +323,44 @@ const BRAMBLES: SpellVisual = {
 
 export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   ...DUEL_SPELLS,
+  // Sabran, the Graveknock (sabran_fx.ts): grave earth and the cold light of
+  // the grave-glass.
+  sabran_A: {
+    ...graveClod,
+    impact: (fx, x, z) => clodImpact(fx, x, z),
+  },
+  // The zones are the sim's scars: nothing of the default ring is wanted.
+  sabran_P: {
+    zone: () => new THREE.Group(),
+    zoneTick: (fx, holder, x, z) => knockScar(fx, holder, x, z),
+  },
+  sabran_Q: {
+    zone: () => new THREE.Group(),
+    zoneTick: (fx, holder, x, z) => crackScar(fx, holder, x, z),
+    releaseSfx: 'grave_crack',
+    windupTick: (fx, x, z, progress) => crackCharge(fx, x, z, progress),
+    release: (fx, fromX, fromZ, aimX, aimZ) => {
+      const end = crackEnd(fromX, fromZ, aimX, aimZ);
+      wakeCrack(fx, fromX, fromZ, end.x, end.z);
+    },
+  },
+  sabran_W: {
+    ...graveLight,
+    castFx: (fx, x, z) => fx.glowFlash(x, 2.2, z, 2.4, GRAVE.light, 0.2),
+    projectileTick: (fx, x, z, dtMs, colors, nowMs, holder) => {
+      graveLight.projectileTick?.(fx, x, z, dtMs, colors, nowMs, holder);
+      boltTrail(fx, x, z, dtMs);
+    },
+    impact: (fx, x, z) => boltImpact(fx, x, z),
+  },
+  sabran_E: {
+    zone: () => new THREE.Group(),
+    zoneTick: (fx, holder, x, z) => sinkScar(fx, holder, x, z),
+  },
+  sabran_R: {
+    zone: () => new THREE.Group(),
+    zoneTick: (fx, holder, x, z) => barrowScar(fx, holder, x, z),
+  },
   rhoka_W: {
     releaseSfx: 'claw_arc',
     release: (fx, x, z) => {

@@ -160,7 +160,7 @@ import { buildSwornPennant, flutterPennant } from './sworn_pennant';
 import { retintTeam } from './team_tint';
 import type { RenderTerrain } from './terrain';
 import { CHARGE_S, nextChargeDelayS } from './tower_shot';
-import { buildUnitBar, type UnitBar } from './unit_bar';
+import { buildUnitBar, type UnitBar, waveColor } from './unit_bar';
 import {
   genericDetonate,
   genericImpact,
@@ -180,6 +180,7 @@ import { Embers } from './vfx/embers';
 import { arrowFlight } from './vfx/nightbow';
 import { PinChains } from './vfx/pinning_arrow';
 import { projectileTrail } from './vfx/projectile_trail';
+import { buildMark, markStruck, preloadSabranEffects, tickMark } from './vfx/sabran_fx';
 import { SPRITE } from './vfx/sprites';
 import { preloadSylraEffects } from './vfx/sylra_fx';
 import { VfxSystem } from './vfx/system';
@@ -204,6 +205,7 @@ import {
   type WarmBody,
   warmFights,
 } from './warm_samples';
+import { WightLayer, wightWarmArt } from './wight_layer';
 
 // How much of a frame the fights' warm-up may take before it waits for
 // the next, milliseconds: light samples share a frame, a heavy one waits.
@@ -276,6 +278,9 @@ interface TrackedUnit {
   fumbleMark: THREE.Sprite | null;
   // Ostrand's Sworn: a red pennant over the hunted head (sworn_pennant.ts).
   swornMark: THREE.Group | null;
+  // Sabran's Marked for Earth on its victim (vfx/sabran_fx.ts), created the
+  // first time it is hunted.
+  huntedMark: THREE.Group | null;
   rootMark: THREE.Mesh | null;
   pinChains?: PinChains;
   // The battle royale's hunted (ui/royale_hunted.ts markAuras): a ring at
@@ -467,6 +472,10 @@ export class Renderer {
   private readonly trackedWalls = new Map<number, { holder: THREE.Object3D; bornMs: number }>();
   // The pooled spell VFX engine and the live windup telegraphs.
   private readonly vfx: VfxSystem;
+  // The Siltwights, drawn together (wight_layer.ts).
+  private readonly wights: WightLayer;
+  // A phone: the dead are drawn light on it whatever its rung.
+  private smallScreen = false;
   // The towers' shots: the gather, the departure, the missile and the
   // impact of the authored animation (src/render/tower_shot.ts).
   private readonly towerShots: TowerShotFx;
@@ -772,6 +781,8 @@ export class Renderer {
       this.terrain.heightAt,
       this.dial.lean.effectLights ? undefined : 0,
     );
+    this.wights = new WightLayer(this.scene, this.vfx);
+    this.smallScreen = hints.coarsePointer;
     const applyEffects = () => {
       const { reducedEffects } = getSettings();
       this.vfx.setReducedEffects(reducedEffects);
@@ -1121,6 +1132,7 @@ export class Renderer {
       // plain bolt of whoever has no art of its own.
       art: {
         ...VOIDMAUL_WARM_ART,
+        ...(championIds.includes('sabran') ? { sabran_wights: wightWarmArt } : {}),
         bolt: () => ({
           root: buildProjectileMesh(WARM_BOLT, this.world, 0xffffff),
           age: () => undefined,
@@ -1142,6 +1154,7 @@ export class Renderer {
           sylra: preloadSylraEffects,
           elowen: preloadElowenEffects,
           dain: preloadDainEffects,
+          sabran: preloadSabranEffects,
         },
       },
       next: sliced(
@@ -1725,6 +1738,20 @@ export class Renderer {
       const attacker = this.world.units.get(atk.unitId);
       const target = this.world.units.get(atk.targetId);
       if (!t?.mesh.visible) continue;
+      // A wight's blow is its own clip: no lunge, no swing of air, and the
+      // sixteen of a pack strike too often for a spark each.
+      if (t.kind === 'wight') {
+        if (target) t.yaw = Math.atan2(target.pos.x - t.curr.x, target.pos.z - t.curr.z);
+        if (attacker) {
+          const now = performance.now();
+          const windup = attacker.pendingAttack
+            ? Math.max(0.01, attacker.pendingAttack.resolveAt - this.world.time)
+            : strikeWindupSeconds(attacker, attacker.stats.attackSpeed);
+          t.swingUntil = now + windup * 1000 + RECOVERY_MS;
+          this.wights.strike(atk.unitId, windup * 1000, now);
+        }
+        continue;
+      }
       t.embers?.swing(() => this.world.units.get(atk.targetId)?.pos ?? null);
       if (isStill(t.kind)) {
         // A building neither turns toward what it shoots nor hops at it
@@ -2499,6 +2526,8 @@ export class Renderer {
     const kind = u.kind;
     const color = TEAM_TINT[this.look(u.team)];
     const holder = new THREE.Group();
+    // A wight has no body of its own: the whole pack is one instanced field.
+    if (kind === 'wight') return { holder, barY: 1.2 };
     if (kind === 'minion') {
       const built = buildMinionMesh(u, color);
       enableShadows(built.holder);
@@ -2993,7 +3022,8 @@ export class Renderer {
         holder.add(overhead);
         const plate = u.kind === 'champion' ? new ChampionPlate(barY, this.viewHeight) : null;
         if (plate) overhead.add(plate.sprite);
-        const bar = plate ? null : buildUnitBar(overhead, u, barY, this.viewHeight);
+        const bar =
+          plate || u.kind === 'wight' ? null : buildUnitBar(overhead, u, barY, this.viewHeight);
         holder.position.set(u.pos.x, this.groundHeight(u.pos.x, u.pos.z), u.pos.z);
         holder.userData.unitId = id;
         holder.userData.team = u.team;
@@ -3021,6 +3051,7 @@ export class Renderer {
           stunMark: null,
           fumbleMark: null,
           swornMark: null,
+          huntedMark: null,
           rootMark: null,
           markAura: null,
           wrathMark: null,
@@ -3030,7 +3061,7 @@ export class Renderer {
           graftKey: '',
           prev: { x: u.pos.x, z: u.pos.z },
           curr: { x: u.pos.x, z: u.pos.z },
-          yaw: this.restYawOf(id, u),
+          yaw: u.facing ? Math.atan2(u.facing.x, u.facing.z) : this.restYawOf(id, u),
           walkAmp: 0,
           stride: id * 1.7,
           pulseUntil: 0,
@@ -3234,6 +3265,20 @@ export class Renderer {
         t.swornMark.visible = sworn;
         if (sworn) flutterPennant(t.swornMark, nowMs);
       }
+      const hunted =
+        visible &&
+        !u.dead &&
+        u.statuses.some((s) => s.kind === 'hunted' && s.until > this.world.time);
+      // A mark that comes on in sight answers under its victim; one walking
+      // back into sight does not replay it.
+      if (hunted && wasVisible && !t.huntedMark?.visible && !this.vfx.reducedEffects) {
+        markStruck(this.vfx, u.pos.x, u.pos.z);
+      }
+      if (hunted && !t.huntedMark) {
+        t.huntedMark = buildMark(t.barY);
+        t.mesh.add(t.huntedMark);
+      }
+      if (t.huntedMark) t.huntedMark.visible = hunted;
       const rooted = visible && !stunned && isRooted(u, this.world.time);
       const pinned =
         visible &&
@@ -3431,6 +3476,14 @@ export class Renderer {
     }
     for (const [id, t] of this.tracked) {
       if (!this.world.units.has(id)) {
+        if (t.kind === 'wight') {
+          const killed = t.mesh.visible && (this.world.wasKilled?.(id) ?? true);
+          this.wights.remove(id, killed, performance.now());
+          this.unitLayer.remove(t.mesh);
+          this.tracked.delete(id);
+          this.veils.lift(id);
+          continue;
+        }
         t.embers?.clear();
         t.duel?.clear();
         t.pinChains?.release();
@@ -3666,6 +3719,10 @@ export class Renderer {
           : buildZoneMesh(z, this.world, TEAM_TINT[this.look(z.team)], hostile);
         mesh.position.set(z.pos.x, this.groundHeight(z.pos.x, z.pos.z) + 0.1, z.pos.z);
         mesh.visible = !this.world.zoneSeen || this.world.zoneSeen(this.viewerTeam, z);
+        // One new scar per knock, even when several wights climb out.
+        // Recolouring or revealing an old scar must not replay the gesture.
+        if (!drawn && mesh.visible && z.vfx === 'sabran_P' && z.until - this.world.time >= 0.4)
+          this.championVisuals.get(z.sourceId)?.playKnock();
         // Telegraphs must never lose the draw-order lottery against the
         // river's translucent layers: lift catalog meshes above them.
         if (vis?.zone) {
@@ -4207,7 +4264,11 @@ export class Renderer {
       const speed = Math.hypot(dx, dz) / stepS;
       const creature = this.creatureVisuals.get(id);
       // A rigged creature turns and walks like the living do.
-      const living = t.kind === 'champion' || t.pose !== undefined || creature !== undefined;
+      const living =
+        t.kind === 'champion' ||
+        t.kind === 'wight' ||
+        t.pose !== undefined ||
+        creature !== undefined;
       const moving =
         living && (ahead ? ahead.heading !== null : Math.abs(dx) + Math.abs(dz) > 0.02);
 
@@ -4295,6 +4356,8 @@ export class Renderer {
         }
       }
 
+      if (t.kind === 'wight') this.placeWight(id, t, moving, speed, dtMs, now);
+      if (t.huntedMark?.visible) tickMark(t.huntedMark, now);
       const anim = t.mesh.userData.anim as AnimParts | undefined;
       creature?.update(dtMs, { moving, speed }, (at) =>
         this.vfx.particles.spawn({
@@ -4433,6 +4496,9 @@ export class Renderer {
       this.planet.setFadeTargets(fadeAt, this.followId);
       this.planet.seatGiant(now);
     }
+    this.wights.coarse = this.smallScreen || !this.dial.rung.shadows;
+    this.wights.focus = this.dial.rung.shadows ? null : this.camFocus;
+    this.wights.draw(now);
     this.placeIndicators(now, alpha);
     this.updateAimPreview();
     this.drawProjectiles(now, alpha, dtMs);
@@ -4724,8 +4790,31 @@ export class Renderer {
     for (const o of this.scene.children) if (o !== this.unitLayer) shift(o);
     for (const o of this.unitLayer.children) shift(o);
     this.vfx.rechart(map);
+    this.wights.rechart(map);
     this.fct.rechart(map);
     if (this.planet) this.vfx.chartEpoch = this.planet.epoch;
+  }
+
+  // A wight where this frame draws its unit, or nothing while unseen.
+  private placeWight(
+    id: number,
+    t: TrackedUnit,
+    moving: boolean,
+    speed: number,
+    dtMs: number,
+    now: number,
+  ): void {
+    const u = this.world.units.get(id);
+    if (!u || !t.mesh.visible) {
+      this.wights.hide(id);
+      return;
+    }
+    // Standing, it turns to where the sim has it look.
+    if (!moving && u.facing && now >= t.swingUntil) t.yaw = Math.atan2(u.facing.x, u.facing.z);
+    const { x, y, z } = t.mesh.position;
+    const color = waveColor(u.team === this.viewerTeam, u.hp, u.stats.armor, 0);
+    const at = { x, y, z, yaw: t.yaw, moving, speed, dtMs };
+    this.wights.place(id, u, at, this.look(u.team), color, this.world.time, now);
   }
 
   // Places the attack reticle and hover ring on their units' interpolated
@@ -4828,6 +4917,7 @@ export class Renderer {
   dispose(): void {
     this.disposed = true;
     this.shown();
+    this.wights.dispose();
     for (const off of this.cleanups) off();
     this.cleanups.length = 0;
     for (const cv of this.championVisuals.values()) cv.dispose();

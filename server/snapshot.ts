@@ -65,6 +65,7 @@ export function ccChips(u: Unit, time: number): { k: string; v?: number }[] {
       s.kind === 'fumble' ||
       s.kind === 'stealth' ||
       s.kind === 'sworn' ||
+      s.kind === 'hunted' ||
       s.kind === 'snowball'
     ) {
       out.push({ k: s.kind });

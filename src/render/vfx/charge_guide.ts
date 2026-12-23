@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CastSpec } from '../../sim/combat/casting';
 import type { Vec2 } from '../../sim/types';
 import type { GroundHeight } from '../terrain';
+import { AUTHORED } from './sabran_fx';
 
 // Only the central disc launches an opponent. Keep both radii fixed
 // throughout the charge. The bright arc at the rim is the clock.
@@ -173,6 +174,22 @@ export function buildChargeGuide(
   ground: GroundHeight,
 ) {
   const group = new THREE.Group();
+  // Sabran's Q splits the ground from the staff to the aim: a foe reads the
+  // line, not a circle round the caster.
+  if (tag === 'sabran_Q' && spec.kind === 'crack') {
+    const strip = layer('line', hostile, spec.radius * 1.6, AUTHORED.crackLength);
+    group.add(strip.mesh);
+    return {
+      group,
+      update(from: Vec2, aim: Vec2, progress: number) {
+        const dx = aim.x - from.x,
+          dz = aim.z - from.z;
+        strip.progress.value = progress;
+        const length = Math.min(AUTHORED.crackLength, Math.hypot(dx, dz));
+        strip.place(from, group.position.y, Math.atan2(dx, dz), length, ground);
+      },
+    };
+  }
   if (spec.kind === 'burst' || (spec.kind === 'cone' && spec.halfAngle <= Math.PI / 2)) {
     const angle = spec.kind === 'cone' ? spec.halfAngle : 0;
     const radius = spec.kind === 'cone' ? spec.range : spec.radius;

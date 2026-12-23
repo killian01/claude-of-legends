@@ -635,4 +635,72 @@ const snow = [
   },
 ];
 
-export const SHOTS = [...places, ...snow, ...bodies, ...creatures, ...modes, ...films];
+// ----------------------------------------------------------------- spells
+
+// Sabran's dead, in the forest by night. `round` puts a spot so far from the
+// clearing's middle, `turn` degrees round from the far side.
+const round4 = (far, turn) =>
+  clearing.at(far * Math.sin((turn * Math.PI) / 180), far * Math.cos((turn * Math.PI) / 180));
+const wake = (t, far, turn) => ({ t, who: 0, do: 'raise', at: round4(far, turn) });
+const SABRAN_STANDS = { who: 'sabran', at: clearing.at(0, 0), face: clearing.at(0, -6) };
+
+const spells = [
+  {
+    id: 'sabran-wakes-the-village',
+    family: 'spell',
+    about:
+      'Sabran strikes the ground at night in the forest of the Star Orchard, and the drowned dead climb out all round, the blue shard alight in each chest.',
+    scene: {
+      place: 'orchard',
+      shadow: 14,
+      night: 0.45,
+      cast: [SABRAN_STANDS],
+      script: [
+        wake(0.55, 3.4, -100),
+        wake(0.65, 3.8, 95),
+        { t: 1, who: 0, do: 'cast', key: 'Q', at: clearing.at(-3.4, -4.6) },
+        wake(1.05, 4.4, -55),
+        wake(1.1, 4.1, 40),
+        wake(1.15, 3, 150),
+        wake(1.2, 3.3, -150),
+        wake(1.3, 3.2, -30),
+        wake(1.3, 4, 120),
+        wake(1.35, 4.8, 5),
+        wake(1.4, 2.8, 65),
+      ],
+    },
+    keep: 1,
+    takes: [1.45, 1.6, 1.8].flatMap((t) => [
+      { t, ev: 0.2, view: clearing.view([0, -9.5, 7.4], [0, 0, 0.8], 40) },
+      { t, ev: 0.2, view: clearing.view([-2.4, -8, 3.6], [0, 0, 1.1], 44, 0.01) },
+    ]),
+  },
+  {
+    id: 'sabran-opens-the-barrow',
+    family: 'spell',
+    about:
+      'Sabran opens the barrow: a ring of the ground splits wide, cold light stands out of it and six Mourners climb out all the way round.',
+    scene: {
+      place: 'orchard',
+      shadow: 14,
+      night: 0.45,
+      cast: [SABRAN_STANDS],
+      script: [
+        { t: 0, who: 0, do: 'cast', key: 'R', at: clearing.at(0, 0) },
+        wake(0.05, 3.5, 20),
+        wake(0.05, 3.5, 80),
+        wake(0.1, 3.5, 140),
+        wake(0.1, 3.5, 200),
+        wake(0.15, 3.5, 260),
+        wake(0.15, 3.5, 320),
+      ],
+    },
+    keep: 2,
+    takes: [0.22, 0.38, 0.6, 1.4].flatMap((t) => [
+      { t, view: clearing.view([0, -10.5, 9.5], [0, 0, 0.6], 40) },
+      { t, view: clearing.view([-1.6, -10, 4.6], [0, 0, 1.2], 46) },
+    ]),
+  },
+];
+
+export const SHOTS = [...places, ...snow, ...bodies, ...creatures, ...modes, ...films, ...spells];

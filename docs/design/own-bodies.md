@@ -2,6 +2,11 @@
 
 Status: open since 2026-12-12. Slice 1 (Ysmer) landed that day, slice 2 (Dain) on 2026-12-13, slice 3 (Dain's Emberfall) on 2026-12-14, slice 4's first part (Dain's Blazing Jab) on 2026-12-15. On 2026-12-17 the made bodies of one mesh (Ysmer, Dain, Korrath, Vesk) gained a light rung, and Ysmer's staff was rebuilt at a prop's weight. On 2026-12-19 Dain took his guard, his fists closed.
 
+Sabran has a [body in review](../sabran-model.md) for the hidden roster entry.
+One skinned mesh has a light rung. Both keep the same Sounding Rod, three
+upper-body knocks and separate clips for all four keys. The roster switch
+controls when players download the models and the two projectiles.
+
 ## What it is
 
 Each roster champion now has a dedicated body. The six textured characters are

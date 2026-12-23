@@ -19,9 +19,11 @@ import type { PlanetChart } from '../render/planet_chart';
 import { DUSK_UNIFORMS } from '../render/planet_dusk';
 import type { PlanetStage } from '../render/planet_stage';
 import { Renderer } from '../render/renderer';
+import type { CombatCtx } from '../sim/sim_context';
 import type { AbilityKey } from '../sim/types';
 import { DT } from '../sim/types';
 import type { Unit } from '../sim/unit';
+import { rise } from '../sim/wights/rise';
 import {
   along,
   Film,
@@ -37,7 +39,7 @@ import { buildSet, type Scene as SetScene, type Spot } from './photo_sets';
 interface Beat {
   t: number;
   who?: number;
-  do: 'cast' | 'attack' | 'move' | 'face' | 'stop' | 'place' | 'rise' | 'hurt';
+  do: 'cast' | 'attack' | 'move' | 'face' | 'stop' | 'place' | 'rise' | 'raise' | 'hurt';
   key?: AbilityKey;
   at?: Spot;
   target?: number;
@@ -55,6 +57,8 @@ interface Scene extends SetScene {
   telegraphs?: boolean;
   // The team the colors are seen from: its own blue, any other red.
   viewer?: number;
+  // The sun down to a moon: how much of its light is left, 0 to 1.
+  night?: number;
 }
 
 interface Take {
@@ -175,6 +179,7 @@ actors.forEach((u, i) => {
 const renderer = new Renderer(app, set.world, set.terrain);
 const r = renderer as unknown as Insides;
 renderer.setViewerTeam(scene.viewer ?? 0);
+if (scene.night !== undefined) moonlight(scene.night);
 renderer.setEdgePanGate(() => false);
 renderer.flashMarker = () => {};
 r.fct.spawn = () => {};
@@ -185,6 +190,22 @@ r.paintFog = () => {
   r.fogTexture.needsUpdate = true;
 };
 r.zoom = 1;
+
+// Night on a map that has none of its own: the sky and the sun dimmed and
+// turned blue, so what gives its own light stands out.
+function moonlight(left: number): void {
+  r.scene.traverse((o) => {
+    const light = o as THREE.HemisphereLight & THREE.DirectionalLight;
+    if (light.isHemisphereLight) {
+      light.intensity *= left;
+      light.color.setHex(0x6f8fd8);
+      light.groundColor.setHex(0x16223a);
+    } else if (light.isDirectionalLight) {
+      light.intensity *= left;
+      light.color.setHex(0x9db8ff);
+    }
+  });
+}
 
 const planet = r.planet;
 if (planet && set.chart) {
@@ -387,6 +408,11 @@ function play(b: Beat): void {
     return;
   }
   if (!u) return;
+  // One of the actor's dead climbs out at the spot, whatever its knock says.
+  if (b.do === 'raise') {
+    if (b.at) rise((sim as unknown as { ctx(): CombatCtx }).ctx(), u, set.toSim(b.at));
+    return;
+  }
   const target = b.target !== undefined ? actors[b.target] : undefined;
   if (b.do === 'attack') {
     const foe =

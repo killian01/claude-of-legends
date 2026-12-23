@@ -9,8 +9,11 @@
 import { loadStarOrchardMatch } from '../game/star_orchard';
 import { swapsFrom } from '../game/swap_notes';
 import { orchardSim } from '../net/replay';
+import { CHAMPION_VISUALS } from '../render/champions/manifest';
+import { SABRAN_VISUAL } from '../render/champions/sabran';
+import type { ChampionVisual } from '../render/champions/visual';
 import { Renderer } from '../render/renderer';
-import { CHAMPIONS } from '../sim/content/champions';
+import { CHAMPIONS, championDef } from '../sim/content/champions';
 import type { AbilityKey, Vec2 } from '../sim/types';
 import { DT } from '../sim/types';
 import type { Unit } from '../sim/unit';
@@ -25,7 +28,13 @@ const app = document.querySelector<HTMLElement>('#app');
 if (!app) throw new Error('missing #app root element');
 const params = new URLSearchParams(window.location.search);
 const championId = params.get('champion') ?? 'dain';
-if (!CHAMPIONS[championId]) throw new Error(`no champion ${championId}`);
+// The model can be reviewed before its kit lands. Borrow only a walk at
+// the same speed on this dev page and fire gestures directly, without
+// playing the borrowed unit's spells. A hidden kit uses the actual sim.
+const bodyOnly = championId === 'sabran' && !championDef(championId);
+const actorId = bodyOnly ? 'elowen' : championId;
+if (championId === 'sabran') Object.assign(CHAMPION_VISUALS, { [actorId]: SABRAN_VISUAL });
+else if (!CHAMPIONS[championId]) throw new Error(`no champion ${championId}`);
 
 // Where the champion stands, and the two foes in front of it: to the
 // picture's right and toward the camera (the sim's -z, the scene mirrors z),
@@ -53,7 +62,7 @@ const STRIDE_TO: Vec2 = { x: 68, z: 80.5 };
 
 const { orchard, terrain } = await loadStarOrchardMatch(() => {});
 const sim = orchardSim(orchard, 7);
-const hero: Unit = sim.addChampion(0, { ...HOME }, championId);
+const hero: Unit = sim.addChampion(0, { ...HOME }, actorId);
 const foes = FOES.map(([id, at]) => sim.addChampion(1, { ...at }, id));
 const ally: Unit = sim.addChampion(0, { ...ALLY_AT }, championId === 'maera' ? 'sylra' : 'maera');
 
@@ -99,6 +108,7 @@ renderer.setEdgePanGate(() => false);
 // The close, low camera: the renderer's own offset and zoom, reached past
 // the match's bounds (TS privacy is compile-time only).
 const cam = renderer as unknown as {
+  championVisuals: Map<number, ChampionVisual>;
   cameraOffset: { set(x: number, y: number, z: number): void };
   zoom: number;
   freeCam: { y: number } | null;
@@ -203,9 +213,20 @@ function castArmed(key: AbilityKey): boolean {
   return sim.castAbility(hero.id, key, { ...hero.pos });
 }
 
+function gesture(key: AbilityKey | 'A'): boolean {
+  const visual = cam.championVisuals.get(hero.id);
+  if (!visual) return false;
+  if (key === 'A') visual.playAttack(0.35);
+  else visual.playCast(key);
+  return true;
+}
+
 // What the driver asks for. Each returns false when the sim refused it.
 const present = {
   step,
+  knock(): void {
+    cam.championVisuals.get(hero.id)?.playKnock();
+  },
   // Back home, still, for the standing picture, after a short step toward
   // the foes so the champion faces them, and the camera.
   stand(): boolean {
@@ -251,6 +272,7 @@ const present = {
     following = back > 0;
     aimCamera(back > 0 ? hero.pos : { x: hero.pos.x + dx * 0.5, z: hero.pos.z + dz * 0.5 });
     face(dx, dz);
+    if (bodyOnly) return gesture(key);
     return sim.castAbility(hero.id, key, { x: hero.pos.x + dx, z: hero.pos.z + dz });
   },
   attack(): boolean {
@@ -259,12 +281,12 @@ const present = {
     aimCamera(FOCUS);
     const target = foes[0];
     if (!target) return false;
-    sim.orderAttack(hero.id, target.id);
+    if (!bodyOnly) sim.orderAttack(hero.id, target.id);
     face(target.pos.x - hero.pos.x, target.pos.z - hero.pos.z);
-    return true;
+    return bodyOnly ? gesture('A') : true;
   },
   cast(key: AbilityKey): boolean {
-    if (arms(key)) return castArmed(key);
+    if (!bodyOnly && arms(key)) return castArmed(key);
     place();
     lens(false);
     aimCamera(FOCUS);
@@ -272,6 +294,7 @@ const present = {
     if (!target) return false;
     // Turned toward what it strikes, as a match's renderer would turn it.
     face(target.pos.x - hero.pos.x, target.pos.z - hero.pos.z);
+    if (bodyOnly) return gesture(key);
     // A spell on the caster or an ally is refused at a foe: aimed at the
     // caster's own feet then.
     return (

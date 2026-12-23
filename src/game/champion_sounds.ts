@@ -16,6 +16,7 @@ const weapons: Record<string, AttackSoundId> = {
   nisk: 'throw',
   ostrand: 'blade',
   rhoka: 'claw',
+  sabran: 'staff',
   sylra: 'whip',
   torv: 'blunt',
   vesk: 'gunshot',

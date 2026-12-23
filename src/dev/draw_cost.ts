@@ -12,7 +12,9 @@ import { snowsOn } from '../net/snow_days';
 import { whenChampionModelsReady } from '../render/champions/readiness';
 import { Renderer } from '../render/renderer';
 import { attachBot } from '../sim/content/bots';
+import { SILTWIGHTS } from '../sim/content/wights';
 import type { TeamId } from '../sim/types';
+import { createWight } from '../sim/unit';
 
 const SEED = 11;
 const MINE = 'dain';
@@ -66,7 +68,34 @@ draw(false);
 await wait(WARM_MS);
 draw(false);
 
+// The dead put down by crowd(), to take away again.
+let raised: number[] = [];
+
 const cost = {
+  // Stands `count` Siltwights about the middle of the map, half of them a
+  // foe's, one in ten a Mourner and one in three hurt: a hundred is past
+  // what the map's budget holds. Seen by all, so that a picture with none
+  // and one with many differ by the dead alone.
+  crowd(count: number): void {
+    sim.isVisible = () => true;
+    for (const id of raised) sim.units.delete(id);
+    const mid = sim.map.size / 2;
+    const side = Math.ceil(Math.sqrt(count));
+    const owner = sim.units.get(self.id)!;
+    raised = Array.from({ length: count }, (_, i) => {
+      const x = mid + ((i % side) - side / 2) * 1.4;
+      const z = mid + (Math.floor(i / side) - side / 2) * 1.4;
+      const w = createWight(900_000 + i, owner, { x, z }, SILTWIGHTS, sim.time - 10);
+      w.team = (i % 2) as TeamId;
+      w.mourner = i % 10 === 0;
+      w.maxHp = 100;
+      w.hp = i % 3 === 0 ? 40 : 100;
+      sim.units.set(w.id, w);
+      return w.id;
+    });
+    renderer.onSimTick();
+    renderer.onSimTick();
+  },
   // Plays `seconds` of the match, a picture every fifth of a second.
   play(seconds: number): void {
     for (let i = 0; i < seconds * 20; i++) {
