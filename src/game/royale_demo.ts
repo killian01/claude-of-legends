@@ -73,6 +73,7 @@ const ROSTER = [
   'nisk',
   'ostrand',
   'ysmer',
+  'sabran',
 ];
 
 function result(v: RoyaleVariant, place: number, score: number): RoyaleResult {

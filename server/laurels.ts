@@ -25,7 +25,8 @@ export const STARTER_COLLECTION: readonly string[] = ['torv', 'fenn', 'ashvyn', 
 // (ADR 0018). Korrath and Vesk cost more because they arrive with their
 // own models while the other eight wear shared CC0 pack assets
 // (src/render/champions/manifest.ts). Nisk, the eleventh, Ostrand, the
-// twelfth, and Ysmer, the thirteenth, wear those packs too.
+// twelfth, Ysmer, the thirteenth, and Sabran, the fourteenth, were
+// priced with those eight.
 export const CHAMPION_PRICES: Readonly<Record<string, number>> = {
   korrath: 800,
   vesk: 800,

@@ -58,6 +58,7 @@ const CHAMPS = [
   'nisk',
   'ostrand',
   'ysmer',
+  'sabran',
 ];
 
 // --- accounts and the hand ladder ---------------------------------------

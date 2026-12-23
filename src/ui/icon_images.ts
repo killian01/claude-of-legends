@@ -63,6 +63,10 @@ export const ABILITY_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'ysmer_W',
   'ysmer_E',
   'ysmer_R',
+  'sabran_Q',
+  'sabran_W',
+  'sabran_E',
+  'sabran_R',
 ]);
 
 // Sigil paintings shipped at public/icons/sigils/<sigilId>.webp.

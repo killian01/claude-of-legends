@@ -416,7 +416,7 @@ code, the primitive is a trap (src/sim/traps.ts).
 _Avoid_: mine, ward, trap in game text
 
 **Sabran**:
-The Graveknock (docs/design/sabran.md), built behind the release switch: a sexton who strikes
+The Graveknock (docs/design/sabran.md), the fourteenth champion: a sexton who strikes
 the ground with its staff and raises the drowned dead of its village to fight for it. Every
 Siltwight rises from ground its staff struck.
 _Avoid_: necromancer, summoner (as its title), lich

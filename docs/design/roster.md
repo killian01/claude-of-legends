@@ -26,7 +26,7 @@ Every ability below is composed from a small set of shared, data-as-code effect 
 
 projectile (line, cone, wave, chain) - traveling dash and blink - zone (damage, slow, heal, vision, reveal) - wall - aura - shield and heal - crowd control (slow, root, stun, knockup, knock-aside, pull, taunt, fumble) - stealth and the lurk - stat modifier - on-hit stacks - conditional effects - empowered attack - cooldown events - recast - charges - hidden pod.
 
-## The eleven champions
+## The fourteen champions
 
 ### Korrath, the Bulwark (Tank, top)
 
@@ -160,6 +160,18 @@ The thirteenth champion; the long form is `docs/design/ysmer.md`.
 - E, Changeling Spark: a skillshot; the enemy champion it strikes trades places with her and is slowed.
 - R, In My Stead: the champion nearest the aim, either side, trades places with her; an ally is shielded, an enemy rooted.
 
+### Sabran, the Graveknock (Mage, mid)
+
+A sexton who strikes the ground with a staff and raises the drowned dead of the village. They do
+the fighting; alone, Sabran is frail. The fourteenth champion; the long form is
+`docs/design/sabran.md`.
+
+- Passive, Restless Ground: dead climb out by themselves, faster in a fight and when anything falls nearby.
+- Q, Wake the Village: a cone strike that raises three from the struck ground.
+- W, Marked for Earth: a mark on a foe or a place; the dead go to it and strike harder.
+- E, Hollow Step: one of the dead takes the place left behind as Sabran steps back.
+- R, Open the Barrow: a charged strike that opens the ground; the dead pour out and grow into Mourners.
+
 ## Coverage check
 
-Roles: 3 top (tank, two fighters), 3 mid or flex (mage, assassin, battlemage), 3 marksman, 3 support (heal, engage, trade places), 1 skirmisher flex. These are the home lanes (`CONTEXT.md`): the fill completes a team by them and the sim seats each champion in its own. Every crowd-control primitive, projectile shape, and zone type is exercised by at least one kit, so the roster doubles as a test matrix for the effect system.
+Roles: 3 top (tank, two fighters), 4 mid or flex (two mages, assassin, battlemage), 3 marksman, 3 support (heal, engage, trade places), 1 skirmisher flex. These are the home lanes (`CONTEXT.md`): the fill completes a team by them and the sim seats each champion in its own. Every crowd-control primitive, projectile shape, and zone type is exercised by at least one kit, so the roster doubles as a test matrix for the effect system.

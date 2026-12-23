@@ -8,7 +8,6 @@ export const SABRAN: ChampionDef = {
   id: 'sabran',
   name: 'Sabran, the Graveknock',
   role: 'Mage',
-  released: false,
   blurb: 'A sexton who raises the dead. Stay behind them: alone, you are frail.',
   passive: {
     name: 'Restless Ground',

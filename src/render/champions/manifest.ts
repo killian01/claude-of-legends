@@ -4,7 +4,7 @@
 // plain node. The models and source animation packs are recorded in
 // CREDITS.md; the loader lives in assets.ts, the runtime in visual.ts.
 
-import { championDef, UNRELEASED_CHAMPIONS } from '../../sim/content/champions';
+import { UNRELEASED_CHAMPIONS } from '../../sim/content/champions';
 import { SABRAN_VISUAL } from './sabran';
 
 // Clip names as they appear inside the GLB. `windup` holds (loops) while a
@@ -252,8 +252,7 @@ export function bodyEffectScale(id: string | null | undefined): number {
 }
 
 const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
-  // The model and the hidden kit can land in either order.
-  ...(championDef('sabran') ? { sabran: SABRAN_VISUAL } : {}),
+  sabran: SABRAN_VISUAL,
   // Korrath, the Bulwark: a living rampart golem forged from fortress iron
   // and masonry. Meshy-generated model; the tower shield and siege maul are
   // separate Meshy GLB props riding the hands (CREDITS.md).

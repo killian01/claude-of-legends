@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { unitRecord } from '../server/snapshot';
 import { dealDamage } from '../src/sim/combat/damage';
-import { CHAMPION_LIST, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
+import { CHAMPION_LIST, CHAMPIONS } from '../src/sim/content/champions';
 import { SILTWIGHTS } from '../src/sim/content/wights';
 import { dist } from '../src/sim/geo';
 import { buildObservation } from '../src/sim/observe';
@@ -48,9 +48,9 @@ function raise(sim: Sim, s: Unit, n: number): void {
 }
 
 describe('the release switch', () => {
-  it('keeps Sabran off the roster while it is built', () => {
-    expect(CHAMPION_LIST.some((c) => c.id === 'sabran')).toBe(false);
-    expect(UNRELEASED_CHAMPIONS.sabran?.released).toBe(false);
+  it('has Sabran on the roster every host deals', () => {
+    expect(CHAMPION_LIST.some((c) => c.id === 'sabran')).toBe(true);
+    expect(CHAMPIONS.sabran?.released).toBeUndefined();
   });
 });
 

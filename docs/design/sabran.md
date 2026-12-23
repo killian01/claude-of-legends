@@ -4,8 +4,8 @@ A new champion (`CONTEXT.md`: Sabran, Siltwight, Mourner). A sexton who raises t
 back, strikes the ground with its staff, and the drowned dead of its village climb out of the
 struck earth and do the fighting, a few at a time, again and again, lasting until they are killed.
 
-Status: design agreed (2026-12-16). Slices 2 and 3 are built behind the release switch (ADR 0038):
-the dead in the sim, the kit and the bots. The numbers below are the first guess; the ones in play
+Status: design agreed (2026-12-16), released on 2026-12-24: every slice below is built and Sabran is
+dealt everywhere, the fourteenth champion. The numbers below are the first guess; the ones in play
 are in `src/sim/content/wights.ts`, `src/sim/content/champions/sabran.ts` and, on the Wanderseed,
 `src/sim/content/royale_tuning.ts`. Measured with the headless tools, a Siltwight came down to 100
 to 340 health and a strike of 10 plus 6% of ability power.

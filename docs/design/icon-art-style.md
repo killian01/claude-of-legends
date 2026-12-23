@@ -47,7 +47,7 @@ For items, replace "ability icon" with "inventory item icon".
   peripheral vision under pressure.
 - Palette follows the champion's school: Korrath and Torv earth and stone ochres, Dain ember
   oranges, Sylra verdant greens, Fenn shadow violets, Elowen frost blues, Vesk gunmetal and
-  gold, Ashvyn dusk purples, Maera sea teals, Rhoka blood reds. Items follow their category:
+  gold, Ashvyn dusk purples, Maera sea teals, Rhoka blood reds, Sabran grave blue on tarred bronze. Items follow their category:
   attack reds and steels, spellpower violets, armor golds, resist blues, health greens, speed
   teals.
 - Ultimates read heavier than basics: broader light, bigger consequence in frame; the UI adds

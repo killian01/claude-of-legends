@@ -30,26 +30,27 @@ describe('the laurel price table', () => {
         starter ? null : 'number',
       );
     }
-    // A champion behind the release switch may carry its price already: it
-    // is not for sale until it is released.
+    // A price set for an id outside the roster puts nothing on sale.
     const onSale = Object.keys(CHAMPION_PRICES).filter((id) => championPrice(id) !== null);
     expect(onSale.length).toBe(CHAMPION_LIST.length - STARTER_COLLECTION.length);
-    expect(championPrice('sabran')).toBeNull();
+    expect(championPrice('sabran')).toBe(500);
+    expect(championPrice('nobody')).toBeNull();
   });
 
-  it('costs over seventy matches for the whole roster, and five for the first', () => {
+  it('costs about eighty matches for the whole roster, and five for the first', () => {
     // The pacing choice the ADR makes, pinned so a rate edit that breaks
     // it is a decision rather than an accident. The first rates put the
     // cheapest champion two matches away, which is what sent these
     // numbers back to the table. Six champions at 3600 were about forty
-    // matches; Nisk, the eleventh, Ostrand, the twelfth, and Ysmer, the
-    // thirteenth, joined at the shared-pack price and lengthened the wall
-    // by their own 500 each, to over seventy (ADR 0018).
+    // matches; Nisk, the eleventh, Ostrand, the twelfth, Ysmer, the
+    // thirteenth, and Sabran, the fourteenth, joined at the shared-pack
+    // price and lengthened the wall by their own 500 each, to eighty
+    // (ADR 0018).
     const total = Object.keys(CHAMPION_PRICES).reduce((a, id) => a + (championPrice(id) ?? 0), 0);
-    expect(total).toBe(5100);
+    expect(total).toBe(5600);
     const perMatch = (MATCH_LAURELS + WIN_LAURELS) / 2;
     expect(Math.round(total / perMatch)).toBeGreaterThanOrEqual(35);
-    expect(Math.round(total / perMatch)).toBeLessThanOrEqual(75);
+    expect(Math.round(total / perMatch)).toBeLessThanOrEqual(80);
     // The cheapest champion, from nothing, in a evening rather than in a
     // pair of matches.
     const cheapest = Math.min(...Object.values(CHAMPION_PRICES));

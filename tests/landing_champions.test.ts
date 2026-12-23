@@ -33,8 +33,8 @@ describe("the landing's row of champions", () => {
   });
 
   it('counts the roster in a word while one fits', () => {
-    expect(championsLine(13)).toBe('Thirteen champions, each with a kit of its own.');
+    expect(championsLine(14)).toBe('Fourteen champions, each with a kit of its own.');
     expect(championsLine(42)).toBe('42 champions, each with a kit of its own.');
-    expect(championsLine()).toMatch(/champions, each with a kit of its own\.$/);
+    expect(championsLine()).toBe(championsLine(14));
   });
 });

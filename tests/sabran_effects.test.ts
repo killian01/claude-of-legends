@@ -28,7 +28,7 @@ import {
 } from '../src/render/vfx/sabran_fx';
 import type { VfxSystem } from '../src/render/vfx/system';
 import { TimedEffects } from '../src/render/vfx/timed';
-import { UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
+import { CHAMPIONS } from '../src/sim/content/champions';
 
 const path = 'public/models/effects/sabran.glb';
 
@@ -182,7 +182,7 @@ describe('the beats', () => {
   });
 
   it('draw the barrow outside where its six climb out, inside what a key reaches', () => {
-    const spec = UNRELEASED_CHAMPIONS.sabran!.abilities.R.spec;
+    const spec = CHAMPIONS.sabran!.abilities.R.spec;
     if (spec.kind !== 'barrow') throw new Error('R is no barrow');
     expect(BARROW_DRAWN_M).toBeGreaterThan(spec.radius + 0.5);
     expect(BARROW_DRAWN_M).toBeLessThan(spec.radius * 2);

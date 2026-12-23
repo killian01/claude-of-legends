@@ -109,7 +109,7 @@ describe('the seats', () => {
       const empty = count(royaleSeats([], seed));
       expect(empty.size).toBe(CHAMPION_LIST.length);
       // Dealt round: the seats over the roster, rounded one way or the
-      // other (thirteen champions do not divide fifty seats).
+      // other (fourteen champions do not divide fifty seats).
       const share = ROYALE_SEATS / CHAMPION_LIST.length;
       for (const c of CHAMPION_LIST) {
         expect(empty.get(c.id)!).toBeGreaterThanOrEqual(Math.floor(share));

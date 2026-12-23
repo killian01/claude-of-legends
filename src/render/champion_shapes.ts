@@ -39,6 +39,7 @@ const LOOKS: Readonly<Record<string, ChampionLook>> = {
   nisk: { deco: 'tube', bulk: 0.75 },
   ostrand: { deco: 'shield', bulk: 1.15 },
   ysmer: { deco: 'staff', bulk: 0.9 },
+  sabran: { deco: 'staff', bulk: 0.95 },
 };
 
 export function buildChampionMesh(

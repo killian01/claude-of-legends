@@ -16,6 +16,7 @@ const FACES: Readonly<Record<string, readonly [x: number, y: number, wide: numbe
   nisk: [37, 27, 42],
   ostrand: [38, 12, 28],
   rhoka: [74, 25, 34],
+  sabran: [38, 19, 28],
   sylra: [53, 28, 36],
   torv: [40, 29, 38],
   vesk: [30, 51, 26],

@@ -74,6 +74,7 @@ falls back to the in-engine cinematic render when a file is missing
 | `nisk.webp` | Generated with an image model from the Nisk prompt in docs/design/portrait-prompts.md, supplied by killian01 | The generator's output terms |
 | `ostrand.webp` | Generated with an image model from the Ostrand prompt in docs/design/portrait-prompts.md, supplied by killian01 | The generator's output terms |
 | `ysmer.webp` | Generated with an image model from the Ysmer prompt in docs/design/portrait-prompts.md | The generator's output terms |
+| `sabran.webp`, and the four `sabran_*.webp` ability icons cropped from it | The original Sabran portrait, supplied for the champion (docs/sabran-model.md) | The generator's output terms |
 
 ## Tier emblems (`public/icons/tiers/`)
 
