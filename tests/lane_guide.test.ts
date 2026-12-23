@@ -10,6 +10,7 @@ import { buildMatchSim } from '../src/net/replay';
 import { CAMP_FIRST_SPAWN_S } from '../src/sim/content/camps';
 import type { LaneId } from '../src/sim/content/map';
 import { laneOf } from '../src/sim/lanes';
+import { MARCH_S } from '../src/sim/opening_march';
 import type { TeamId } from '../src/sim/types';
 import { NUDGE_START, nudgeVisible, stepNudge } from '../src/ui/feedback_box';
 import {
@@ -65,10 +66,13 @@ describe('the words', () => {
   });
 
   it('sends the player to the first tower, by the device in hand', () => {
-    const mouse = laneCall('top', 'play', { touch: false, time: 0, arrived: false });
+    const march = laneCall('top', 'play', { touch: false, time: 5, arrived: false });
+    expect(march.line).toBe('You walk faster until your first blow. Click here to set off.');
+    expect(march.walk).toBe(true);
+    const mouse = laneCall('top', 'play', { touch: false, time: MARCH_S, arrived: false });
     expect(mouse.line).toBe('Head for your first tower. Click here to walk there.');
     expect(mouse.walk).toBe(true);
-    const touch = laneCall('bot', 'play', { touch: true, time: 0, arrived: false });
+    const touch = laneCall('bot', 'play', { touch: true, time: MARCH_S, arrived: false });
     expect(touch.line).toBe('Head for your first tower. Tap here to walk there.');
   });
 

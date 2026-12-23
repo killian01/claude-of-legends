@@ -675,6 +675,10 @@
   }
 }
 @media (max-height: 500px) and (min-width: 631px) {
+  /* Over the Social button, which floats in the same corner. */
+  .landing-preview .spotlight {
+    bottom: 76px;
+  }
   .pg.land.landing-preview .pg-hero {
     flex-direction: column;
     min-height: 330px;

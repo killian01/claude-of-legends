@@ -554,7 +554,44 @@ const films = [
 const drift = frame([58.9, 162.6], [1, -1]);
 const BEHIND_LENS = drift.at(-0.5, -10.5);
 
+// The middle of the mid lane, seen from beside it: blue comes from the left.
+const midway = frame([114.5, 114.5], [-1, -1]);
+
 const snow = [
+  {
+    id: 'opening-march',
+    family: 'change',
+    about:
+      'The Opening march of a 5v5 on the Star Orchard: Ashvyn and Sylra run at each other over the middle of the map, their first minions at their heels.',
+    scene: {
+      place: 'orchard',
+      shadow: 16,
+      snow: true,
+      waves: true,
+      // The match's own clock: the first waves are about to meet.
+      settle: 26,
+      cast: [
+        { who: 'ashvyn', at: midway.at(8, -4), face: midway.at(8, -12) },
+        { who: 'sylra', team: 1, at: midway.at(8, 0), face: midway.at(8, 12) },
+      ],
+      // Set down past the snowdrifts, so neither carries a snowball. Sylra comes
+      // on a slant toward the lens: her face is seen under the hat.
+      script: [
+        { t: 0.1, who: 1, do: 'place', at: midway.at(4.1, -14.3) },
+        { t: 0.1, who: 1, do: 'move', at: midway.at(-6.7, 4.8) },
+        { t: 1.2, who: 0, do: 'place', at: midway.at(-1.4, 4.4) },
+        { t: 1.2, who: 0, do: 'move', at: midway.at(-1.4, -10) },
+      ],
+    },
+    keep: 1,
+    takes: [
+      { t: 2, ev: 0.35, view: midway.view([-8.6, -2.6, 1], [0, -2.5, 2.15], 46) },
+      { t: 1.95, ev: 0.35, view: midway.view([-8.6, -2.4, 0.9], [0, -2.6, 2.2], 45) },
+      { t: 2, ev: 0.35, view: midway.view([-8.7, -1.8, 0.8], [0, -2.6, 2.25], 46) },
+      { t: 2, ev: 0.35, view: midway.view([-8.4, -3.2, 1.2], [0, -2.4, 2.1], 46) },
+      { t: 2.05, ev: 0.35, view: midway.view([-8.6, -2.2, 0.9], [0, -2.5, 2.2], 45) },
+    ],
+  },
   {
     id: 'snow-drift',
     family: 'change',

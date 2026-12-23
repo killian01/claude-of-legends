@@ -44,6 +44,21 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-23',
+    title: 'The 5v5 gets to its first fight sooner',
+    body: [
+      'A 5v5 used to open with a long walk. Now, for the first minute, every champion and ' +
+        'every lane minion walks 60 percent faster until their first blow, given or taken. ' +
+        'The first waves meet about ten seconds sooner in mid, and about fifteen seconds ' +
+        'sooner in the top and bot lanes.',
+      'It is the same for both teams, bots included. Your first blow puts you back on your ' +
+        'own pace, so nobody runs from a fight with it. The lane card at the top of the ' +
+        'screen says so at the start: click it to set off.',
+    ],
+    image: 'opening-march.webp',
+    link: { label: 'Play 5v5', to: 'play' },
+  },
+  {
+    day: '2026-12-23',
     title: 'Dain knocks his fists together, and they catch fire',
     body: [
       'Ember Flurry has a look of its own. Dain slams his knuckles together, sparks fly, and ' +

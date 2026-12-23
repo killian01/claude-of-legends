@@ -1,4 +1,4 @@
-import { WIDE_DECK_PX } from './royale_layout';
+import { COMPACT_ALLIES_FACE_PX, COMPACT_ALLIES_IN_PX, WIDE_DECK_PX } from './royale_layout';
 
 // The keyboard layout uses the same elements and handlers as touch.
 // Measure the HUD itself so interface zoom counts towards the space
@@ -11,10 +11,10 @@ export const COMBAT_HUD_CSS = `
   right: calc(12px + var(--safe-right, env(safe-area-inset-right, 0px)));
   bottom: calc(190px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
 }
-.compact .hud-allies { --face: 25px; gap: 4px; bottom: calc(132px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+.compact .hud-allies { --face: ${COMPACT_ALLIES_FACE_PX}px; gap: 4px; bottom: calc(132px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
 .thumbs .hud-allies {
   flex-direction: column; bottom: auto; top: calc(58px + var(--safe-top, env(safe-area-inset-top, 0px)));
-  right: calc(132px + var(--safe-right, env(safe-area-inset-right, 0px)));
+  right: calc(${COMPACT_ALLIES_IN_PX}px + var(--safe-right, env(safe-area-inset-right, 0px)));
 }
 .hud-allies > div {
   position: relative; width: var(--face); height: var(--face); border-radius: 50%;

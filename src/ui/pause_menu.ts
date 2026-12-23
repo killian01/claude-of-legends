@@ -11,11 +11,12 @@
 
 import { soloInviteUrl, validSoloKey } from '../game/solo_invite';
 import type { RoyaleView } from '../net/royale_wire';
+import { keyed } from './keyed';
 import { pauseLayoutCss } from './pause_layout';
 import { backLine } from './royale_text';
 
 export const PAUSE_TITLE = 'Paused view';
-export const PAUSE_RESUME = 'Resume (Esc)';
+export const PAUSE_RESUME = 'Resume';
 export const PAUSE_FULLSCREEN = 'Toggle fullscreen';
 export const PAUSE_LEAVE = 'Leave match';
 export const PAUSE_SETTINGS = 'Settings';
@@ -215,6 +216,8 @@ export interface PauseMenuParts {
   feedback: HTMLElement;
   // The wait's line (pauseWaitLine), kept by the HUD.
   wait: HTMLElement;
+  // Played by touch: the buttons name no key.
+  touch: boolean;
   onResume: () => void;
   onFullscreen: () => void;
   onLeave: () => void;
@@ -352,7 +355,7 @@ export function fillPauseMenu(overlay: HTMLElement, parts: PauseMenuParts) {
       ? inviteRow(fullscreen, parts.inviteView, parts.duelOffers)
       : null;
   actions.append(
-    button('resume', PAUSE_RESUME, parts.onResume),
+    button('resume', keyed(PAUSE_RESUME, 'Esc', parts.touch), parts.onResume),
     invite?.row ?? fullscreen,
     button('leave', PAUSE_LEAVE, parts.onLeave),
   );
