@@ -3,6 +3,7 @@
 // kit reads in a rail on the right. Pure DOM, self-contained CSS; Escape or
 // the back button closes it back to whatever screen opened it.
 
+import { fetchProgress, type Progress } from '../net/progress';
 import { CHAMPION_LIST, type ChampionDef } from '../sim/content/champions';
 import type { AbilityKey } from '../sim/types';
 import { BALANCE_CSS, balanceTag, format } from './balances';
@@ -19,6 +20,7 @@ import {
 } from './collection';
 import { describeAbility } from './describe';
 import { setRichLine } from './rich_text';
+import { skinCard } from './skin_card';
 
 const CSS = `${BALANCE_CSS}
 .rb, .rb * { box-sizing: border-box; }
@@ -182,6 +184,9 @@ export function openRosterBrowser(container: HTMLElement): () => void {
   let state: CollectionState | null = null;
   let shown: ChampionDef | null = null;
 
+  // What the earned skin's card counts from.
+  let progress: Progress | null = null;
+
   const renderBalance = (): void => {
     balance.replaceChildren();
     if (state) balance.appendChild(balanceTag('laurels', state.laurels));
@@ -220,6 +225,8 @@ export function openRosterBrowser(container: HTMLElement): () => void {
     role.style.color = ROLE_COLORS[c.role] ?? '#c9d8ae';
     detail.appendChild(role);
     detail.appendChild(el('p', 'rb-detail-blurb', c.blurb));
+    const skin = skinCard(progress, c.id, c.name.split(',')[0] ?? c.name);
+    if (skin) detail.appendChild(skin);
     const passive = el('div', 'rb-ability');
     const passiveHead = el('b', '', `Passive, ${c.passive.name}.`);
     passive.append(passiveHead, ` ${c.passive.description}`);
@@ -317,6 +324,10 @@ export function openRosterBrowser(container: HTMLElement): () => void {
 
   // The wall arrives a moment after the page, and redraws it in place
   // rather than holding the roster back on a fetch.
+  void fetchProgress().then((loaded) => {
+    progress = loaded;
+    if (shown) renderDetail(shown);
+  });
   void loadCollection().then((loaded) => {
     state = loaded;
     renderBalance();

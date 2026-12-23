@@ -44,6 +44,20 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 export const NEWS: readonly NewsEntry[] = [
   {
     day: '2026-12-23',
+    title: 'Play a champion, earn its new look, spells and all',
+    body: [
+      'Every champion now has a fifth skin that you earn by playing. It changes the body and ' +
+        "every spell with it: in Blue Ember, Dain's fists burn blue and so does the fire he " +
+        'calls down. Danger rings and team colours stay as they were.',
+      'Every kill and assist with a champion counts, in 5v5, battle royale and Thornfray, as ' +
+        'a Guest too. Your first skin takes 12 of them, each one after it 40. Practice, which ' +
+        'runs in your browser alone, does not count.',
+    ],
+    image: 'dain-blue-ember.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
+    day: '2026-12-23',
     title: 'The 5v5 gets to its first fight sooner',
     body: [
       'A 5v5 used to open with a long walk. Now, for the first minute, every champion and ' +

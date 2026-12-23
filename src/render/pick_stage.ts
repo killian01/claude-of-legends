@@ -17,6 +17,7 @@ import { fitCharge, stompPoint } from './champions/heavy_melee';
 import { launchExit, weaponPoint } from './champions/launch';
 import { RAMPART_SCALE } from './champions/manifest';
 import { disposeDeep } from './dispose';
+import { paintOf } from './dye';
 import { previewSpell } from './pick_spell';
 import { preloadDainEffects } from './vfx/dain_fx';
 import { preloadElowenEffects } from './vfx/elowen_fx';
@@ -49,6 +50,7 @@ export class PickStage {
   private readonly observer: ResizeObserver;
   private actor?: ChampionVisual;
   private champion?: ChampionDef;
+  private skin = 0;
   private effect?: ReturnType<typeof previewSpell>;
   private height = 2;
   private angle = 0;
@@ -137,6 +139,7 @@ export class PickStage {
       return;
     }
     this.champion = c;
+    this.skin = skin;
     this.actor = actor;
     this.body.add(actor.root);
     this.rim.color.set(skinOf(c.id, skin).accent).lerp(new THREE.Color(0xb7eaff), 0.5);
@@ -192,6 +195,7 @@ export class PickStage {
           ? () => launchExit(this.scene, this.actor, tag)
           : undefined,
       () => weaponPoint(this.scene, this.actor),
+      paintOf(this.champion.id, this.skin),
     );
     this.scene.add(this.effect.scene);
     if (this.effect.reach) this.body.rotation.y = Math.PI / 2;

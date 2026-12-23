@@ -79,7 +79,9 @@ the old name is put on the new one.
 
 ## Match progress
 
-The server keeps your public match and win counts by champion, best
+The server keeps your public match and win counts by champion, your
+takedowns with each champion, the champions whose earned skin is yours and
+what your last match added to that count, best
 takedowns by mode, first kill, assist and victory milestones, current
 mission counters, earned stars and portrait frames. The last result keeps
 its time, mode, champion, record flag, milestones and points and stars

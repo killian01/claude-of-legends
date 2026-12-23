@@ -75,6 +75,7 @@ import { loadStarOrchard } from './game/star_orchard_records';
 import { swapsFrom } from './game/swap_notes';
 import { roundArrival, type ThornfrayNext, thornfrayNext } from './game/thornfray_flow';
 import { voidmaulSlamsFrom } from './game/voidmaul_slam_notes';
+import { wornNext } from './game/wear_next';
 import { buildIdFromMeta, startBuildWatch } from './net/build_watch';
 import { ClientWorld, type PlanetWalk } from './net/client_world';
 import { type HitNote, personalCombat } from './net/combat_notes';
@@ -2545,8 +2546,11 @@ async function thornfrayLoop(guest: boolean, first: FrayGameId | null): Promise<
     const choice = game ? await pickForRoyale('respawn', true, game) : null;
     if (!game || !choice) return 'menu';
     let next: ThornfrayNext;
-    do next = thornfrayNext(await runThornfray(choice.pick, game, guest));
-    while (next === 'again');
+    let pick = choice.pick;
+    do {
+      pick = wornNext(pick);
+      next = thornfrayNext(await runThornfray(pick, game, guest));
+    } while (next === 'again');
     if (next === 'home') return 'menu';
   }
   return 'menu';
@@ -2618,6 +2622,11 @@ async function royaleLoop(
   let transfer: SoloTransfer | undefined;
   const run = new RoyaleRun(variant, choice.pick);
   for (;;) {
+    const worn = wornNext(run.pick);
+    if (worn !== run.pick) {
+      run.pick = worn;
+      updateSettings({ royalePick: worn });
+    }
     const result = await runRoyale(run.variant, run.pick, guest, run, link, seat, host, transfer);
     const { action } = result;
     transfer = result.transfer;

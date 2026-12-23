@@ -21,11 +21,12 @@ import {
 import { getSettings } from '../game/settings';
 import { prefetchStarOrchard } from '../game/star_orchard';
 import { applyUiScale, effectiveUiScale } from '../game/ui_scale';
+import { takeWear } from '../game/wear_next';
+import { fetchProgress, type Progress } from '../net/progress';
 import type { SelectClaim, SelectPlayer } from '../net/protocol';
 import { preloadChampionAssets } from '../render/champions';
 import { CHAMPION_LIST, CHAMPIONS, type ChampionRole } from '../sim/content/champions';
 import { SIGIL_LIST } from '../sim/content/sigils';
-import { SKINS } from '../sim/content/skins';
 import type { ForgedChampionDef } from '../sim/forge/forged_def';
 import { resolveForgedChampion } from '../sim/forge/resolve';
 import type { LanePreference, PlaybookDef } from '../sim/playbook/types';
@@ -39,6 +40,7 @@ import {
   standingOf,
 } from './collection';
 import { describeAbility, describeSigil } from './describe';
+import { skinToPlay } from './earned_pick';
 import { friendPanel } from './friends';
 import { startBackdrop } from './home_backdrop';
 import { type SaveOutcome, saveName } from './ladder_box';
@@ -85,6 +87,7 @@ import {
 import { pickPreview } from './pick_preview';
 import { NAME_FIELD_MAX } from './points_text';
 import { queueText } from './queue_text';
+import { paintSkinRow } from './skin_row';
 import { TEAM_TINT, teamClass } from './team_look';
 import { attachTooltip, hideTooltip } from './tooltips';
 
@@ -1004,29 +1007,43 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
   const teamCss = '#4a7dd6';
   const preview = pickPreview(TEAM_TINT[0]);
   const skinRow = el('div', 'menu-skins');
+  // What the earned skin's chip counts from (src/ui/earned_pick.ts). Until
+  // it is read, and for a visitor, that skin is locked.
+  let progress: Progress | null = null;
+  // The last skin picked that can be worn: what Lock in asks for while a
+  // locked one is on the turning body.
+  let wornSkin = 0;
+  const paintSkins = (): void => {
+    if (!championId) {
+      skinRow.textContent = '';
+      return;
+    }
+    paintSkinRow(skinRow, {
+      championId,
+      championName: CHAMPIONS[championId]?.name.split(',')[0] ?? championId,
+      shown: skinIndex,
+      teamCss,
+      progress,
+      onPick: (i, locked) => {
+        if (lockedIn) return;
+        skinIndex = i;
+        if (!locked) wornSkin = i;
+        renderSkins();
+      },
+    });
+  };
   const renderSkins = (): void => {
-    skinRow.textContent = '';
     const chosen = championId && CHAMPIONS[championId];
     if (chosen) {
       const art = champButtons.get(chosen.id)?.querySelector('img')?.src;
       preview.show(chosen, skinIndex, art);
     }
-    const list = championId ? (SKINS[championId] ?? []) : [];
-    for (const [i, s] of list.entries()) {
-      const btn = el('button', 'menu-skin', s.name) as HTMLButtonElement;
-      btn.classList.toggle('picked', i === skinIndex);
-      const swatch = el('span', 'menu-skin-swatch');
-      const body = s.body === null ? teamCss : `#${s.body.toString(16).padStart(6, '0')}`;
-      const accent = `#${s.accent.toString(16).padStart(6, '0')}`;
-      swatch.style.background = `linear-gradient(135deg, ${body} 55%, ${accent} 55%)`;
-      btn.appendChild(swatch);
-      btn.addEventListener('click', () => {
-        skinIndex = i;
-        renderSkins();
-      });
-      skinRow.appendChild(btn);
-    }
+    paintSkins();
   };
+  void fetchProgress().then((loaded) => {
+    progress = loaded;
+    paintSkins();
+  });
 
   const grid = el('div', 'menu-grid');
   const champButtons = new Map<string, HTMLButtonElement>();
@@ -1079,6 +1096,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
       championId = c.id;
       botId = null;
       skinIndex = 0;
+      wornSkin = 0;
       renderSkins();
       for (const [id, b] of champButtons) b.classList.toggle('picked', id === c.id);
       laneFor(c.role, c.name.split(',')[0] ?? c.name);
@@ -1128,7 +1146,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     onLock({
       championId,
       sigils: [sigils[0]!, sigils[1]!],
-      skin: skinIndex,
+      skin: championId ? skinToPlay(progress, championId, skinIndex, wornSkin) : 0,
       ...(botId !== null ? { botId } : {}),
       lane: heldLane ?? choice.lane,
       ...(practiceBots !== null ? { practiceBots } : {}),
@@ -1165,6 +1183,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
         championId = b.championId;
         botId = b.id;
         skinIndex = b.skin;
+        wornSkin = b.skin;
         sigils.splice(0, sigils.length, b.sigils[0], b.sigils[1]);
         syncSigils();
         renderSkins();
@@ -1217,6 +1236,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
       championId = def.id;
       botId = null;
       skinIndex = 0;
+      wornSkin = 0;
       renderSkins();
       for (const [id, b] of champButtons) b.classList.toggle('picked', id === def.id);
       preview.show(resolved, skinIndex, btn.querySelector('img')?.src);
@@ -1362,6 +1382,17 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
     };
     update();
     timer = window.setInterval(update, 500);
+  }
+
+  // "Play it now" (src/game/wear_next.ts): the select opens on that champion
+  // in its new skin.
+  const wear = takeWear();
+  if (wear) {
+    champButtons.get(wear.championId)?.click();
+    if (championId === wear.championId) {
+      skinIndex = wornSkin = wear.skin;
+      renderSkins();
+    }
   }
 
   return {

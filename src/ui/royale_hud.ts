@@ -86,6 +86,7 @@ import {
 } from './royale_text';
 import { RoyaleWinView } from './royale_win_view';
 import type { SeatLine } from './seat_lines';
+import { skinRewardBar } from './skin_reward';
 import { SoloRivals } from './solo_rivals';
 
 // An enemy champion this close counts as near, for the fight and takedown
@@ -1034,6 +1035,16 @@ export class RoyaleHud {
         ? `Goal reached · ${last} → ${now}`
         : (this.win.crestLine ?? `Battle royale · ${royaleMode(result.v).title}`);
     card.append(el('div', 'br-end-kicker', kicker), el('h2', '', model.title), lines);
+    if (id)
+      card.append(
+        skinRewardBar({
+          championId: id,
+          onPlayNow: () => {
+            requestGameFullscreen();
+            this.host.onExit('again');
+          },
+        }),
+      );
     const btns = el('div', 'br-end-btns');
     const button = (
       text: string,

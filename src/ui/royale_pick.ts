@@ -20,11 +20,11 @@ import { preloadChampionAssets } from '../render/champions';
 import type { FrayGame } from '../sim/content/bouts/games';
 import { CHAMPION_LIST } from '../sim/content/champions';
 import { SIGIL_LIST } from '../sim/content/sigils';
-import { SKINS } from '../sim/content/skins';
 import type { RoyaleVariant } from '../sim/royale/types';
 import { ROLE_COLORS, setPortrait } from './champion_art';
 import { nextPlay, pickGoal } from './champion_goal';
 import { describeSigil } from './describe';
+import { skinToPlay } from './earned_pick';
 import { showPickRanks } from './match_honors';
 import { el, screen } from './menu';
 import { championComboStep } from './opening_duel';
@@ -42,6 +42,7 @@ import {
   withChampion,
   withCrew,
 } from './royale_pick_rules';
+import { paintSkinRow } from './skin_row';
 import { soloRoom } from './solo_room';
 import { attachTooltip, hideTooltip } from './tooltips';
 
@@ -165,14 +166,15 @@ const CSS = `
   .br-pick-blurb { display: none; }
   .br-pick-side .menu-label { margin: 4px 0 2px; }
   .br-pick-side .menu-skins, .br-pick-side .menu-sigils { margin: 2px 0 2px; gap: 4px; }
-  .br-pick-side .menu-skin { padding: 4px 7px 4px 22px; font-size: 10px; }
-  .br-pick-side .menu-sigil { padding: 5px 2px; font-size: 10px; min-height: 30px; }
+  .br-pick-side .menu-skin { padding: 3px 7px 3px 22px; font-size: 10px; }
+  .br-pick-side .menu-skin-hint { font-size: 10px; }
+  .br-pick-side .menu-sigil { padding: 4px 2px; font-size: 10px; min-height: 26px; }
   .br-pick-crew { width: 236px; }
   .br-pick-crew small, .br-pick-crew-line { display: none; }
   .br-pick-crews { margin: 0; gap: 4px; }
   .br-pick-crews .menu-sigil { padding: 3px 2px; font-size: 10px; min-height: 24px; }
   .br-pick-invite { flex-basis: 92px; min-height: 32px; font-size: 11px; }
-  .br-pick-actions { padding-top: 4px; }
+  .br-pick-actions { padding-top: 4px; position: sticky; bottom: 0; background: #080e18; }
   .br-pick-actions .menu-btn { margin-top: 4px; padding: 6px; font-size: 12px; }
   .br-pick-play.menu-btn.primary { padding: 8px 6px; font-size: 14px; }
 }
@@ -216,6 +218,9 @@ export function showRoyalePick(
   card.classList.add('br-pick');
   let pick: RoyalePick = { ...opts.initial, sigils: [...opts.initial.sigils] };
   let sigils: string[] = [...pick.sigils];
+  // The last skin picked that can be worn: what Play asks for while a locked
+  // one is on the turning body (src/ui/earned_pick.ts).
+  let worn = { championId: pick.championId, skin: pick.skin };
 
   const mode = royaleMode(opts.variant);
   const head = el('div', 'br-pick-head');
@@ -396,23 +401,19 @@ export function showRoyalePick(
     roleLine.style.color = def ? (ROLE_COLORS[def.role] ?? '#c9d8ae') : '';
     roleLine.append(personal);
     showGoal();
-    skinRow.textContent = '';
-    for (const [i, s] of (SKINS[pick.championId] ?? []).entries()) {
-      const btn = el('button', 'menu-skin', s.name) as HTMLButtonElement;
-      btn.type = 'button';
-      btn.classList.toggle('picked', i === pick.skin);
-      const swatch = el('span', 'menu-skin-swatch');
-      const bodyColor = s.body === null ? '#b8963f' : `#${s.body.toString(16).padStart(6, '0')}`;
-      const accent = `#${s.accent.toString(16).padStart(6, '0')}`;
-      swatch.style.background = `linear-gradient(135deg, ${bodyColor} 55%, ${accent} 55%)`;
-      btn.appendChild(swatch);
-      btn.addEventListener('click', () => {
+    paintSkinRow(skinRow, {
+      championId: pick.championId,
+      championName: name.textContent ?? pick.championId,
+      shown: pick.skin,
+      teamCss: '#b8963f',
+      progress,
+      onPick: (i, locked) => {
         pick = { ...pick, skin: i };
+        if (!locked) worn = { championId: pick.championId, skin: i };
         render();
         showModel();
-      });
-      skinRow.appendChild(btn);
-    }
+      },
+    });
     for (const [id, b] of sigilButtons) b.classList.toggle('picked', sigils.includes(id));
     for (const [crew, b] of crewButtons) b.classList.toggle('picked', crew === (pick.crew ?? 1));
     crewLine.textContent = crewChoice(pick.crew).line;
@@ -429,7 +430,7 @@ export function showRoyalePick(
   void showPickRanks(cards).then((loaded) => {
     if (gone || !loaded) return;
     progress = loaded;
-    showGoal();
+    render();
   });
   const remove = (): void => {
     if (gone) return;
@@ -468,7 +469,10 @@ export function showRoyalePick(
     if (gone || submitted || !pickReady(sigils)) return;
     if (friend && (!invite || invite.disabled || document.hidden)) return;
     submitted = true;
-    const choice: RoyalePick = { ...pick, sigils: [sigils[0], sigils[1]] };
+    const fallback = worn.championId === pick.championId ? worn.skin : 0;
+    // Unread progress leaves the answer to the server, which has it.
+    const skin = progress ? skinToPlay(progress, pick.championId, pick.skin, fallback) : pick.skin;
+    const choice: RoyalePick = { ...pick, skin, sigils: [sigils[0], sigils[1]] };
     if (friend) opts.onPlay(choice, true);
     else opts.onPlay(choice);
   }

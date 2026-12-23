@@ -14,6 +14,7 @@ import { appNav, type Frame } from '../game/nav';
 import { runSeries, runSparring } from '../game/sparring';
 import { SERIES_SEEDS, type SparResult } from '../game/sparring_core';
 import { type CoachTurn, commentOf } from '../net/coach_chat';
+import { fetchProgress, type Progress } from '../net/progress';
 import type { RecordEntry, RecordRow, RecordTallies } from '../net/record';
 import { CHAMPION_LIST, CHAMPIONS, homeLane } from '../sim/content/champions';
 import { ITEMS } from '../sim/content/items';
@@ -50,6 +51,7 @@ import {
 import { BALANCE_CSS, balanceTag } from './balances';
 import { setPortrait } from './champion_art';
 import { loadCollection } from './collection';
+import { earnedState, takedownWords } from './earned_pick';
 import { sigilImageUrl } from './icon_images';
 import { buildCounts, buildRow, itemCatalog } from './item_catalog';
 import { LANE_CHOICES, laneWords } from './lane_select';
@@ -554,6 +556,9 @@ export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): 
     renderAll();
   };
 
+  // What the earned skin of a bot's champion counts from.
+  let progress: Progress | null = null;
+
   async function loadArena(): Promise<void> {
     const r = await api<{ left: number | null; cap: number; pool: number; nextRoundInMs: number }>(
       '/api/bots/arena',
@@ -647,6 +652,10 @@ export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): 
 
   async function load(keepId: string | null): Promise<void> {
     void loadEmbers();
+    void fetchProgress().then((loaded) => {
+      progress = loaded;
+      renderMain();
+    });
     const r = await api<{ bots: BotView[] }>('/api/bots');
     if (!r.ok) {
       say(r.error, true);
@@ -1174,6 +1183,12 @@ export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): 
       const o = document.createElement('option');
       o.value = String(i);
       o.textContent = s.name;
+      // A locked earned skin is listed with its count and cannot be chosen.
+      const earned = earnedState(progress, bot.championId);
+      if (earned?.index === i && earned.locked) {
+        o.textContent = `${s.name} (locked, ${takedownWords(earned)})`;
+        o.disabled = true;
+      }
       skin.append(o);
     }
     skin.value = String(bot.skin);

@@ -234,6 +234,10 @@ _Avoid_: client authority, rollback, netcode
 A purely cosmetic appearance variant of a champion, chosen at champion select and visible to everyone. Never affects gameplay, stats, or the Policy observation.
 _Avoid_: costume, chroma
 
+**Earned skin**:
+The one Skin of each champion that is locked until it is earned: it repaints the body and every spell, attack and effect of the champion's caster, never a team colour or a danger ring. Earned by playing that champion: its takedowns (kills and assists) add up over every match the server runs, 12 for a person's first earned skin and 40 for each one after (src/net/earned_skins.ts). A locked one asked for at any door falls back to the default.
+_Avoid_: reward skin, unlockable, prestige skin
+
 **River**:
 The open diagonal corridor between the two halves, running from the point where the top lane crosses it to the point where the bot lane does. Neutral ground: it holds the two Warden pits, and it is the road between the lanes, so rotating from one lane to another goes along it instead of back through your own base. No jungle wall may stand in it.
 _Avoid_: stream, channel, mid river (it is one river, end to end)
