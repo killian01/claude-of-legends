@@ -10,6 +10,7 @@ import type { FavorStacks } from './sim/favors';
 import type { Vec3 } from './sim/geo';
 import type { Projectile } from './sim/projectiles';
 import type { RingClock } from './sim/rings';
+import type { DriftView } from './sim/snowfall';
 import type { AbilityKey, ScoreRow, TeamId, Vec2 } from './sim/types';
 import type { Unit } from './sim/unit';
 import type { Wall } from './sim/walls';
@@ -49,6 +50,9 @@ export interface IWorld {
   // The rings' clocks (ADR 0022): the live creature or the next rise and
   // the aspect in play, per ring; empty on a map without rings.
   ringClocks(): readonly RingClock[];
+  // The snowdrifts of a match it snows in (CONTEXT.md: Snowfall), full or
+  // taken, both teams alike; null or absent in every other.
+  snowDrifts?(): readonly DriftView[] | null;
   // The favors a team holds (ADR 0022), every aspect at zero for none.
   teamFavors(team: TeamId): FavorStacks;
   // When a team's Wrath ends (ADR 0022, round two), null when it holds none.

@@ -240,6 +240,7 @@ import { suggestedItem } from './shop_suggestion';
 import { followShortBar, followShortWindow, shortBarCss, shortWindowCss } from './short_window';
 import { unlearnedFace } from './slot_face';
 import { rankable } from './slot_tap';
+import { SnowLine } from './snow_line';
 import { SpellCall } from './spell_call';
 import { targetBadge } from './target_badge';
 import { TEAM_TINT, teamClass, teamLook } from './team_look';
@@ -1385,6 +1386,7 @@ export interface NetHooks {
 
 export class Hud {
   private readonly duel = new DuelView();
+  private readonly snowLine = new SnowLine();
   private foeAttack?: (id: number) => void;
   private readonly world: IWorld;
   private readonly selfId: number;
@@ -4119,6 +4121,8 @@ export class Hud {
     const standing = new Map<string, number>();
     const shown: [Status, string, number][] = [];
     const live = u.statuses.filter((s) => s.until > this.world.time && !isFray(s));
+    const snowLine = this.snowLine.step(live.some((s) => s.kind === 'snowball'));
+    if (snowLine && this.guideMode === 'play') this.announce(snowLine, '#dff0ff', 4200);
     for (const s of this.fray ? onePerKind(live.filter(answered)) : live) {
       const n = (seen.get(s.kind) ?? 0) + 1;
       seen.set(s.kind, n);

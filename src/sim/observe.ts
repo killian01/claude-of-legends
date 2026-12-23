@@ -21,6 +21,7 @@ import type {
   ObsZone,
 } from './policy';
 import type { Sim } from './sim';
+import { driftViews, snowballOf } from './snowfall';
 import { effectiveRank } from './stats';
 import { isInvulnerable } from './structure_rules';
 import { swornWithin } from './sworn';
@@ -323,6 +324,14 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
     ...(pit ? { wardenPit: { x: pit.x, z: pit.z } } : {}),
     creatures: sim.ringClocks(),
     camps: sim.campsFor(u.team),
+    ...(sim.drifts
+      ? {
+          snow: {
+            held: snowballOf(u, sim.time) !== null,
+            drifts: driftViews(sim.drifts, sim.time),
+          },
+        }
+      : {}),
     projectiles,
     zones,
     walls,

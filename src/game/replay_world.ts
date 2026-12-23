@@ -14,6 +14,7 @@ import type { FavorStacks } from '../sim/favors';
 import type { Projectile } from '../sim/projectiles';
 import type { RingClock } from '../sim/rings';
 import type { Sim } from '../sim/sim';
+import type { DriftView } from '../sim/snowfall';
 import type { ScoreRow, TeamId } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import type { Wall } from '../sim/walls';
@@ -82,6 +83,9 @@ export class ReplayWorld implements IWorld {
   }
   ringClocks(): readonly RingClock[] {
     return this.sim.ringClocks();
+  }
+  snowDrifts(): readonly DriftView[] | null {
+    return this.sim.snowDrifts();
   }
   teamFavors(team: TeamId): FavorStacks {
     return this.sim.teamFavors(team);

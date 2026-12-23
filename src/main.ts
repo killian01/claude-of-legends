@@ -93,7 +93,7 @@ import {
 import type { ClientMsg, ForgedMatchAssets, ServerMsg } from './net/protocol';
 import {
   applyReplayEvent,
-  buildMatchSim,
+  buildRecordSim,
   expectedCheck,
   orchardSim,
   type ReplayEvent,
@@ -110,6 +110,7 @@ import {
 } from './net/royale_client';
 import { REDIAL_ANSWER_MS, REDIAL_DELAYS_MS, redialDelay, sayLeave } from './net/royale_redial';
 import type { RoyaleResult } from './net/royale_wire';
+import { snowsOn } from './net/snow_days';
 import { type SeatRules, type SoloSession, soloSession } from './net/solo_session';
 import { SoloTransfer } from './net/solo_transfer';
 import {
@@ -443,7 +444,12 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
     // None at select is the Range (CONTEXT.md): the champion alone in its
     // base with the Strikeposts, no bots, no winner and no report.
     const range = pick.bots === 'range';
-    const sim = orchardSim(loaded.orchard, seed, range ? { team: 0 } : undefined);
+    const sim = orchardSim(
+      loaded.orchard,
+      seed,
+      range ? { team: 0 } : undefined,
+      !range && snowsOn(new Date()),
+    );
     if (pick.forged) sim.addForgedChampion(pick.forged);
     const world: IWorld = sim;
     const self = sim.addChampion(0, undefined, pick.championId, pick.skin);
@@ -667,13 +673,13 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
   const rec = record;
   // The terrain bakes the two sides' crystal colors while it loads.
   // Decide which seat we follow before building its copy of the map.
-  const { sim: first, unitIds } = buildMatchSim(orchard, rec.seed, rec.picks, rec.forged ?? []);
+  const { sim: first, unitIds } = buildRecordSim(orchard, rec);
   const viewerIdx = followedSeat(rec.picks, unitIds, follow);
   const viewerTeam = rec.picks[viewerIdx]!.team;
   const loaded = await loadOrchard(viewerTeam);
   if (!loaded) return 'menu';
   return new Promise((resolve) => {
-    const build = (): Sim => buildMatchSim(orchard, rec.seed, rec.picks, rec.forged ?? []).sim;
+    const build = (): Sim => buildRecordSim(orchard, rec).sim;
     // Unit ids are deterministic too: the first build names the seats and
     // every rebuild lands the same ids.
     let sim = first;

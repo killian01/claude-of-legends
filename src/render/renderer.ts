@@ -39,6 +39,7 @@ import type { VoidmaulAttackKind } from '../sim/content/voidmaul_slam';
 import { onFountain } from '../sim/fountain';
 import { copy, type Vec3 } from '../sim/geo';
 import type { Projectile } from '../sim/projectiles';
+import { snowballOf } from '../sim/snowfall';
 import { otherTeam } from '../sim/teams';
 import { type AbilityKey, DT, type TeamId, type Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
@@ -151,6 +152,8 @@ import {
 } from './royale_cues';
 import { ShaderHold } from './shader_hold';
 import { pickShieldHolder, type ShieldCandidate } from './shield_holder';
+import { SnowCover } from './snow_cover';
+import { Snowfall, type SnowHolder } from './snowfall';
 import { fumbleSwirl, StealthVeils } from './status_veils';
 import { crownHeight, crownLift, flightProgress, isStill } from './structure_fire';
 import { buildSwornPennant, flutterPennant } from './sworn_pennant';
@@ -508,6 +511,9 @@ export class Renderer {
   // The map's scenery darkened by the fog where it rises past the sheet
   // (fog_dim.ts); null on the planet, which has no sheet.
   private readonly fogDim: FogDimUniforms | null;
+  // The Snowfall's picture, null in a match without it.
+  private snowCover: SnowCover | null = null;
+  private snowfall: Snowfall | null = null;
   // Bodies fading out after their removal. A rigged creature first plays
   // its fall for holdMs, its mixer stepped by `step`, then fades.
   private readonly dying: {
@@ -2368,12 +2374,47 @@ export class Renderer {
     };
   }
 
+  // The Snowfall over the map this frame: the flakes around the view, the
+  // drifts as they stand, and a ball by whoever the viewer sees hold one.
+  private updateSnow(now: number, dtMs: number): void {
+    const fall = this.snowfall;
+    const drifts = this.world.snowDrifts?.();
+    if (!fall || !drifts) return;
+    const holders: SnowHolder[] = [];
+    for (const [id, t] of this.tracked) {
+      if (t.kind !== 'champion' || !t.mesh.visible) continue;
+      const u = this.world.units.get(id);
+      if (!u || u.dead || !snowballOf(u, this.world.time)) continue;
+      holders.push({ at: t.mesh.position, height: t.barY });
+    }
+    fall.update(dtMs / 1000, drifts, this.camFocus, holders, {
+      lean: !this.dial.rung.shadows,
+      pixels: this.gl.domElement.height,
+      now,
+    });
+  }
+
   // The authored terrain is the map (ADR 0021): scenery, ground and the
   // painted structures come parsed from the export.
   private buildMap(): void {
     this.scene.add(this.terrain.root);
     const prepareView = this.terrain.prepareView;
     if (prepareView) this.scene.onBeforeRender = (_gl, _scene, camera) => prepareView(camera);
+    // It snows (CONTEXT.md: Snowfall): the scenery whitens before it takes
+    // the fog, so the fog darkens the snow with the rest.
+    const drifts = this.world.snowDrifts?.();
+    if (drifts && !this.planet) {
+      const cover = new SnowCover();
+      const fall = new Snowfall(drifts, (x, z) => this.groundHeight(x, z));
+      cover.lay(this.terrain.root);
+      this.scene.add(fall.group);
+      this.snowCover = cover;
+      this.snowfall = fall;
+      this.cleanups.push(() => {
+        fall.dispose();
+        cover.dispose();
+      });
+    }
     if (this.fogDim) fogDimTree(this.terrain.root, this.fogDim);
     if (this.planet) this.scene.add(this.planet.sky.group);
     else {
@@ -2417,6 +2458,7 @@ export class Renderer {
   private buildUnitMesh(u: Readonly<Unit>): UnitFigure {
     const authored = this.terrain.structure(u);
     if (authored) {
+      this.snowCover?.lay(authored.holder);
       if (this.fogDim) fogDimTree(authored.holder, this.fogDim);
       return authored;
     }
@@ -4399,6 +4441,7 @@ export class Renderer {
     }
     this.updateWindups(now, alpha);
     this.vfx.update(now, dtMs, this.camDirScene);
+    this.updateSnow(now, dtMs);
     this.voidmaulRifts.update(dtMs);
     this.voidmaulImpacts.update(dtMs);
     this.towerShots.update(now);

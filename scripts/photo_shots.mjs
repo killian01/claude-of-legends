@@ -548,4 +548,47 @@ const films = [
   },
 ];
 
-export const SHOTS = [...places, ...bodies, ...creatures, ...modes, ...films];
+// ----------------------------------------------------------------- snow
+
+// By the drift where the middle lane's waves meet, and on the lane by the
+// bridge's landing.
+const drift = frame([110.4, 108.3], [-0.98, 0.1]);
+
+const snow = [
+  {
+    id: 'snow-drift',
+    family: 'change',
+    about:
+      'Snow on the Star Orchard, the 5v5 map: Sylra beside a snowdrift on the lane, its snowballs ready to be picked up.',
+    scene: {
+      place: 'orchard',
+      shadow: 14,
+      snow: true,
+      cast: [{ who: 'sylra', at: drift.at(2.9, 0.6), face: drift.at(5, -4) }],
+    },
+    keep: 1,
+    takes: [
+      { t: 0.5, view: drift.view([3.4, -8, 2.6], [1.3, 0, 1.9], 44, 0.012, [2.5, 0, 2.2]) },
+      { t: 0.5, view: drift.view([3.2, -6.4, 2.2], [1.5, 0, 1.8], 45, 0.012, [2.5, 0, 2.2]) },
+    ],
+  },
+  {
+    id: 'snow-bridge',
+    family: 'map',
+    about:
+      'Snow on the Star Orchard, the 5v5 map: Ashvyn on a white bridge, the forest and the blue base under snow ahead.',
+    scene: {
+      place: 'orchard',
+      snow: true,
+      cast: [{ who: 'ashvyn', at: [114, 80.8], face: [126, 74] }],
+    },
+    keep: 0,
+    takes: [
+      { t: 0.7, view: span.view([0.4, -8, 3.4], [-1.6, 0, 3.6], 44) },
+      { t: 0.7, view: span.view([1.8, -7, 4.4], [-1.6, 0, 3.4], 46) },
+      { t: 0.7, view: span.view([1.2, -10.5, 5.6], [-2, 0, 3.6], 40) },
+    ],
+  },
+];
+
+export const SHOTS = [...places, ...snow, ...bodies, ...creatures, ...modes, ...films];

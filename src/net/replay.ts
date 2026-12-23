@@ -158,19 +158,29 @@ export interface ReplayRecord {
   // banked a battle royale award, whose escorts are dealt differently;
   // absent when there were none.
   royale?: RoyaleRecord;
+  // It snowed (CONTEXT.md: Snowfall, ADR 0037): the sim is built with its
+  // drifts. Additive: a record without it plays as it always did.
+  snow?: true;
 }
 
 // A bare Sim on the Star Orchard: a fresh walkability grid over the shared
 // export, strict navigation. buildMatchSim seats a match on it; the
 // practice match (src/main.ts) and the dev showcase seat their own. `range`
 // makes it the Range (CONTEXT.md), the Strikeposts standing in that team's
-// base; a Range has no replay, so buildMatchSim never asks for one.
-export function orchardSim(orchard: StarOrchard, seed: number, range?: { team: TeamId }): Sim {
+// base; a Range has no replay, so buildMatchSim never asks for one. `snow`
+// lays the Snowfall's drifts (ADR 0037).
+export function orchardSim(
+  orchard: StarOrchard,
+  seed: number,
+  range?: { team: TeamId },
+  snow = false,
+): Sim {
   return new Sim(seed, {
     map: orchard.map,
     nav: new TerrainNavGrid(orchard.navigation),
     strictNavigation: true,
     ...(range ? { range } : {}),
+    ...(snow ? { snow } : {}),
   });
 }
 
@@ -185,8 +195,9 @@ export function buildMatchSim(
   seed: number,
   picks: readonly ReplayPick[],
   forged: readonly ForgedChampionDef[] = [],
+  snow = false,
 ): { sim: Sim; unitIds: number[] } {
-  const sim = orchardSim(orchard, seed);
+  const sim = orchardSim(orchard, seed, undefined, snow);
   for (const def of forged) sim.addForgedChampion(def);
   const unitIds: number[] = [];
   for (const p of picks) {
@@ -200,6 +211,14 @@ export function buildMatchSim(
     else if (p.bot) attachBot(sim, unit.id, p.bot);
   }
   return { sim, unitIds };
+}
+
+// The match a 5v5 record holds, as it began: what every viewer of one builds.
+export function buildRecordSim(
+  orchard: StarOrchard,
+  rec: ReplayRecord,
+): { sim: Sim; unitIds: number[] } {
+  return buildMatchSim(orchard, rec.seed, rec.picks, rec.forged ?? [], rec.snow === true);
 }
 
 // The Wanderseed as a host has read it (ADR 0031): the layout record and a

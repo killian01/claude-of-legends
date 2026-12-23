@@ -776,6 +776,22 @@ back on its spot. One stands bare, one plated, so a kit reads against no resista
 against a tank's. Pays nothing.
 _Avoid_: dummy, target dummy, training dummy
 
+**Snowfall**:
+The 5v5's event at the turn of the year: on its days it snows on the Star Orchard, Snowdrifts lie
+along the lanes and champions throw Snowballs. The host reads the calendar as it makes the match
+(ADR 0037); the Range, the Arena and sparring have no weather.
+_Avoid_: winter event, Christmas mode, blizzard
+
+**Snowdrift**:
+A mound of snow by a lane, four of them a lane, that gives a Snowball to the champion walking over
+it with an empty hand and lies full again a little later. Everyone sees which are full.
+_Avoid_: snow pile, pickup
+
+**Snowball**:
+What a Snowdrift gives: held a while, seen by all, and thrown by itself at the first enemy
+champion its holder attacks, from past any attack's reach. It hurts a little and slows.
+_Avoid_: snow charge, projectile
+
 **Forge queue**:
 The matchmaking queue where forged champions are allowed, alongside roster champions. Every
 other queue is roster-only. Rated on its own rating, separate from the Ranked queue's.

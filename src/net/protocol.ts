@@ -582,6 +582,8 @@ export type ServerMsg =
       joinedByLink?: true;
       // The match's team count (ADR 0030); absent for the 5v5's two.
       teams?: number;
+      // It snows (CONTEXT.md: Snowfall): where the drifts lie, x and z pairs.
+      snow?: number[];
       // A battle royale on the Wanderseed (ADR 0031): its variant and how
       // many seats it holds, and in Crews the crew size (ADR 0034; absent
       // in Solo). A new one on the same socket (Respawn's next match)
@@ -627,6 +629,9 @@ export type ServerMsg =
       objPit?: number;
       // The rings' clocks (ADR 0022); absent on a map without rings.
       rings?: SnapRing[];
+      // The Snowfall's drifts lying full, a bit each in match_start's order;
+      // absent in a match without snow.
+      sn?: number;
       // The battle royale's state for this recipient (ADR 0031), every
       // snapshot of one; absent in the 5v5.
       royale?: SnapRoyale;

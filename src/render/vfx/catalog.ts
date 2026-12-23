@@ -56,6 +56,7 @@ import {
 } from './ostrand_fx';
 import { arrowTravel } from './pinning_arrow';
 import { basicMat, growSweep, pulseRim, telegraphZone } from './shapes';
+import { SNOWBALL_VISUAL } from './snowball';
 import { SPRITE } from './sprites';
 import {
   attackSeedImpact,
@@ -478,6 +479,9 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
       });
     },
   },
+
+  // The Snowfall's snowball (CONTEXT.md: Snowball), anyone's.
+  snowball: SNOWBALL_VISUAL,
 
   // Vesk autos: rifle rounds. A slim golden tracer, unmistakably a bullet,
   // never the generic team orb the minions share.

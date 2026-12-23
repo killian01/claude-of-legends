@@ -19,6 +19,7 @@ import { isFray } from '../src/sim/content/item_passives';
 import { hasAnyFavor } from '../src/sim/favors';
 import type { Projectile } from '../src/sim/projectiles';
 import type { Sim, SimEvent } from '../src/sim/sim';
+import { fullDrifts } from '../src/sim/snowfall';
 import { effectiveRank } from '../src/sim/stats';
 import { otherTeam, TWO_TEAMS } from '../src/sim/teams';
 import type { AbilityKey, TeamId } from '../src/sim/types';
@@ -62,7 +63,8 @@ export function ccChips(u: Unit, time: number): { k: string; v?: number }[] {
       s.kind === 'untargetable' ||
       s.kind === 'fumble' ||
       s.kind === 'stealth' ||
-      s.kind === 'sworn'
+      s.kind === 'sworn' ||
+      s.kind === 'snowball'
     ) {
       out.push({ k: s.kind });
     } else if (s.kind === 'root') out.push(s.chains ? { k: 'root', v: 1 } : { k: 'root' });
@@ -428,6 +430,7 @@ export function buildSnapshot(
     objAt: sim.objectiveSpawnAt(),
     // The live Warden's pit; nothing before the rise (ADR 0023).
     ...(sim.objectives.wardenId !== null ? { objPit: sim.objectives.pit } : {}),
+    ...(sim.drifts ? { sn: fullDrifts(sim.drifts, sim.time) } : {}),
     rings: sim.ringClocks().map((c) => ({
       r: c.ring,
       u: c.unitId,

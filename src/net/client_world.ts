@@ -28,6 +28,7 @@ import type { RingClock } from '../sim/rings';
 import { yardGround } from '../sim/royale/bouts/plan';
 import { padSites, padUnder } from '../sim/royale/pads';
 import { JOIN_UNTIL_END_S } from '../sim/royale/types';
+import type { DriftView } from '../sim/snowfall';
 import { TWO_TEAMS } from '../sim/teams';
 import { type AbilityKey, DT, type ScoreRow, type TeamId, type Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
@@ -70,6 +71,8 @@ function toStatus(k: string, until: number, v: number | undefined): Status | nul
       return { kind: 'stealth', until };
     case 'fumble':
       return { kind: 'fumble', until };
+    case 'snowball':
+      return { kind: 'snowball', until };
     case 'sworn':
       // Display-only mirror: whose oath it is stays server business.
       return { kind: 'sworn', until, sourceId: 0 };
@@ -94,6 +97,15 @@ function toStatus(k: string, until: number, v: number | undefined): Status | nul
     default:
       return null;
   }
+}
+
+// match_start's x and z pairs as drifts, full until a snapshot says.
+function driftsFrom(flat: readonly number[]): DriftView[] {
+  const out: DriftView[] = [];
+  for (let i = 0; i + 1 < flat.length; i += 2) {
+    out.push({ x: flat[i]!, z: flat[i + 1]!, full: true });
+  }
+  return out;
 }
 
 function applyWireStatuses(
@@ -275,6 +287,7 @@ export class ClientWorld implements IWorld {
   private scoreRows: readonly ScoreRow[] = [];
   private objAt: number | null = null;
   private rings: RingClock[] = [];
+  private drifts: DriftView[] | null = null;
   private objPit: number | null = null;
   private favors: FavorStacks = NO_FAVORS;
   private enemyFavors: FavorStacks = NO_FAVORS;
@@ -565,6 +578,12 @@ export class ClientWorld implements IWorld {
     return this.rings;
   }
 
+  // The snowdrifts match_start placed, filled as the last snapshot told
+  // (IWorld); null when it does not snow.
+  snowDrifts(): readonly DriftView[] | null {
+    return this.drifts;
+  }
+
   // Both teams' favors ride the wire, like the Boons (IWorld).
   teamFavors(team: TeamId): FavorStacks {
     return team === this.selfTeam ? this.favors : this.enemyFavors;
@@ -745,6 +764,7 @@ export class ClientWorld implements IWorld {
       this.selfUnitId = msg.selfUnitId;
       this.selfTeam = msg.team;
       this.teamCount = msg.teams ?? TWO_TEAMS;
+      this.drifts = msg.snow ? driftsFrom(msg.snow) : null;
       this.coach = msg.coach === true;
       this.lobby = typeof msg.lobby === 'string' ? normalizeJoinCode(msg.lobby) : null;
       this.scores = msg.scores === true;
@@ -819,6 +839,10 @@ export class ClientWorld implements IWorld {
 
     this.objAt = msg.objAt ?? null;
     this.objPit = msg.objPit ?? null;
+    const full = msg.sn ?? 0;
+    this.drifts?.forEach((d, i) => {
+      d.full = (full & (1 << i)) !== 0;
+    });
     this.rings = (msg.rings ?? []).flatMap((r) => {
       const site = this.map.rings?.find((ring) => ring.id === r.r);
       if (!site) return [];

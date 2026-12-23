@@ -99,7 +99,8 @@ that is a choice is the playbook's, everything that is execution is the engine's
   rotate, contest the Warden, group; what to build and in which order; which spell to
   max; whom to fight and how to hold distance; where to lane. These are the decisions
   micro locks newcomers out of in a MOBA.
-- **The engine owns the execution**: last hits, projectile and windup dodging, tower
+- **The engine owns the execution**: last hits, projectile and windup dodging, a Snowdrift
+  taken in passing while it snows (`docs/design/snowfall.md`), tower
   discipline, which key is the escape and which the engage (the per-champion hints of
   kits v2), predictive aim, the steps of a kite. Every bot has the same hands; the
   ladder ranks decisions.

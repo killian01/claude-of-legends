@@ -257,7 +257,13 @@ export class Match {
   private readonly botSeats = new Map<number, { team: TeamId; pool: boolean }>();
   private eventsThisTick: SimEvent[] = [];
 
-  constructor(seed: number, picks: readonly MatchPick[]) {
+  // `snow`: the Snowfall is on (src/net/snow_days.ts), read once by the
+  // server as it makes the match, and kept in its replay.
+  constructor(
+    seed: number,
+    picks: readonly MatchPick[],
+    readonly snow = false,
+  ) {
     this.seed = seed;
     this.replayPicks = picks.map((p) => ({
       name: p.name,
@@ -276,7 +282,13 @@ export class Match {
     this.forgedDefs = [...forged.values()];
     // The shared builder IS the live construction: a replayed sim starts
     // from the same seed, picks, and policy attachments by definition.
-    const { sim, unitIds } = buildMatchSim(starOrchard(), seed, this.replayPicks, this.forgedDefs);
+    const { sim, unitIds } = buildMatchSim(
+      starOrchard(),
+      seed,
+      this.replayPicks,
+      this.forgedDefs,
+      snow,
+    );
     this.sim = sim;
     this.pickUnitIds = unitIds;
     picks.forEach((p, i) => {
