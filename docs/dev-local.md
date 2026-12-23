@@ -146,6 +146,12 @@ software-rendered browser still gives whole frames at 1920x1080. It needs the Vi
 alone (`CLIENT_PORT`, 5178 by default) and ffmpeg; `--proof` puts every take of a shot on one
 small sheet before the kept one is drawn in full.
 
+`scripts/draw_cost.mjs` says what a 5v5 costs to draw: the triangles and the draws of one
+picture, and the shader programs linked after the first seconds, each a possible freeze
+mid-fight (`draw_cost.html`, `src/dev/draw_cost.ts`; the Vite client alone, one browser on a
+quiet machine). A change that shows through a whole match is measured with it on the branch and
+on `main`: the match and the numbers are the same every time but the milliseconds.
+
 Three things a Linux machine with a recent Chrome will meet:
 
 - **No WebGL under `--use-gl=swiftshader`.** Newer builds refuse that flag and every
