@@ -22,6 +22,7 @@ import { dressCourts } from './orchard/courts';
 import { dressGarden, loadGarden } from './orchard/garden';
 import { addLandmarks } from './orchard/landmarks';
 import { crystalBounce, finishDetails, refineOrchard } from './orchard/light';
+import { IRON_SLACK, lightPieces, OrchardLightRung, TREE_SLACK } from './orchard/light_rung';
 import { keepFittings, raisedTrim } from './orchard/paving';
 import {
   finishRailings,
@@ -310,6 +311,12 @@ export async function loadTerrain(
     finishRailings(walls, garden.atlas);
     if (rails) finishRailings(rails, garden.atlas);
   }
+  // The caps moved to the scenery are flat already and stay as they are.
+  const lightRung = new OrchardLightRung([
+    ...(rails ? lightPieces(rails, IRON_SLACK) : []),
+    ...lightPieces(walls, IRON_SLACK),
+    ...(garden?.cedars ? lightPieces(garden.cedars, TREE_SLACK) : []),
+  ]);
   if (rails) scenery.add(rails);
   scenery.add(walls);
   const updateCourts = dressCourts(scenery, map.fountains);
@@ -347,12 +354,14 @@ export async function loadTerrain(
     updateTowers: sentinels.updateTowers,
     lightRings,
     prepareView: sceneryVisibility(scenery),
+    setLight: (on) => lightRung.set(on),
     trackPlayer: sight.track,
     minimap: paintMinimap(nav, map),
     heightAt: (x, z) => nav.heightAt(x, z),
     releaseImages: (upload) => images.release(upload),
     restoreImages: () => images.restore(),
     dispose: () => {
+      lightRung.dispose();
       images.dispose();
       sentinels.dispose();
       garden?.atlas.dispose();

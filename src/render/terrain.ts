@@ -11,6 +11,9 @@ export interface RenderTerrain {
   root: THREE.Group;
   // Called after the scene and camera world matrices have been updated.
   prepareView?(camera: THREE.Camera): void;
+  // The quality dial stepped onto (true) or off (false) its shadowless
+  // rungs: the scenery drawn on fewer triangles, or its full ones.
+  setLight?(on: boolean): void;
   trackPlayer?(at: THREE.Vector3 | null): void;
   updateCourts?(team: number, at: Vec2 | null, seconds: number): void;
   updateTowers?(units: ReadonlyMap<number, Readonly<Unit>>, time: number, reduced: boolean): void;

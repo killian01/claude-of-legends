@@ -145,7 +145,8 @@ export interface DialHost {
   // The planet's props drawn near the focus only (true), or all in view.
   onNear?(near: boolean): void;
   // The shadowless rungs reached (true) or left: the made bodies drawn on
-  // their light geometry (champions/body_rung.ts), or their full one.
+  // their light geometry (champions/body_rung.ts), or their full one, and
+  // the Star Orchard's ironwork and trees with them (orchard/light_rung.ts).
   onShadowless?(off: boolean): void;
   // The top rung left (false) or come back to: what the page lays over
   // the whole picture at the screen's own size, whatever the canvas's

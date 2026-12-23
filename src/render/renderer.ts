@@ -1022,7 +1022,10 @@ export class Renderer {
       scene: this.scene,
       onRatio: fitParticles,
       onNear: (near) => this.planet?.culler.setNearOnly(near),
-      onShadowless: (off) => setLightBodies(off, this.scene),
+      onShadowless: (off) => {
+        setLightBodies(off, this.scene);
+        this.terrain.setLight?.(off);
+      },
       onTop: (top) => {
         this.gradePicture(top);
         this.vignette.style.display = this.graded ? '' : 'none';
