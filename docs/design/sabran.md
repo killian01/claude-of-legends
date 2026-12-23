@@ -88,8 +88,11 @@ Numbers are a first guess, to be balanced with the headless tools.
   the ground splits in a ring around it, 6 Siltwights climb out of the ring at once (fusing
   past the cap), and for 6 s every wight is a Mourner at least and attacks slow. At max
   rank, wights that die during it fall back into the ground and climb out once more for
-  2 s, to strike once. Cooldown 110 s. What a foe does: step back for 6 s; the Mourners
-  fall back to plain wights when it ends (those fused before stay Mourners).
+  2 s, to strike once. Cooldown 110 s. The staff goes up for 0.55 s before the ground splits:
+  the ring is telegraphed on the ground all that time, a stun breaks the cast (mana and cooldown
+  spent), and a foe can step out. What a foe does: leave the ring while the staff is up, or step
+  back for 6 s; the Mourners fall back to plain wights when it ends (those fused before stay
+  Mourners).
 
 Sabran itself: the lowest health on the roster, low armour. Its auto is a swing of the
 staff that throws a clod of grave-earth (range 5) bursting a little in an area on what it

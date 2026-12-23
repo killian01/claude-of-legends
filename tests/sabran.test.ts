@@ -7,9 +7,11 @@ import { CHAMPION_PRICES } from '../server/laurels';
 import { ccChips } from '../server/snapshot';
 import { slowPct } from '../src/sim/combat/status';
 import { championDef } from '../src/sim/content/champions';
+import { LANER_PLAYBOOK } from '../src/sim/content/playbooks/laner';
 import { SKINS } from '../src/sim/content/skins';
 import { SILTWIGHTS } from '../src/sim/content/wights';
 import { dist } from '../src/sim/geo';
+import { buildObservation } from '../src/sim/observe';
 import { Sim } from '../src/sim/sim';
 import type { CombatCtx } from '../src/sim/sim_context';
 import type { TeamId, Vec2 } from '../src/sim/types';
@@ -142,12 +144,50 @@ describe('Hollow Step', () => {
   });
 });
 
+// Past R's wind-up (0.55 s), the barrow open.
+const OPENED = 13;
+
 describe('Open the Barrow', () => {
+  it('lifts the staff for 0.55 s before anything climbs out', () => {
+    const { sim, s } = arena();
+    expect(sim.castAbility(s.id, 'R', C)).toBe(true);
+    ticks(sim, 10);
+    expect(dead(sim, s.id)).toHaveLength(0);
+    expect(s.pendingSpell?.key).toBe('R');
+    ticks(sim, OPENED - 10);
+    expect(dead(sim, s.id)).toHaveLength(6);
+  });
+
+  it('is broken by a stun during the wind-up, paid all the same', () => {
+    const { sim, s } = arena();
+    sim.castAbility(s.id, 'R', C);
+    ticks(sim, 4);
+    s.statuses.push({ kind: 'stun', until: sim.time + 1 });
+    ticks(sim, 30);
+    expect(dead(sim, s.id)).toHaveLength(0);
+    expect(s.pack!.barrow).toBeNull();
+    expect(s.cooldowns.R!).toBeGreaterThan(sim.time + 60);
+  });
+
+  it('is seen by a foe as a charge landing where Sabran stands, and stepped out of', () => {
+    const { sim, s } = arena();
+    const foe = sim.addChampion(1 as TeamId, { x: 77, z: 75 }, 'vesk');
+    ticks(sim, 1);
+    sim.castAbility(s.id, 'R', { x: 90, z: 90 });
+    ticks(sim, 1);
+    const seen = buildObservation(sim, foe.id)!.units.find((u) => u.id === s.id)!;
+    expect(seen.windup).toMatchObject({ key: 'R', x: s.pos.x, z: s.pos.z });
+    sim.attachPlaybook(foe.id, LANER_PLAYBOOK);
+    const from = dist(foe.pos, s.pos);
+    ticks(sim, 9);
+    expect(dist(foe.pos, s.pos)).toBeGreaterThan(from + 0.8);
+  });
+
   it('raises 6, every one a Mourner for 6 seconds, then plain again', () => {
     const { sim, s } = arena();
     const old = body(sim, s, { x: 76, z: 75 });
     expect(sim.castAbility(s.id, 'R', C)).toBe(true);
-    ticks(sim, 1);
+    ticks(sim, OPENED);
     expect(dead(sim, s.id)).toHaveLength(7);
     expect(dead(sim, s.id).every((w) => w.mourner)).toBe(true);
     ticks(sim, 6 * 20 + 2);
@@ -160,7 +200,7 @@ describe('Open the Barrow', () => {
     const { sim, s } = arena();
     for (let i = 0; i < SILTWIGHTS.cap - 2; i++) body(sim, s, { x: 76, z: 75 });
     sim.castAbility(s.id, 'R', C);
-    ticks(sim, 6 * 20 + 2);
+    ticks(sim, OPENED + 6 * 20 + 2);
     const up = dead(sim, s.id);
     expect(up).toHaveLength(SILTWIGHTS.cap);
     expect(up.filter((w) => w.mourner)).toHaveLength(4);
@@ -183,7 +223,7 @@ describe('Open the Barrow', () => {
     const { sim, s } = arena(16);
     s.abilityRanks.R = 3;
     sim.castAbility(s.id, 'R', C);
-    sim.tick();
+    ticks(sim, OPENED);
     const fallen = dead(sim, s.id)[0]!;
     const ctx = ctxOf(sim);
     ctx.dead.add(fallen.id);

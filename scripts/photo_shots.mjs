@@ -687,16 +687,17 @@ const spells = [
       cast: [SABRAN_STANDS],
       script: [
         { t: 0, who: 0, do: 'cast', key: 'R', at: clearing.at(0, 0) },
-        wake(0.05, 3.5, 20),
-        wake(0.05, 3.5, 80),
-        wake(0.1, 3.5, 140),
-        wake(0.1, 3.5, 200),
-        wake(0.15, 3.5, 260),
-        wake(0.15, 3.5, 320),
+        // The staff is up for 0.55 s; the dead wake once the ground is open.
+        wake(0.6, 3.5, 20),
+        wake(0.6, 3.5, 80),
+        wake(0.65, 3.5, 140),
+        wake(0.65, 3.5, 200),
+        wake(0.7, 3.5, 260),
+        wake(0.7, 3.5, 320),
       ],
     },
     keep: 2,
-    takes: [0.22, 0.38, 0.6, 1.4].flatMap((t) => [
+    takes: [0.77, 0.93, 1.15, 1.95].flatMap((t) => [
       { t, view: clearing.view([0, -10.5, 9.5], [0, 0, 0.6], 40) },
       { t, view: clearing.view([-1.6, -10, 4.6], [0, 0, 1.2], 46) },
     ]),

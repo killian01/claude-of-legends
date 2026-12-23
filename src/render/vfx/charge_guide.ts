@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CastSpec } from '../../sim/combat/casting';
 import type { Vec2 } from '../../sim/types';
 import type { GroundHeight } from '../terrain';
-import { AUTHORED } from './sabran_fx';
+import { AUTHORED, BARROW_DRAWN_M } from './sabran_fx';
 
 // Only the central disc launches an opponent. Keep both radii fixed
 // throughout the charge. The bright arc at the rim is the clock.
@@ -190,9 +190,16 @@ export function buildChargeGuide(
       },
     };
   }
-  if (spec.kind === 'burst' || (spec.kind === 'cone' && spec.halfAngle <= Math.PI / 2)) {
+  // Sabran's R charges the ring it is about to split, at the width it is
+  // drawn when the ground opens.
+  if (
+    spec.kind === 'burst' ||
+    spec.kind === 'barrow' ||
+    (spec.kind === 'cone' && spec.halfAngle <= Math.PI / 2)
+  ) {
     const angle = spec.kind === 'cone' ? spec.halfAngle : 0;
-    const radius = spec.kind === 'cone' ? spec.range : spec.radius;
+    const radius =
+      spec.kind === 'cone' ? spec.range : spec.kind === 'barrow' ? BARROW_DRAWN_M : spec.radius;
     const length = angle ? radius : 2 * radius;
     const width = 2 * radius * (angle ? Math.sin(angle) : 1);
     const area = layer('sweep', hostile, width, length, 0, angle);

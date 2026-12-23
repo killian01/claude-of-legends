@@ -175,11 +175,12 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
       }
     }
     // The observable telegraph: a visible champion mid-windup announces
-    // where the cast lands. Bursts and cones land on the caster.
+    // where the cast lands. Bursts, cones and the barrow land on the caster.
     if (other.kind === 'champion' && other.pendingSpell && other.championId) {
       const pending = other.pendingSpell;
       const spec = other.champion?.abilities[pending.key]?.spec;
-      const selfCentered = spec?.kind === 'burst' || spec?.kind === 'cone';
+      const selfCentered =
+        spec?.kind === 'burst' || spec?.kind === 'cone' || spec?.kind === 'barrow';
       const landing = selfCentered ? other.pos : pending.aim;
       row.windup = {
         key: pending.key,

@@ -69,6 +69,8 @@ export const SABRAN: ChampionDef = {
       manaCost: 100,
       cooldown: 110,
       castRange: 3,
+      // The staff goes up: a foe sees the ring and can leave it.
+      windup: 0.55,
       spec: {
         kind: 'barrow',
         radius: 2.2,
