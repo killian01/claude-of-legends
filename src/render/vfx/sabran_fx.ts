@@ -15,7 +15,7 @@ import type { VfxSystem } from './system';
 
 // The light of the grave-glass, and the earth it comes out of.
 export const GRAVE = { light: 0x5fc4ff, pale: 0xcdeeff, deep: 0x1c5fd0 } as const;
-export const SOIL = { clod: 0x4a3220, dark: 0x2c1e12, silt: 0x7a6248, bone: 0xb8a67e } as const;
+export const SOIL = { clod: 0x7a5a3c, dark: 0x5a4230, silt: 0x8a7258, bone: 0xc4b48c } as const;
 
 // The shapes' own measures, as built (tests/sabran_effects.test.ts).
 export const AUTHORED = {
@@ -75,6 +75,8 @@ function paint(look: Look): THREE.Material {
     const material = holder.material as THREE.Material;
     holder.geometry.dispose();
     material.transparent = true;
+    // Earth thrown up is paler than the ground it left, or it reads as holes.
+    (material as THREE.MeshToonMaterial).color.setScalar(1.5);
     return material;
   }
   return new THREE.MeshBasicMaterial({
@@ -223,13 +225,13 @@ export function throwEarth(fx: VfxSystem, x: number, z: number, much = 1): void 
   fx.debris.burst(x, z, SOIL.clod, Math.round(4 * much), {
     speed: 3.4,
     up: 7.5,
-    size: 0.11,
+    size: 0.08,
     life: 1,
   });
   fx.debris.burst(x, z, SOIL.dark, Math.round(2 * much), {
     speed: 2.2,
     up: 9,
-    size: 0.15,
+    size: 0.1,
     life: 0.9,
   });
   fx.smokePuffs(x, z, SOIL.silt, Math.round(2 * much), 0.5 * much);
@@ -341,7 +343,8 @@ export function wakeCrack(
       p.o.visible = p.index < open;
       if (p.look === 'earth') p.o.position.y = -0.25 * ramp(age, LIFE_MS.crack - 1200, 1200);
     }
-    fade(piece.root, glow, rest, rest);
+    // Kept under full: pale light added on pale light burns to a white bar.
+    fade(piece.root, glow * 0.6, rest, rest);
   });
 }
 
@@ -373,11 +376,11 @@ export function ringAt(ageMs: number): {
 // and earth is thrown up all the way round.
 export function openBarrow(fx: VfxSystem, x: number, z: number, radius: number): void {
   const scale = radius / AUTHORED.ring;
-  fx.glowFlash(x, 0.8, z, radius * 1.3, GRAVE.light, 0.3);
-  fx.lightPulse(x, z, GRAVE.light, 34, 900);
+  fx.glowFlash(x, 0.8, z, radius * 0.9, GRAVE.light, 0.22);
+  fx.lightPulse(x, z, GRAVE.light, 22, 900);
   fx.onShake(0.6);
   fx.rings.spawn(x, z, radius * 1.45, GRAVE.light, 620, { alpha: 0.7, width: 0.22 });
-  fx.pillars.spawn(x, z, 1.1, 8, GRAVE.light, 620, 0.5);
+  fx.pillars.spawn(x, z, 0.6, 6, GRAVE.light, 420, 0.3);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
     const px = x + Math.cos(a) * radius;
@@ -402,8 +405,9 @@ export function openBarrow(fx: VfxSystem, x: number, z: number, radius: number):
   begin(piece, (age) => {
     const at = ringAt(age);
     setMorphPose(piece.root, at.pose);
-    fade(piece.root, at.glow, at.char, at.char);
-    if (light) light.scale.y = Math.max(0.01, at.curtain);
+    // The dead climb inside it: its light is held under what would hide them.
+    fade(piece.root, at.glow * 0.65, at.char, at.char);
+    if (light) light.scale.y = Math.max(0.01, at.curtain * 0.7);
   });
 }
 

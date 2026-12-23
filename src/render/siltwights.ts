@@ -176,7 +176,7 @@ function bodyMaterial(map: THREE.Texture | null, anim: THREE.DataTexture): THREE
         outgoingLight += diffuseColor.rgb * 0.22 + vec3( 0.02, 0.05, 0.085 ) * wEdge;
         // The shard and the eyes give their own light, the brightest of it.
         if ( vWightGlow.a > 0.0 ) outgoingLight = mix( outgoingLight,
-          vWightGlow.rgb * 1.5 + vec3( 0.3 ) * vWightGlow.a * vWightGlow.a, min( 1.0, vWightGlow.a * 1.3 ) );
+          vWightGlow.rgb * 1.05 + vec3( 0.04 ) * vWightGlow.a * vWightGlow.a, min( 1.0, vWightGlow.a * 1.3 ) );
         #include <opaque_fragment>`,
       );
   };
