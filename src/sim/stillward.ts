@@ -48,7 +48,7 @@ const against = (ctx: CombatCtx, h: Readonly<Unit>, p: Readonly<Projectile>): bo
   h.team !== p.team && !h.dead && !ctx.dead.has(h.id);
 
 // How far along its step (`step` meters from its place, along `dir`) a dome
-// stops this shot, null when none does. A shot is judged once a dome, as it
+// stops this shot, null when none does. A shot is checked once a dome, as it
 // meets it: let through when its shooter stands inside, or when it was
 // already past the edge as the dome went up, and then for good.
 export function stopsAt(

@@ -14,7 +14,7 @@ import type { VfxSystem } from './vfx/system';
 
 export const RISE_MS = 200;
 export const FADE_MS = 280;
-export const RIPPLE_MS = 620;
+export const RIPPLE_MS = 760;
 // The shots whose ripples show at once on one dome.
 export const RIPPLES = 4;
 // Taller than it is wide: a champion is drawn some 4 m tall, and stands in it.
@@ -24,6 +24,9 @@ const SHOT_Y = 1.3;
 
 const OWN = { deep: 0x0c6f66, rim: 0x7dffe6, spark: 0xc8fff4 };
 const FOE = { deep: 0x8a1f12, rim: 0xff8a5c, spark: 0xffd9c2 };
+
+// What is left of a stopped shot: gold, going to ember.
+const BLOW = { heart: 0xffc24a, ember: 0xf0641a };
 
 export interface DomeHolder {
   id: number;
@@ -119,7 +122,13 @@ void main() {
     float d = distance( vAt, uHits[ i ].xyz );
     float ring = 1.0 - smoothstep( 0.0, 0.8, abs( d - age * 4.2 ) );
     float core = 1.0 - smoothstep( 0.0, 1.5, d );
-    light += ( ring * 1.5 + core * 2.4 ) * ( 1.0 - age ) * ( 1.0 - age );
+    // Cracks of light, fanned out from the blow on the glass.
+    vec3 off = vAt - uHits[ i ].xyz;
+    vec3 side = normalize( vec3( uHits[ i ].z, 0.0, - uHits[ i ].x ) );
+    float spoke = atan( off.y, dot( off, side ) );
+    float crack = pow( abs( cos( spoke * 4.5 + sin( d * 5.0 ) * 0.5 ) ), 26.0 );
+    crack *= 1.0 - smoothstep( 0.5, 2.3, d );
+    light += ( ring * 1.5 + core * 2.4 + crack * 2.6 ) * ( 1.0 - age );
   }
   vec3 color;
   float alpha;
@@ -137,7 +146,7 @@ void main() {
     float sweep = 1.0 - smoothstep( 0.0, 0.3, abs( fract( uTime * 0.7 ) * 5.6 - vAt.y - 0.3 ) );
     float lit = rim + light + uFlash;
     alpha = 0.07 + rim * 0.72 + low * 0.16
-      + vein * ( 0.16 + rim * 0.5 + sweep * 0.3 + light * 0.9 + uFlash * 0.6 ) + light * 0.4
+      + vein * ( 0.16 + rim * 0.5 + sweep * 0.3 + light * 1.5 + uFlash * 0.6 ) + light * 0.55
       + uFlash * 0.18;
     color = mix( uDeep, uRim, clamp( lit * 0.8 + vein * 0.55, 0.0, 1.0 ) );
     color = mix( color, vec3( 1.0 ), clamp( light * 0.55 + rim * rim * 0.35, 0.0, 0.85 ) );
@@ -348,23 +357,38 @@ function shatter(
     alpha0: 0.95,
     sprite: SPRITE.glow,
   });
-  for (let i = 0; i < 20; i++) {
-    const side = (i / 19 - 0.5) * 2.8;
-    const speed = 3 + (i % 5) * 1.1;
+  // A golden heart in the flash, so the blow reads on snow and pale stone.
+  fx.particles.spawn({
+    x: x + ox * 0.15,
+    y: SHOT_Y,
+    z: z + oz * 0.15,
+    life: 0.34,
+    size0: 1.7,
+    size1: 2.6,
+    color0: BLOW.heart,
+    color1: BLOW.ember,
+    alpha0: 0.9,
+    sprite: SPRITE.glow,
+  });
+  for (let i = 0; i < 26; i++) {
+    const side = (i / 25 - 0.5) * 3.2;
+    const speed = 3.5 + ((i * 7) % 5) * 1.3;
+    const hot = i % 3 !== 0;
     fx.particles.spawn({
       x,
       y: SHOT_Y,
       z,
       vx: (ox - oz * side) * speed,
-      vy: 1.5 + (i % 3),
+      vy: 0.5 + ((i * 5) % 7) * 0.9,
       vz: (oz + ox * side) * speed,
-      life: 0.38 + (i % 3) * 0.1,
-      size0: 0.5,
-      size1: 0.05,
-      color0: c.spark,
-      color1: c.rim,
+      gravity: 9,
+      life: 0.4 + (i % 4) * 0.1,
+      size0: hot ? 0.26 : 0.4,
+      size1: 0.04,
+      color0: hot ? BLOW.heart : c.spark,
+      color1: hot ? BLOW.ember : c.rim,
       alpha0: 1,
-      sprite: i % 2 ? SPRITE.spark : SPRITE.fleck,
+      sprite: SPRITE.fleck,
     });
   }
 }
