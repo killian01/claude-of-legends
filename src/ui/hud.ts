@@ -1235,6 +1235,8 @@ ${compactTapsCss()}
 /* Faded once read, and read only while nothing covered it: the clock is
    ui/hints_fade.ts, not a delay here, since a delay counted the seconds
    the opening shop and the turn wall stood over it. */
+/* On a phone the first steps' line crosses the hint's place: one at a time. */
+.hud.compact:has(.hud-steps.on) .hud-hints { visibility: hidden; }
 .hud-hints.faded { animation: hud-hints-fade 1s forwards; }
 @keyframes hud-hints-fade { to { opacity: 0; visibility: hidden; } }
 /* The thumb controls (CONTEXT.md: Thumb stick), the whole bottom of a
