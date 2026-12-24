@@ -21,6 +21,7 @@ import {
   openingLine,
   openingTap,
   openingWords,
+  teachesOpening,
 } from '../src/ui/opening_duel';
 import { RoyaleHud } from '../src/ui/royale_hud';
 import { BurrReturn } from '../src/ui/royale_rematch';
@@ -527,7 +528,22 @@ describe('the first exchange on the planet', () => {
     expect(guide.frame?.hint).toBe('Low mana');
   });
 
-  for (const champion of CHAMPION_LIST) {
+  it('asks nothing of a kit whose Q hits nobody', () => {
+    const { sim, a, b, guide } = fight('sabran');
+    expect(sim.castAbility(a.id, 'Q', b.pos)).toBe(true);
+    sim.orderAttack(a.id, b.id);
+    for (let i = 0; i < 40; i++) {
+      const hits = sim
+        .tick()
+        .filter(
+          (e) => e.type === 'damage' && e.sourceId === a.id && e.targetId === b.id,
+        ) as HitNote[];
+      expect(guide.step(sim, a, sim.time, hits, [], 'mouse')).toBeNull();
+      expect(guide.frame).toBeNull();
+    }
+  });
+
+  for (const champion of CHAMPION_LIST.filter((c) => teachesOpening(c.abilities.Q))) {
     it(`recognises a real Q and basic from ${champion.id} in either order`, () => {
       for (const first of ['Q', 'basic']) {
         const { sim, a, b, guide } = fight(champion.id);

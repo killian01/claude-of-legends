@@ -4,6 +4,7 @@
 import { canFollow } from '../game/cast_window';
 import { targetable } from '../game/picking';
 import type { HitNote } from '../net/combat_notes';
+import type { AbilityDef } from '../sim/combat/casting';
 import { dist } from '../sim/geo';
 import { CACHE_OPEN_S } from '../sim/royale/types';
 import type { Vec2 } from '../sim/types';
@@ -28,6 +29,12 @@ const FINISH_S = 2.2;
 // Only a second attack within the original finish window earns more time.
 const FOLLOW_S = 3.6;
 type Move = 'strike' | 'q';
+
+// The exchange is a strike and a Q hit. A crack in the ground raises the
+// dead and hits nobody, so a kit whose Q is one is not asked for it.
+export function teachesOpening(q: AbilityDef): boolean {
+  return q.spec.kind !== 'crack';
+}
 interface Link {
   first: Move;
   at: number;
@@ -204,6 +211,10 @@ export class OpeningDuel {
       hits.some((h) => h.amount > 0 && (seen(h.targetId) || killed(h.targetId)))
     )
       this.connected = true;
+    if (!teachesOpening(u.champion.abilities.Q)) {
+      this.clear();
+      return null;
+    }
     if (this.completedAt !== null || age >= OPENING_S) {
       const frame = this.frame;
       const window = this.second && frame?.follow ? FOLLOW_S : FINISH_S;
