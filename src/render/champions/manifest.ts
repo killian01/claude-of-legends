@@ -733,15 +733,15 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     castAim: { Q: 'shot', E: 'shot' },
     launches: {
       A: {},
-      Q: { estimate: { forward: 1.5, y: 2.27, side: -0.71 } },
-      E: { estimate: { forward: 1.08, y: 2.76, side: -1.31 } },
+      Q: { estimate: { forward: 1.789, y: 2.358, side: -0.428 } },
+      E: { estimate: { forward: 1.219, y: 2.789, side: -1.126 } },
     },
     url: '/models/champions/ysmer.glb',
     lite: '/models/champions/ysmer_lite.glb',
     // The file stands 1.0 source metre to the hood; at the made bodies'
     // scale (Sylra, Elowen) she stands near 3.9, under Elowen's halo.
     height: 3.9,
-    barY: 5.94,
+    barY: 5.92,
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -757,7 +757,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
     },
     embeddedMuzzle: { node: 'R_Hand', position: [0, 0.06, 0] },
-    muzzle: { forward: 1.62, y: 2.53, side: -0.44 },
+    muzzle: { forward: 1.796, y: 2.68, side: -0.364 },
     runSpeed: 3.65,
     portrait: { clip: 'idle', time: 0.4, yaw: 0.45 },
     props: [

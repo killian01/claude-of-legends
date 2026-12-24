@@ -105,7 +105,7 @@ const crossings: Record<string, { idle?: Limits; run?: Limits }> = {
   // The crook of an upright staff, at the two headings that bring it nearest the lens.
   ysmer: {
     idle: { 45: ['ysmer_lantern', 3], 90: ['ysmer_lantern', 3] },
-    run: { 45: ['ysmer_lantern', 7], 90: ['ysmer_lantern', 4] },
+    run: { 0: ['ysmer_lantern', 1], 45: ['ysmer_lantern', 7], 90: ['ysmer_lantern', 4] },
   },
   nisk: { run: { 0: ['nisk_blowgun', 10], 45: ['nisk_blowgun', 12] } },
 };

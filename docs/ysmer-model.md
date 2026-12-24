@@ -17,13 +17,13 @@ The game moves her through each trade. Neither trade has a travel interval.
 | --- | --- | --- |
 | Attack | Draw the staff back, step into the right shoulder and thrust a bead at the target | Frame 8 of 18, scaled to 0.35 at base speed |
 | Wick Shot | Bend forward and spear the wick down the aim line | Instant bolt at 22, frame 2 of 14 |
-| Hung Lantern | Rise and open the left palm under the lantern | Instant pool up to 3 away, frame 2 of 20. A recast returns her within 5 |
+| Hung Lantern | Step in and raise the lantern and the open left palm together | Instant pool up to 3 away, frame 2 of 20. A recast returns her within 5 |
 | Changeling Spark | Turn across the lead boot, sweep the staff out and hook it back | Instant spark at 20, frame 2 of 17. Trade on champion impact |
-| In My Stead | Raise the crook, fold the other hand to the chest and sink into the arrival | Instant trade within 11, frame 2 of 22 |
+| In My Stead | Crouch over the staff on the trade, then step up with both arms thrown high | Instant trade within 11, frame 2 of 22 |
 | Idle | Breathe behind the upright lantern | 2 second loop |
 | Walk | Swing the free arm opposite the planted boot, the staff hand a shorter way against it | 20 frames at 3.65 units per second |
 | Hit | Recoil away from the blow | 0.35 |
-| Death | Sink onto the knees, lower the shaft and bow over it | 0.55 |
+| Death | The knees give by 0.2, then she folds down with her chest on her thighs, the hands and the staff on the floor | 0.55 |
 
 Keys are sampled at 24 fps. Each instant gesture reaches its pose within
 0.083 seconds. The pool, return and trade keep their world positions.
@@ -60,18 +60,21 @@ keeps the original skin order and cuts each link at three stations
 on every keyed frame. The middle 32 mm of coat spanning both thighs
 is excluded from their sections.
 
-The minimum area across the clips is 93 percent on the full mesh and 92
-percent on the light one. The lowest sole stays between 0.004 and 0.013
-world units above ground. The hood stands at 3.9 and the bar at 5.94.
+## The coat, the feet and the hands
 
-She stands with the staff planted by her boot, within 4 degrees of upright,
-the lantern hung outward at her shoulder's height so it clears the hood
-without the shaft leaning, and the crook stays under her health plate.
-Both elbows stay near the ribs (`POLE`: the direction each one points).
-On the walk the staff hand travels 11 percent of her height and the free
-hand 19. The free sleeve's ragged cuff brushes the coat and the satchel, by
-70 of its 1,447 triangles at most; the hand and the upper arm never do.
-Do not clear that cuff by moving the arm out: it stood out like a wing.
+The coat hangs on twelve bones of its own (`scripts/ysmer_coat.py`): six chains of two
+links round the belt. Each frame a chain swings out just enough for the legs behind
+it, trails the hips, and lies on the floor when she is down. Its weights come from
+place alone, so pieces that touch never part. Never give it back to the shins.
+
+Each foot has its own beats (`FEET`): the left one steps into every gesture, and the
+lowest point of each sole takes the floor. The staff hand is raised whenever the
+staff's foot would enter the ground. The gloves, the cuffs and the hood's edge are
+painted pale leather by the builder (`accent`) so that the gestures read from afar.
+`tests/ysmer_look.test.ts` holds a measure of each.
+
+`ysmer.glb` alone shows an empty right fist: the game mounts the staff on it. To look
+at her clips, first write both in one file with `scripts/ysmer_held.py -- <out.glb>`.
 
 The idle palm pitches -2 degrees and banks 3, with the crook turned
 -2.0 radians around the shaft before those turns. The manifest's mount and

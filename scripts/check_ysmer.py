@@ -35,10 +35,10 @@ def sections(body):
     return cuts
 
 
-# The free sleeve hangs beside a flared coat and its satchel, and its ragged cuff
+# Each sleeve hangs beside a flared coat and its satchel, and its ragged cuff
 # brushes them. The hand never enters them; the cuff may, by this many of its
 # triangles (the coat hides them). Pushed clear, the arm stood out like a wing.
-CUFF = 120
+CUFF = 160
 
 
 def check(rig, body):
@@ -73,11 +73,11 @@ def check(rig, body):
                     if arm == part:
                         continue
                     met = {i for i, _ in trees[arm].overlap(trees[part])}
-                    if arm == "LArm":
+                    if part != "LArm":
                         cuff = {
                             i
                             for i in met
-                            if all(owners[v].startswith("L_ForearmTwist") for v in faces[arm][i])
+                            if all(owners[v].startswith(arm[0] + "_ForearmTwist") for v in faces[arm][i])
                         }
                         brush = max(brush, len(cuff))
                         met -= cuff

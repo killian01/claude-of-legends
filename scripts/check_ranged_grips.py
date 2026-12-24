@@ -98,6 +98,9 @@ def lantern_check(full=folder / "ysmer.glb", light=folder / "ysmer_lite.glb"):
                     + c @ v(h.head) * 3.9
                 )
                 touching = contacts(world, g, points, tri, owner)
+                if t.name == "Death":
+                    # Down on the floor the coat's hem lies against the fallen staff.
+                    touching = {n for n in touching if not n.startswith("Coat")}
                 if (
                     "R_Hand" not in touching
                     or any(not name.startswith("R_Hand") for name in touching)
