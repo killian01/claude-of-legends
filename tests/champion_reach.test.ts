@@ -73,6 +73,8 @@ function isMobility(a: AbilityDef): boolean {
 }
 
 function isOnSelf(a: AbilityDef): boolean {
+  // Sabran's ring opens around their own feet; its dead do the reaching.
+  if (a.spec.kind === 'barrow') return true;
   return a.spec.kind === 'self_or_ally' && a.castRange === 0 && !a.spec.searchRadius;
 }
 

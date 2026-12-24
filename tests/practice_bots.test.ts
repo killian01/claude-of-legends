@@ -68,7 +68,9 @@ describe('the enemy bots of Practice', () => {
         );
       }
       for (const [i, s] of normal.entries()) {
-        if (s.bot !== JUNGLER.id) expect(drawnIds.has(s.bot)).toBe(true);
+        // Sabran's lane seat plays the Sexton, which is never drawn.
+        const own = s.championId === 'sabran' && s.bot === 'sexton';
+        if (s.bot !== JUNGLER.id && !own) expect(drawnIds.has(s.bot)).toBe(true);
         expect(gentle[i]!.bot).toBe(s.bot === JUNGLER.id ? JUNGLER.id : 'gentle');
       }
       // The fill's seats themselves are left as they were.

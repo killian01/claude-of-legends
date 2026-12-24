@@ -84,15 +84,16 @@ describe('the house styles', () => {
       for (const s of seats) {
         expect(HOUSE_STYLE_IDS).toContain(s.bot);
         styles.add(s.bot);
+        // The Sexton goes with Sabran and with nobody else.
+        expect(s.bot === 'sexton').toBe(s.championId === 'sabran');
       }
       expect(seats.filter((s) => CHAMPIONS[s.championId]!.role === 'Marksman')).toHaveLength(1);
       expect(seats.filter((s) => CHAMPIONS[s.championId]!.role === 'Support')).toHaveLength(1);
       expect(houseSeats([], new Rng(seed))).toEqual(seats);
     }
-    // Every style but the two posted and never drawn: the Gentle player, and
-    // the Sexton, which goes with its champion.
-    const posted = ['gentle', 'sexton'];
-    expect([...styles].sort()).toEqual(HOUSE_STYLE_IDS.filter((id) => !posted.includes(id)).sort());
+    // Every style but the one posted and never seated by the fill: the
+    // Gentle player.
+    expect([...styles].sort()).toEqual(HOUSE_STYLE_IDS.filter((id) => id !== 'gentle').sort());
     const drawn = new Set<string>();
     const rng = new Rng(3);
     for (let i = 0; i < 40; i++) drawn.add(drawHouseStyle(rng));

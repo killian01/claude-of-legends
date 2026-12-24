@@ -183,7 +183,9 @@ describe('the Sexton, the house style that goes with its champion', () => {
     expect(laneStyleFor('vesk', b)).not.toBe('sexton');
     expect(a.next()).toBe(b.next());
     for (let seed = 1; seed <= 20; seed++) {
-      for (const s of houseSeats([], new Rng(seed))) expect(s.bot).not.toBe('sexton');
+      for (const s of houseSeats([], new Rng(seed))) {
+        expect(s.bot === 'sexton').toBe(s.championId === 'sabran');
+      }
     }
   });
 

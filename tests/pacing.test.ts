@@ -35,9 +35,17 @@ describe('pacing', () => {
     for (const c of CHAMPION_LIST) {
       const basics = [c.abilities.Q, c.abilities.W, c.abilities.E].map((a) => a.cooldown);
       // Every basic comes back inside 11 s, and each kit has a spammable one.
-      for (const cd of basics) expect(cd, `${c.id} basic cooldown`).toBeLessThanOrEqual(11);
+      // Sabran's dead fight between the casts, so the design gives their only
+      // escape and their ring longer waits (docs/design/sabran.md).
+      const sabran = c.id === 'sabran';
+      for (const [i, cd] of basics.entries()) {
+        const most = sabran && i === 2 ? 16 : 11;
+        expect(cd, `${c.id} basic cooldown`).toBeLessThanOrEqual(most);
+      }
       expect(Math.min(...basics), `${c.id} fastest basic`).toBeLessThanOrEqual(7);
-      expect(c.abilities.R.cooldown, `${c.id} ultimate cooldown`).toBeLessThanOrEqual(70);
+      expect(c.abilities.R.cooldown, `${c.id} ultimate cooldown`).toBeLessThanOrEqual(
+        sabran ? 110 : 70,
+      );
     }
   });
 

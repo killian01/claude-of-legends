@@ -65,4 +65,5 @@ describe('a recorded 5v5', () => {
 // from each Sanctum. Their plinths change the bots' opening paths.
 // Moved when Throngbreaker went on sale: house fighters buy toward it first.
 // The Opening march (src/sim/opening_march.ts) quickens the first minute's walk.
-const PINNED = 1148223937;
+// Sabran went on sale: the seats are dealt from fourteen ids.
+const PINNED = 675456689;

@@ -192,8 +192,11 @@ it.each(Object.keys(CHAMPIONS).filter((id) => id !== 'fenn'))(
       const sorted = [...gaps].sort((a, b) => a - b);
       const median = (sorted[3]! + sorted[4]!) / 2;
       expect.soft(median, state).toBeGreaterThan(3);
-      expect.soft(median, state).toBeLessThan(12.6);
-      expect.soft(sorted[7], state).toBeLessThan(id === 'rhoka' ? 27 : 24);
+      // Sabran's lantern stands over their head and the plate clears it, so
+      // on the other headings it sits higher than the roster's.
+      const [usual, worst] = id === 'sabran' ? [25, 36] : [12.6, id === 'rhoka' ? 27 : 24];
+      expect.soft(median, state).toBeLessThan(usual!);
+      expect.soft(sorted[7], state).toBeLessThan(worst!);
       const allowed = crossings[id]?.[state];
       gaps.forEach((gap, i) => {
         if (gap >= 0) return;
