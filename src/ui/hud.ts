@@ -207,6 +207,7 @@ import {
   COMPACT_STEPS_TOP_PX,
   COMPACT_TOAST_FONT_PX,
   COMPACT_UNDER_STEPS_GAP_PX,
+  COMPACT_UNDER_TARGET_PX,
   STEPS_CLEAR_MIDDLE_PX,
   STEPS_LEFT_PX,
   STEPS_MAX_W_PX,
@@ -1201,6 +1202,13 @@ ${shortBarCss()}/* While the Respawn wait's globe shows on a phone, over the glo
 ${compactTapsCss()}
 .hud.compact .hud-chat { display: none; }
 .hud.compact .hud-announce { font-size: 20px; top: 62px; }
+/* Under the target's frame while one is open, on one line and smaller: the
+   line used to be printed across the foe's name and health. */
+.hud.compact:not(.royale):has(> .hud-target.open) > .hud-announce {
+  top: ${COMPACT_UNDER_TARGET_PX}px; font-size: 15px; letter-spacing: 0.3px; white-space: nowrap; }
+/* So does the first steps' card, which hid the foe's name and health. */
+.hud.compact:not(.royale):has(> .hud-target.open) > .hud-steps {
+  top: calc(${COMPACT_UNDER_TARGET_PX}px + env(safe-area-inset-top, 0px)); }
 .hud.compact .hud-spot { font-size: 32px; top: 96px; letter-spacing: 2px; }
 .hud.compact .hud-spot.top { font-size: 44px; letter-spacing: 3px; }
 /* A coach seat's bar (ui/coach_bar.ts) holds the top left on a phone and

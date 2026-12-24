@@ -11,6 +11,7 @@ import type { EffectPredicate, EffectSpec } from '../sim/combat/effects';
 import { ITEM_PASSIVES } from '../sim/content/item_passives';
 import { ITEMS, type ItemDef, type ItemStats } from '../sim/content/items';
 import type { SigilDef } from '../sim/content/sigils';
+import { STILLWARD_RADIUS } from '../sim/content/stillward';
 import type { AbilityKey } from '../sim/types';
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
@@ -109,6 +110,8 @@ function clause(e: EffectSpec): string {
       return `stuns for ${span('tt-cc', `${e.duration}s`)}`;
     case 'taunt':
       return `taunts for ${span('tt-cc', `${e.duration}s`)}`;
+    case 'stillward':
+      return `raises a dome of ${STILLWARD_RADIUS} m round you for ${span('tt-util', `${e.duration}s`)}: it walks with you and stops every enemy champion's and minion's shot that comes from outside it, spells and ranged attacks, for the allies inside too. Whoever steps in shoots freely, and towers still hit`;
     case 'stealth':
       return `grants ${span('tt-util', 'stealth')} for ${e.duration}s`;
     case 'blind':

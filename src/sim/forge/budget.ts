@@ -173,6 +173,9 @@ export function costOfEffect(e: EffectSpec): number {
       return e.duration * P.fumblePerSecond;
     case 'stealth':
       return e.duration * P.stealthPerSecond;
+    // The sigil's alone (bounds.ts refuses it): never priced.
+    case 'stillward':
+      return Number.POSITIVE_INFINITY;
     case 'untargetable':
       return e.duration * P.untargetablePerSecond;
     case 'shield': {

@@ -18,11 +18,13 @@ import {
   type SlotContext,
 } from './micro';
 import { takeSnow } from './snow';
+import { stillwardReflex } from './stillward';
 import { holds } from './triggers';
 import type { PlaybookDef } from './types';
 
 // The trace ids of the reflexes and of a slot where nothing could act.
 export const REFLEX_IDS = {
+  stillward: 'reflex:stillward',
   dodge: 'reflex:dodge',
   recastHome: 'reflex:recast-home',
   level: 'reflex:level',
@@ -32,6 +34,7 @@ export const REFLEX_IDS = {
 export const IDLE_ID = 'idle';
 
 const REFLEXES: readonly { id: string; run: (ctx: SlotContext) => Action | null }[] = [
+  { id: REFLEX_IDS.stillward, run: stillwardReflex },
   { id: REFLEX_IDS.dodge, run: dodge },
   { id: REFLEX_IDS.recastHome, run: recastHome },
   { id: REFLEX_IDS.level, run: levelUp },

@@ -22,6 +22,8 @@ import {
   COMPACT_MENU_RIGHT_PX,
   COMPACT_STEPS_TOP_PX,
   COMPACT_UNDER_STEPS_GAP_PX,
+  COMPACT_UNDER_TARGET_LINE_PX,
+  COMPACT_UNDER_TARGET_PX,
   championBox,
   compactAnnounceBox,
   compactNoteWidth,
@@ -48,6 +50,7 @@ import {
   WORDS_EM_PER_CHAR,
 } from '../src/ui/royale_layout';
 import { BUILD_COMPLETE, completedText } from '../src/ui/royale_text';
+import { nameplateTop } from '../src/ui/short_window';
 import { blockedFlightLine } from '../src/ui/unlearned_line';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -151,6 +154,18 @@ describe("a phone's first steps' card", () => {
     );
     expect(css).toMatch(/\.hud\.compact \.hud-steps-words b \{ display: none; \}/);
     expect(COMPACT_STEPS_TOP_PX).toBeGreaterThanOrEqual(topLineBox(844, true).bottom);
+  });
+
+  // The 5v5: a target's frame open at the top, the line or the card under it
+  // and over the champion's nameplate.
+  it('stands under an open target frame, and so does an announcement', () => {
+    const css = readFileSync(path.join(ROOT, 'src/ui/hud.ts'), 'utf8');
+    const frame = Number(/\.hud-target \{\s*position: absolute; top: (\d+)px/.exec(css)?.[1]);
+    // A 38 px picture, 6 px round it and the border.
+    expect(COMPACT_UNDER_TARGET_PX).toBeGreaterThanOrEqual(frame + 38 + 2 * 7);
+    expect(COMPACT_UNDER_TARGET_PX + COMPACT_UNDER_TARGET_LINE_PX).toBeLessThan(nameplateTop(390));
+    for (const what of ['.hud-announce', '.hud-steps'])
+      expect(css).toContain(`.hud.compact:not(.royale):has(> .hud-target.open) > ${what} {`);
   });
 
   // "+5 points. You are on the ladder" and "The Dusk closes" were drawn

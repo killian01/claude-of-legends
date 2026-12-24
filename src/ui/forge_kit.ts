@@ -145,6 +145,7 @@ export function defaultEffect(kind: EffectSpec['kind']): EffectSpec {
       return { kind, distance: 3 };
     case 'knockup':
       return { kind, duration: 0.75 };
+    case 'stillward':
     case 'untargetable':
       return { kind, duration: 0.5 };
     case 'shield':

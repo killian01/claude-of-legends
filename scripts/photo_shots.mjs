@@ -712,4 +712,42 @@ const snow = [
   },
 ];
 
-export const SHOTS = [...places, ...snow, ...bodies, ...creatures, ...modes, ...films];
+// ------------------------------------------------------------ the Stillward
+
+const sigils = [
+  {
+    id: 'stillward',
+    family: 'spell',
+    about:
+      'The Stillward, a sigil: Sylra stands under a dome of green glass, and the arrow from Ashvyn breaks on its edge, and the shot from Ysmer is on its way.',
+    scene: {
+      place: 'orchard',
+      shadow: 16,
+      snow: true,
+      cast: [
+        { who: 'sylra', at: midway.at(0, 0), face: midway.at(1, -12) },
+        { who: 'ashvyn', team: 1, at: midway.at(5.6, -3.4), face: midway.at(0, 0) },
+        // Its shot leaves later: it is in the air when the first breaks.
+        { who: 'ysmer', team: 1, at: midway.at(-5.6, -2.6), face: midway.at(0, 0) },
+      ],
+      script: [
+        { t: 0.05, who: 0, do: 'dome' },
+        { t: 0, who: 1, do: 'attack', target: 0 },
+        { t: 0.16, who: 2, do: 'attack', target: 0 },
+      ],
+    },
+    keep: 6,
+    takes: each(
+      [0.5, 0.55, 0.6, 0.65],
+      [
+        midway.view([0.4, -14.2, 3.4], [0.1, 0, 1.7], 42),
+        midway.view([1.6, -13.6, 5.2], [0, 0, 1.5], 42),
+        // The match's own height.
+        midway.view([0, -11, 17], [0, 0, 0.5], 40),
+      ],
+      { ev: 0.2 },
+    ),
+  },
+];
+
+export const SHOTS = [...places, ...snow, ...sigils, ...bodies, ...creatures, ...modes, ...films];
