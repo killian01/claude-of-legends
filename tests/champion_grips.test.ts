@@ -6,7 +6,7 @@ import {
   preloadChampion,
   whenChampionTemplateReady,
 } from '../src/render/champions/assets';
-import { BodyRung, soleSkinnedMesh } from '../src/render/champions/body_rung';
+import { BodyRung, skinnedParts } from '../src/render/champions/body_rung';
 import { idle, pose } from './champion_pose';
 
 describe('champion weapon grips', () => {
@@ -96,7 +96,7 @@ describe('champion weapon grips', () => {
       if (lite) {
         const rung = new BodyRung();
         const light = await new GLTFLoader().loadAsync(template.def.lite!);
-        rung.pair(soleSkinnedMesh(rig)!.geometry, soleSkinnedMesh(light.scene)!.geometry);
+        rung.pair(skinnedParts(rig)[0]!.geometry, skinnedParts(light.scene)[0]!.geometry);
         rung.lite = true;
         expect(rung.apply(root)).toBe(1);
       }

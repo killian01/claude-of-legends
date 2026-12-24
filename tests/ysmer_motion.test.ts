@@ -188,4 +188,60 @@ it('recoils, then falls and stays down when interrupted', async () => {
   visual.update(700, { ...idle, dead: true });
   expect(head().distanceTo(fallen)).toBeLessThan(0.01);
 });
-it('grounds the boots through every beat and closes both loops', () => boots('ysmer'));
+it('grounds the boots through every beat and closes both loops', () =>
+  boots('ysmer', undefined, 'Death'));
+
+it('falls on her knees, never into a squat', async () => {
+  const { root, rig, template } = await pose('ysmer');
+  const mixer = new THREE.AnimationMixer(rig);
+  const clip = template.clips.get('Death')!;
+  mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play().clampWhenFinished = true;
+  mixer.setTime(clip.duration);
+  root.updateMatrixWorld(true);
+  for (const side of ['L', 'R']) {
+    const at = (name: string) =>
+      rig.getObjectByName(`${side}_${name}`)!.getWorldPosition(new THREE.Vector3());
+    expect(at('Calf').y, `${side} knee`).toBeLessThan(0.45);
+    expect(at('Foot').z, `${side} foot behind the knee`).toBeLessThan(at('Calf').z - 0.6);
+  }
+});
+
+it('walks with both arms alive, and plants an upright staff when it stands', async () => {
+  const { root, rig, template, anchors } = await pose('ysmer');
+  const tall = template.def.height;
+  const mixer = new THREE.AnimationMixer(rig);
+  const joint = (name: string) => rig.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+  for (const name of ['Idle', 'Walk']) {
+    const clip = template.clips.get(name)!;
+    const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play();
+    action.clampWhenFinished = true;
+    const reach = { L: [9, -9], R: [9, -9] };
+    for (let f = 0; f <= Math.round(clip.duration * 24); f++) {
+      mixer.setTime(f / 24);
+      root.updateMatrixWorld(true);
+      syncPropAnchors(root, anchors);
+      root.updateMatrixWorld(true);
+      for (const side of ['L', 'R'] as const) {
+        const arm = joint(`${side}_Forearm`).sub(joint(`${side}_Upperarm`));
+        const out = THREE.MathUtils.radToDeg(Math.atan2(Math.abs(arm.x), -arm.y));
+        // An elbow near the ribs, never held out like a wing.
+        expect(out, `${name} ${f} ${side}`).toBeLessThan(42);
+        const z = joint(`${side}_Hand`).z - joint('Hip').z;
+        reach[side][0] = Math.min(reach[side][0]!, z);
+        reach[side][1] = Math.max(reach[side][1]!, z);
+      }
+      const prop = anchors[0]!.prop;
+      const shaft = new THREE.Vector3(0, 1, 0).applyQuaternion(
+        prop.getWorldQuaternion(new THREE.Quaternion()),
+      );
+      expect(THREE.MathUtils.radToDeg(shaft.angleTo(new THREE.Vector3(0, 1, 0)))).toBeLessThan(10);
+      const floor = new THREE.Box3().setFromObject(prop, true).min.y;
+      if (name === 'Idle') expect(floor).toBeLessThan(0.06);
+    }
+    if (name === 'Walk') {
+      expect((reach.L[1]! - reach.L[0]!) / tall).toBeGreaterThan(0.15);
+      expect((reach.R[1]! - reach.R[0]!) / tall).toBeGreaterThan(0.1);
+    }
+    action.stop();
+  }
+});

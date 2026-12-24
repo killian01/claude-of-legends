@@ -112,15 +112,28 @@ def prepare(rig, body):
     hand.tail = hand.head + Vector((-0.1, 0, 0))
     bpy.ops.object.mode_set(mode="OBJECT")
     fit(body)
-    return ob.fists(
+    staff_hand = ob.fists(
         rig,
         body,
         {"R_Hand": (0, 0, -1)},
         [(0.066, 0.022, 68), (0.091, 0.022, 65), (0.116, 0.018, 52)],
     )
+    # The free hand hangs half closed, as a hand at rest does.
+    free_hand = ob.fists(
+        rig,
+        body,
+        {"L_Hand": (0, 0, -1)},
+        [(0.066, 0.022, 20), (0.091, 0.022, 26), (0.116, 0.018, 20)],
+    )
+    return {**staff_hand, **free_hand}
 
 
-def bake(rig, fingers, name, end):
+def lowest(body):
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    return min((body.matrix_world @ v.co).z for v in ev.data.vertices)
+
+
+def bake(rig, body, fingers, name, end):
     action = bpy.data.actions.new(name)
     rig.animation_data.action = action
     bones = rig.pose.bones
@@ -134,6 +147,16 @@ def bake(rig, fingers, name, end):
             bones[bone].rotation_quaternion = q
             bones[bone].keyframe_insert("rotation_quaternion", frame=i)
         bones["Hip"].location = offset
+        if name == "Death":
+            # Knees, boots and hem take the floor in turn: whichever is the
+            # lowest rests where the boots stood, and a hair above it for the
+            # light body, whose hem is cut a little lower.
+            bpy.context.view_layer.update()
+            low = lowest(body)
+            if i == 0:
+                stood = low
+            up = bones["Hip"].bone.matrix_local.to_quaternion().inverted()
+            bones["Hip"].location += up @ Vector((0, 0, stood + 0.0020 * min(1, i / 5) - low))
         bones["Hip"].keyframe_insert("location", frame=i)
     for fc in action.fcurves:
         for key in fc.keyframe_points:
@@ -150,8 +173,8 @@ def main():
     rig, body = ob.import_raw(source, "Ysmer")
     fingers = prepare(rig, body)
     for name, keys in KEYS.items():
-        bake(rig, fingers, name, keys[-1][0])
-    bake(rig, fingers, "Walk", 20)
+        bake(rig, body, fingers, name, keys[-1][0])
+    bake(rig, body, fingers, "Walk", 20)
     if blend:
         rig.animation_data.action = bpy.data.actions["Idle"]
         bpy.context.scene.frame_set(0)

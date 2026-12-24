@@ -72,7 +72,7 @@ export interface ChampionPropDef {
 // A GLB prop's materials are named for the role they play
 // (scripts/build_armory.py authors them so): 'accent' takes the skin's
 // accent color, as the procedural props' bands did, and a name starting
-// with 'light' is drawn unlit in its authored color (a lantern's flame).
+// with 'light' is drawn unlit in its authored color or picture (lit glass).
 // Any other material keeps its authored color.
 export type PropMaterialRole = 'accent' | 'light' | null;
 
@@ -185,6 +185,12 @@ export interface ChampionVisualDef {
   tint?: number;
   // Whole-body opacity below 1 renders the champion translucent (Elowen).
   opacity?: number;
+  // Meshes left whole when the rest is translucent. A translucent face shows
+  // the layers behind it in patches (the mouth, the jaw, the hair's roots).
+  solidMeshes?: readonly string[];
+  // Thin meshes seen from inside as well as outside (a halo): the material
+  // draws front faces alone, so half of such a ring would be missing.
+  twoSidedMeshes?: readonly string[];
   // Drawn translucent-capable from the load (opacity stays 1), so hiding
   // fades the body by a uniform alone, never relinking its shader
   // (render/status_veils.ts): a champion that hides often (Nisk's lurk).
@@ -192,7 +198,7 @@ export interface ChampionVisualDef {
   props?: readonly ChampionPropDef[];
   // The same body at half its triangles or fewer, on the same skeleton
   // (scripts/build_body_rungs.py): drawn on the dial's shadowless rungs
-  // (body_rung.ts). A made body of one skinned mesh only.
+  // (body_rung.ts). A body of several parts is one mesh here.
   lite?: string;
 }
 
@@ -340,6 +346,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   // bone here and the death can drop it beside her.
   sylra: {
     url: '/models/champions/sylra.glb',
+    lite: '/models/champions/sylra_lite.glb',
     // The bounds include the staff, a head above her hat (the file stands
     // 1.095 for a 0.974 body): this height puts her hat near 3.9, well
     // over the roster's chunky casters, because her slender true-scale
@@ -400,6 +407,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
   elowen: {
     faceStep: true,
     url: '/models/champions/elowen.glb',
+    lite: '/models/champions/elowen_lite.glb',
     // The pointed toes just clear the floor at the bottom of the idle.
     // Glide retains its original lift of at least 0.42 world units.
     height: 4.2,
@@ -433,6 +441,11 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
     },
     opacity: 0.8,
+    solidMeshes: ['Elowen_Body'],
+    // Drawn whole her pale costume burns out in the sun: its folds and trim
+    // read a little under full white.
+    tint: 0xd3deec,
+    twoSidedMeshes: ['Elowen_Halo'],
     portrait: { clip: 'cast', time: 0.6, yaw: 0.45, zoom: 0.63 },
   },
   // Vesk, the Longshot: a goblin artillerist lugging a rifle taller than he is.
@@ -728,7 +741,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     // The file stands 1.0 source metre to the hood; at the made bodies'
     // scale (Sylra, Elowen) she stands near 3.9, under Elowen's halo.
     height: 3.9,
-    barY: 6.14,
+    barY: 5.94,
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -749,11 +762,11 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     portrait: { clip: 'idle', time: 0.4, yaw: 0.45 },
     props: [
       {
-        ...armory('ysmer_lantern', 4.531),
+        ...armory('ysmer_lantern', 3.971),
         bone: 'R_Hand',
         grip: 'relative',
-        pos: [0, 0.02039444, 0.23310956],
-        rot: [3.06226686, -0.04082805, -2.94944431],
+        pos: [0, 0.00816648, 0.23385745],
+        rot: [-3.0626377, -1.13860786, -3.01631638],
       },
     ],
   },

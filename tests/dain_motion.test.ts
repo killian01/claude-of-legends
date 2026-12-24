@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { describe, expect, it, vi } from 'vitest';
-import { BodyRung, soleSkinnedMesh } from '../src/render/champions/body_rung';
+import { BodyRung, skinnedParts } from '../src/render/champions/body_rung';
 import { Renderer } from '../src/render/renderer';
 import { SPELL_VFX } from '../src/render/vfx/catalog';
 import { DAIN } from '../src/sim/content/champions/dain';
@@ -23,11 +23,11 @@ describe('Dain on the match clock', () => {
     'clears the floor between run keys on the skinned soles (lite %s)',
     async (lite) => {
       const { rig, root, template } = await pose('dain');
-      const mesh = soleSkinnedMesh(rig)!;
+      const mesh = skinnedParts(rig)[0]!;
       if (lite) {
         const rung = new BodyRung();
         const light = await new GLTFLoader().loadAsync(template.def.lite!);
-        rung.pair(mesh.geometry, soleSkinnedMesh(light.scene)!.geometry);
+        rung.pair(mesh.geometry, skinnedParts(light.scene)[0]!.geometry);
         rung.lite = true;
         expect(rung.apply(root)).toBe(1);
       }

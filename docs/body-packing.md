@@ -40,7 +40,8 @@ Voidmaul's texture dimensions from the final image.
 Dain and Ysmer use `build_body_rungs.py --only` on their packed bodies.
 Korrath and Vesk each rebuild the paired meshes from their own retained
 inputs. Repeating a generic decimation would change their fitted skin.
-The four light meshes contain no animation or pictures.
+The light meshes contain no animation or pictures. Sylra's and Elowen's also
+store their weights on a byte and their texture coordinates on two.
 
 ## What stays in the file
 

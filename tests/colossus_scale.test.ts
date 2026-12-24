@@ -102,6 +102,11 @@ const crossings: Record<string, { idle?: Limits; run?: Limits }> = {
     idle: { 0: ['Head', 8], 180: ['Tail5', 19] },
     run: { 0: ['Head', 6], 180: ['Tail5', 18] },
   },
+  // The crook of an upright staff, at the two headings that bring it nearest the lens.
+  ysmer: {
+    idle: { 45: ['ysmer_lantern', 3], 90: ['ysmer_lantern', 3] },
+    run: { 45: ['ysmer_lantern', 7], 90: ['ysmer_lantern', 4] },
+  },
   nisk: { run: { 0: ['nisk_blowgun', 10], 45: ['nisk_blowgun', 12] } },
 };
 const turns = Array.from(

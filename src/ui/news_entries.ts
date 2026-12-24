@@ -43,6 +43,19 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-24',
+    title: 'Ysmer walks her rounds with the lantern lit',
+    body: [
+      'Ysmer stands and walks like someone who has carried a lamp for years. Her staff stands ' +
+        'upright by her boot, her free arm swings with her step, and when she falls she goes ' +
+        'down on her knees, bowed over it.',
+      'The staff itself is made anew: furrowed old wood, a waxed cord under her fist, black ' +
+        'iron, and a flame behind every pane of the lantern that keeps burning in the shade.',
+    ],
+    image: 'ysmer-lantern-lit.webp',
+    link: { label: 'See the champions', to: 'champions' },
+  },
+  {
     day: '2026-12-23',
     title: 'Play a champion, earn its new look, spells and all',
     body: [

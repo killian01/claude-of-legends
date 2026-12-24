@@ -93,6 +93,9 @@ export function attachGhosts(body: THREE.Object3D, material: THREE.Material): nu
     twin.receiveShadow = false;
     twin.renderOrder = GHOST_ORDER;
     twin.frustumCulled = false;
+    // A part drawn by its body's largest one (champions/body_rung.ts) is off
+    // the camera's layer: so is its twin.
+    twin.layers.mask = mesh.layers.mask;
     mesh.renderOrder = BODY_ORDER;
     mesh.add(twin);
     count++;

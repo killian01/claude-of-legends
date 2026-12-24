@@ -4,7 +4,9 @@ import { pose } from './champion_pose';
 
 // Follow the actual sole vertices, including the returning toes. An ankle
 // pivot above ground can still leave the front half of the boot buried.
-export async function boots(id: string, vault?: string) {
+// `kneels`: the clip in which knees and hem take the floor from the boots, so
+// the whole body is followed there.
+export async function boots(id: string, vault?: string, kneels?: string) {
   const { rig, template } = await pose(id);
   const mixer = new THREE.AnimationMixer(rig);
   const mesh = rig.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
@@ -14,6 +16,7 @@ export async function boots(id: string, vault?: string) {
     (i) => position.getY(i) < 0.022,
   );
   expect(sole.length).toBeGreaterThan(10);
+  const whole = Array.from({ length: position.count }, (_, i) => i);
   const loops = new Set([
     template.def.clips.idle,
     template.def.clips.run,
@@ -31,7 +34,7 @@ export async function boots(id: string, vault?: string) {
       mixer.setTime(time);
       rig.updateMatrixWorld(true);
       let floor = Infinity;
-      for (const i of sole)
+      for (const i of clip.name === kneels ? whole : sole)
         floor = Math.min(floor, mesh.localToWorld(mesh.getVertexPosition(i, point)).y);
       expect(floor, clip.name).toBeGreaterThan(-0.001);
       peak = Math.max(peak, floor);

@@ -110,6 +110,20 @@ describe('the Armory', () => {
     expect(lit.map(propMaterialRole)).toContain('light');
   });
 
+  it("paints Ysmer's staff: one picture on all of it, the skin's collar included", () => {
+    const g = readGltf(url('ysmer_lantern')) as unknown as Omit<Gltf, 'materials'> & {
+      images?: unknown[];
+      materials?: {
+        name?: string;
+        pbrMetallicRoughness?: { baseColorTexture?: { index: number } };
+      }[];
+    };
+    expect(g.images).toHaveLength(1);
+    const painted = (g.materials ?? []).filter((m) => m.pbrMetallicRoughness?.baseColorTexture);
+    expect(painted.map((m) => m.name).sort()).toEqual(['accent', 'light_pane', 'painted']);
+    expect(g.meshes.flatMap((m) => m.primitives)).toHaveLength(3);
+  });
+
   it("plants Ysmer's staff from her fist to the ground, taller than her", () => {
     const ysmer = ALL_CHAMPION_VISUALS.ysmer;
     const staff = ysmer?.props?.find((p) => p.url === url('ysmer_lantern'));

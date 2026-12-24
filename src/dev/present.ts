@@ -42,7 +42,14 @@ const ALLY_AT: Vec2 = { x: 72.5, z: 77 };
 const AWAY: Vec2 = { x: 75, z: 50 };
 // Where the champion stands alone: on the pale stone past the dark dais, so
 // a dark costume reads against the floor.
-const STAND_AT: Vec2 = { x: 75, z: 83.5 };
+// `at=x,z` stands it elsewhere on the map, `face=dx,dz` turns it, and
+// `focus=dx,dz,height` moves the point the lens looks at from its feet.
+const numbers = (name: string, fallback: string): number[] =>
+  (params.get(name) ?? fallback).split(',').map(Number);
+const [atX = 75, atZ = 83.5] = numbers('at', '75,83.5');
+const STAND_AT: Vec2 = { x: atX, z: atZ };
+const [faceX = -0.4, faceZ = -0.9] = numbers('face', '-0.4,-0.9');
+const [focusX = 0, focusZ = 0, focusHeight = 1.6] = numbers('focus', '0,0,1.6');
 // The standing and the stride show the champion's off-hand side to the lens:
 // a staff or a blade held in the weapon hand then stands beside or beyond the
 // body, never across the face. The stride crosses the pale stone of the stand
@@ -72,10 +79,14 @@ function topUp(): void {
 
 // While a cast travels (a dash), the lens rides with the champion.
 let following = false;
+// Set down on a chosen spot, the champion keeps the way it was turned: the
+// renderer would turn it toward where it was moved from.
+let held = false;
 
 // alone: the others stand out of the frame (a body announced by itself).
 function place(alone = false): void {
   following = false;
+  held = false;
   topUp();
   ally.pos = alone ? { ...AWAY } : { ...ALLY_AT };
   ally.path = [];
@@ -147,9 +158,9 @@ function face(dx: number, dz: number): void {
   if (drawn) drawn.yaw = Math.atan2(dx, dz);
 }
 
-function aimCamera(at: Vec2): void {
+function aimCamera(at: Vec2, height = 1.6): void {
   renderer.lookAtPoint(at.x, at.z);
-  if (cam.freeCam) cam.freeCam.y = cam.groundHeight(at.x, at.z) + 1.6 + lift;
+  if (cam.freeCam) cam.freeCam.y = cam.groundHeight(at.x, at.z) + height + lift;
 }
 const FOCUS: Vec2 = { x: 76.5, z: 73.5 };
 aimCamera(FOCUS);
@@ -175,6 +186,7 @@ function step(ticks: number): void {
     // the renderer takes at most 100 ms a frame, and one frame for many ticks
     // caught a body still fading into its idle, half in its bind pose (arms
     // held out). Only the last frame is drawn.
+    if (held) face(faceX, faceZ);
     if (i < ticks - 1) renderer.render(1, undefined, false);
   }
   if (following) aimCamera(hero.pos);
@@ -210,12 +222,18 @@ const present = {
   // the foes so the champion faces them, and the camera.
   stand(): boolean {
     place(true);
-    hero.pos = { x: STAND_AT.x + 0.4, z: STAND_AT.z + 0.9 };
-    sim.orderMove(hero.id, STAND_AT.x, STAND_AT.z);
+    if (params.has('at')) {
+      // A chosen spot may be too narrow for a step: set down there, turned.
+      hero.pos = { ...STAND_AT };
+      held = true;
+    } else {
+      hero.pos = { x: STAND_AT.x - faceX, z: STAND_AT.z - faceZ };
+      sim.orderMove(hero.id, STAND_AT.x, STAND_AT.z);
+    }
     lens(true);
-    aimCamera(STAND_AT);
+    aimCamera({ x: STAND_AT.x + focusX, z: STAND_AT.z + focusZ }, focusHeight);
     // Three quarters toward the lens (the sim's -z is toward it).
-    face(-0.4, -0.9);
+    face(faceX, faceZ);
     return true;
   },
   // Across the frame at the champion's plain speed.
