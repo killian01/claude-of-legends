@@ -7,10 +7,11 @@ from mathutils import Matrix, Vector
 from build_sabran_body import material, object_mesh
 from sabran_rig import joints
 
-OAK = (0.033, 0.026, 0.023)
-WORN = (0.115, 0.089, 0.057)
-IRON = (0.054, 0.064, 0.082)
-EDGE = (0.28, 0.31, 0.38)
+# Pale driftwood and weathered grey iron: both must be followed against a navy floor.
+OAK = (0.62, 0.56, 0.47)
+WORN = (0.82, 0.74, 0.62)
+IRON = (0.20, 0.23, 0.29)
+EDGE = (0.56, 0.62, 0.72)
 RUST = (0.19, 0.084, 0.043)
 DARK = (0.012, 0.016, 0.024)
 BLUE = (0.03, 0.39, 0.95)
@@ -100,7 +101,12 @@ class Metal:
                 else False
             )
             if name == "GraveGlass":
-                uv = np.stack([0.76 + 0.225 * u, 0.5 + z / 152], axis=-1)
+                turned = (np.arctan2(y, x) - 0.19) / (tau / 6)
+                heart = np.arctan2(y.mean(1), x.mean(1)) - 0.19
+                face = np.floor((heart % tau) / (tau / 6))[:, None]
+                across = (turned - face + 3) % 6 - 3
+                across = np.where(np.hypot(x, y) < 4, 0.5, across.clip(0, 1))
+                uv = np.stack([0.765 + 0.22 * across, 0.5 + z / 134], axis=-1)
             else:
                 uv = np.stack([np.where(oak, 0.01 + 0.48 * u, 0.51 + 0.23 * u), z / 210], axis=-1)
         obj = object_mesh(name, self.v, self.f, mat, uv, smooth=smooth)
@@ -120,9 +126,18 @@ class Metal:
                 tree.links.new(color, mix.inputs[2])
                 color = mix.outputs[0]
             tree.links.new(color, shader.inputs["Base Color"])
-        if glow:
-            shader.inputs["Emission Color"].default_value = (0.001, 0.18, 1, 1)
-            shader.inputs["Emission Strength"].default_value = 0.32 if paint else 1.5
+        if glow and texture:
+            # The light has its own shading: white at the heart of each facet.
+            tint = tree.nodes.new("ShaderNodeMix")
+            tint.data_type, tint.blend_type = "RGBA", "MULTIPLY"
+            tint.inputs[0].default_value = 1
+            tint.inputs[7].default_value = (0.27, 0.66, 1, 1)
+            tree.links.new(tree.nodes["Image Texture"].outputs["Color"], tint.inputs[6])
+            tree.links.new(tint.outputs[2], shader.inputs["Emission Color"])
+            shader.inputs["Emission Strength"].default_value = 1
+        elif glow:
+            shader.inputs["Emission Color"].default_value = (0.001, 0.075, 1, 1)
+            shader.inputs["Emission Strength"].default_value = 1.5
         print("PART", name, len(self.f))
         return obj
 
@@ -195,15 +210,14 @@ def make_rod(texture):
         )
     oak.turn(
         [
-            (397, 0.2, DARK),
-            (397, 45, BLUE),
-            (400, 50, IRON),
-            (408, 50, DARK),
-            (412, 46, RUST),
-            (421, 22, IRON),
-            (428, 15, DARK),
-            (432, 13, RUST),
-            (440, 0.5, IRON),
+            # An open crown, not a lid: from the match's camera, high above, the
+            # crystal itself must be what is seen.
+            (397, 31, BLUE),
+            (400, 41, IRON),
+            (407, 42, EDGE),
+            (411, 35, IRON),
+            (408, 30, DARK),
+            (397, 31, BLUE),
         ],
         rough=True,
     )
@@ -261,30 +275,20 @@ def make_rod(texture):
         for j in range(3):
             p = top + outward * 2.5 - Z * (14 + 9 * j)
             tags.wire([p - 7 * tangent, p + tangent * (4 + 2 * sin(i + j)) + Z * 2], 1.2, EDGE, 3)
+    # One whole crystal filling the cage, the same solid from every side.
     glass = Metal()
-    for i in range(7):
-        a = i * tau / 6
-        core = i == 6
-        prev = None
-        for z, r, offset, col in [
-            (-66, 2, 0, DARK),
-            (-37, 25, 10, (0.01, 0.07, 0.63)),
-            (0, 28, 21, (0.08, 0.72, 1)),
-            (22, 16, 25, (0.22, 0.86, 1)),
-            (56, 0.15, 36, (0.69, 0.99, 1)),
-        ]:
-            points = []
-            for j in range(6):
-                v = radial(a + tau * j / 6 + 0.19) * r
-                if core:
-                    points.append(v + Z * (z + r * 0.45 * sin(5 * j)))
-                else:
-                    points.append(
-                        v * 0.72
-                        + radial(a) * offset
-                        + Z * (z * (0.59 + 0.27 * sin(i * 8)) - 14 + r * 0.6 * cos(4 * j + i))
-                    )
-            prev = glass.section(points, col, prev)
+    prev = None
+    for z, r, col in [
+        (-60, 3, (0.04, 0.2, 0.6)),
+        (-36, 33, (0.07, 0.36, 0.85)),
+        (0, 40, (0.16, 0.55, 1)),
+        (36, 35, (0.16, 0.55, 1)),
+        # The point rises through the crown, lit: it is what the match sees.
+        (66, 18, (0.16, 0.55, 1)),
+        (78, 1, (0.16, 0.55, 1)),
+    ]:
+        points = [radial(tau * j / 6 + 0.19) * r + Z * z for j in range(6)]
+        prev = glass.section(points, col, prev)
     return (
         oak.make("SoundingRod", texture=texture),
         glass.make("GraveGlass", True, smooth=False, texture=texture),

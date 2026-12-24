@@ -3,6 +3,7 @@
 import bpy
 from mathutils import Vector
 from sabran_parts import SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, DIGITS
+from sabran_skirt import weights as skirt_weights
 
 SIDES = (("L_", 1), ("R_", -1))
 BELT = (0, 6, 514)
@@ -145,50 +146,7 @@ def weights(part, p):
     side, name = part[:2], part[2:]
     x = abs(x)
     if name == "Flap":
-        weights = mix(
-            [side + "Rags", side + "Pleat", side + "Coat", side + "Coat", "Pelvis"],
-            [256, 289, 329, 479, 540],
-            z,
-        )
-        # Sew the two rear edges past the centre line from seat to hem.
-        # Each strip inherits the rotation of its own section of the panel.
-        if y > 36 and x < 52 and z < 475:
-            edge = ramp(52, 12, x) * ramp(36, 58, y) * ramp(475, 441, z)
-            for key, w in list(weights.items()):
-                weights[key] = w * (1 - edge)
-                weights[side + "Seam" if key.endswith("Rags") else key + "Back"] = (
-                    w * edge
-                )
-        # Let both sides of each front panel fall around the thigh.
-        # The lower edge takes a deeper tuck between the boots.
-        if y < 0 and z < 530:
-            inner = ramp(72, 31, x) * ramp(438, 285, z)
-            outer = ramp(102, 155, x) * ramp(490, 400, z)
-            fall = (
-                (0.105 + 0.30 * outer + 0.19 * ramp(320, 145, z)) * ramp(-36, -49, y)
-                + outer * 0.32 * ramp(-14, -32, y) * ramp(-49, -38, y)
-                + 0.39 * ramp(-53, -80, y) * ramp(422, 502, z)
-            )
-            fold = max(inner, fall) * ramp(0, -32, y) * ramp(530, 495, z)
-            for key, w in list(weights.items()):
-                if key != "Pelvis":
-                    weights[key] = w * (1 - fold)
-                    weights[key + "Fold"] = w * fold
-        if z < 250 and (y < 0 or x > 122):
-            k = ramp(250, 175, z) * (ramp(82, 51, x) if x < 90 else ramp(119, 146, x))
-            if k > 0:
-                for key in list(weights):
-                    weights[key] *= 1 - k
-                weights[side + "Rags" + ("Inside" if x < 90 else "Edge")] = k
-                weights = {key: w for key, w in weights.items() if w > 0}
-        # Split the front fall from the calf. Leave the sides on the leg
-        # and graduate the load through the creases at either edge.
-        if z < 289 and y < -5:
-            w = weights.get(side + "Rags", 0) * ramp(-5, -31, y)
-            if w > 0 and len(weights) < 4:
-                weights[side + "Rags"] -= w
-                weights[side + "RagsFront"] = w
-        return weights
+        return skirt_weights(side, (x, y, z))
     if name == "Welt":
         return {side + "Foot": 1}
     if name == "Boot":
@@ -199,7 +157,7 @@ def weights(part, p):
     if name in ("Gusset", "Scale"):
         # Anchor the lining under the vest and let the outer lip ride the arm.
         upper = ramp(85, 151, x) * (0.30 if name == "Scale" else 0.39)
-        vest = 0.48 * ramp(110, 39, x)
+        vest = 0.48 * ramp(118, 42, x)
         return {
             "Chest": vest,
             side + "Clavicle": 1 - upper - vest,

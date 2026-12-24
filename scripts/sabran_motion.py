@@ -1,9 +1,10 @@
 """Frame-zero stance, measured contacts, and delayed cloth for the Graveknock."""
 
 from math import sin, cos, pi, tau, asin, degrees
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 from sabran_pose import Pose, turn, rx, ry, rz
 from sabran_rig import SIDES, GRIP, pair, ramp
+from sabran_skirt import NAMES
 
 V = Vector
 R_CONTACT = 0.55 * 24
@@ -36,18 +37,25 @@ RELEASE = dict(
     Death=32,
 )
 HEEL = 655
+# The last frame of Death on which the right hand still holds the staff.
+RELEASED = 6
 STEP = 32.72
 GLASS = 345
+# The front hand's place up the shaft from the rear one in the third spell.
+W_REACH = 232
+# Fingers this far curled meet the thumb under the shaft.
+CLOSED = 1.16
 # Hip shift, torso bend/tilt/turn, head yaw, rod grip, pitch/cant/yaw, left reach, brace.
 READY = (-45, 43, -2, 2, -5, -4, -4, -211, -145, 654.95, 2.3, 0.6, 0, 0, 0)
 RAISED = (-6, -5, -9, -5, 0, -25, 5, -144, -194, 999, 0, 0, 0, 1, 0)
 BEATS = {
     "Attack": {
-        4: (26, 4, -26, -5, -4, -33, 12, -246, -18, 747, -36, 0, 0, 0, 0.28),
-        6: (-12, -58, -56, 13, -3, -19, 8, -267, -197, 759, 8, 0, 0, 0, 0.62),
-        8: (-32, -128, -66, 23, -5, 25, -9, -254, -464, 690, 91, 0, 0, 0, 1),
-        10: (-32, -149, -69, 29, -5, 29, -10, -252, -492, 619, 106, 0, 0, 0, 1),
-        12: (-27, -145, -72, 32, -3, 32, -13, -247, -476, 544, 123, 0, 0, 0, 0.84),
+        3: (24, 22, -28, -6, -4, -28, 12, -248, -44, 700, -40, -9, 0, 0, 0.28),
+        5: (20, 18, -34, -4, -4, -31, 11, -258, -70, 706, -38, -9, 0, 0, 0.45),
+        6.5: (-14, -66, -58, 14, -3, -14, 8, -255, -175, 670, 34, 0, 0, 0, 0.7),
+        8: (-32, -128, -66, 23, -5, 25, -9, -273, -358, 575, 92, 0, 0, 0, 1),
+        10: (-32, -149, -69, 29, -5, 29, -10, -270, -373, 515, 104, 0, 0, 0, 1),
+        12: (-27, -145, -72, 32, -3, 32, -13, -267, -385, 465, 115, 0, 0, 0, 0.84),
         16: (-18, -57, -44, 16, -4, 12, -4, -251, -275, 692, 30, 0, 0, 0, 0.41),
     },
     "Cast_Q": {
@@ -61,10 +69,9 @@ BEATS = {
         14: (-20, -17, -34, 10, -4, -10, 0, -186, -243, 706, 0, 0, 0, 0, 0),
     },
     "Cast_W": {
-        1: (14, 35, -16, -4, -6, -19, 10, -217, -79, 738, -16, 0, 0, 0, 0.1),
-        2: (24, 42, -28, -6, -5, -32, 13, -234, -34, 771, -24, 0, 0, 0, 0.15),
-        3: (8, 32, -40, 2, -4, -34, 13, -252, -44, 763, -17, 0, 0, 0, 0.25),
-        4: (-24, -52, -62, 12, -4, -42, 14, -233, -228, 628, 80, 0, 53, 1, 0),
+        1: (-6, -10, -34, 4, -5, -24, 11, -236, -200, 680, 46, 0, 0, 0, 0.1),
+        2: (-28, -76, -58, 13, -6, -30, 13, -240, -282, 628, 80, 0, 0, 1, 0),
+        3.5: (-44, -114, -84, 17, -7, -38, 15, -244, -280, 580, 88, 0, 34, 1, 0),
         5: (-60, -145, -106, 20, -7, -39, 15, -246, -277, 561, 91, 0, 61, 1, 0),
         7: (-58, -146, -113, 22, -6, -38, 17, -247, -309, 561, 92, 0, 52, 1, 0),
         9: (-40, -85, -72, 18, -8, -25, 8, -237, -257, 603, 86, 0, 46, 1, 0),
@@ -157,14 +164,14 @@ BEATS = {
     },
     "Hit": {
         1: (21, 52, -26, -10, 7, -16, 23, -183, -70, 692, -17, 0, 0, 0, 0.8),
-        2: (-15, 56, -52, -21, 0, -24, 24, -212, -93, 678, -15, 0, 0, 0, 1),
-        3: (-14, 65, -68, -17, 1, -22, 19, -212, -113, 675, -13, 0, 0, 0, 1),
+        2: (-15, 56, -52, -21, 0, -24, 13, -212, -93, 678, -15, 0, 0, 0, 1),
+        3: (-14, 65, -68, -17, 1, -22, 11, -212, -113, 675, -13, 0, 0, 0, 1),
         5: (-22, -18, -71, 24, -7, 7, -4, -199, -236, 655.4, 0, 0, 0, 0, 0.4),
     },
     "Death": {
         5: (30, 25, -51, 22, 6, -24, 18, -165, -108, 592, -8, 2, 0, 0, 0.8),
-        10: (29, 91, -323, -42, -7, -30, 12, -169, -73, 349, -29, 0, 0, 0, 0.82),
-        13: (11, 146, -404, -39, 11, -21, 12, -312, 61, 328, -63, 0, 0, 0, 0.94),
+        10: (29, 71, -323, -54, -7, -30, 12, -169, -73, 349, -29, 0, 0, 0, 0.82),
+        13: (11, 141, -404, -49, 11, -21, 12, -312, 61, 328, -63, 0, 0, 0, 0.94),
         15: (-12, 205, -407, -55, 6, -11, 8, -346, 135, 250, -73, 0, 0, 0, 0.86),
         16: (-10, 213, -389, -56, 1, 7, -16, -390, 176, 176, -80, 0, 0, 0, 0.76),
         18: (-8, 226, -411, -88, -3, 7, -23, -411, 237, 67, -90, 0, 0, 0, 0.46),
@@ -218,17 +225,17 @@ def targets(name, f):
         a = f * pi / 36
         b = (1 - cos(a)) / 2
         # Sway around the iron shoe, late behind the breath.
-        pitch = 2.3 - 1.24 * (1 - cos(a)) + 0.41 * sin(a)
+        pitch = 2.3 - 1.5 * (1 - cos(a)) + 0.5 * sin(a)
         axis = ry(0.6) @ rx(pitch) @ V((0, 0, 1))
         hand = V(READY[7:10]) + HEEL * (axis - ry(0.6) @ rx(2.3) @ V((0, 0, 1)))
         return (
-            -45 + 32 * b,
+            -40 + 25 * b,
             43,
-            -2 + 11 * b,
-            2 - 8 * b,
+            -2 + 9.5 * b,
+            3 - 11 * b,
             -5 + 4 * sin(a),
             -4 + 6 * sin(a),
-            -4 + 9.0 * b,
+            -4 + 4 * b + 4.5 * sin(a),
             *hand,
             pitch,
             *READY[11:],
@@ -267,16 +274,16 @@ def targets(name, f):
         # One impulse per cue. A compact tap, a broad outside stroke,
         # then a short two-handed hammer blow. The shoe stays down on recovery.
         high = (
-            -10,
-            6,
-            -4,
-            -6,
+            (-10, 14, -6)[i],
+            (20, 30, -4)[i],
+            (6, -8, -6)[i],
+            (-12, -9, -3)[i],
             -3,
-            (-18, -34, -20)[i],
+            (-17, -4, -20)[i],
             8,
-            (-202, -304, -146)[i],
-            -155,
-            (859, 912, 770)[i],
+            (-201, -212, -146)[i],
+            (-140, -150, -155)[i],
+            (762, 772, 770)[i],
             0,
             0,
             0,
@@ -284,15 +291,15 @@ def targets(name, f):
             0,
         )
         low = (
-            -12,
-            (-26, -43, -87)[i],
-            (-33, -64, -109)[i],
-            (14, 22, 25)[i],
-            -4,
-            (6, -11, -30)[i],
+            (-12, -30, -12)[i],
+            (-58, -92, -87)[i],
+            (-72, -96, -109)[i],
+            (22, 24, 25)[i],
+            (-2, -9, -4)[i],
+            (10, -34, -30)[i],
             4,
-            (-186, -294, -169)[i],
-            (-216, -247, -262)[i],
+            (-196, -296, -176)[i],
+            (-250, -338, -262)[i],
             655.45,
             0,
             0,
@@ -301,6 +308,13 @@ def targets(name, f):
             0.12,
         )
         v = list(sample({1: high, 2: low, 3: low, (16 if i == 2 else 10): READY}, f))
+        if i < 2:
+            # Load the knees as the shoulder lifts, then follow the shoe.
+            k = smooth(ramp(0, 1, f)) - smooth(ramp(1, 2, f))
+            plant = smooth(ramp(1, 2, f)) - smooth(ramp(3, 10, f))
+            v[2] += 9 * k
+            v[0] -= (19, 4)[i] * plant
+            v[4] -= 4 * plant
         if i == 2:
             v[-2] = smooth(ramp(0, 0.8, f)) - smooth(ramp(9, 13, f))
             v[4] += 14 * v[-2]
@@ -309,10 +323,12 @@ def targets(name, f):
             )
         return tuple(v)
     v = sample({LENGTHS[name]: READY, **BEATS[name]}, f)
+    if name == "Cast_W":
+        return (*v[:-2], smooth(ramp(0, 2, f)) - smooth(ramp(8.5, 12, f)), v[-1])
     if name == "Attack":
         # Close below the pushing hand before the swing, pull through
         # the cut, then open as the lantern comes back up.
-        return (*v[:-2], smooth(ramp(0, 3, f)) - smooth(ramp(15, 19, f)), v[-1])
+        return (*v[:-2], smooth(ramp(0, 3, f)) - smooth(ramp(13, 18, f)), v[-1])
     return v
 
 
@@ -330,6 +346,11 @@ def support(shoulder, wrist, angle):
     return t * n + max(0, 1 - t * t) ** 0.5 * n.cross(u)
 
 
+def w_reach(f):
+    """The third spell's front hand runs out along the shaft once it has hold."""
+    return 198 + (W_REACH - 198) * smooth(ramp(3, 4.5, f))
+
+
 def pose(name, f, cloth=True):
     if name not in ("Idle", "Walk") and (
         f == 0 or (name != "Death" and f == LENGTHS[name])
@@ -345,13 +366,14 @@ def pose(name, f, cloth=True):
         gy -= 25 * sin(pi * ramp(R_DRIVE, 12, f)) ** 2
     if name == "Attack":
         twist -= 53 * (smooth(ramp(5, 8, f)) - smooth(ramp(13, 19, f)))
-        gy -= 87 * (smooth(ramp(0, 4, f)) - smooth(ramp(6, 8, f))) + 96 * (
+        gy -= 88 * (smooth(ramp(0, 4, f)) - smooth(ramp(6, 8, f))) + 96 * (
             smooth(ramp(12, 16, f)) - smooth(ramp(16, 21, f))
         )
-        gx += 39 * brace
+        gx += (53 + 20 * (smooth(ramp(6.7, 7.6, f)) - smooth(ramp(13, 15, f)))) * brace
+        gy -= 26 * brace
         tilt += 12 * brace
     if name == "Cast_E":
-        y -= 92 * (smooth(ramp(0, 3, f)) - smooth(ramp(14, 22, f)))
+        y -= 92 * (smooth(ramp(0, 3, f)) - smooth(ramp(14, 16, f)))
     if name in ("Cast_Q", "Cast_R"):
         lean = brace * (1 - overhead)
         tilt += 15 * lean
@@ -398,14 +420,16 @@ def pose(name, f, cloth=True):
     if overhead:
         p.put("Head", p.world["Head"][1].slerp(rx(19), overhead))
     if name == "Death":
+        bend -= 13 * sin(pi * ramp(5, 10, f)) ** 2
         buckle = smooth(ramp(6, 15, f))
         land = smooth(ramp(12, 18, f))
         p.put(
             "Pelvis",
             turn(
                 -87 * buckle,
-                16 * (smooth(ramp(1, 4, f)) - smooth(ramp(4, 7, f))),
-                twist * 0.35,
+                16 * (smooth(ramp(1, 4, f)) - smooth(ramp(4, 7, f)))
+                + 24 * sin(pi * ramp(5, 17, f)) ** 2,
+                twist * 0.35 + 26 * sin(pi * ramp(4, 16, f)) ** 2,
             ),
             p.world["Pelvis"][0],
         )
@@ -423,23 +447,32 @@ def pose(name, f, cloth=True):
             @ rx(
                 (
                     bend * 0.72
+                    + 9 * sin(pi * ramp(5, 11, f)) ** 2
                     + (32 + 22 * sin(pi * ramp(4, 12, f))) * smooth(ramp(1, 9, f))
                 )
                 * (1 - nod)
-                - 99 * nod
+                - 68 * nod
                 + 9 * rebound
             )
-            @ rz(head),
+            @ rz(head - 6 * nod),
         )
-        p.world["Head"][0].z -= 15 * nod
+        p.world["Head"][0].z += 9 * nod
         # The glass falls away to the right as the fingers open.
+        pitch -= (17 + pitch) * smooth(ramp(4, 6, f))
         if f > 6:
-            yaw = 39 * smooth(ramp(6, 12, f))
-            pitch = -10 - 80 * ramp(6, 18, f) ** 1.55 + 1.5 * sin(pi * ramp(18, 22, f))
+            yaw = 46 * smooth(ramp(6, 10, f)) - 7 * smooth(ramp(12, 17, f))
+
+            pitch = -17 - 73 * ramp(6, 18, f) ** 1.36 + 1.5 * sin(pi * ramp(18, 22, f))
     if name == "Cast_W":
-        if 2 <= f <= 4:
-            pitch = -24 + 104 * smooth(ramp(2.77, 4, f))
-            yaw = 53 * smooth(ramp(3.32, 4, f))
+        # Swing low through the lunge and unwind on the same broad arc.
+        if f >= 2:
+            sweep = ramp(2, 5.75, f)
+            back = ramp(8, 15, f)
+            pitch = 80 + 12 * sweep - 90 * smooth(back)
+            yaw = 56 * smooth(ramp(2.6, 6.27, f)) - 56 * smooth(ramp(8, 11.4, f))
+            if f > 15:
+                pitch += 0.3 * smooth(ramp(15, 18, f))
+                yaw = 0
         gz += 1.2 * sin(pi * ramp(12, 18, f)) ** 2
     rod = rz(yaw) @ ry(cant) @ rx(pitch)
     # Keep the worn rim off the ground during the change from lean to vertical.
@@ -451,7 +484,7 @@ def pose(name, f, cloth=True):
         gz += (2 if name == "Hit" else 0.9) * sin(pi * ramp(0, LENGTHS[name], f))
         if name == "Cast_E":
             if 2 <= f <= 18:
-                gz = 655.36
+                gz = 655.36 + 1.1 * sin(pi * ramp(14, 18, f)) ** 2
             elif f > 18:
                 gz += 1.2 * sin(pi * ramp(18, 24, f)) ** 2
     if name.startswith("Knock"):
@@ -484,15 +517,28 @@ def pose(name, f, cloth=True):
         slide = (91 if name == "Knock_3" else 122) * brace
         if name == "Cast_R":
             gz += 122 * overhead
-    if name == "Cast_Q" and 5 <= f <= 11:
-        slide = -72 * (smooth(ramp(5, 6, f)) - smooth(ramp(8, 11, f)))
-        gy += slide * (rod @ V((0, 0, 1))).y
-        p.put("Head", p.world["Head"][1] @ rx(-19 * sin(pi * ramp(5, 11, f))))
     if name == "Cast_Q" and f >= 5:
-        c = (rod @ V((0, 0, 1))).z
-        rim = HEEL * c + 0.65 + max(0, 9 * sin(pitch * pi / 180) - 5 * c)
-        gz = max(gz, rim) if f < 6 else rim
+        # Pivot the iron shoe in front of the leading boot. Slide both
+        # palms down the oak through the compression and the short hold.
+        plant = smooth(ramp(5, 6, f)) - smooth(ramp(8.5, 14, f))
+        pitch = 7 - 5 * plant if f < 6 else 2 * plant
+        rod = rx(pitch)
+        slide = 142 * plant
+        gy = gy * (1 - plant) - 361 * plant
+        gz = (gz if f < 6 else HEEL + 0.45) * (1 - plant) + 655.1 * plant
+        gz = max(gz, HEEL * cos(pitch * pi / 180) + 0.5)
+        if f >= 6:
+            gz = HEEL * cos(pitch * pi / 180) + 0.36 + 0.6 * smooth(ramp(9, 11, f))
+        if f >= 14:
+            rod = rz(yaw) @ ry(cant) @ rx(targets(name, f)[10])
+            gz = HEEL * (rod @ V((0, 0, 1))).z + 0.96 - 0.6 * smooth(ramp(14, 20, f))
+        p.put("Head", p.world["Head"][1] @ rx(-19 * sin(pi * ramp(5, 11, f))))
     grip = V((gx, gy, gz)) - rod @ V((0, 0, slide))
+    # At the blow the front hand works up the shaft, a forearm from the rear one.
+    spread_hands = 0
+    if name == "Attack":
+        spread_hands = 118 * (smooth(ramp(6, 8, f)) - smooth(ramp(13, 16, f)))
+        grip += rod @ V((0, 0, spread_hands))
     relaxed = (
         1
         if name in ("Idle", "Walk")
@@ -506,12 +552,20 @@ def pose(name, f, cloth=True):
         relaxed = 1 - smooth(ramp(0, 2, f))
     if name == "Cast_W":
         # Brace the rear palm from below, with the forearm carrying the thrust.
-        load = smooth(ramp(3, 5, f)) - smooth(ramp(7, 10, f))
+        load = smooth(ramp(3, 6, f)) - smooth(ramp(10, 13.6, f))
         rear = (
             rod @ rz(-88) @ Matrix(((0, 0, -1), (1, 0, 0), (0, -1, 0))).to_quaternion()
         )
-        down = V((0.28, 0.35, -1))
-        brace_line = smooth(ramp(3, 4, f)) - smooth(ramp(9, 12, f))
+        down = V(
+            (
+                0.28
+                - 0.35 * sin(pi * ramp(4.5, 6.5, f)) ** 2
+                - 0.65 * sin(pi * ramp(6, 10, f)) ** 2,
+                0.35,
+                -1,
+            )
+        )
+        brace_line = smooth(ramp(3, 5, f)) - smooth(ramp(9, 13, f))
         # Solve the distance to the forward wrist on the arc of the
         # sweep. Keep flexion in the elbow as the shoulders turn.
         left = p.world["Chest"][1] @ rz(-17)
@@ -519,11 +573,13 @@ def pose(name, f, cloth=True):
         glove = (
             rod @ rz(-70) @ Matrix(((0, 0, 1), (-1, 0, 0), (0, -1, 0))).to_quaternion()
         )
-        station = rod @ V((0, 0, 197)) - glove @ pair(GRIP, 1)
-        sweep = V((-274, 0, 564 - 38 * load))
+        station = rod @ V((0, 0, w_reach(f))) - glove @ pair(GRIP, 1)
+        sweep = V((-305, 0, 564 - 38 * load))
         delta = socket - station - sweep
-        sweep.y = delta.y - max(0, 229**2 - delta.x**2 - delta.z**2) ** 0.5
+        sweep.y = min(-240, delta.y - max(0, 229**2 - delta.x**2 - delta.z**2) ** 0.5)
         grip = grip.lerp(sweep, brace_line)
+        grip.z -= 78 * sin(pi * ramp(3.75, 5.75, f)) ** 2
+        grip.z -= 80 * sin(pi * ramp(10, 15, f)) ** 2
     for side, s in SIDES:
         p.put(
             side + "Clavicle",
@@ -543,12 +599,17 @@ def pose(name, f, cloth=True):
                 )
             ),
         )
+        if name == "Attack" and s < 0:
+            wind = smooth(ramp(3.8, 5, f)) - smooth(ramp(6, 8, f))
+            p.world["R_Clavicle"][0].xyz += V((0, -68, 12)) * wind
         if name == "Cast_W" and s < 0:
             p.world["R_Clavicle"][0].xyz += V((-10, -84, -20)) * load
         if s > 0:
             p.world[side + "Clavicle"][0].z -= 22 * (1 - brace)
         if name.startswith("Knock") and s < 0:
-            p.world["R_Clavicle"][0].z += 29 * ramp(657, 785, gz)
+            p.world["R_Clavicle"][0].z += (29 if name == "Knock_3" else 48) * ramp(
+                657, 755, gz
+            )
         if s < 0 and name != "Walk" and relaxed:
             # Drop the supporting shoulder so the forearm rises into the palm.
             p.world[side + "Clavicle"][0].z -= 24 * relaxed
@@ -571,7 +632,7 @@ def pose(name, f, cloth=True):
             p.world["R_Clavicle"][0].x -= 12 * (1 - cos(f * pi / 36))
         if name == "Attack":
             drive = smooth(ramp(6, 8, f)) - smooth(ramp(12, 16, f))
-            p.world[side + "Clavicle"][0].y += (-25 if s > 0 else -36) * drive
+            p.world[side + "Clavicle"][0].y += (-25 if s > 0 else -75) * drive
         if name == "Cast_Q" and s < 0:
             p.world["R_Clavicle"][0].y -= 13 * (
                 smooth(ramp(4, 6, f)) - smooth(ramp(9, 11, f))
@@ -620,6 +681,11 @@ def pose(name, f, cloth=True):
                 )
                 toe += (-160 if s > 0 else 80) * (smooth(move) - smooth(back))
                 lift += 27 * (sin(pi * move) ** 2 + sin(pi * back) ** 2)
+            if name == "Knock" and s < 0:
+                # A short step of the right boot under the blow.
+                move, back = ramp(0.2, 2, f), ramp(8, 14, f)
+                toe -= 92 * (smooth(move) - smooth(back))
+                lift += 24 * (sin(pi * move) ** 2 + sin(pi * back) ** 2)
             if name in ("Attack", "Cast_W") and s < 0:
                 a, b = ramp(0, 2, f), ramp(LENGTHS[name] - 1, LENGTHS[name], f)
                 toe += 90 * (smooth(a) - smooth(b))
@@ -638,7 +704,7 @@ def pose(name, f, cloth=True):
                     1 - smooth(ramp(start, stop, f)) + smooth(ramp(back, end, f))
                 )
                 for a, b, d in ((start, stop, 1), (back, end, -1)):
-                    spread += d * 110 * smooth(ramp(a + 0.8, b - 0.8, f))
+                    spread += d * 92 * smooth(ramp(a + 0.8, b - 0.8, f))
                     lift += (
                         57 * sin(pi * ramp(a, b, f)) ** 2
                         if a == 3
@@ -689,12 +755,12 @@ def pose(name, f, cloth=True):
                 )
             else:
                 p.leg(side, s, toe, lift, spread)
-                if s > 0:
-                    p.put(
-                        "L_Foot",
-                        rz(turnout),
-                        p.world["L_Foot"][0],
-                    )
+                hang = rx(0.3 * max(0, lift - 1))
+                p.put(
+                    side + "Foot",
+                    (rz(turnout) if s > 0 else Quaternion()) @ hang,
+                    p.world[side + "Foot"][0],
+                )
         # Bind hand extends laterally, palm down. Both thumbs sit above the fingers.
         roll = (
             (0 if name == "Cast_W" else -38 if name == "Cast_Q" else -132)
@@ -702,6 +768,8 @@ def pose(name, f, cloth=True):
             if s < 0
             else 0
         )
+        if name == "Attack" and s < 0:
+            roll = -36 * brace - 55 * smooth(ramp(8, 85, pitch))
         if name == "Cast_R" and s < 0:
             roll = -15 * overhead + 11 * brace
         if name == "Cast_R" and s > 0:
@@ -713,11 +781,7 @@ def pose(name, f, cloth=True):
             roll -= 88 * smooth(ramp(10, 23, f))
 
         if name == "Cast_W":
-            roll = (-73 if s < 0 else -23) * brace + (
-                -4 * relaxed - 88 * smooth(ramp(7, 8, f)) * smooth(ramp(13, 10, f))
-                if s < 0
-                else 0
-            )
+            roll = (-73 if s < 0 else -23) * brace + (-4 * relaxed if s < 0 else 0)
         hold = (
             rod
             @ rz(roll - s * brace * (47 if s > 0 else 34))
@@ -729,12 +793,16 @@ def pose(name, f, cloth=True):
                 @ rz(-88)
                 @ Matrix(((0, 0, -1), (1, 0, 0), (0, -1, 0))).to_quaternion()
             )
-            hold = hold.slerp(guide, brace).slerp(rear, load)
+            hold = hold.slerp(guide, brace).slerp(rear, load) @ ry(
+                20 * sin(pi * ramp(10, 15, f)) ** 2
+            )
         wrist = grip - hold @ pair(GRIP, s)
         if s > 0:
             a = f * pi / 12
             swing = cos(a) if name == "Walk" else 0
-            breath = sin(f * pi / 36) if name == "Idle" else 0
+            breath = (
+                sin(f * pi / 36) - 0.38 * sin(f * pi / 72) ** 2 if name == "Idle" else 0
+            )
             lift = reach
             flex = (
                 15
@@ -744,11 +812,12 @@ def pose(name, f, cloth=True):
             )
             sweep = 36 * swing + 17 * max(0, swing) ** 2 + 6.6 * breath + 7 + 26 * lift
             if name == "Walk":
-                sweep = 0.4 + 19.3 * swing
-                flex = 14 - 5 * swing + 2 * sin(a)
+                sweep = 7 + 29 * swing
+                flex = 15 - 13 * swing + 2 * sin(a)
             if name == "Cast_W":
                 sweep += 14 * (1 - brace)
             if name == "Attack":
+                lift *= 1 - smooth(ramp(11, 14, f))
                 draw = smooth(ramp(0, 4, f)) - smooth(ramp(4, 8, f))
                 flex = 17 + 45 * lift + 21 * draw
                 sweep = 7 - 36 * draw + 73 * lift
@@ -771,6 +840,13 @@ def pose(name, f, cloth=True):
                 ease = smooth(ramp(3, 9, f))
                 sweep = 7 + 29 * smooth(ramp(0, 1, f)) - 45 * recoil + 16 * ease
                 flex = 15 + 21 * (1 - relaxed) * (1 - ease)
+                blow = smooth(ramp(0.4, 2, f)) - ease
+                if name == "Knock":
+                    sweep = 7 + 12 * blow
+                    flex = 15 + 8 * blow
+                elif name == "Knock_2":
+                    sweep = 7 - 46 * blow
+                    flex = 15 + 62 * blow
             spread = 7 + (1.54 * sin(a) if name == "Walk" else 0)
             if name == "Cast_R":
                 push = smooth(ramp(11.5, 13.2, f)) - smooth(ramp(13.2, 18, f))
@@ -779,8 +855,10 @@ def pose(name, f, cloth=True):
                 spread += 55 * push
             elif name not in ("Hit", "Idle", "Walk"):
                 spread += (16 if name == "Attack" else 29) * lift
+            if name == "Knock":
+                spread += 14 * blow
             if name == "Knock_2":
-                spread += 11 * (1 - relaxed) * (1 - ease)
+                spread -= 17 * blow
             if name == "Cast_R":
                 spread += 32 * sin(pi * ramp(2, 6, f)) ** 2
             upper = ry(-spread) @ rx(sweep)
@@ -791,14 +869,17 @@ def pose(name, f, cloth=True):
             if name == "Hit":
                 free.x -= 84 * lift
                 free.y += 52 * smooth(ramp(1, 2, f)) * smooth(ramp(4.5, 3, f))
-            seat = {"Cast_W": 197, "Attack": -134, "Cast_R": -98}.get(name, -84)
+            seat = {"Cast_W": w_reach(f), "Attack": -105, "Cast_R": -98}.get(name, -84)
+            if name == "Attack":
+                seat -= spread_hands
             if name == "Cast_R":
                 seat -= 199 * smooth(ramp(650, 980, gz - slide))
             if name == "Cast_Q":
                 seat -= 165 * ramp(656, 875, gz)
             wrist = free.lerp(wrist + rod @ V((0, 0, seat)), brace)
             if name not in ("Cast_R", "Knock_3"):
-                wrist.y -= (158 if name == "Attack" else 112) * 4 * brace * (1 - brace)
+                if not (name == "Attack" and f > 12):
+                    wrist.y -= (158 if name == "Attack" else 112) * 4 * brace * (1 - brace)
             else:
                 travel = 4 * brace * (1 - brace)
                 wrist.x += (55 if f < 1 and name == "Knock_3" else 38) * travel
@@ -829,6 +910,8 @@ def pose(name, f, cloth=True):
                     wrist.z += (27 if name == "Knock_3" else 38) * arc
             if name == "Knock_3":
                 wrist.x += 40 * sin(pi * ramp(12, 16, f))
+            if name == "Cast_W":
+                wrist.z -= 42 * sin(pi * ramp(8.5, 11.5, f)) ** 2
             free_hold = lower @ ry(90)
             if name == "Walk":
                 free_hold = rx(12 * sin(a)) @ free_hold
@@ -837,7 +920,7 @@ def pose(name, f, cloth=True):
         if s < 0:
             k = smooth(ramp(12, 46, pitch))
             if name == "Death":
-                k *= 1 - smooth(ramp(14, 22, f))
+                k *= 1 - smooth(ramp(14, 16, f))
             pole = (-1.05 + 1.1 * k, -0.36, -0.85 - k)
             if name == "Cast_W":
                 pole = (
@@ -882,10 +965,19 @@ def pose(name, f, cloth=True):
         if name in ("Cast_R", "Attack", "Cast_W") and s > 0:
             pole = V(pole).lerp(V((0.55, -0.5, -1.3)), brace)
         if name == "Cast_W" and s > 0:
-            pole = V(pole).lerp(V((0.2, 0.35, -1)), brace)
-        curl = 0.94 if s < 0 else 0.42 + 0.52 * brace - 0.21 * reach * (1 - brace)
+            pole = V(pole).lerp(V((0.35, 0.35, -1)), brace)
+        # The two slow lifts close only on the wood; the quick grips close early.
+        closing = (0.9, 1.0) if name in ("Cast_R", "Knock_3") else (0.55, 0.88)
+        held = smooth(ramp(*closing, brace))
+        curl = (
+            0.94
+            if s < 0
+            else 0.42 + (CLOSED - 0.42) * held - 0.21 * reach * (1 - brace)
+        )
         if name == "Idle":
-            curl += (0.34 if s > 0 else 0.044) * sin(pi * f / 36)
+            curl += (0.39 if s > 0 else 0.044) * sin(pi * f / 36) - (
+                0.12 if s > 0 else 0
+            ) * sin(pi * f / 72) ** 2
         elif s > 0 and not brace:
             curl += (
                 -0.29 * cos(pi * f / 12)
@@ -899,11 +991,11 @@ def pose(name, f, cloth=True):
         if name in ("Cast_R", "Knock_3") and s > 0:
             start = 3 if name == "Cast_R" else 0.8
             if f < start:
-                curl = 0.42 - 0.24 * brace + 0.76 * smooth(ramp(0.97, 1, brace))
+                curl = 0.42 - 0.24 * brace * (1 - held) + (CLOSED - 0.42) * held
             elif f > lower_release:
                 curl = (
-                    0.94
-                    - 0.84 * smooth(ramp(lower_release, lower_release + 0.38, f))
+                    CLOSED
+                    - 1.02 * smooth(ramp(lower_release, lower_release + 0.38, f))
                     + 0.32 * smooth(ramp(lower_release + 2, LENGTHS[name], f))
                 )
             if name == "Cast_R":
@@ -928,9 +1020,9 @@ def pose(name, f, cloth=True):
             plant = smooth(ramp(0, 1, f)) - smooth(ramp(16, 21, f))
             rise = smooth(ramp(0, 1, f)) - smooth(ramp(1, 3, f))
             press = smooth(ramp(3, 13, f)) - smooth(ramp(13, 20, f))
-            upper = rz(-12 - 44 * press) @ ry(-68 - 26 * rise + 19 * press)
+            upper = rz(-33 - 36 * press) @ ry(-48 - 3 * rise + 12 * press)
             arm = upper @ V((0, 0, -111.67))
-            reach_dir = rz(-38 - 46 * press) @ ry(-66 - 21 * rise + 14 * press)
+            reach_dir = rz(-82 - 34 * press) @ ry(-67 - 5 * rise + 28 * press)
             target = p.natural("L_Upper") + arm + reach_dir @ V((0, 0, -133.2))
             wrist = wrist.lerp(target, plant)
             hold = hold.slerp(reach_dir @ ry(90) @ rx(-28), plant)
@@ -966,6 +1058,17 @@ def pose(name, f, cloth=True):
                     V((-290, 357 + 24 * smooth(ramp(22, 32, f)), 18 + 14 * bounce)),
                     drop,
                 )
+        if s < 0 and name in ("Attack", "Knock", "Knock_2"):
+            pull = (
+                (smooth(ramp(1, 3, f)) - smooth(ramp(6, 8, f)))
+                if name == "Attack"
+                else (1 - relaxed)
+            )
+            pole = V(pole).lerp(V((-0.15, 0.45, -1.6)), pull)
+        if name == "Attack" and s > 0:
+            # The free hand passes the hip on its way back without brushing into it.
+            clear = sin(pi * ramp(14, 19, f))
+            wrist = wrist + V((18, -14, 0)) * clear
         p.arm(side, s, wrist, hold, pole=pole, curl=curl)
         if name in ("Cast_R", "Knock_3") and s > 0 and f > lower_release:
             ease = smooth(ramp(lower_release + 0.35, lower_release + 1.5, f)) * (
@@ -974,6 +1077,12 @@ def pose(name, f, cloth=True):
             direction = (wrist - p.world["L_Fore"][0]).normalized()
             align = (hold @ V((1, 0, 0))).rotation_difference(direction) @ hold
             p.arm(side, s, wrist, hold.slerp(align, 0.83 * ease), pole=pole, curl=curl)
+        if name == "Death" and s < 0 and f > 6:
+            # Follow the reaching forearm once the fingers let go.
+            direction = (wrist - p.world["R_Fore"][0]).normalized()
+            align = (hold @ V((-1, 0, 0))).rotation_difference(direction) @ hold
+            reach = smooth(ramp(6, 8, f)) - smooth(ramp(12, 17, f))
+            p.arm(side, s, wrist, hold.slerp(align, 0.78 * reach), pole=pole, curl=curl)
         if name == "Cast_E" and s > 0:
             for i in range(4):
                 digit = f"L_Finger{i}"
@@ -1022,106 +1131,14 @@ def pose(name, f, cloth=True):
         p.put(side + "Drape", rotation, chest + rotation @ V((s * 85, 67, 22)))
     if cloth or name == "Walk":
         drape(p, name, f, cloth)
-    for side, s in SIDES:
-        # The pleats close across the bent knees. Open them on a long step
-        # so the crossing boot never catches the other side of the skirt.
-        overlap = 1
-        if name == "Cast_Q":
-            overlap = 0.74 + 0.26 * relaxed
-        if name == "Walk":
-            overlap = 0
-        elif name == "Cast_R":
-            overlap += (
-                (1 - relaxed)
-                * (0.25 + 2.0 * smooth(ramp(9, 14, f)))
-                * smooth(ramp(33, 25, f))
-            )
-        elif name in ("Attack", "Cast_W"):
-            overlap = 0.72 + 0.28 * relaxed
-        elif name == "Cast_E":
-            overlap = 1
-        elif name == "Death":
-            overlap = 1 - smooth(ramp(5, 7, f)) + 0.22 * sin(pi * ramp(7, 10, f)) ** 2
-        if name in ("Cast_W", "Attack", "Knock_3", "Cast_E", "Cast_Q"):
-            overlap *= 1 - 0.65 * (
-                sin(pi * ramp(0, 2, f)) ** 2
-                + sin(pi * ramp(LENGTHS[name] - 2, LENGTHS[name], f)) ** 2
-            )
-        tuck = -0.17 if name == "Walk" else overlap
-        for part in ("Coat", "Pleat"):
-            key = side + part
-            p.put(
-                key + "Back",
-                p.world[key][1],
-                p.natural(key + "Back") + V((-s * 41 * overlap, 0, 0)),
-            )
-        knee, panel = p.world[side + "Rags"]
-        if name == "Death":
-            # Carry the train behind the knee through the deep fold.
-            if s < 0:
-                p.world["R_Coat"][0].y += 12 * sin(pi * ramp(6, 12, f)) ** 2
-            fold = smooth(ramp(6, 10, f)) - smooth(ramp(11, 16, f))
-            for part in ("CoatBack", "PleatBack"):
-                p.world[side + part][0].xyz += V((-s * 45, 32, -46)) * fold
-        p.put(side + "Seam", panel, knee + V((-s * 44 * tuck, 0, 0)))
-        if name in ("Walk", "Cast_E", "Cast_Q", "Knock_3"):
-            # Hang the front from the knee, keeping the back of the coat
-            # on the trailing calf. The two edges can slide apart.
-            if name == "Walk":
-                angle = 6 - 7 * cos((f - 2) * pi / 12) * s
-                load = 1
-            else:
-                angle = (2 if name == "Cast_Q" else 4) + 4 * sin(pi * (f - 2) / 6)
-                load = 1 - relaxed
-            q = panel.slerp(rx(angle), load)
-            p.put(side + "RagsEdge", panel.slerp(q, 0.72), knee)
-            for part in ("Front", "Inside", "Fold"):
-                p.put(
-                    side + "Rags" + part,
-                    q,
-                    knee
-                    + V(
-                        (
-                            s * 4,
-                            -5 + 9 * sin(pi * ramp(0, 10, (f + 12 * (s < 0)) % 24)) ** 2
-                            if name == "Walk"
-                            else -5,
-                            0,
-                        )
-                    )
-                    * load,
-                )
-            if name == "Walk":
-                # Wrap the loose edge over the advancing knee. Take the slack
-                # out above the boot as the front foot swings through.
-                take = sin(pi * ramp(4, 12, (f + 12 * (s > 0)) % 24)) ** 2
-                for part, dy in (
-                    ("RagsFront", 12),
-                    ("Rags", 9),
-                    ("Pleat", 8),
-                    ("RagsFold", 12),
-                    ("PleatFold", 10),
-                    ("RagsEdge", 4),
-                ):
-                    key = side + part
-                    if part == "PleatFold":
-                        p.put(key, p.world[side + "Pleat"][1])
-                    p.world[key][0].y += dy * take
-            if name == "Cast_E":
-                close = smooth(ramp(0, 3, f)) - smooth(ramp(15, 20, f))
-                if s > 0:
-                    p.world[side + "Pleat"][0].y -= 5 * close
-                for part in ("Coat", "Rags", "Pleat"):
-                    fold = side + part + "Fold"
-                    p.put(
-                        fold,
-                        q if part == "Rags" else p.world[side + part][1],
-                        p.natural(fold) + V((s * 10, -10 if s > 0 else -5, -4)) * close,
-                    )
+    if name == "Attack":
+        # Leave one third behind the pulling hand. The forward hand
+        # slides together with the rear one as the staff comes level.
+        slide = 163 * (smooth(ramp(6, 8, f)) - smooth(ramp(13, 16, f)))
     if name == "Walk":
         slide = 23
     elif name == "Cast_W":
-        slide = brace * (170 + 119 * smooth(ramp(2, 5, f)))
+        slide = 289 * (smooth(ramp(2.6, 6, f)) - smooth(ramp(8.5, 12, f)))
 
     if slide:
         if "Rod" not in p.world:
@@ -1256,43 +1273,6 @@ def drape(p, name, f, cloth):
         else:
             tip = turn(4 + 0.07 * bend - 10 * flare, -s * flare * 6, 0)
         p.put(side + "TipCloth", p.world[tail][1] @ tip)
-        if not s:
-            continue
-        drag = 0
-        if name == "Walk":
-            phase = f + 12 * (s < 0)
-            thigh = p.world[side + "Thigh"][1]
-            shin = p.world[side + "Shin"][1]
-            knee = p.world[side + "Shin"][0]
-            lagged = cos((phase - (2 if cloth else 0)) * pi / 12)
-            coat = thigh.slerp(rx(-9 - 18 * lagged), 0.19)
-            p.put(side + "Coat", coat)
-            # Gravity draws the panel back onto the supporting thigh.
-            p.world[side + "Coat"][0].y += 16 * sin(pi * ramp(0, 14, phase % 24)) ** 2
-            p.put(side + "Pleat", coat.slerp(shin, 0.5), knee)
-            p.put(side + "Rags", shin.slerp(rx(16 - 12 * lagged), 0.15), knee)
-            continue
-        q = p.world[side + "Shin"][1]
-        # As the belt rises or the knee takes the load, take up slack
-        # at the waist without moving the ragged hem with it.
-        if name in ("Hit", "Cast_Q", "Knock_3"):
-            p.world[side + "Coat"][0].y += (
-                8.5 if name in ("Cast_Q", "Knock_3") else 5.5
-            ) * (1 - relax_cloth(name, f))
-        if name in ("Cast_Q", "Knock_3") and s > 0:
-            p.world[side + "Coat"][0].z -= 1.1 * (1 - relax_cloth(name, f))
-        if name in ("Attack", "Cast_E") and s > 0:
-            # Take the slack down the loaded thigh, leaving the hem free.
-            settle = V((0, 7, -7)) if name == "Cast_E" else V((0, 4, -3))
-            p.world[side + "Coat"][0].xyz += settle * (1 - relax_cloth(name, f))
-        if name == "Cast_E" and s < 0:
-            p.world[side + "Coat"][0].y += 3 * (1 - relax_cloth(name, f))
-        if name == "Idle":
-            p.world[side + "Coat"][0].y += 2.5 * sin(pi * f / LENGTHS[name]) ** 2
-        p.put(
-            side + "Rags",
-            q @ turn(drag + 0.04 * bend, 0.025 * sway - s * 22 * flare, 0),
-        )
     p.put("Rod", p.world["R_Hand"][1])
     # The tag ring hangs from a pin. Its swing dies away after the strike.
     if cycle:
@@ -1362,90 +1342,42 @@ def fall(p, f, grip, rod):
                     pos.lerp(p.natural(tip), follow)
                     + V((0, 0, 46)) * sin(pi * ramp(10, 17, f)) ** 2,
                 )
-    settle = smooth(ramp(14, 18, f))
-    # The loose cuffs flatten across the shin after the knees fall out.
-    for side, _ in SIDES:
-        p.folds[side + "Rags"] = (1 - 0.06 * settle, 1, 1 - 0.19 * settle)
-        p.world[side + "Seam"][0].z += (31 if side == "L_" else 17) * settle
-        if side == "R_":
-            p.world[side + "Seam"][0].z += 19 * sin(pi * ramp(11, 17, f)) ** 2
-    for side, s in SIDES:
-        tuck = 0.90 * smooth(ramp(15, 21, f)) + 0.10 * smooth(ramp(21, 32, f))
-        for part in ("Coat", "Rags", "Pleat"):
-            key = side + part + "Fold"
-            p.put(
-                key,
-                p.world[side + part][1],
-                p.natural(key) + V((-20 * s, -23, -111 if s > 0 else -121)) * tuck,
-            )
-        # Break the hem around the shins, with the loose edges on the ground.
-        for key, dx, dz in (("Inside", -29, -83), ("Edge", 22, -79)):
-            link = side + "Rags" + key
-            p.put(
-                link,
-                p.world[side + "Rags"][1],
-                p.natural(link) + V((dx * s, 0, dz)) * tuck,
-            )
-    pos, q = p.world["R_Rags"]
-    p.put("R_Rags", rx(-3 * settle) @ q, pos + V((0, 0, 2 * settle)))
     p.apply(bpy.data.objects["SabranRig"])
     bpy.context.view_layer.update()
-    ground = coords(bpy.data.objects["Sexton"])[:, 2].min() * 1000
-    dz = max(0, 1.2 + sin(pi * ramp(22, 26, f)) - ground)
+    # The coat is solved after this and lies on whatever floor there is.
+    body = bpy.data.objects["Sexton"]
+    skirt = {g.index for g in body.vertex_groups if g.name in NAMES}
+    worn = [
+        not any(g.group in skirt and g.weight > 0 for g in v.groups)
+        for v in body.data.vertices
+    ]
+    ground = coords(body)[worn, 2].min() * 1000
+    dz = max(0, 5 + sin(pi * ramp(22, 26, f)) - ground)
     for pos, q in p.world.values():
         pos.z += dz
-    if f > 6:
-        grip = V(
-            (
-                sample(
-                    {
-                        0: (-225,),
-                        6: (-166,),
-                        10: (-364,),
-                        15: (-595,),
-                        18: (-664,),
-                        22: (-682,),
-                    },
-                    f,
-                )[0],
-                sample(
-                    {
-                        0: (0,),
-                        6: (-100,),
-                        10: (-45,),
-                        15: (135,),
-                        18: (237,),
-                        22: (260,),
-                    },
-                    f,
-                )[0],
-                sample(
-                    {
-                        0: (610,),
-                        10: (345,),
-                        13: (328,),
-                        15: (250,),
-                        16: (176,),
-                        18: (74,),
-                        20: (105,),
-                        22: (68,),
-                    },
-                    f,
-                )[0],
-            )
-        )
-        grip.z = (
-            max(grip.z, HEEL * (rod @ V((0, 0, 1))).z + 10)
-            + 15 * sin(pi * ramp(15, 18, f)) ** 2
-        )
-        q = (
-            rod
-            @ rz(-88 * smooth(ramp(6, 23, f)))
-            @ Matrix(((0, 0, -1), (1, 0, 0), (0, -1, 0))).to_quaternion()
-        )
+    if f > RELEASED:
+        topple(p, f)
 
-        p.put("Rod", q, grip)
-        p.put("Tags", q)
+
+def topple(p, f):
+    # The staff goes over from the very frame the fingers part, about its own
+    # shoe, faster and faster, out to the right and clear of the body.
+    held = pose("Death", RELEASED, False)
+    at, q = held.world["Rod"]
+    along = q @ V((0, -1, 0))
+    shoe = at - along * HEEL
+    k = ramp(RELEASED, RELEASED + 12, f) ** 1.7 - 0.05 * sin(pi * ramp(18, 23, f))
+    flat = V((-1, 0.65, 0.038)).normalized()
+    now = along.slerp(flat, k)
+    shoe.z = max(1, shoe.z) * (1 - k) + 29 * k
+    turned = along.rotation_difference(now) @ q
+    # Roll the cage off its back as it lands.
+    turned = Quaternion(now, -1.5 * smooth(ramp(RELEASED, 23, f))) @ turned
+    # The cage is wide: the shoe end rides up so nothing of it sinks.
+    grip = shoe + now * HEEL
+    grip.z = max(grip.z, HEEL * now.z + 9)
+    p.put("Rod", turned, grip)
+    p.put("Tags", turned)
 
 
 def sample_times(name):

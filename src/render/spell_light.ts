@@ -1,8 +1,8 @@
 // A spell whose light opens at its caster's own feet (Sabran's) burns that
 // body pale: a point light half a metre from a coat outshines the ground
 // three metres out by thirty to one. Such a pulse is marked by its decay,
-// and a spared body takes a marked light on its outline alone, so the coat
-// keeps its own colors. The ground, the dead and everyone else are lit as by
+// and a spared body takes a marked light on its outline alone. Matte cloth
+// skips that rim too, since every edge-on crease would catch it. The ground, the dead and everyone else are lit as by
 // any pulse. Presentation only.
 
 import * as THREE from 'three';
@@ -30,12 +30,16 @@ export function spareFromSpellLight(material: THREE.Material): void {
   material.userData.sparedBySpellLight = true;
   const before = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => `${key}|spell-spared`;
+  const matte = material.userData.matte;
+  const guard = matte
+    ? `${LIGHT}\n if ( pointLight.decay > ${MARKED_ABOVE} ) directLight.color = vec3( 0.0 );`
+    : SPARE;
+  material.customProgramCacheKey = () => `${key}|spell-spared${matte ? '-matte' : ''}`;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_begin>',
-      THREE.ShaderChunk.lights_fragment_begin.replace(LIGHT, SPARE),
+      THREE.ShaderChunk.lights_fragment_begin.replace(LIGHT, guard),
     );
   };
 }

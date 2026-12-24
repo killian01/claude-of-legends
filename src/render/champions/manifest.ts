@@ -175,14 +175,19 @@ export interface ChampionVisualDef {
   hide?: readonly string[];
   // Thin cloth with a visible lining shares its texture on both faces.
   doubleSidedMeshes?: readonly string[];
+  // Use the material and its map alone on these meshes.
+  ignoreVertexColors?: readonly string[];
   // Mesh names tinted with the skin body color (team color on default skins):
   // capes and cloth, so allegiance reads on the body and not only the ring.
   teamMeshes?: readonly string[];
   // Mesh names that glow with the skin accent color (Dain's ember fists).
   accentGlowMeshes?: readonly string[];
-  // The body keeps its colors under spells lit at its own feet (Sabran's):
-  // such a light reaches its grazing edge alone (render/spell_light.ts).
+  // Spare the body from direct spell light. Matte meshes also skip its rim.
   sparedBySpellLight?: boolean;
+  // Suppress additive highlights across the folds of matte fabrics.
+  matteMeshes?: readonly string[];
+  // Keep the original lamp hue on the base skin.
+  baseGlow?: Readonly<Record<string, number>>;
   // World units per second at which the run clip's feet look planted; the
   // renderer scales the clip's time to the champion's actual speed from it.
   runSpeed?: number;

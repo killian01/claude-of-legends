@@ -45,7 +45,16 @@ export function toonifyMaterials(root: THREE.Object3D, rim = false): void {
       });
       // A soft edge from the sky separates dark cloth from the ground
       // without drawing a second silhouette. Leave animated emissives alone.
-      if (rim) {
+      if (rim && src.userData.matte) {
+        // Keep the sky fill proportional to the dye, including at grazing angles.
+        out.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            'outgoingLight += diffuseColor.rgb * 0.24;\n#include <opaque_fragment>',
+          );
+        };
+        out.customProgramCacheKey = () => 'champion-matte';
+      } else if (rim) {
         out.onBeforeCompile = (shader) => {
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <opaque_fragment>',
@@ -59,6 +68,7 @@ export function toonifyMaterials(root: THREE.Object3D, rim = false): void {
       out.name = src.name;
       out.emissive.copy(src.emissive);
       out.emissiveIntensity = src.emissiveIntensity;
+      out.emissiveMap = src.emissiveMap;
       out.depthWrite = src.depthWrite;
       out.userData = src.userData;
       if (src.userData.sparedBySpellLight) spareFromSpellLight(out);

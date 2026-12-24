@@ -73,7 +73,16 @@ export function measureScene(scene: THREE.Object3D): THREE.Box3 {
 // emissives. Applies the def's recolor/tint/opacity while it walks.
 export function toLambert(
   scene: THREE.Group,
-  def: Pick<ChampionVisualDef, 'recolor' | 'tint' | 'opacity' | 'fades' | 'doubleSidedMeshes'>,
+  def: Pick<
+    ChampionVisualDef,
+    | 'recolor'
+    | 'tint'
+    | 'opacity'
+    | 'fades'
+    | 'doubleSidedMeshes'
+    | 'ignoreVertexColors'
+    | 'baseGlow'
+  >,
 ): void {
   scene.traverse((child) => {
     const mesh = child as THREE.Mesh;
@@ -87,9 +96,11 @@ export function toLambert(
       const out = new THREE.MeshLambertMaterial({
         color: src.color?.clone() ?? new THREE.Color(0xffffff),
         map: src.map ?? null,
-        vertexColors: src.vertexColors ?? false,
+        vertexColors: !def.ignoreVertexColors?.includes(mesh.name) && (src.vertexColors ?? false),
       });
       if (def.doubleSidedMeshes?.includes(mesh.name)) out.side = THREE.DoubleSide;
+      // A lamp keeps the shading painted into its light.
+      if (def.baseGlow?.[mesh.name] !== undefined) out.emissiveMap = src.emissiveMap;
       out.name = mat.name;
       const recolor = def.recolor?.[mat.name];
       if (recolor !== undefined) out.color.setHex(recolor);
@@ -448,8 +459,12 @@ export function instantiateChampion(
       dyeBodyMesh(mesh, paint, true);
     }
     if (def.accentGlowMeshes?.includes(mesh.name) && mat.isMeshLambertMaterial) {
-      mat.emissive.setHex(palette.accent);
+      const glow = skin === 0 ? def.baseGlow?.[mesh.name] : undefined;
+      mat.emissive.setHex(glow ?? palette.accent);
       mat.emissiveIntensity = 0.9;
+    }
+    if (def.matteMeshes?.includes(mesh.name)) {
+      for (const worn of [mesh.material].flat()) worn.userData.matte = true;
     }
     if (def.sparedBySpellLight) {
       for (const worn of [mesh.material].flat()) spareFromSpellLight(worn);

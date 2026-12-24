@@ -25,7 +25,7 @@ def material(name, rgb, path=None):
     m.use_nodes = True
     b = m.node_tree.nodes.get("Principled BSDF")
     b.inputs["Base Color"].default_value = (*rgb, 1)
-    b.inputs["Roughness"].default_value = 0.83
+    b.inputs["Roughness"].default_value = 0.94 if name in ("Tar", "Mantle") else 0.84
     if path:
         tex = m.node_tree.nodes.new("ShaderNodeTexImage")
         tex.image = bpy.data.images.load(str(path))
@@ -56,12 +56,43 @@ def reduce(obj, target):
         # makes a chord across the bent knee even with correct weights.
         keeper = obj.vertex_groups.new(name="Knee")
         for v in obj.data.vertices:
-            keeper.add([v.index], min(1, abs(v.co.z - 0.285) * 14), "REPLACE")
+            # Preserve the overlap behind the thigh on the light mesh too.
+            x, y, z = v.co
+            rear_seam = x < 0.045 and z > 0.30 and y > 0.025
+            keeper.add(
+                [v.index], 0 if rear_seam else min(1, abs(z - 0.285) * 14), "REPLACE"
+            )
         mod.vertex_group = keeper.name
         mod.vertex_group_factor = 10
     mod.ratio = min(1, target / len(obj.data.polygons))
     mod.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+# Radius of the arm's cloth from the shoulder to the cuff: it only ever narrows,
+# so three layers read as one sleeve and never as a string of balls.
+# Its root is a short round cap over the open cut of the bind, as wide as the arm at
+# once: a thin root drew the shoulder as a ball on a stalk.
+SLEEVE = ((98, 6), (106, 16), (118, 27), (133, 35), (156, 38), (185, 34), (230, 30), (262, 28), (300, 24), (350, 21))
+
+
+def sleeve_taper(q, key):
+    x = q[:, 0]
+    centre = np.stack(
+        [np.interp(x, [111, 222, 354], [11, 21, 5]), np.interp(x, [111, 222, 354], [784, 777, 769])],
+        axis=1,
+    )
+    offset = q[:, 1:] - centre
+    radius = np.linalg.norm(offset, axis=1)
+    target = np.interp(x, *zip(*SLEEVE))
+    # The two shoulder pieces bridge the arm to the ribs: they keep their width inward.
+    if key != "Sleeve":
+        target = np.where(x < 125, 40, target)
+    # The layers beneath stay just inside the outer cloth.
+    target = target - {"Sleeve": 0, "Scale": 0.6, "Gusset": 4}[key]
+    near = np.array([np.median(radius[np.abs(x - v) < 9]) for v in x])
+    fold = np.clip(radius / np.maximum(1, near), 0.94, 1.05)
+    q[:, 1:] = centre + offset * (target * fold / np.maximum(1, radius))[:, None]
 
 
 def body(folder, lite=False):
@@ -91,25 +122,29 @@ def body(folder, lite=False):
         g = np.array([t.vertices[:] for t in mesh.polygons])
         v = np.array([d.uv[:] for d in mesh.uv_layers.active.data]).reshape(-1, 3, 2)
         bpy.data.objects.remove(obj, do_unlink=True)
-        if key == "Sleeve":
-            # Turn the open bind cut into the lined cap. The arm comes
-            # through the vest here when it swings behind the body.
-            centre = np.array([14, 781])
-            q[:, 1:] = (
-                centre
-                + (q[:, 1:] - centre)
-                * np.interp(q[:, 0], [106, 129, 158, 177], [0.26, 0.53, 0.88, 1])[
-                    :, None
-                ]
-            )
+        if key in ("Gusset", "Scale", "Sleeve"):
+            sleeve_taper(q, key)
         if key == "Flap":
             # Tailor both reductions to the same knee and shin clearance.
             # Leave the belt and the torn points at the boot intact.
             x, y, h = q.T
+            if lite:
+                # Restore six millimetres of the seam allowance lost on reduction.
+                seam = np.minimum.reduce(
+                    [(50 - abs(x)) / 25, (529 - h) / 30, (h - 390) / 50, (y - 36) / 22]
+                )
+                x -= np.copysign(6 * seam.clip(0, 1), x)
             edge = np.interp(
                 h, [90, 170, 231, 275, 330, 450, 535], [64, 46, 43, 46, 48, 52, 109]
             )
             y += 0.86 * np.maximum(-y - edge, 0)
+            if lite:
+                # Round the leading knee back into the panel after decimation.
+                y += (
+                    0.5
+                    * np.clip((-y - 20) / 16, 0, 1)
+                    * np.clip(1 - abs(h - 300) / 65, 0, 1)
+                )
             y += (
                 9 * np.clip((-y - 40) / 22, 0, 1) * np.clip(1 - abs(h - 475) / 65, 0, 1)
             )
@@ -130,6 +165,37 @@ def body(folder, lite=False):
             q[toes, 0] = np.clip(q[toes, 0], 73, 103)
             q[:, 2] -= q[:, 2].min()
             q[q[:, 2] < 3, 2] = 3
+        if key == "Flap":
+            # Close small interior cuts left by removing the welded legs.
+            # The long outside boundary is the split and torn hem.
+            import bmesh
+
+            patch = bmesh.new()
+            for pt in q:
+                patch.verts.new(pt)
+            patch.verts.ensure_lookup_table()
+            for face in g:
+                patch.faces.new([patch.verts[j] for j in face])
+            patch.verts.index_update()
+            holes = bmesh.ops.holes_fill(
+                patch, edges=[e for e in patch.edges if e.is_boundary], sides=12
+            )
+            bmesh.ops.triangulate(patch, faces=holes["faces"])
+            # A concave cut may already have a triangle across a corner.
+            seen = set(map(tuple, np.sort(g, axis=1)))
+            added = []
+            for face in patch.faces:
+                ids = [pt.index for pt in face.verts]
+                key_ids = tuple(sorted(ids))
+                if key_ids not in seen:
+                    seen.add(key_ids)
+                    added.append(ids)
+            if added:
+                g = np.vstack([g, added])
+                v = np.concatenate(
+                    [v, np.tile([[[0.09, 0.027]] * 3], (len(added), 1, 1))]
+                )
+            patch.free()
         for sign in [1] if key in ("Trunk", "Cape", "Yoke") else [1, -1]:
             side = (
                 ""
@@ -142,48 +208,12 @@ def body(folder, lite=False):
             uv.extend(v[:, ::sign])
             parts[side + key] = list(range(start, len(xyz)))
     obj = object_mesh("Sexton", xyz, faces, mat, uv)
-    # The two arms share UV islands. Only the raised right sleeve catches
-    # blue light. Modulate by the direction of the folds in the rest pose.
+    # The dye is in the atlas. A wash by vertex would cut it into wedges, so the
+    # colour layer stays white and only the file's shape keeps it.
     layer = obj.data.color_attributes.new(
         name="Silt", type="BYTE_COLOR", domain="POINT"
     )
-    paint = []
-    for vert in obj.data.vertices:
-        x, y, z = vert.co
-        nx, ny, nz = vert.normal
-        if abs(x) > 0.112 and z > 0.68:
-            cold = max(0, min(1, 0.52 + 0.53 * nz - 0.33 * ny)) if x < 0 else 0
-            rgb = (0.94 - 0.51 * cold, 0.47 + 0.50 * cold, 0.23 + 0.77 * cold)
-        elif z > 0.72 and x < 0:
-            cold = max(0, min(1, 0.32 - 0.55 * nx + 0.36 * nz))
-            rgb = (1 - 0.58 * cold, 0.70 + 0.30 * cold, 0.48 + 0.52 * cold)
-        else:
-            rgb = (1, 1, 1)
-        paint.append((*rgb, 1))
-    for part, ids in parts.items():
-        if part.endswith("Palm") or "Digit" in part:
-            for i in ids:
-                paint[i] = (0.62, 0.88, 1, 1)
-        if part.endswith("Gusset"):
-            for i in ids:
-                edge = abs(abs(xyz[i][0]) - 94) < 2
-                paint[i] = (1, 0.91, 0.69, 1) if edge else (0.84, 0.89, 1, 1)
-        if part == "Yoke":
-            for i in ids:
-                paint[i] = (0.69, 0.68, 0.64, 1)
-        if part == "Trunk":
-            for i in ids:
-                x, y, z = xyz[i]
-                if y > 24 and 702 < z < 829:
-                    paint[i] = (0.34, 0.41, 0.47, 1)
-        if part.endswith("Flap"):
-            for i in ids:
-                paint[i] = (1, 0.81, 0.63, 1)
-        if part == "Cape":
-            for i in ids:
-                nz = obj.data.vertices[i].normal.z
-                paint[i] = (0.27, 0.62, 1, 1) if nz < 0.18 else (0.39, 0.7, 0.89, 1)
-    layer.data.foreach_set("color", np.float32(paint).ravel())
+    layer.data.foreach_set("color", np.ones(len(xyz) * 4, "f"))
     node = mat.node_tree.nodes.new("ShaderNodeVertexColor")
     node.layer_name = "Silt"
     mix = mat.node_tree.nodes.new("ShaderNodeMixRGB")
@@ -337,7 +367,9 @@ def main(folder, stage):
             from sabran_rod import attach
 
             attach(rig, folder / "art_src/sabran")
-        bake(rig, clips(stage == "cloth"))
+        from sabran_skirt import dress
+
+        bake(rig, dress(clips(stage == "cloth"), bpy.data.objects["Sexton"]))
         save(folder, stage)
         write(folder, stage, True)
         from check_sabran import check

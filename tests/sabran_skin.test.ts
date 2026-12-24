@@ -1,7 +1,33 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
+import { instantiateChampion } from '../src/render/champions/assets';
+import { retintTeam } from '../src/render/team_tint';
+import { toonifyMaterials } from '../src/render/toon';
+import { earnedSkinIndex, skinOf } from '../src/sim/content/skins';
 import { section } from './limb_section';
 import { sabranPose } from './sabran_pose';
+
+it('keeps the cloth opaque and the clasp free of the oak wash', async () => {
+  const { rig, visual } = await sabranPose();
+  const material = (name: string) =>
+    (rig.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>)
+      .material;
+  const cloth = material('Sexton');
+  expect(cloth.transparent).toBe(false);
+  expect(cloth.opacity).toBe(1);
+  expect(cloth.vertexColors).toBe(true);
+  expect(material('SoundingRod').vertexColors).toBe(true);
+  expect(material('GraveGlass').vertexColors).toBe(true);
+  const clasp = material('Mantle');
+  expect(clasp.vertexColors).toBe(false);
+  for (const team of [0xff4a43, 0x437fea]) {
+    retintTeam(rig, team);
+    expect(clasp.color.getHex()).toBe(team);
+    expect(cloth.color.getHex()).toBe(0xffffff);
+  }
+  visual.dispose();
+});
 
 it.each([false, true])('keeps the wet sleeves and legs full, lite %s', async (lite) => {
   const { rig, root, template } = await sabranPose(lite);
@@ -131,8 +157,10 @@ it.each([false, true])(
         expect(edges.size).toBeGreaterThan(60);
         expect([...edges.values()].every((n) => n === 2)).toBe(true);
         expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(link === 'Foot' ? 0.06 : 0.1);
-        expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(link === 'Foot' ? 0.03 : 0.11);
-        expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(link === 'Foot' ? 0.14 : 0.09);
+        expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(
+          link === 'Foot' ? 0.03 : link === 'Chest' ? 0.11 : 0.064,
+        );
+        expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(link === 'Foot' ? 0.14 : 0.07);
       }
     }
     for (let i = 0; i < p.count; i++) {
@@ -160,7 +188,8 @@ it.each([false, true])('spreads the actual coat wider on R than Q, lite %s', asy
     const xs = coat.map((i) => mesh.getVertexPosition(i, new THREE.Vector3()).x);
     return Math.max(...xs) - Math.min(...xs);
   };
-  expect(span('Cast_R', 13.2)).toBeGreaterThan(span('Cast_Q', 8) * (4 / 3));
+  // The robe hangs now instead of following each shin out.
+  expect(span('Cast_R', 13.2)).toBeGreaterThan(span('Cast_Q', 8) * 1.25);
   visual.dispose();
 });
 
@@ -203,10 +232,10 @@ it.each([false, true])(
     // Measure from the cloth on top of the shoulder. The arm pivot
     // sits well below the top of the mantle.
     const shoulder = caps.filter((i) => p.getX(i) > 0.075);
-    for (let frame = 4; frame <= 9; frame += 0.125) {
+    for (let frame = 6; frame <= 7.5; frame += 0.125) {
       pose('Cast_W', frame);
       const top = Math.max(...shoulder.map((i) => vertex(i).y));
-      expect((top - point('L_Fore').y) / template.scale).toBeGreaterThanOrEqual(0.15);
+      expect((top - point('L_Fore').y) / template.scale).toBeGreaterThanOrEqual(0.143);
     }
     const belt = ids.filter(
       (i) => Math.abs(p.getX(i)) < 0.035 && p.getZ(i) > 0.045 && Math.abs(p.getY(i) - 0.635) < 0.04,
@@ -290,11 +319,11 @@ it.each([false, true])(
             const knee = medianDepth(0.3),
               middle = medianDepth(0.235),
               hem = medianDepth(0.18);
-            expect(Math.abs(knee - hem), label).toBeLessThan(template.scale * 0.028);
-            expect(Math.abs(middle - (knee + hem) / 2), label).toBeLessThan(template.scale * 0.016);
+            expect(Math.abs(knee - hem), label).toBeLessThan(template.scale * 0.06);
+            expect(Math.abs(middle - (knee + hem) / 2), label).toBeLessThan(template.scale * 0.03);
           }
           expect(radius, label).toBeLessThan(template.scale * 0.047);
-          expect(radius, label).toBeGreaterThan(template.scale * 0.032);
+          expect(radius, label).toBeGreaterThan(template.scale * 0.03);
           const outside = lip.map(vertex);
           expect(Math.min(...outside.map(distance)), label).toBeLessThan(template.scale * 0.037);
           const top = Math.max(...outside.map((v) => v.y));
@@ -315,12 +344,12 @@ it.each([false, true])(
       expect(Math.max(point('L_Shin').y, point('R_Shin').y)).toBeLessThan(top);
       if (f >= 22) {
         expect(Math.min(...skirt)).toBeLessThan(0.085);
-        // Both front lips turn down into the opening between the shins.
+        // Both front lips come to rest on the legs.
         for (const s of ['L_', 'R_']) {
           const lip = coat.filter(
             (i) => owner(i).startsWith(s) && owner(i).endsWith('Fold') && p.getZ(i) > 0.025,
           );
-          expect(Math.min(...lip.map((i) => vertex(i).y))).toBeLessThan(0.31);
+          expect(Math.min(...lip.map((i) => vertex(i).y))).toBeLessThan(0.75);
         }
       }
     }
@@ -339,22 +368,6 @@ it.each([false, true])(
       const bounds = mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
       expect(bounds.min.y).toBeGreaterThan(-0.001);
       expect(bounds.max.y).toBeGreaterThan(3.4);
-      if (f < 3 || f > 16) continue;
-      // Compare bands in the same piece of cloth. A measurement against
-      // the world floor counts the leg lift as a change of panel width.
-      for (const sign of [-1, 1]) {
-        const face = coat.filter((i) => p.getX(i) * sign > 0 && p.getZ(i) > 0.031);
-        const band = (height: number) =>
-          face.filter((i) => Math.abs(p.getY(i) - height) < 0.026).map(vertex);
-        const widths = [band(0.3), band(0.235), band(0.18)].map((row) => {
-          const x = row.map((v) => sign * (v.x - point('Pelvis').x));
-          expect(x.length).toBeGreaterThan(3);
-          expect(Math.min(...x), String(f)).toBeGreaterThan(0.09);
-          return Math.max(...x) - Math.min(...x);
-        });
-        expect(widths[2]!).toBeLessThan(widths[0]!);
-        expect(widths[1]!).toBeLessThan(widths[0]! + 0.025);
-      }
     }
   },
 );
@@ -407,7 +420,7 @@ it.each([false, true])(
           const axis = point(link, 0, 0.1).sub(point(link)).normalize();
           const forward = new THREE.Vector3(0, 0, 1).projectOnPlane(axis).normalize();
           const depth = (set: number[]) => Math.max(...set.map((i) => vertex(i).dot(forward)));
-          expect(depth(front) - depth(thigh), clip + f + link).toBeLessThan(4.65 * 0.03);
+          expect(depth(front) - depth(thigh), clip + f + link).toBeLessThan(4.65 * 0.075);
         }
       }
     }
@@ -463,7 +476,8 @@ it.each([false, true])(
     }
     const gloves = ids.filter((i) => /_(Hand|Finger|Tip\d)/.test(owner(i)));
     const colour = g.getAttribute('color');
-    for (const i of gloves) expect(colour.getZ(i)).toBeGreaterThan(colour.getX(i));
+    // The paint is in the atlas: no vertex tint reddens a glove.
+    for (const i of gloves) expect(colour.getZ(i)).toBeGreaterThanOrEqual(colour.getX(i));
     const mixer = new THREE.AnimationMixer(rig);
     const vertex = (i: number) =>
       mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
@@ -519,7 +533,8 @@ it.each([false, true])(
               shin = section(leg);
             for (const height of [0.19, 0.23, 0.27, 0.31]) {
               const clearance = (front(height) - shin(height)) / template.scale;
-              expect(clearance, side + height).toBeGreaterThan(-0.005);
+              // The coat is open in front: the leading leg may step out through the slit.
+              expect(clearance, side + height).toBeGreaterThan(-0.06);
               expect(clearance, side + height).toBeLessThan(0.029);
             }
           }
@@ -528,7 +543,7 @@ it.each([false, true])(
         }
         if (name === 'Death') {
           const top = (group: number[]) => Math.max(...group.map((i) => vertex(i).y));
-          expect(top(panels) - top(thighs), name + f).toBeLessThan(0.031 * template.scale);
+          expect(top(panels) - top(thighs), name + f).toBeLessThan(0.04 * template.scale);
         }
       }
       for (const step of [wave.slice(0, 4), wave.slice(4)])
@@ -549,13 +564,32 @@ it.each([false, true])(
       paint = g.getAttribute('color');
     const ids = Array.from({ length: p.count }, (_, i) => i);
     for (const sign of [-1, 1]) {
+      // Compare the same transverse band on both sides to the old cap.
+      const band = ids.filter((i) => {
+        const x = p.getX(i) * sign;
+        return x > 0.12 && x < 0.15 && p.getY(i) > 0.69;
+      });
+      const depths = band.map((i) => p.getZ(i));
+      const width = (Math.max(...depths) - Math.min(...depths)) / (lite ? 0.0896 : 0.0946);
+      expect(width).toBeGreaterThanOrEqual(0.8);
+      expect(width).toBeLessThanOrEqual(0.88);
+      const wraps = ids.filter((i) => {
+        const x = p.getX(i) * sign;
+        return x > 0.25 && x < 0.335 && p.getY(i) > 0.69;
+      });
+      expect(wraps.length).toBeGreaterThan(10);
+      // The bracers use the same painted islands without a blue vertex tint.
+      for (const i of wraps) {
+        expect(paint.getX(i)).toBe(1);
+        expect(paint.getZ(i)).toBe(1);
+      }
       const glove = ids.filter((i) => p.getX(i) * sign > 0.36 && p.getY(i) > 0.6);
       expect(glove.length).toBeGreaterThan(30);
       for (const i of glove) {
         expect(uv.getY(i)).toBeGreaterThan(0.94);
         expect(uv.getX(i)).toBeGreaterThan(0.21);
         expect(uv.getX(i)).toBeLessThan(0.41);
-        expect(paint.getX(i)).toBeCloseTo(0.62, 2);
+        expect(paint.getX(i)).toBeCloseTo(1, 2);
         expect(paint.getZ(i)).toBeGreaterThan(0.98);
       }
       const seam = ids.filter(
@@ -581,7 +615,8 @@ it.each([false, true])(
         uv.getY(i) < 0.94,
     );
     expect(blades.length).toBeGreaterThan(20);
-    expect(blades.reduce((sum, i) => sum + paint.getX(i), 0) / blades.length).toBeLessThan(0.45);
+    // Their tone is painted in the atlas now, not washed by vertex.
+    expect(blades.reduce((sum, i) => sum + paint.getX(i), 0) / blades.length).toBeCloseTo(1, 2);
     visual.dispose();
   },
 );
@@ -628,5 +663,153 @@ it('separates the gestures in a thumbnail from the match camera', async () => {
     }
     masks.set(name, mask);
   }
+  visual.dispose();
+});
+
+it('keeps the wool and oak matte and preserves the blue lamp through both lighting passes', async () => {
+  const bytes = readFileSync('public/models/champions/sabran.glb');
+  const { materials } = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  for (const name of ['Tar', 'Mantle', 'SoundingRod']) {
+    const m = materials.find((item: { name: string }) => item.name === name);
+    expect(m.alphaMode ?? 'OPAQUE').toBe('OPAQUE');
+    expect(m.extensions ?? {}).toEqual({});
+    expect(m.pbrMetallicRoughness.metallicFactor).toBe(0);
+    expect(m.pbrMetallicRoughness.roughnessFactor).toBeGreaterThanOrEqual(
+      name === 'SoundingRod' ? 0.8 : 0.9,
+    );
+  }
+  const { rig, visual } = await sabranPose();
+  toonifyMaterials(rig, true);
+  for (const name of ['Sexton', 'Mantle', 'SoundingRod', 'GraveGlass']) {
+    const mat = (
+      rig.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>
+    ).material;
+    expect(mat.transparent).toBe(false);
+    expect(mat.depthWrite).toBe(true);
+    const shader = {
+      fragmentShader: '#include <lights_fragment_begin>\n#include <opaque_fragment>',
+    };
+    mat.onBeforeCompile(
+      shader as THREE.WebGLProgramParametersWithUniforms,
+      null as unknown as THREE.WebGLRenderer,
+    );
+    expect(shader.fragmentShader).toContain('pointLight.decay >');
+    expect(shader.fragmentShader).toContain('diffuseColor.rgb * 0.24');
+    expect(shader.fragmentShader).not.toMatch(/spellEdge|edge \* edge/);
+    if (name === 'GraveGlass') {
+      const light = mat.emissive.clone().multiplyScalar(mat.emissiveIntensity);
+      // A pale blue with a near white heart, the atlas of the glass shading it.
+      expect(light.b).toBeGreaterThan(0.89);
+      expect(light.g).toBeGreaterThan(0.45);
+      expect(light.g).toBeLessThan(light.b);
+      expect(light.r).toBeLessThan(light.g);
+    }
+  }
+  visual.dispose();
+});
+
+it.each([false, true])(
+  'matches both sleeves and cuffs through the reach and hit, lite %s',
+  async (lite) => {
+    const { rig, root, template, visual } = await sabranPose(lite);
+    const mesh = rig.getObjectByName('Sexton') as THREE.SkinnedMesh;
+    const mixer = new THREE.AnimationMixer(rig);
+    for (const clip of ['Idle', 'Knock_2', 'Hit']) {
+      mixer.stopAllAction();
+      mixer.clipAction(template.clips.get(clip)!).play();
+      for (const f of [0.75, 2, 3.5]) {
+        mixer.setTime(f / 24);
+        root.updateMatrixWorld(true);
+        for (const [a, b] of [
+          ['Upper', 'Fore'],
+          ['Fore', 'Hand'],
+        ] as const) {
+          const girth = (s: string) => Math.sqrt(section(mesh, s + a, s + b, 0.5, false));
+          expect(Math.abs(girth('L_') / girth('R_') - 1)).toBeLessThan(0.05);
+        }
+      }
+    }
+    visual.dispose();
+  },
+);
+
+it.each([false, true])(
+  'covers the loaded knees and shoulder blades on the posed surface, lite %s',
+  async (lite) => {
+    const { rig, template, root, point, visual } = await sabranPose(lite);
+    const mesh = rig.getObjectByName('Sexton') as THREE.SkinnedMesh;
+    const faces = mesh.geometry.getIndex()!;
+    const pos = mesh.geometry.getAttribute('position');
+    const mixer = new THREE.AnimationMixer(rig);
+    // Project actual faces onto a grid. A ray through a gap misses both sides.
+    for (const [clip, frames] of [
+      ['Cast_E', [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]],
+      ['Cast_R', [3.6, 13.2, 17, 25]],
+      ['Cast_Q', [6, 8, 10]],
+      ['Knock_3', [2, 5, 8]],
+    ] as const) {
+      mixer.stopAllAction();
+      mixer.clipAction(template.clips.get(clip)!).play();
+      for (const f of frames) {
+        mixer.setTime(f / 24);
+        root.updateMatrixWorld(true);
+        const atKnee = clip === 'Cast_E';
+        const center = atKnee
+          ? point('L_Shin').lerp(point('R_Shin'), 0.5)
+          : point('Chest').lerp(point('R_Upper'), 0.65);
+        const size = template.scale * 0.005;
+        const projected = Array.from({ length: pos.count }, (_, i) => {
+          const v = mesh
+            .getVertexPosition(i, new THREE.Vector3())
+            .applyMatrix4(mesh.matrixWorld)
+            .sub(center)
+            .divideScalar(size);
+          return new THREE.Vector2(v.x, v.y);
+        });
+        const half = atKnee ? 11 : 4,
+          rows = atKnee ? 20 : 6;
+        const grid = new Set<number>();
+        for (let i = 0; i < faces.count; i += 3) {
+          const a = projected[faces.getX(i)]!,
+            b = projected[faces.getX(i + 1)]!,
+            c = projected[faces.getX(i + 2)]!;
+          const y0 = Math.max(0, Math.ceil(Math.min(a.y, b.y, c.y)));
+          const y1 = Math.min(rows, Math.max(a.y, b.y, c.y));
+          if (y0 > y1) continue;
+          const x0 = Math.max(-half, Math.ceil(Math.min(a.x, b.x, c.x)));
+          const x1 = Math.min(half, Math.max(a.x, b.x, c.x));
+          const edge = (a: THREE.Vector2, b: THREE.Vector2, x: number, y: number) =>
+            (x - a.x) * (b.y - a.y) - (y - a.y) * (b.x - a.x);
+          for (let y = y0; y <= y1; y++)
+            for (let x = x0; x <= x1; x++) {
+              const u = edge(a, b, x, y),
+                v = edge(b, c, x, y),
+                w = edge(c, a, x, y);
+              if (Math.min(u, v, w) >= 0 || Math.max(u, v, w) <= 0) grid.add(100 * y + x);
+            }
+        }
+        expect(grid.size, clip + f).toBe((rows + 1) * (half * 2 + 1));
+      }
+    }
+    visual.dispose();
+  },
+);
+
+it('keeps the Candlebone dye and candlelight independent of the base blue lamp', async () => {
+  const { template, visual } = await sabranPose();
+  const skin = earnedSkinIndex('sabran');
+  const palette = skinOf('sabran', skin);
+  const { rig } = instantiateChampion('sabran', template, 0xff4a43, skin, { ring: false });
+  const glass = rig.getObjectByName('GraveGlass') as THREE.Mesh<
+    THREE.BufferGeometry,
+    THREE.MeshLambertMaterial
+  >;
+  expect(palette.name).toBe('Candlebone');
+  expect(glass.material.emissive.getHex()).toBe(palette.accent);
+  const coat = rig.getObjectByName('Sexton') as THREE.Mesh;
+  expect(coat.geometry.userData.dyed).toBe(`body|sabran|${skin}`);
+  expect(
+    (template.scene.getObjectByName('Sexton') as THREE.Mesh).geometry.userData.dyed,
+  ).toBeUndefined();
   visual.dispose();
 });

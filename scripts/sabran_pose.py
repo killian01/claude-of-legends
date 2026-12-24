@@ -31,7 +31,6 @@ def turn(x=0, y=0, z=0):
 class Pose:
     def __init__(self, shift=(0, 0, 0), bend=0, tilt=0, twist=0, head=0):
         self.world = {}
-        self.folds = {}
         self.put("Root", Quaternion())
         self.put("Pelvis", turn(bend * 0.2, tilt * 0.24, twist * 0.35), V(BELT) + V(shift))
         self.put(
@@ -98,7 +97,7 @@ class Pose:
         self.ik(side, V(target), V(pole or (s * 0.76, 0.5, -1)), hand, True)
         for i in range(5):
             thumb = i == 4
-            amount = curl + ((i - 1) * 0.075 * (1 - min(1, curl / 0.94)) if not thumb else 0)
+            amount = curl + ((i - 1) * 0.17 * (1 - min(1, curl / 0.94)) if not thumb else 0)
             q = hand @ ry(s * amount * (32 if not thumb else 66))
             self.put(side + f"Finger{i}", q)
             self.put(side + f"Tip{i}", q @ ry(s * amount * (84 if not thumb else -32)))
@@ -124,10 +123,6 @@ class Pose:
             if frame is not None and frame > 0:
                 local.make_compatible(bone.rotation_quaternion)
             bone.rotation_quaternion = local
-            if name.endswith("Rags"):
-                bone.scale = self.folds.get(name, (1, 1, 1))
-                if frame is not None:
-                    bone.keyframe_insert("scale", frame=frame, group=name)
             bone.location = inv @ (p - self.natural(name)) / 1000
             if frame is not None:
                 for channel in ("rotation_quaternion", "location"):

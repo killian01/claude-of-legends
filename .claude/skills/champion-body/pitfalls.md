@@ -10,6 +10,12 @@ Each line is a defect that shipped or nearly did. Read the part for the stage yo
   the raw generated object outright, do not hide it.
 - Wood and other dark colours authored as display values come out pale: colours on a
   prop are linear values.
+- Sabran's oak almost disappeared when the game multiplied its grain by a second
+  dark colour on the vertices. Check the product on the actual mesh. Bright flecks
+  on every cloth ridge also vanish at match size, leaving the coat dark.
+- An opaque skirt looked transparent because the toon and spell rims lit every
+  crease. Test the final shaders as well as the exported material. A separate
+  opening survived only on the light mesh where reduction removed the overlap.
 - A staff of 9,492 triangles in nine materials was rebuilt at 2,046 in four: a held
   thing stays a prop's weight.
 

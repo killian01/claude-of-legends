@@ -25,8 +25,8 @@ before enabling play. No clip moves the champion across the map.
 | Idle | 72 loop | 36 | Breathe against the planted rod |
 | Walk | 24 loop | 0 and 12 | Shift over each boot, rod bears every other step, target 3.65 units/s |
 | Attack | 22 | 8, scaled to 0.35 s | Turn, step forward and swing through chest height, range 5 |
-| Knock, Knock_2, Knock_3 | 16 each | 2, on rise every 2 or 5 s | Tap, swing wide, then stamp with both hands over uninterrupted feet |
-| Cast_Q | 20 | 6 (0.25 s) | Drive the lantern forward, shoe starts a 7 unit crack that opens in 0.25 s |
+| Knock, Knock_2, Knock_3 | 16 each | 2, on rise every 2 or 5 s | Dip, turn across the plant, then stamp with both hands over uninterrupted feet |
+| Cast_Q | 20 | 6 (0.25 s) | Drive the shoe into the ground ahead of the lead boot to start a 7 unit crack that opens in 0.25 s |
 | Cast_W | 18 | 2 | Fire on the draw, sweep across the body with both hands, bolt travels 9 |
 | Cast_E | 24 | 2 | Brace on the shoe and crouch at the exchanged wight's position within 12 |
 | Cast_R | 41.2 | 13.2 (0.55 s) | Gather from idle, hold overhead, drive down into a crouch and recover over 28 frames |
@@ -60,7 +60,9 @@ file identifies Tripo as its generator. The rigged file supplies the surface
 and base colour. Neither its skeleton nor its imported clips drive the new
 body. The crouch and grip exposed skin welded to coat, legs and fingers. The
 hood, clay mask, chest, shoulder scales, sleeves, coat, cape and boots keep
-source paint. The yoke and shoulder gussets use the embroidered vest texture.
+the source folds. `sabran_parts.py` projects the dried silt onto the atlas
+from the bind pose, leaving a dark collar and tarred coat below. The yoke
+and shoulder gussets use the same salt gradient on their own wrap.
 The legs and articulated gloves use a strip at the foot of the same atlas. Only the clear side supplies each
 mirrored pair. The rest stance faces Blender -Y and glTF +Z.
 
@@ -68,6 +70,7 @@ Set `OUT` to an external build folder and `ART` to
 `$OUT/art_src/sabran`. Put `sabran.webp`, `sabran_reference.png`,
 `sabran_static.glb` and `sabran.glb` there. Blender 4.2 LTS runs the
 geometry scripts. Host Python uses NumPy and Pillow. Use Node 22 for the tests.
+With a retained `surface.npz` and `tar.jpg`, start at `sabran_parts.py`.
 
 ```sh
 blender -b -t 3 --factory-startup --python-exit-code 1 -P scripts/sabran_source.py -- "$ART"
@@ -104,12 +107,17 @@ need a PC. No browser map on the shared machine.
 
 ## What to check on a rebuild
 
-* The shell has 20,860 triangles. Including eye, clasp and 4,998 triangles
-  of rod, tags and glass gives 25,966. One 1024 square opaque JPEG uses
-  571,663 bytes. The staff shares a separate 512 square JPEG of 114,675
+* The shell has 20,876 triangles. Including eye, clasp and 4,998 triangles
+  of rod, tags and glass gives 25,982. One 1024 square opaque JPEG uses
+  276,806 bytes. The staff shares a separate 512 square JPEG of 62,678
   bytes between the oak, iron and glass. Both images survive packing intact.
-  Vertex paint separates the cool right sleeve from the warm left sleeve
-  on the shared UVs. The plates and torn hems catch scattered ochre.
+  The same brown wraps and brass bands sit on both sleeves. The cap
+  narrows by 17 percent through its widest section. The matte cloth takes
+  a proportional sky fill and skips additive rims on both light passes.
+  Measure the decoded crown, mask, cape, wraps, skirt and boots with their
+  vertex colours. Check the blue lamp after the skin accent is assigned.
+  The oak carries grain under the brown vertex wash. The mesh
+  named Mantle is the team clasp. The blue cape belongs to Sexton.
   Both gloves have the same stitched leather. The closed lining wraps
   a separate strip of folded cloth. Sample brightness and local contrast
   on both strips after decoding the JPEG. Measure the colour of the band
@@ -118,9 +126,9 @@ need a PC. No browser map on the shared machine.
   cape and long coat points enough edges to follow the bent knee, and keep
   the heel on the full mesh's support surface as the foot rolls in Death.
 * There are 88 bones, 36 mirrored pairs, up to four normalized weights.
-  The 120 stress sections span 97.91 to 100.08 percent of bind area.
+  The 120 stress sections span 97.91 to 100.07 percent of bind area.
   Across 1,449 poses per mesh, 34,776 cuts span 96.41 to 100.14 percent
-  on full and 95.53 to 100.52 percent on light. The narrowest cut is on
+  on full and 95.87 to 100.46 percent on light. The narrowest cut is on
   the right forearm in R on full and W on light.
 * Check the closed lining on both shoulders against the sleeve and collar.
   Cast rays across the back of the vest in rib space. The scales used to
@@ -139,7 +147,9 @@ need a PC. No browser map on the shared machine.
 * The free panel test includes triangles with all three dominant owners
   among Coat, Pleat, Rags, Seam and their back and fold bones, or among the
   three Drape, Fringe and TipCloth chains. It excludes attachment seams with mixed ownership.
-  Both legs are tested against each panel, with no triangle pairs touching.
+  Both legs are tested against each surface: none for the cape. The coat
+  may cross under itself in a deep crouch, below 350 triangle pairs (330
+  measured in E), where no view of the knee close-ups shows it.
   Cast a grid of rays through the skirt from the knees up. Checking only
   the hem misses a split behind the thighs on Q and the deeper knocks.
   The back edges of the two pleats overlap as the knees bend. The lower
@@ -157,17 +167,16 @@ need a PC. No browser map on the shared machine.
   bend of the last link. Check the front of the shin against the panel
   in four horizontal slices on frames 9 and 21, including on light.
   The three knocks touch on frame 2 and stay down through the recovery.
-  Compare the short tap, the outside turn and the two-handed stamp from
-  above. Q tips 46 degrees forward on frame 6. The rim of the shoe
-  touches first. Check the lowest point on the iron as the shaft returns
-  upright. The on-axis tip can still be above ground during contact.
+  Compare the counterweight, trunk turn and loaded elbow on the first two.
+  On Q the shoe plants at two degrees from vertical on frame 6 and
+  stays in front of the leading boot through frame 8.5. Check the lowest
+  point on the iron between samples as well as on the keys.
   Check the loaded elbow below the shoulder on Q, E and the third knock.
   Test each Knock against all 24 phases of Walk as well. The light cape
   originally crossed at Walk frame 7 on the third Knock. All 1,224
   independent cape and leg combinations now clear on each mesh.
 * Compare the preceding export with the new one at the match camera.
-  Maximum area and width changes across eight facings are 3.34 and 1.88
-  percent at rest, 1.64 and 3.57 percent in stride. At height 4.65 the
+  At height 4.65 the
   fitted scale is 4.64753. Idle hood height is 4.635.
 * Both rungs give a planted speed of 3.65 within 0.003. At six samples
   per frame, worst drift of the bearing edge is under 0.00026 world units.
@@ -175,17 +184,23 @@ need a PC. No browser map on the shared machine.
   rises 35 degrees before the toe leaves the floor.
 * The shaft is 1.096 source units long. The right palm, fingers and
   tips contact it at 1,378 samples, including the slide through frame 6
-  of Death. The left joins on 393 fully braced samples across five clips.
+  of Death. The left joins on 384 fully braced samples across five clips.
   Measure the exit at Rod local (0, 0.345, 0), the origin of GraveGlass.
   Test W and Attack on the first draw over four facings, moving, turning, on a hill and
-  on a simultaneous note. Attack draws back past the right shoulder and
-  steps through on the left. The right palm stays fixed as the shaft
-  passes 91 degrees at release and continues through 123 degrees.
-  The lower hand pulls 134 mm below the upper hand from frame 3 to
-  frame 15. W fires at frame 2 during the draw. Check the forward fist
-  197 mm along the shaft from the rear one, frames 4 through 9. The
-  elbow stays at least 15 percent of height below the top of the
-  shoulder and flexes about 42 degrees. Project the eight blows
+  on a simultaneous note. Attack turns the torso and steps through on
+  the left. At the blow the palms sit 163 and 313 mm below the rod origin
+  in bind coordinates, leaving 342 mm behind the rear hand. The hands
+  are 0.71 world units apart, more than a forearm: the front hand works
+  up the shaft on frames 6 to 8 and returns on 13 to 16. The rear hand
+  cannot go further back without the forearm entering the chest.
+  R plants its feet a third of the height apart. Narrower than that, the
+  right panel touches the left leg. The first two knocks turn the
+  shoulders opposite ways. Check the forward glass exit at release.
+  W fires at frame 2 during the draw. Check the forward fist 232 mm
+  along the shaft from the rear one from frame 5 through 8.5, the lantern
+  already out ahead: the spell starts at its core.
+  Check the wrist and the angular change between keys on the outward
+  sweep and on the return past the face. Project the eight blows
   onto the same ground at match elevation to compare their outlines.
 * Q, E and the third knock stagger the boots by 15 to 20 percent of
   height with the pelvis between the heels. Load the forward knee more.
@@ -194,12 +209,13 @@ need a PC. No browser map on the shared machine.
   must bear weight with its ankle and toe fixed throughout the transfer.
 * E stays above ground. From frame 2 to 18 the hand pulls against the
   planted rod. Keep the fist at the same station from frame 2 to 15.
-  Check that the open hand spreads its fingers and presses forward
-  and down between frames 3 and 13. Watch the front panels part.
+  Check the bent wind-up and the spread of the fingers as the palm
+  presses forward, then down and back between frames 3 and 13.
+  Sample the area above the knees on a 5 mm grid on both meshes.
+  The trailing panel overlaps the split behind the loaded thigh.
   Compare the width at the knee with both bands
-  below it. The front hangs from the knee on RagsFront while the back
-  follows the calf. Check the same three bands in profile on Walk, Q and
-  the two-handed knock.
+  below it. The coat hangs from the knee and hips on every side. Check the
+  same three bands in profile on Walk, Q and the two-handed knock.
 * R uses the ordinary 0.08 s fade. The lower hand closes at frame 3.
   Keep the lower hand at the chest and the forearm below the chin
   during the high hold from frame 8 to 10.2. Plant on frame 13.2. The feet
@@ -222,15 +238,45 @@ need a PC. No browser map on the shared machine.
   the name tags. Check the swivel against gravity on Attack, W and the
   overhead hold. The grip, shoe tip and glass origin stay on axis.
 
+## The coat as cloth
+
+`sabran_skirt.py` hangs the long coat from the belt. It solves a lattice of
+16 columns round each leg, pushes it out of the legs, the boots and the
+staff, then fits twelve bones a side (four columns, three rows) to it. Cloth
+never follows the shin. A lying wearer is covered: the front drops onto the
+legs and the sides spread on the ground. The hem trails the belt by about two
+frames and every clip ends exactly where Idle starts.
+
+Rigid bones cannot fold round a knee. The push that keeps a knee covered also
+carries a whole front panel forward, as a wing, so the two lower front bones
+go half of the way back to where the cloth hangs (`EASE_BACK`). Judge a
+change from the side on E, R and the third knock, and then from close on the
+knee: less push shows the leg through, more throws the hem out.
+
+Profile the upper sleeve with `SLEEVE` in `build_sabran_body.py`. A thin root
+draws the shoulder as a ball on a stalk; a wide one, or a sharp one, opens a
+see-through cut at the arm that the checker counts.
+
+The paint gives each garment its own colour to its own border. Hood and cape
+are the light values that carry the figure on a dark ground, the robe is a
+dull grey brown, the leather a little smoother, metal only on the brass and
+iron. `tests/sabran_judged.test.ts` holds one measure per fault the judges
+have found.
+
+The lantern's crown is an open ring and the crystal's point rises through it.
+A lid hides the light from the match's camera, which looks from high above.
+
+`check_sabran.check` takes the light file as a third argument and then
+measures only the light mesh. To measure the full one, call it without.
+
 ## The walking staff
 
 In Idle the right elbow hangs at 8 degrees and the left at 7 in front
 projection. The right forearm reaches outward. The hips start 45 mm
-toward the rod and travel 32 mm sideways. The free knee stays bent
-10 to 15 degrees. Measure the 10 to 15 degree turn of the face through
-the eye in the horizontal plane. The direction of the head bone alone
-misses rotation about its own axis. The cage follows the breath by
-about four frames and sways through 2.6 degrees around the fixed shoe.
+toward the rod and travel 27 mm sideways. The free knee eases from
+12 to 18 degrees. Measure 5 to 8 degrees of yaw on the head and
+check the delayed curl of the free fingers. The cage follows the breath by
+about four frames and sways through 1.9 degrees around the fixed shoe.
 
 On Walk the free upper arm swings about 22 degrees back and 18 forward.
 The wrist passes the thigh and travels about 17 percent of standing
@@ -264,11 +310,11 @@ Death lays the staff on the ground.
 | Knock_2 | 0.60 | 0.60 | 1.45 |
 | Knock_3 | 0.60 | 0.60 | 1.45 |
 | Cast_Q | 5.85 | 5.81 | 5.85 |
-| Cast_W | 89.79 | 60.98 | 31.06 |
+| Cast_W | ≤90 | ≤56 | ≤32 |
 | Cast_E | 0.60 | 0.60 | 1.45 |
 | Cast_R | 0.60 | 0.60 | 1.45 |
 | Hit | 0.60 | 0.60 | |
-| Death | 90.00 | 39.08 | |
+| Death | 90.00 | ≤46 | |
 
 The wrist inherits the elbow's endpoint. Five joints at that point undo
 the arm and trunk rotations in reverse order. A sixth carries the swing
@@ -282,8 +328,8 @@ changing the grip.
 
 | Export | Bytes | Gzip | JSON | Tracks | JPEG bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Dense | 8032568 | 3737055 | 745628 | 3168 | 686338 |
-| Packed | 4558284 | 2745646 | 287420 | 1144 | 686338 |
+| Dense | 7662988 | 3364769 | 745624 | 3168 | 316761 |
+| Packed | 4188708 | 2373585 | 287420 | 1144 | 316761 |
 | Light, both | 560608 | 191464 | 21648 | 0 | 0 |
 
 Compare packed and dense matrices at 60 Hz including last keys and fades.

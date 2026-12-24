@@ -136,6 +136,12 @@ from a better reference. A bad generation costs less to redo than to repair.
 Gate: a still of the bare mesh beside the roster's best body, front and three quarters,
 at the manifest's height. Check the triangle count and the texture size against the
 budget, and the paired limbs against each other: a few percent apart at most.
+For a repaint, compare the decoded atlas under the vertex colours on both rungs.
+At match size in the game's light, check the head, shoulders, hands and weapon on
+dark and pale ground. Check both team colours and the earned skin.
+For cloth, check the final shader for additive light on interior folds.
+Project the posed triangles across the split on both meshes during the
+deepest bend. Check the overlap against both legs through recovery.
 
 ## 5. The skeleton
 
