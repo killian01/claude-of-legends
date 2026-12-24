@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { SfxName } from '../../game/sfx';
 import type { Paint } from '../dye';
+import { PULSE_DECAY, SPARING_DECAY } from '../spell_light';
 import type { GroundHeight } from '../terrain';
 import { LightningBolts } from './bolts';
 import { type ChartRemap, framed, type SpawnFrame, tinted } from './chart_shift';
@@ -109,7 +110,7 @@ export class VfxSystem {
     // Three bakes the light COUNT into every lit material's program, so a
     // light appearing mid-fight would relink all of them (the woc lesson).
     for (let i = 0; i < lightPool; i++) {
-      const light = new THREE.PointLight(0xffffff, 0, 26, 2);
+      const light = new THREE.PointLight(0xffffff, 0, 26, PULSE_DECAY);
       light.position.set(0, 3, 0);
       // Placed at each pulse, carried by rechart.
       light.userData.chartFixed = true;
@@ -151,7 +152,16 @@ export class VfxSystem {
     return this.groundHeight?.(x, z) ?? 0;
   }
 
-  lightPulse(x: number, z: number, color: number, intensity: number, durationMs: number): void {
+  // `sparing`: a pulse lit at its own caster's feet, which a spared body
+  // takes on its edge alone (spell_light.ts).
+  lightPulse(
+    x: number,
+    z: number,
+    color: number,
+    intensity: number,
+    durationMs: number,
+    sparing = false,
+  ): void {
     if (this.reduced || this.lights.length === 0) return;
     ({ x, z } = framed(this.frame, x, z));
     const now = performance.now();
@@ -179,6 +189,7 @@ export class VfxSystem {
     slot.bornAt = now;
     slot.duration = durationMs;
     slot.peak = intensity;
+    slot.light.decay = sparing ? SPARING_DECAY : PULSE_DECAY;
     slot.light.color.set(tinted(this.frame, color));
     slot.light.position.set(x, 3 + (this.groundHeight?.(x, z) ?? 0), z);
   }

@@ -258,6 +258,12 @@ export function throwEarth(fx: VfxSystem, x: number, z: number, much = 1): void 
   fx.smokePuffs(x, z, SOIL.silt, Math.round(2 * much), 0.5 * much);
 }
 
+// The grave-glass's light on what stands round it. It opens at Sabran's own
+// feet, so their body takes it on the edge alone (spell_light.ts).
+function graveFlare(fx: VfxSystem, x: number, z: number, intensity: number, ms: number): void {
+  fx.lightPulse(x, z, GRAVE.light, intensity, ms, true);
+}
+
 // Motes of the grave-glass's light rising off the ground.
 function wisps(fx: VfxSystem, x: number, z: number, radius: number, count: number): void {
   for (let i = 0; i < count; i++) {
@@ -358,7 +364,7 @@ export function wakeCrack(
   const length = Math.hypot(dx, dz);
   if (length < 0.2) return;
   fx.glowFlash(fromX, 0.5, fromZ, 2.6, GRAVE.light, 0.22);
-  fx.lightPulse(fromX, fromZ, GRAVE.light, 12, 420);
+  graveFlare(fx, fromX, fromZ, 12, 420);
   fx.onShake(0.2);
   for (let i = 0; i < AUTHORED.crackPieces; i++) {
     const t = (i + 0.5) / AUTHORED.crackPieces;
@@ -421,7 +427,7 @@ export function ringAt(ageMs: number): {
 export function openBarrow(fx: VfxSystem, x: number, z: number, radius: number): void {
   const scale = radius / AUTHORED.ring;
   fx.glowFlash(x, 0.8, z, radius * 0.9, GRAVE.light, 0.22);
-  fx.lightPulse(x, z, GRAVE.light, 22, 900);
+  graveFlare(fx, x, z, 22, 900);
   fx.onShake(0.6);
   fx.rings.spawn(x, z, radius * 1.45, GRAVE.light, 620, { alpha: 0.7, width: 0.22 });
   column(fx, x, z, 5, 16);
@@ -463,7 +469,7 @@ export function grave(fx: VfxSystem, x: number, z: number, rising: boolean): voi
   // Small enough that whoever stands there is still seen.
   fx.glowFlash(x, 0.5, z, 2.1, GRAVE.light, 0.16);
   column(fx, x, z, rising ? 4.5 : 3, rising ? 14 : 9);
-  fx.lightPulse(x, z, GRAVE.light, 12, 380);
+  graveFlare(fx, x, z, 12, 380);
   const piece = take(fx, 'maw', 'Sabran_Maw_');
   if (!piece) return;
   place(fx, piece, x, z, 0.05);
@@ -568,7 +574,7 @@ export function clodImpact(fx: VfxSystem, x: number, z: number): void {
 export function boltImpact(fx: VfxSystem, x: number, z: number): void {
   fx.glowFlash(x, 1.1, z, 2.4, GRAVE.light, 0.2);
   fx.sparkBurst(x, 1, z, GRAVE.light, 14, 8, { life: 0.4, size: 0.4 });
-  fx.lightPulse(x, z, GRAVE.light, 14, 360);
+  graveFlare(fx, x, z, 14, 360);
 }
 
 // The mark taking: the ground answers under the victim itself, where the bolt

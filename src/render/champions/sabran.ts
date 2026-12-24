@@ -59,5 +59,6 @@ export const SABRAN_VISUAL: ChampionVisualDef = {
   doubleSidedMeshes: ['Sexton'],
   teamMeshes: ['Mantle'],
   accentGlowMeshes: ['ColdEye', 'GraveGlass'],
+  sparedBySpellLight: true,
   portrait: { clip: 'idle', time: 0.3, yaw: -0.38, zoom: 0.75 },
 };

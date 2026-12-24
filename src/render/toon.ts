@@ -5,6 +5,7 @@
 // playtest feedback: the strokes read as dirt at the game's camera height.
 
 import * as THREE from 'three';
+import { spareFromSpellLight } from './spell_light';
 
 let ramp: THREE.DataTexture | null = null;
 
@@ -60,6 +61,7 @@ export function toonifyMaterials(root: THREE.Object3D, rim = false): void {
       out.emissiveIntensity = src.emissiveIntensity;
       out.depthWrite = src.depthWrite;
       out.userData = src.userData;
+      if (src.userData.sparedBySpellLight) spareFromSpellLight(out);
       src.dispose();
       return out;
     };

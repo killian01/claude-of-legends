@@ -12,6 +12,7 @@ import { clone as cloneRig } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { skinOf } from '../../sim/content/skins';
 import { paintOf } from '../dye';
 import { dyeBodyMesh } from '../dye_object';
+import { spareFromSpellLight } from '../spell_light';
 import { teamTinted } from '../team_tint';
 import { preloadDainEffects } from '../vfx/dain_fx';
 import { preloadElowenEffects } from '../vfx/elowen_fx';
@@ -449,6 +450,9 @@ export function instantiateChampion(
     if (def.accentGlowMeshes?.includes(mesh.name) && mat.isMeshLambertMaterial) {
       mat.emissive.setHex(palette.accent);
       mat.emissiveIntensity = 0.9;
+    }
+    if (def.sparedBySpellLight) {
+      for (const worn of [mesh.material].flat()) spareFromSpellLight(worn);
     }
   });
   rig.scale.setScalar(template.scale);

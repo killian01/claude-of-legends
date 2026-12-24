@@ -180,6 +180,9 @@ export interface ChampionVisualDef {
   teamMeshes?: readonly string[];
   // Mesh names that glow with the skin accent color (Dain's ember fists).
   accentGlowMeshes?: readonly string[];
+  // The body keeps its colors under spells lit at its own feet (Sabran's):
+  // such a light reaches its grazing edge alone (render/spell_light.ts).
+  sparedBySpellLight?: boolean;
   // World units per second at which the run clip's feet look planted; the
   // renderer scales the clip's time to the champion's actual speed from it.
   runSpeed?: number;
