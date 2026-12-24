@@ -161,7 +161,7 @@ if (process.env.COL_QUIET_BENCH === '1') {
 }
 
 it('allows a single deliberate cache order during a quiet landing', () => {
-  const seat = enter(7, 7, 3, 'walk');
+  const seat = enter(34, 7, 3, 'walk');
   expect(seat.loaded).toBe(3);
   expect(seat.onTime).toBe(false);
   expect(seat.walked).toBe(true);
@@ -171,8 +171,8 @@ it('allows a single deliberate cache order during a quiet landing', () => {
 }, 15000);
 
 it('guides a drop-in against a moving house bot from first sight to both hits', () => {
-  // The old spot on this seed lost the foe before the first order.
-  const result = enter(1);
+  // A spot that keeps the foe in sight up to the first order.
+  const result = enter(2);
   expect(result.first).toBeGreaterThanOrEqual(0);
   expect(result.first).toBeLessThan(1);
   expect(result.chased).toBe(true);

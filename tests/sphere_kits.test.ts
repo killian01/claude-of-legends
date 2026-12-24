@@ -47,6 +47,7 @@ import type { CombatCtx } from '../src/sim/sim_context';
 import { TeamBuffs } from '../src/sim/team_buffs';
 import { type AbilityKey, DT, type TeamId, type Vec2 } from '../src/sim/types';
 import { createChampion, type Unit } from '../src/sim/unit';
+import { rise } from '../src/sim/wights/rise';
 import { finite, HOME, offGround, offTangent, openSphere, PLANET, planetSim } from './sphere_world';
 
 const KEYS: readonly AbilityKey[] = ['Q', 'W', 'E', 'R'];
@@ -155,6 +156,8 @@ function arena(championId: string, at = 6) {
   caster.mana = caster.maxMana;
   dummy.maxHp = 1e6;
   dummy.hp = dummy.maxHp;
+  // Sabran's step goes to one of their dead, so one already stands.
+  if (caster.pack) rise(ctxOf(sim, sim.time), caster, offset(HOME, heading(HOME, 2.5), 4));
   for (const u of [caster, dummy, ally]) sim.orderStop(u.id);
   return { sim, caster, dummy, ally };
 }

@@ -3,7 +3,7 @@
 // No body searches a path: one with no straight way home follows where the
 // summoner has walked.
 
-import { assign, carry, dirTo, dist, offset, rotate } from '../geo';
+import { assign, basis, carry, dirTo, dist, offset, rotate } from '../geo';
 import type { CombatCtx } from '../sim_context';
 import type { Vec2 } from '../types';
 import type { Unit } from '../unit';
@@ -29,7 +29,8 @@ const PUSH = 0.08;
 export function headingOf(owner: Unit, pack: PackState): Vec2 {
   const h = pack.heading;
   if (h) return carry(h, owner.pos, owner.pos);
-  return owner.pos.y === undefined ? { x: 1, z: 0 } : { x: 0, y: 1, z: 0 };
+  // Nothing faced yet: east, which lies flat on the ground on either shape.
+  return basis(owner.pos).east;
 }
 
 export function noteHeading(ctx: CombatCtx, owner: Unit, pack: PackState): void {

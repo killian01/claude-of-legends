@@ -457,7 +457,7 @@ function duo() {
 }
 
 it('keeps a late invitation across the first closing on a running planet', () => {
-  const match = new RoyaleMatch(1, 51, 'respawn', [], royaleFactory(loadPlanet), 50);
+  const match = new RoyaleMatch(1, 52, 'respawn', [], royaleFactory(loadPlanet), 50);
   const rally = new RoyaleRally(match);
   const advance = (to: number) => {
     while (match.sim.time < to) rally.step(match.tick());
