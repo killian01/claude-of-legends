@@ -35,11 +35,13 @@ import { stoneArena, voidmaulStones } from '../sim/combat/voidmaul_stones';
 import type { FrayGameId } from '../sim/content/bouts/games';
 import { heartwoodOf } from '../sim/content/grafts';
 import { creatureOfRing, WRATH_EXECUTE_FRAC } from '../sim/content/rings';
+import { SIGILS } from '../sim/content/sigils';
 import type { VoidmaulAttackKind } from '../sim/content/voidmaul_slam';
 import { onFountain } from '../sim/fountain';
 import { copy, type Vec3 } from '../sim/geo';
 import type { Projectile } from '../sim/projectiles';
 import { snowballOf } from '../sim/snowfall';
+import { hasStillward } from '../sim/stillward';
 import { otherTeam } from '../sim/teams';
 import { type AbilityKey, DT, type TeamId, type Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
@@ -159,6 +161,7 @@ import { pickShieldHolder, type ShieldCandidate } from './shield_holder';
 import { SnowCover } from './snow_cover';
 import { Snowfall, type SnowHolder } from './snowfall';
 import { fumbleSwirl, StealthVeils } from './status_veils';
+import { type DomeHolder, StillwardDomes, stillwardWarmArt } from './stillward_dome';
 import { crownHeight, crownLift, flightProgress, isStill } from './structure_fire';
 import { buildSwornPennant, flutterPennant } from './sworn_pennant';
 import { retintTeam } from './team_tint';
@@ -389,6 +392,8 @@ interface TrackedMobile {
   prev: Vec2;
   curr: Vec2;
   // Per-spell presentation: the vfx tag, its palette, and its catalog entry.
+  // Whose shot it is, for the domes that stop it (stillward_dome.ts).
+  team: TeamId;
   tag: string | null;
   colors: SchoolColors;
   vis: SpellVisual | null;
@@ -537,6 +542,9 @@ export class Renderer {
   // (fog_dim.ts); null on the planet, which has no sheet.
   private readonly fogDim: FogDimUniforms | null;
   // The Snowfall's picture, null in a match without it.
+  private readonly stillwards = new StillwardDomes((cast, x, z) =>
+    playCastSfx(cast, 0.7 * this.sfxGain(x, z), this.sfxPan(x, z)),
+  );
   private snowCover: SnowCover | null = null;
   private snowfall: Snowfall | null = null;
   // Bodies fading out after their removal. A rigged creature first plays
@@ -867,6 +875,8 @@ export class Renderer {
     document.addEventListener('visibilitychange', onVisibility);
     this.cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility));
     this.cleanups.push(() => this.dial.dispose());
+    this.scene.add(this.stillwards.group);
+    this.cleanups.push(() => this.stillwards.dispose());
 
     // Mouse-wheel zoom within sane bounds, a notch the same step on every
     // browser (game/wheel_step.ts: Firefox counts it in lines).
@@ -1135,6 +1145,7 @@ export class Renderer {
       // plain bolt of whoever has no art of its own.
       art: {
         ...VOIDMAUL_WARM_ART,
+        ...(SIGILS.stillward ? { stillward: stillwardWarmArt } : {}),
         bolt: () => ({
           root: buildProjectileMesh(WARM_BOLT, this.world, 0xffffff),
           age: () => undefined,
@@ -2466,6 +2477,19 @@ export class Renderer {
     };
   }
 
+  // The domes that stand this frame (stillward_dome.ts), each over its holder
+  // as it is drawn.
+  private updateStillwards(now: number): void {
+    const holders: DomeHolder[] = [];
+    for (const [id, t] of this.tracked) {
+      if (t.kind !== 'champion' || !t.mesh.visible) continue;
+      const u = this.world.units.get(id);
+      if (!u || !hasStillward(u, this.world.time)) continue;
+      holders.push({ id, at: t.mesh.position, team: u.team, own: u.team === this.viewerTeam });
+    }
+    this.stillwards.update(holders, now, this.vfx);
+  }
+
   // The Snowfall over the map this frame: the flakes around the view, the
   // drifts as they stand, and a ball by whoever the viewer sees hold one.
   private updateSnow(now: number, dtMs: number): void {
@@ -3682,6 +3706,7 @@ export class Renderer {
           prev: { x: p.pos.x, z: p.pos.z },
           curr: { x: p.pos.x, z: p.pos.z },
           tag: p.vfx,
+          team: p.team,
           colors,
           vis,
           spawnOfs,
@@ -3718,6 +3743,8 @@ export class Renderer {
             performance.now(),
             this.vfx,
           );
+        } else if (this.stillwards.stop(t.prev, t.curr, t.team, performance.now(), this.vfx)) {
+          // Broken on a dome: its spark is drawn, and it hit nobody.
         } else if (t.vis?.impact) t.vis.impact(this.vfx, t.curr.x, t.curr.z, t.colors);
         else {
           const { x, z } = t.curr;
@@ -4585,6 +4612,7 @@ export class Renderer {
     }
     this.updateWindups(now, alpha);
     this.vfx.update(now, dtMs, this.camDirScene);
+    this.updateStillwards(now);
     this.updateSnow(now, dtMs);
     this.voidmaulRifts.update(dtMs);
     this.voidmaulImpacts.update(dtMs);

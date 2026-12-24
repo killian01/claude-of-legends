@@ -15,6 +15,9 @@
 //     [--variant respawn|one_life] [--skill normal|gentle|strong]
 //     [--stage both|landing|post-calm] [--only fenn] [--with ostrand]
 // `--with` adds a champion still behind its release switch to the field.
+// `--sigil stillward` gives the first of each pair that sigil in place of its
+// Riftstep, one still behind its switch included, and prints how often it
+// wins and how often it was pressed; `--sigil riftstep` is the line to read it against.
 
 import { readFileSync } from 'node:fs';
 import { buildRoyaleSim, type ReplayPick, type RoyalePlanet } from '../src/net/replay';
@@ -22,6 +25,7 @@ import { royalePolicy } from '../src/sim/content/bots/royale';
 import type { RoyaleSkillId } from '../src/sim/content/bots/royale_skills';
 import { CHAMPION_LIST, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
 import { assemblePlanet } from '../src/sim/content/planet';
+import { SIGILS, type SigilDef, STILLWARD } from '../src/sim/content/sigils';
 import { dist, heading, type Vec3 } from '../src/sim/geo';
 import { SphereGround } from '../src/sim/ground';
 import { royaleHouseChampions } from '../src/sim/royale/fill';
@@ -44,6 +48,10 @@ const variant = opt('--variant', 'respawn') as RoyaleVariant;
 const skill = opt('--skill', 'normal') as RoyaleSkillId;
 const stageArg = opt('--stage', 'both');
 const only = opt('--only', '');
+const sigil = opt('--sigil', '');
+if (sigil === STILLWARD.id) (SIGILS as Record<string, SigilDef>)[sigil] = STILLWARD;
+// The duels the sigil's holder won, those with a result, and its presses.
+const held = { won: 0, of: 0, pressed: 0 };
 const withIds = opt('--with', '')
   .split(',')
   .filter((id) => UNRELEASED_CHAMPIONS[id]);
@@ -120,7 +128,7 @@ function duel(planet: RoyalePlanet, a: string, b: string, seed: number, stage: S
     name: `d${i}`,
     team: i,
     championId,
-    sigils: ['riftstep', 'mend'],
+    sigils: [i === 0 && sigil ? sigil : 'riftstep', 'mend'],
     bot: 'royale',
   }));
   const { sim, unitIds } = buildRoyaleSim(planet, seed, picks, variant);
@@ -171,6 +179,7 @@ function duel(planet: RoyalePlanet, a: string, b: string, seed: number, stage: S
   const pair = new Set([ua.id, ub.id]);
   while (sim.time - start < CAP_S) {
     for (const e of sim.tick()) {
+      if (e.type === 'sigil' && e.unitId === ua.id && e.slot === 0) held.pressed++;
       if (
         e.type === 'damage' &&
         firstHit === null &&
@@ -218,6 +227,8 @@ function runStage(planet: RoyalePlanet, stage: Stage): void {
           continue;
         }
         times.push(r.t);
+        held.of++;
+        if (r.winner === 0) held.won++;
         const iWon = flip ? r.winner === 1 : r.winner === 0;
         if (iWon) wi++;
         else wj++;
@@ -261,3 +272,9 @@ if (stageArg === 'both' || stageArg === 'landing') {
 }
 if (stageArg === 'both' || stageArg === 'post-calm') stages.push(postCalm(planet));
 for (const stage of stages) runStage(planet, stage);
+if (sigil) {
+  console.log(
+    `${sigil}: its holder won ${held.won} of ${held.of} (${pct(held.won / held.of)}), ` +
+      `pressed ${(held.pressed / held.of).toFixed(2)} times a duel`,
+  );
+}

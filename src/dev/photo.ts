@@ -19,6 +19,7 @@ import type { PlanetChart } from '../render/planet_chart';
 import { DUSK_UNIFORMS } from '../render/planet_dusk';
 import type { PlanetStage } from '../render/planet_stage';
 import { Renderer } from '../render/renderer';
+import { STILLWARD_SECONDS } from '../sim/content/stillward';
 import type { AbilityKey } from '../sim/types';
 import { DT } from '../sim/types';
 import type { Unit } from '../sim/unit';
@@ -37,7 +38,18 @@ import { buildSet, type Scene as SetScene, type Spot } from './photo_sets';
 interface Beat {
   t: number;
   who?: number;
-  do: 'cast' | 'attack' | 'move' | 'face' | 'stop' | 'place' | 'rise' | 'hurt' | 'fall' | 'grow';
+  do:
+    | 'cast'
+    | 'attack'
+    | 'move'
+    | 'face'
+    | 'stop'
+    | 'place'
+    | 'rise'
+    | 'hurt'
+    | 'fall'
+    | 'grow'
+    | 'dome';
   key?: AbilityKey;
   at?: Spot;
   target?: number;
@@ -404,6 +416,9 @@ function play(b: Beat): void {
     u.lastDamagedAt = sim.time;
   } else if (b.do === 'grow') {
     u.stature = b.steps ?? 0;
+  } else if (b.do === 'dome') {
+    // A Stillward over it (CONTEXT.md), as its sigil raises one.
+    u.statuses.push({ kind: 'stillward', until: sim.time + STILLWARD_SECONDS });
   } else if (b.do === 'fall') {
     // Down for the rest of the scene, and left where it lies.
     Object.assign(u, { dead: true, hp: 0, path: [], respawnAt: Number.POSITIVE_INFINITY });

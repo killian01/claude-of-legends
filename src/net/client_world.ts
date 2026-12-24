@@ -73,6 +73,8 @@ function toStatus(k: string, until: number, v: number | undefined): Status | nul
       return { kind: 'fumble', until };
     case 'snowball':
       return { kind: 'snowball', until };
+    case 'stillward':
+      return { kind: 'stillward', until };
     case 'sworn':
       // Display-only mirror: whose oath it is stays server business.
       return { kind: 'sworn', until, sourceId: 0 };

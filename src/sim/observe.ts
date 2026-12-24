@@ -39,6 +39,7 @@ const OBS_STATUS_KINDS: readonly ObsStatus['kind'][] = [
   'slow',
   'shield',
   'fumble',
+  'stillward',
 ];
 
 // A unit's statuses as a viewer reads them, absent when none shows.
@@ -205,6 +206,9 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
       radius: p.radius,
       friendly,
       homing: p.homingTargetId !== null,
+      ...(!friendly && p.homingTargetId !== null
+        ? { targetId: p.homingTargetId, by: sim.units.get(p.sourceId)?.kind }
+        : {}),
     });
   }
   const zones: ObsZone[] = [];
