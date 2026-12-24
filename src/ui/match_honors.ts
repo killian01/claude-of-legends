@@ -8,7 +8,9 @@ import { nextPlay } from './champion_goal';
 import { missionHeading, missionSummary } from './mission_summary';
 import './match_honors.css';
 
-const starters = ['torv', 'sylra', 'ashvyn', 'dain'];
+// The champions a new account picks from: the server's STARTER_COLLECTION
+// (server/laurels.ts), mirrored; tests/solo_crests_ui.test.ts holds them equal.
+export const STARTERS: readonly string[] = ['torv', 'fenn', 'ashvyn', 'sylra'];
 
 export function soloCrest(): HTMLElement {
   const badge = document.createElement('span');
@@ -30,7 +32,7 @@ export async function showPickRanks(
     const stats = progress.champions[id];
     const label = stats?.games
       ? masteryProgress(stats.games).title
-      : first && starters.includes(id)
+      : first && STARTERS.includes(id)
         ? 'Starter'
         : '';
     const earned = crests.has(id);

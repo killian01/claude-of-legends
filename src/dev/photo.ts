@@ -10,7 +10,7 @@
 // by the game.
 
 import * as THREE from 'three';
-import { attacksFrom } from '../game/attack_notes';
+import { aimsFrom, attacksFrom } from '../game/attack_notes';
 import { swapsFrom } from '../game/swap_notes';
 import { whenChampionModelsReady } from '../render/champions/readiness';
 import { preloadPyrefang } from '../render/creatures/pyrefang_visual';
@@ -69,6 +69,8 @@ interface Scene extends SetScene {
   telegraphs?: boolean;
   // The team the colors are seen from: its own blue, any other red.
   viewer?: number;
+  // The actor whose own warnings on the ground are drawn (a tower's aim).
+  self?: number;
 }
 
 interface Take {
@@ -191,6 +193,8 @@ actors.forEach((u, i) => {
 const renderer = new Renderer(app, set.world, set.terrain);
 const r = renderer as unknown as Insides;
 renderer.setViewerTeam(scene.viewer ?? 0);
+const own = scene.self === undefined ? undefined : actors[scene.self];
+if (own) renderer.followUnit(own.id);
 renderer.setEdgePanGate(() => false);
 renderer.flashMarker = () => {};
 r.fct.spawn = () => {};
@@ -464,6 +468,7 @@ function tick(live: boolean): void {
       casts,
       hits: [],
       attacks: attacksFrom(events),
+      aims: aimsFrom(events),
       swaps: swapsFrom(events),
     });
   } catch {

@@ -1,11 +1,13 @@
 // The tower's reach on the ground (presentation only): when the viewer's
 // own champion comes near an enemy tower, the ring where that tower's fire
 // starts is drawn around it, stronger as the champion closes in, and it
-// flashes each time the tower shoots that champion. Nothing tells a
-// newcomer where a tower bites until it has. This module is the decision,
+// flashes each time the tower shoots that champion. While the tower takes
+// aim at it (CONTEXT.md: Tower aim) the ring and the band turn red and beat
+// faster and faster, and a line runs from the crown to the champion. This module is the decision,
 // pure so tests/tower_reach.test.ts pins it; vfx/tower_reach_fx.ts draws
 // it, and nothing here reaches the sim.
 
+import { AIM_S } from '../sim/tower_aim';
 import { TOWER_ATTACK_RANGE, TOWER_RADIUS } from '../sim/unit';
 
 // How far outside the reach the ring starts to show, fading in over it.
@@ -40,6 +42,9 @@ export interface ReachRing {
   strength: number;
   // 0 to 1: the flash of a shot at the champion, fading.
   flash: number;
+  // 0 to 1: how far through its aim at the champion the tower is; 0 when it
+  // is not aiming.
+  aim: number;
 }
 
 // Where a champion's center enters a tower's fire: the tower's body, its
@@ -68,6 +73,23 @@ export function flashLevel(sinceMs: number | null): number {
   return 1 - sinceMs / REACH_FLASH_MS;
 }
 
+// When the warning ticks again after its first tick, seconds into the aim.
+export const AIM_TICKS_S: readonly number[] = [0.6, 1.05];
+
+// How far through the aim, 0 with none, past it, or outside the reach (the
+// champion stepped out in time).
+export function aimLevel(sinceMs: number | null, strength: number): number {
+  if (sinceMs === null || sinceMs < 0 || sinceMs >= AIM_S * 1000 || strength < 1) return 0;
+  return Math.max(0.01, sinceMs / (AIM_S * 1000));
+}
+
+// The beat of the warning, 0.35 to 1: three pulses over the aim, each
+// quicker than the one before.
+export function aimPulse(aim: number): number {
+  if (aim <= 0) return 0;
+  return 0.675 - 0.325 * Math.cos(aim * (0.6 + 0.4 * aim) * 3 * Math.PI * 2);
+}
+
 // The rings to draw this frame: every live enemy tower the champion is
 // near, at `at` (its drawn position). None for a dead champion or none.
 export function reachRings(
@@ -76,6 +98,7 @@ export function reachRings(
   units: Iterable<ReachTower>,
   shotAt: ReadonlyMap<number, number>,
   nowMs: number,
+  aimedAt: ReadonlyMap<number, number> = new Map(),
 ): ReachRing[] {
   if (!self || self.dead || !at) return [];
   const out: ReachRing[] = [];
@@ -85,6 +108,7 @@ export function reachRings(
     const strength = reachStrength(Math.hypot(at.x - u.pos.x, at.z - u.pos.z), radius);
     if (strength <= 0) continue;
     const shot = shotAt.get(u.id);
+    const aimed = aimedAt.get(u.id);
     out.push({
       towerId: u.id,
       x: u.pos.x,
@@ -92,6 +116,7 @@ export function reachRings(
       radius,
       strength,
       flash: flashLevel(shot === undefined ? null : nowMs - shot),
+      aim: aimLevel(aimed === undefined ? null : nowMs - aimed, strength),
     });
   }
   return out;

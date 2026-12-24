@@ -62,7 +62,8 @@ import { type ClientMsg, isFiniteVec } from './protocol';
 // Crush, and the stones its slam throws hurting what they land on
 // (combat/voidmaul_slam.ts, combat/voidmaul_stones.ts).
 // 11: the Opening march (opening_march.ts): the first minute's walk is faster.
-export const REPLAY_VERSION = 11;
+// 12: the Tower aim (tower_aim.ts): a tower's first shot at a champion waits.
+export const REPLAY_VERSION = 12;
 
 // The checksum a replay must show at `tick`, or null when the record
 // says nothing about that tick (an older record, or a tick that is not
