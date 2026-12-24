@@ -81,7 +81,9 @@ SPELL_LENGTHS = {
     "grave_knock": 0.38,
     "cast_marked_earth": 0.44,
     "cast_hollow_step": 0.68,
-    "cast_open_barrow": 1.5,
+    "cast_open_barrow": 0.5,
+    "barrow_open": 1.5,
+    "mark_tail": 0.3,
 }
 
 
@@ -564,6 +566,11 @@ def design_spell(v, name):
         v.ring(0.028, 784, 0.14, 0.36, 0.3)
         v.ring(0.047, 1175, 0.096, 0.2, 0.5)
         v.gust(0.09, 0.07, 0.7, 1.2)
+    elif name == "mark_tail":
+        # The grave-glass going out: a small chime that crumbles.
+        v.ring(0, 784, 0.09, 0.32, 0.3)
+        v.burst(0.004, 0.004, 0.07, 180, 900, 0.45)
+        v.splinters(0.03, 0.2, 6, 0.3)
     elif name == "cast_hollow_step":
         v.sweep(0, 330, 62, 0.16, 0.5, 0.003, 0.14)
         v.burst(0, 0.01, 0.1, 90, 520, 0.82)
@@ -572,6 +579,12 @@ def design_spell(v, name):
         v.sweep(0.3, 98, 392, 0.12, 0.34, 0.03)
         v.wood(0.33, 0.6, 1.7)
     elif name == "cast_open_barrow":
+        # The staff goes up: over before the ground splits.
+        v.wood(0, 0.6, 1.9)
+        v.sweep(0.02, 98, 233, 0.16, 0.42, 0.06)
+        v.ring(0.05, 185, 0.16, 0.3, 0.6)
+        v.splinters(0.1, 0.34, 9, 0.24)
+    elif name == "barrow_open":
         v.drum(0, 1.32)
         v.wood(0.004, 1.1, 2.4)
         v.burst(0, 0.04, 0.34, 50, 220, 1.2)

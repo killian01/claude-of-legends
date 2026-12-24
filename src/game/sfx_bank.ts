@@ -214,8 +214,10 @@ export const SFX_BANK: Readonly<Record<string, readonly string[]>> = {
   grave_crack: files('grave_crack', 2),
   grave_knock: files('grave_knock', 2),
   cast_marked_earth: files('cast_marked_earth', 2),
+  mark_tail: files('mark_tail', 1),
   cast_hollow_step: files('cast_hollow_step', 2),
   cast_open_barrow: files('cast_open_barrow', 2),
+  barrow_open: files('barrow_open', 2),
   // A made spell's hit, played by its effect file on the beat it lands.
   firefist_hit: files('firefist_hit', 2),
   emberfall_impact: files('emberfall_impact', 2),
@@ -293,6 +295,7 @@ const FIXED_TIMING = new Set([
   'wildroot_burst',
   'grave_crack',
   'cast_open_barrow',
+  'barrow_open',
 ]);
 
 // Test seam.

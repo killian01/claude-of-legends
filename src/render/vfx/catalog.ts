@@ -359,6 +359,7 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
   },
   sabran_R: {
     zone: () => new THREE.Group(),
+    releaseSfx: 'barrow_open',
     zoneTick: (fx, holder, x, z) => barrowScar(fx, holder, x, z),
   },
   rhoka_W: {

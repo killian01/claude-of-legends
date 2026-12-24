@@ -92,6 +92,8 @@ export const beatFallback = {
   gauntlet_tail: 'weapon_air',
   wick_tail: 'weapon_air',
   spark_tail: 'weapon_air',
+  mark_tail: 'weapon_air',
+  barrow_open: 'heavy',
 } as const;
 export type SpellBeat = keyof typeof beatFallback;
 
@@ -113,6 +115,7 @@ const tails: Partial<Record<string, SpellBeat>> = {
   ostrand_E: 'gauntlet_tail',
   ysmer_Q: 'wick_tail',
   ysmer_E: 'spark_tail',
+  sabran_W: 'mark_tail',
 };
 
 export function trailEnd(tag: string | null) {
