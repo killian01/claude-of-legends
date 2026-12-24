@@ -526,6 +526,10 @@ succeeded, or a handsome render, is not a body in the game.
   desktop size and at a phone's size.
 - The presentation stage for the standing picture, the stride and each key
   (`scripts/present_champion.mjs`).
+- The match's own ground and light, near and from the match camera, standing, striking
+  and casting: `scripts/body_in_game.mjs <id> <out.jpg>`. Look for a body lost on dark
+  paving, cloth that shines like metal or turns to glass, a spell's light that washes
+  its colours out. Blender shows none of these.
 
 Look for: a face that reads, hands that hold, feet that plant, a weapon the right way
 up, cloth that falls, a release that lands with the effect, and nothing that reads as
@@ -555,6 +559,12 @@ the contact is measured against the painted surface, apart from the named exit.
 Gate: every line answered. A line that cannot be answered on this machine, a thing with
 no anchor to measure, a case that was not played: each is written down as not seen,
 apart from what failed, never assumed.
+
+Then someone who did not make the body looks at the same pictures, told nothing of what
+was tried or why, with the roster's best body beside it under the same light: every clip
+from the front, the side and the back, and the sheet of the match's light. Whoever made a
+body has looked at it too long to see it. What they notice at once goes back to the stage
+that made it, and they look again; the body ships when they notice nothing.
 
 ## 13. What ships with it
 

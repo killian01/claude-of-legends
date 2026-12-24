@@ -215,5 +215,8 @@ The numbers are in `src/sim/content/champions/<id>.ts`. A test ties the clip to 
   `node scripts/present_champion.mjs <id> <outDir> [--size WxH] [--keys Q,R] [--alone ...] [--walk]`
   with the local client running (the `dev-server` skill). It writes the standing picture,
   the stride, the attack and one picture and one sheet per key.
+- The match's own ground, light and spells, on one sheet:
+  `node scripts/body_in_game.mjs <id> <out.jpg> [port]`. It starts its own Vite client and takes some four
+  minutes. A spell that wants an ally is cast on one.
 - A machine without a graphics card draws these on the processor: one headless browser
   at a time, one champion, never a whole match.
