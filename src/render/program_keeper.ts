@@ -15,6 +15,8 @@
 // held by shader_hold.ts instead, a stand-in material keeping the stages
 // and the program both.
 
+import { releaseRenderer } from './renderer_hold';
+
 // What the keeper reads of a three WebGLProgram.
 export interface KeepableProgram {
   usedTimes: number;
@@ -74,8 +76,11 @@ export interface ClosingRenderer {
 // the context is lost on purpose after it, taking every program, buffer
 // and picture with it rather than leaving them to the collector. The
 // canvas is the renderer's own and out of the page by then; the next
-// match builds a renderer, a canvas and a context of its own.
+// match builds a renderer, a canvas and a context of its own. What it left
+// on the resources shared between matches goes too (renderer_hold.ts), or
+// they would keep the closed renderer, and all of its match, in memory.
 export function closeRenderer(gl: ClosingRenderer): void {
   gl.dispose();
   gl.forceContextLoss();
+  releaseRenderer(gl);
 }

@@ -19,6 +19,8 @@ import { RAMPART_SCALE } from './champions/manifest';
 import { disposeDeep } from './dispose';
 import { paintOf } from './dye';
 import { previewSpell } from './pick_spell';
+import { closeRenderer } from './program_keeper';
+import { watchRenderer } from './renderer_hold';
 import { preloadDainEffects } from './vfx/dain_fx';
 import { preloadElowenEffects } from './vfx/elowen_fx';
 import { flatDisc } from './vfx/shapes';
@@ -40,7 +42,7 @@ const poses: Readonly<Record<string, { yaw: number; depth?: number; width?: numb
 
 // One context per selection, independent of terrain and the match renderer.
 export class PickStage {
-  private readonly gl = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  private readonly gl = watchRenderer(new THREE.WebGLRenderer({ alpha: true, antialias: true }));
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.05, 110);
   private readonly rim = new THREE.DirectionalLight(0xb2eaff, 3.2);
@@ -274,8 +276,7 @@ export class PickStage {
     this.observer.disconnect();
     this.gl.domElement.removeEventListener('webglcontextlost', this.fail);
     disposeDeep(this.scene);
-    this.gl.dispose();
-    this.gl.forceContextLoss();
+    closeRenderer(this.gl);
     this.gl.domElement.remove();
   }
 }

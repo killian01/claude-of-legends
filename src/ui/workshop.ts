@@ -35,6 +35,8 @@ import {
   HAND_GRIP_AXIS,
   orientLongAxisY,
 } from '../render/champions/orient';
+import { closeRenderer } from '../render/program_keeper';
+import { watchRenderer } from '../render/renderer_hold';
 import {
   DISPLAY_BOUNDS,
   DISPLAY_PROP_KINDS,
@@ -196,7 +198,7 @@ export function openWorkshop(container: HTMLElement, subject: WorkshopSubject): 
 
   // --- three.js stage ----------------------------------------------------
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = watchRenderer(new THREE.WebGLRenderer({ antialias: true }));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   stage.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
@@ -1371,7 +1373,7 @@ export function openWorkshop(container: HTMLElement, subject: WorkshopSubject): 
     observer.disconnect();
     window.removeEventListener('keydown', onKey);
     gizmo.dispose();
-    renderer.dispose();
+    closeRenderer(renderer);
     root.remove();
     layer.closed();
   };

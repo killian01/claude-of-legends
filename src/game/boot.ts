@@ -367,7 +367,9 @@ export function startPresentation(
   // A dev probe like the replay viewer's (src/main.ts __replay): the
   // browser e2e scripts read the champion's position off it, and whether
   // the stage is turned.
-  (window as unknown as { __match?: unknown }).__match = { world, selfId, renderer, stage };
+  const handle = { world, selfId, renderer, stage };
+  const probe = window as unknown as { __match?: typeof handle };
+  probe.__match = handle;
 
   // A ground-placed cast aimed beyond range walks into range first, then
   // fires at the EXACT aimed point, like the genre without quickcast. Any
@@ -1283,6 +1285,8 @@ export function startPresentation(
       minimap.dispose();
       renderer.dispose();
       stage.dispose();
+      // The handle would keep the whole match just left in memory.
+      if (probe.__match === handle) probe.__match = undefined;
       stopMusic();
       // The screen turns with the phone again once the match is over.
       unlockOrientation();
