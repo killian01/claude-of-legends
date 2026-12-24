@@ -17,6 +17,7 @@ import { addScaled, dirTo, dist, dot, norm, scale, unit, type Vec3 } from '../..
 import { abilityRange, CHAMPION_ATTACK_RANGE, hardCCd, readySigil } from '../../playbook/micro';
 import { LEVEL_WEIGHT } from '../../playbook/odds';
 import { sextonCast } from '../../playbook/pack_play';
+import { flies, sheltered } from '../../playbook/stillward';
 import type { Action, ObsUnit } from '../../policy';
 import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
@@ -263,6 +264,8 @@ export function pickCast(
   }
   const at = p3(target);
   const d = dist(sense.me, at);
+  // Under an enemy's dome a bolt would be wasted: those spells wait.
+  const wasted = sheltered(sense.obs, target);
   if (ult && s.abilityReady.R && s.recastArmed !== 'R') {
     const r = def.abilities.R;
     const range = abilityRange(r);
@@ -285,13 +288,15 @@ export function pickCast(
       (hints.ult.targetHpBelow !== undefined && target.hpFrac < hints.ult.targetHpBelow) ||
       (target.hpFrac < 0.6 && target.hpFrac < s.hpFrac);
     const ahead = !hints.ult.whenHealthier || s.hpFrac >= target.hpFrac;
-    if (gate && ahead && d <= range && d >= minR) return cast('R', aimAt(sense, target, r, rng));
+    if (gate && ahead && d <= range && d >= minR && !(wasted && flies(r)))
+      return cast('R', aimAt(sense, target, r, rng));
   }
   for (const key of ['Q', 'W', 'E'] as const) {
     if (!s.abilityReady[key]) continue;
     const role = hints.keys[key];
     if (role === 'escape') continue;
     const ability = def.abilities[key];
+    if (wasted && flies(ability)) continue;
     // Crew rescue needs an ally target. Solo Cinder Guard is a reactive
     // defense (brain.ts dodge). Never spend it as an attack buff.
     if (ability.spec.kind === 'dash' && ability.spec.toAlly) continue;

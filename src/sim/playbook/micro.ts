@@ -25,6 +25,7 @@ import {
   sextonCast,
   sextonInReach,
 } from './pack_play';
+import { flies, sheltered } from './stillward';
 import type { KitDef } from './types';
 
 type ChampionDef = NonNullable<(typeof CHAMPIONS)[string]>;
@@ -183,6 +184,8 @@ export function pickCast(ctx: SlotContext, champ: ObsUnit, engage = true): Actio
   // A sexton's keys are pressed by the pack's own rules (packPress).
   if (!def || def.passive.pack) return null;
   const dc = hypot(champ.x - s.x, champ.z - s.z);
+  // Under an enemy's dome a bolt would be wasted: those spells wait.
+  const wasted = sheltered(obs, champ);
 
   // The ultimate first, behind its gates: a held R is a threat, a wasted
   // one is a minute of nothing.
@@ -211,7 +214,7 @@ export function pickCast(ctx: SlotContext, champ: ObsUnit, engage = true): Actio
       (hints.ult.minEnemies !== undefined && cluster >= hints.ult.minEnemies) ||
       (hints.ult.targetHpBelow !== undefined && champ.hpFrac < hints.ult.targetHpBelow);
     const ahead = !hints.ult.whenHealthier || s.hpFrac >= champ.hpFrac;
-    if (gate && ahead && dc <= range && dc >= minR) {
+    if (gate && ahead && dc <= range && dc >= minR && !(wasted && flies(r))) {
       const aim = aimAt(s, champ, r, obs.time);
       return { kind: 'cast', key: 'R', x: aim.x, z: aim.z };
     }
@@ -221,6 +224,7 @@ export function pickCast(ctx: SlotContext, champ: ObsUnit, engage = true): Actio
     if (!s.abilityReady[key]) continue;
     const role = hints.keys[key];
     if (role === 'escape') continue; // held for the retreat
+    if (wasted && flies(def.abilities[key])) continue;
     const range = abilityRange(def.abilities[key]);
     const minR = hints.minRange?.[key] ?? 0;
     if (role === 'steroid') {

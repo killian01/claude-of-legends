@@ -67,7 +67,8 @@ export function ccChips(u: Unit, time: number): { k: string; v?: number }[] {
       s.kind === 'stealth' ||
       s.kind === 'sworn' ||
       s.kind === 'hunted' ||
-      s.kind === 'snowball'
+      s.kind === 'snowball' ||
+      s.kind === 'stillward'
     ) {
       out.push({ k: s.kind });
     } else if (s.kind === 'root') out.push(s.chains ? { k: 'root', v: 1 } : { k: 'root' });

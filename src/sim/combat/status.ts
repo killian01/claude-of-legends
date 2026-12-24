@@ -31,6 +31,9 @@ export type Status =
   // A snowball in hand (snowfall.ts), thrown at the next enemy champion the
   // holder attacks.
   | { kind: 'snowball'; until: number }
+  // A dome that walks with the holder and stops the shots that come from
+  // outside it (stillward.ts, CONTEXT.md: Stillward).
+  | { kind: 'stillward'; until: number }
   // burst: a detonation payload fired when the shield breaks or expires
   // (combat/shield_burst.ts); plain shields carry none.
   | {

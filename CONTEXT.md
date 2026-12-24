@@ -198,6 +198,12 @@ _Avoid_: default map, classic map, the old map
 One of the utility spells a participant picks two of at champion select. Launch pool: Riftstep, Zephyr, Mend, Sear.
 _Avoid_: utility spell, and the names other MOBAs give this pick
 
+**Stillward**:
+The fifth Sigil, not offered yet (`docs/design/stillward.md`): for two seconds a dome of 3 m walks with
+its holder and stops every enemy champion's and minion's shot that comes from outside it. A shooter who
+steps inside shoots freely. "The dome" for short.
+_Avoid_: shield (that is health), barrier, bubble, wall
+
 **Sapdraught**:
 The one consumable: bought at the fountain for 50 gold, carried in a bag slot, drunk anywhere alive for 150 health over 10 seconds. At most two carried; one runs at a time; damage does not stop it, and a drink neither starts nor cancels a recall. Never in the battle royale.
 _Avoid_: potion, flask, and the names other games give theirs

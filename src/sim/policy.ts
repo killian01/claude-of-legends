@@ -30,9 +30,10 @@ export const POLICY_CONTRACT_VERSION = 0;
 // (additive v0 block). Curated to what a human viewer reads off the screen;
 // internal bookkeeping statuses (marks, empowers, buff stats) stay hidden.
 // 'fumble' (its attacks miss, CONTEXT.md: Fumble) is an additive v0 kind:
-// a policy that does not know it reads past it.
+// a policy that does not know it reads past it. 'stillward' (a dome that stops
+// shots from outside, CONTEXT.md: Stillward) is another.
 export interface ObsStatus {
-  kind: 'stun' | 'root' | 'airborne' | 'slow' | 'shield' | 'fumble';
+  kind: 'stun' | 'root' | 'airborne' | 'slow' | 'shield' | 'fumble' | 'stillward';
   until: number;
 }
 
@@ -110,6 +111,10 @@ export interface ObsProjectile {
   radius: number;
   friendly: boolean;
   homing: boolean;
+  // An enemy's homing shot (additive v0 fields): whom it flies at, and what
+  // shot it, as the screen shows them.
+  targetId?: number;
+  by?: UnitKind;
 }
 
 // A ground zone the team can see (additive v0 block). detonateAt is the

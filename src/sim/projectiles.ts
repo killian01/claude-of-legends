@@ -7,11 +7,12 @@
 import { contact, dodged, lastControl, spellContact } from './combat/contact';
 import { applyEffects, type EffectSpec, type Power } from './combat/effects';
 import { isStealthed, isUntargetable } from './combat/status';
-import { advance, along, carry, copy, dist, offset, segmentDist, stepToward } from './geo';
+import { advance, along, carry, copy, dirTo, dist, offset, segmentDist, stepToward } from './geo';
 import type { DamageVia } from './passive_types';
 import { passiveOf, runItemAttackHits } from './passives';
 import type { CombatCtx } from './sim_context';
 import { isSpellTarget } from './spell_targets';
+import { shielded, stillwardHolders, stopsAt } from './stillward';
 import type { TeamId, Vec2 } from './types';
 import type { Unit } from './unit';
 import { createWallSegment } from './walls';
@@ -55,6 +56,8 @@ export interface Projectile {
   // sigils, 'championId_A' for champion auto bolts, null for minion and
   // tower bolts. Renderers pick per-source visuals from it; never gameplay.
   vfx: string | null;
+  // The Stillwards it was let into (stillward.ts), by their holders' ids.
+  under?: number[];
   // The caster's skin as a mirror was told it. Cosmetic; the sim never sets it.
   casterSkin?: number;
 }
@@ -70,6 +73,7 @@ function applySplash(ctx: CombatCtx, p: Projectile, around: Unit): void {
 }
 
 export function stepProjectiles(ctx: CombatCtx, dt: number): void {
+  const domes = stillwardHolders(ctx);
   for (const p of [...ctx.projectiles.values()]) {
     const from = copy(p.pos);
 
@@ -81,6 +85,19 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
       }
       const d = dist(p.pos, target.pos);
       const step = p.speed * dt;
+      if (domes.length > 0) {
+        const dir = dirTo(p.pos, target.pos);
+        const reach = d - p.radius - target.radius;
+        const at = dir ? stopsAt(ctx, domes, p, dir, Math.min(step, d)) : null;
+        // One that stands in front of the dome is struck before its edge.
+        if (
+          (at !== null && at < reach) ||
+          (d <= step + p.radius + target.radius && shielded(ctx, domes, p, target))
+        ) {
+          ctx.projectiles.delete(p.id);
+          continue;
+        }
+      }
       if (d <= step + p.radius + target.radius) {
         const via = p.via ?? 'ability';
         applyEffects(ctx, p.sourceId, p.power, target, p.onHit, via);
@@ -99,7 +116,10 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
       continue;
     }
 
-    const step = Math.min(p.speed * dt, Math.max(0, p.maxRange - p.traveled));
+    // Cut short at a dome's edge: who stands before it is still struck.
+    const whole = Math.min(p.speed * dt, Math.max(0, p.maxRange - p.traveled));
+    const broken = stopsAt(ctx, domes, p, p.dir, whole);
+    const step = broken ?? whole;
     advance(p.pos, p.dir, step);
     p.traveled += step;
 
@@ -114,6 +134,7 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
       if (spellBolt && !isSpellTarget(u)) continue;
       if (p.hitIds.has(u.id) || u.id === p.sourceId) continue;
       if (segmentDist(u.pos, from, p.pos).d > p.radius + u.radius) continue;
+      if (domes.length > 0 && shielded(ctx, domes, p, u)) continue;
       crossed.push({ u, d: dist(u.pos, from) });
     }
     crossed.sort((a, b) => a.d - b.d || a.u.id - b.u.id);
@@ -170,6 +191,10 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
     }
     if (despawned) continue;
     if (p.homingTargetId !== null) continue;
+    if (broken !== null) {
+      ctx.projectiles.delete(p.id);
+      continue;
+    }
 
     // Piercing waves can also carry effects for allies they pass through.
     if (p.allyEffects.length > 0) {

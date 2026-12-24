@@ -56,6 +56,7 @@ import {
   RANGED_MIN_RANGE,
 } from '../../playbook/micro';
 import { clearPackCast, deadInReach, packEdge, packStand } from '../../playbook/pack_play';
+import { raiseStillward } from '../../playbook/stillward';
 import type { Action, Observation, ObsRoyale, ObsUnit } from '../../policy';
 import type { Rng } from '../../rng';
 import { depthInside, insideCap } from '../dusk';
@@ -647,6 +648,10 @@ export function decide(
   // orb walk, playbook/behaviors.ts): a sidestep or a kite step mid-swing
   // canceled one strike in five, and two bots circled each other without
   // a blow (a playtest, 2026-10-03).
+  // The dome against a shot on its way, as often as the skill sees one
+  // coming (its dodge). No dice are thrown without the sigil ready.
+  const dome = raiseStillward(obs);
+  if (dome && rng.next() < skill.dodge) return why('stillward', dome);
   const swing = sense.s.attackSwingUntil;
   const sidestep = swing != null && swing > obs.time ? null : dodge(sense, rng);
   if (sidestep) return why('dodge', sidestep);

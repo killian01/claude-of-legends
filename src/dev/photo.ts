@@ -21,6 +21,7 @@ import { DUSK_UNIFORMS } from '../render/planet_dusk';
 import type { PlanetStage } from '../render/planet_stage';
 import { Renderer } from '../render/renderer';
 import { dealDamage } from '../sim/combat/damage';
+import { STILLWARD_SECONDS } from '../sim/content/stillward';
 import type { CombatCtx } from '../sim/sim_context';
 import type { AbilityKey } from '../sim/types';
 import { DT } from '../sim/types';
@@ -52,7 +53,8 @@ interface Beat {
     | 'raise'
     | 'hurt'
     | 'fall'
-    | 'grow';
+    | 'grow'
+    | 'dome';
   key?: AbilityKey;
   at?: Spot;
   target?: number;
@@ -450,6 +452,9 @@ function play(b: Beat): void {
     u.lastDamagedAt = sim.time;
   } else if (b.do === 'grow') {
     u.stature = b.steps ?? 0;
+  } else if (b.do === 'dome') {
+    // A Stillward over it (CONTEXT.md), as its sigil raises one.
+    u.statuses.push({ kind: 'stillward', until: sim.time + STILLWARD_SECONDS });
   } else if (b.do === 'fall') {
     // Struck down by the target it names, as a match would have it; with
     // none, down for the rest of the scene. Either way it is left where it

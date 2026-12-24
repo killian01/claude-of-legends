@@ -173,6 +173,9 @@ export type EffectSpec =
   | { kind: 'stun'; duration: number }
   | { kind: 'taunt'; duration: number }
   | { kind: 'stealth'; duration: number }
+  // A Stillward round the holder (stillward.ts). The sigil's alone: the
+  // Forge does not offer it.
+  | { kind: 'stillward'; duration: number }
   | { kind: 'blind'; duration: number; factor: number }
   // The target's basic attacks miss for `duration` (CONTEXT.md: Fumble).
   | { kind: 'fumble'; duration: number }
@@ -368,6 +371,9 @@ export function applyEffects(
           until: ctx.time + held(target, spec.duration, ctx.time),
           sourceId,
         });
+        break;
+      case 'stillward':
+        addStatus(target, { kind: 'stillward', until: ctx.time + spec.duration });
         break;
       case 'stealth':
         addStatus(target, { kind: 'stealth', until: ctx.time + spec.duration });

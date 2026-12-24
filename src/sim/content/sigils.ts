@@ -3,6 +3,7 @@
 // Data-as-code on the same CastSpec primitives as abilities.
 
 import type { CastSpec } from '../combat/casting';
+import { STILLWARD_COOLDOWN, STILLWARD_SECONDS } from './stillward';
 
 export interface SigilDef {
   id: string;
@@ -10,6 +11,8 @@ export interface SigilDef {
   cooldown: number;
   castRange: number;
   spec: CastSpec;
+  // false: made and tested, offered to nobody and taken from nobody yet.
+  released?: false;
 }
 
 // 150 s (down from 210) and range 5.5 (up from 4.5): the old blink was both
@@ -65,11 +68,26 @@ const SEAR: SigilDef = {
   },
 };
 
-export const SIGILS: Readonly<Record<string, SigilDef>> = {
-  [RIFTSTEP.id]: RIFTSTEP,
-  [ZEPHYR.id]: ZEPHYR,
-  [MEND.id]: MEND,
-  [SEAR.id]: SEAR,
+// The dome that stops shots (src/sim/stillward.ts). Hidden until its painting
+// is in: docs/design/stillward.md says what the night that turns it on does.
+export const STILLWARD: SigilDef = {
+  id: 'stillward',
+  name: 'Stillward',
+  cooldown: STILLWARD_COOLDOWN,
+  castRange: 0,
+  spec: {
+    kind: 'self_or_ally',
+    searchRadius: 0,
+    effects: [{ kind: 'stillward', duration: STILLWARD_SECONDS }],
+  },
+  released: false,
 };
 
-export const SIGIL_LIST: readonly SigilDef[] = [RIFTSTEP, ZEPHYR, MEND, SEAR];
+const EVERY_SIGIL: readonly SigilDef[] = [RIFTSTEP, ZEPHYR, MEND, SEAR, STILLWARD];
+
+// What a participant may pick, in the order the screens show them.
+export const SIGIL_LIST: readonly SigilDef[] = EVERY_SIGIL.filter((s) => s.released !== false);
+
+export const SIGILS: Readonly<Record<string, SigilDef>> = Object.fromEntries(
+  SIGIL_LIST.map((s) => [s.id, s]),
+);

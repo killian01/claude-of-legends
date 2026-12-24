@@ -45,6 +45,7 @@ const STATUS_WORDS: Readonly<Record<Status['kind'], [word: string, tip: string]>
   blind: ['Blind', 'Blinded'],
   fumble: ['Fumble', 'Fumbling: attacks miss'],
   snowball: ['Snowball', 'Attack an enemy champion to throw it'],
+  stillward: ['Stillward', 'Shots from outside the dome stop at its edge'],
   empower: ['Empower', 'Next attack empowered'],
 };
 
