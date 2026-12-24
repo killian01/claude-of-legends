@@ -548,9 +548,14 @@ export function openForgeEditor(container: HTMLElement): () => void {
   // The sound palette's Play buttons play recordings: decode them now.
   preloadSfx();
   const root = el('div', 'fe site-view');
+  let closed = false;
   const close = (): void => {
+    closed = true;
     window.removeEventListener('keydown', onKey);
     apiTrouble = null;
+    // The mannequin draws every frame until it is told to stop.
+    animPreview?.dispose();
+    animPreview = null;
     root.remove();
   };
   const onKey = (e: KeyboardEvent): void => {
@@ -798,6 +803,13 @@ export function openForgeEditor(container: HTMLElement): () => void {
   // The mannequin preview stage, created lazily on the first Step 5
   // render and reattached across renders.
   let animPreview: AnimPreview | null = null;
+  // The one mannequin, made when first shown. None once the editor is
+  // closed: a list of drafts that answers late still renders.
+  const showPreviewIn = (panel: HTMLElement): void => {
+    if (closed) return;
+    animPreview ??= createAnimPreview();
+    panel.append(animPreview.el);
+  };
   // The pick per clip role, sent with the bake.
   let animPicks: Record<string, string> = {};
   // Which champion the picks were seeded for (sealed picks or defaults);
@@ -2349,8 +2361,7 @@ export function openForgeEditor(container: HTMLElement): () => void {
       // The preview stage: any preset plays on the neutral mannequin the
       // moment it is picked, before anything bakes. One three.js stage,
       // created lazily and reattached across renders.
-      if (!animPreview) animPreview = createAnimPreview();
-      animPanel.append(animPreview.el);
+      showPreviewIn(animPanel);
       const famRow = el('div', 'fe-artrow');
       famRow.append(el('span', 'fe-field-label', 'Style prefill:'));
       const famSelect = el('select', 'fe-select') as HTMLSelectElement;
@@ -3191,8 +3202,7 @@ export function openForgeEditor(container: HTMLElement): () => void {
     hear.addEventListener('click', () => playCastSfx(castSoundOf(ability)));
     soundRow.append(soundSel, hear);
     panel.append(soundRow);
-    if (!animPreview) animPreview = createAnimPreview();
-    panel.append(animPreview.el);
+    showPreviewIn(panel);
     main.append(panel);
   }
 

@@ -148,6 +148,7 @@ import { closeRenderer, ProgramKeeper } from './program_keeper';
 import { ProgramWarmup, whenLinked } from './program_warmup';
 import { QualityDial } from './quality_dial';
 import { buildRampart } from './rampart';
+import { watchRenderer } from './renderer_hold';
 import { RING_FOG_EDGE, ringFogOpening } from './ring_fog';
 import {
   type CueProjection,
@@ -713,7 +714,7 @@ export class Renderer {
     };
     window.addEventListener(SETTINGS_EVENT, applyGraphics);
     this.cleanups.push(() => window.removeEventListener(SETTINGS_EVENT, applyGraphics));
-    this.gl = new THREE.WebGLRenderer({ antialias: this.dial.lean.antialias });
+    this.gl = watchRenderer(new THREE.WebGLRenderer({ antialias: this.dial.lean.antialias }));
     // A build asks the driver nothing about a program it has linked: each
     // answer (the link's status, its log, the shaders' logs) is waited
     // for, on the first frame that program draws in.
