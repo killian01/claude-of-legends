@@ -33,6 +33,9 @@ export interface ChampionPropDef {
   // scripts/build_armory.py). Normalized at load so its bounding-box
   // center sits on the anchor and its longest axis spans `size` world units.
   url: string;
+  // The body's own file carries the prop as this node: it is taken from there
+  // and `url`, the file it was built as, is never fetched.
+  node?: string;
   size?: number;
   bone: string;
   // 'origin' anchors the GLB's authored origin on the bone instead of the
@@ -733,7 +736,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     castAim: { Q: 'shot', E: 'shot' },
     launches: {
       A: {},
-      Q: { estimate: { forward: 1.789, y: 2.358, side: -0.428 } },
+      Q: { estimate: { forward: 1.694, y: 2.384, side: -0.423 } },
       E: { estimate: { forward: 1.219, y: 2.789, side: -1.126 } },
     },
     url: '/models/champions/ysmer.glb',
@@ -757,12 +760,13 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
     },
     embeddedMuzzle: { node: 'R_Hand', position: [0, 0.06, 0] },
-    muzzle: { forward: 1.796, y: 2.68, side: -0.364 },
+    muzzle: { forward: 1.752, y: 2.687, side: -0.363 },
     runSpeed: 3.65,
     portrait: { clip: 'idle', time: 0.4, yaw: 0.45 },
     props: [
       {
         ...armory('ysmer_lantern', 3.971),
+        node: 'Staff',
         bone: 'R_Hand',
         grip: 'relative',
         pos: [0, 0.00816648, 0.23385745],

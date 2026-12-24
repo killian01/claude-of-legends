@@ -70,7 +70,7 @@ def import_raw(raw, name):
         fail(f'expected one armature, found {len(rigs)}')
     rig = rigs[0]
     _action_defaults(rig)
-    bodies = [o for o in bpy.data.objects if o.type == 'MESH' and o.parent == rig]
+    bodies = [o for o in bpy.data.objects if o.type == 'MESH' and o.parent == rig and o.parent_type != 'BONE']
     if len(bodies) != 1:
         fail(f'expected one skinned mesh, found {len(bodies)}')
     body = bodies[0]
@@ -415,8 +415,10 @@ def hand_at(rig, action_name, frame, bone):
     }
 
 
-def export(rig, body, out):
+def export(rig, body, out, held=()):
     bpy.ops.object.select_all(action='DESELECT')
+    for o in held:
+        o.select_set(True)
     rig.select_set(True)
     body.select_set(True)
     for bone in rig.pose.bones:

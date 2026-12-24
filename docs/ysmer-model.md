@@ -62,7 +62,7 @@ is excluded from their sections.
 
 ## The coat, the feet and the hands
 
-The coat hangs on twelve bones of its own (`scripts/ysmer_coat.py`): six chains of two
+The coat hangs on fourteen bones of its own (`scripts/ysmer_coat.py`): six chains of two
 links round the belt. Each frame a chain swings out just enough for the legs behind
 it, trails the hips, and lies on the floor when she is down. Its weights come from
 place alone, so pieces that touch never part. Never give it back to the shins.
@@ -73,8 +73,12 @@ staff's foot would enter the ground. The gloves, the cuffs and the hood's edge a
 painted pale leather by the builder (`accent`) so that the gestures read from afar.
 `tests/ysmer_look.test.ts` holds a measure of each.
 
-`ysmer.glb` alone shows an empty right fist: the game mounts the staff on it. To look
-at her clips, first write both in one file with `scripts/ysmer_held.py -- <out.glb>`.
+`ysmer.glb` carries the staff itself, as the node `Staff` on `R_Hand`
+(`scripts/ysmer_held.py`). The game takes that node as the manifest's prop (`node`)
+and does not fetch `ysmer_lantern.glb`, which stays the Armory's build that the body is
+made with: rebuild the body after the staff. A seventh chain (`CoatF1`, `CoatF2`)
+carries the tab between the legs, the top of the skirt is tucked under the belt, and
+the satchel and the jacket's hem follow the hips.
 
 The idle palm pitches -2 degrees and banks 3, with the crook turned
 -2.0 radians around the shaft before those turns. The manifest's mount and

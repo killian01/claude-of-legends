@@ -91,7 +91,8 @@ def import_body(champion):
     if len(rigs) != 1:
         fail(f'{champion}: expected one armature, found {len(rigs)}')
     # The importer adds a sphere for the bones' display: only the skinned mesh counts.
-    bodies = [o for o in bpy.data.objects if o.type == 'MESH' and o.parent == rigs[0]]
+    bodies = [o for o in bpy.data.objects
+              if o.type == 'MESH' and o.parent == rigs[0] and o.parent_type != 'BONE']
     if len(bodies) != 1:
         fail(f'{champion}: expected one skinned mesh, found {len(bodies)}')
     for o in list(bpy.data.objects):

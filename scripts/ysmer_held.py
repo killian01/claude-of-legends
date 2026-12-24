@@ -1,53 +1,44 @@
-"""Write Ysmer's body with her staff in the hand, as the game mounts it, to look at.
+"""Ysmer's staff in her fist, inside the body's own file.
 
-The shipped body holds nothing: `ysmer_lantern.glb` is hung on the palm by the
-manifest, so a viewer that opens the body alone shows an empty fist.
-
-blender -b --factory-startup -P scripts/ysmer_held.py -- <out.glb>"""
+The body ships with what it holds: the node `Staff` rides `R_Hand`, and the game takes
+that same node as the manifest's prop (`node`), so a viewer that opens the file and a
+match show one and the same thing. The staff is built by `build_armory.py`."""
 
 import os
-import sys
 
 import bpy
 from mathutils import Matrix, Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import own_body as ob
 from dain_motion import roll, yaw
 
 FOLDER = os.path.join(ob.ROOT, "public", "models", "champions")
+SIZE, HEIGHT = 3.971, 3.9
 
 
-def main():
-    out = sys.argv[-1]
-    rig, body = ob.import_raw(os.path.join(FOLDER, "ysmer.glb"), "Ysmer")
+def hang(rig):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(FOLDER, "ysmer_lantern.glb"))
-    staff = next(o for o in set(bpy.data.objects) - before if o.type == "MESH")
+    new = set(bpy.data.objects) - before
+    staff = next(o for o in new if o.type == "MESH")
     staff.data.transform(staff.matrix_world)
-    staff.parent, staff.matrix_world = None, Matrix.Identity(4)
-    size = max(
-        max(v.co[i] for v in staff.data.vertices) - min(v.co[i] for v in staff.data.vertices)
-        for i in (0, 1, 2)
-    )
+    staff.parent = None
+    for o in new - {staff}:
+        bpy.data.objects.remove(o, do_unlink=True)
+    co = [v.co for v in staff.data.vertices]
+    span = max(max(c[i] for c in co) - min(c[i] for c in co) for i in range(3))
     # The mount of the manifest, in the space of the palm as the clips key it.
-    palm = (roll(-90) @ yaw(90)).inverted()
-    turn = yaw(-2.0 * 57.29578)
+    palm = (roll(-90) @ yaw(90)).inverted().to_matrix().to_4x4()
+    turn = yaw(-2.0 * 57.29578).to_matrix().to_4x4()
+    grip = Matrix.Translation(Vector((0, -0.234 / HEIGHT, 0)))
+    place = palm @ grip @ turn @ Matrix.Scale(SIZE / span / HEIGHT, 4)
+    staff.name = staff.data.name = "Staff"
+    staff.parent, staff.parent_type, staff.parent_bone = rig, "BONE", "R_Hand"
+    rig.animation_data.action = None
+    for b in rig.pose.bones:
+        b.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
     head = rig.data.bones["R_Hand"].head_local
-    for v in staff.data.vertices:
-        p = turn @ (v.co * 3.971 / size) + Vector((0, -0.234, 0))
-        v.co = palm @ (p / 3.9) + head
-    group = staff.vertex_groups.new(name="R_Hand")
-    group.add(range(len(staff.data.vertices)), 1, "REPLACE")
-    staff.parent = rig
-    staff.modifiers.new("Armature", "ARMATURE").object = rig
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in (rig, body, staff):
-        o.select_set(True)
-    bpy.ops.export_scene.gltf(
-        filepath=out, export_format="GLB", use_selection=True, export_animation_mode="ACTIONS"
-    )
-
-
-if __name__ == "__main__":
-    main()
+    staff.matrix_world = Matrix.Translation(head) @ place
+    bpy.context.view_layer.update()
+    return staff

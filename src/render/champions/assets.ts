@@ -165,6 +165,19 @@ export function normalizeProp(scene: THREE.Group, size: number, anchor?: 'origin
   return holder;
 }
 
+// A prop the body's own file carries, off its bone and back at its authored origin.
+export function takeNode(scene: THREE.Object3D, name: string): THREE.Group | null {
+  const node = scene.getObjectByName(name);
+  if (!node) return null;
+  node.removeFromParent();
+  node.position.set(0, 0, 0);
+  node.quaternion.identity();
+  node.scale.set(1, 1, 1);
+  const own = new THREE.Group();
+  own.add(node);
+  return own;
+}
+
 let sharedLoader: GLTFLoader | undefined;
 let rosterStarted = false;
 
@@ -210,21 +223,27 @@ export function preloadChampion(championId: string, renderer?: THREE.WebGLRender
   // rig, the prop is just absent from the template.
   const propDefs = def.props ?? [];
   const propScenes = Promise.all(
-    propDefs.map((p) =>
-      loader
-        .loadAsync(p.url)
-        .then((g) => ({
-          url: p.url,
-          scene: g.scene,
-          size: p.size ?? 1,
-          anchor: p.anchor,
-        }))
-        .catch(() => null),
-    ),
+    propDefs
+      .filter((p) => !p.node)
+      .map((p) =>
+        loader
+          .loadAsync(p.url)
+          .then((g) => ({
+            url: p.url,
+            scene: g.scene,
+            size: p.size ?? 1,
+            anchor: p.anchor,
+          }))
+          .catch(() => null),
+      ),
   );
   const promise = Promise.all([loader.loadAsync(def.url), propScenes])
     .then(([gltf, loadedProps]) => {
       const scene = gltf.scene;
+      const held = propDefs.flatMap((p) => {
+        const own = p.node ? takeNode(scene, p.node) : null;
+        return own ? [{ url: p.url, scene: own, size: p.size ?? 1, anchor: p.anchor }] : [];
+      });
       const box = measureScene(scene);
       const height = Math.max(0.001, box.max.y - box.min.y);
       const scale = def.height / height;
@@ -232,7 +251,7 @@ export function preloadChampion(championId: string, renderer?: THREE.WebGLRender
       drawBothSides(scene, def.twoSidedMeshes ?? []);
       const clips = new Map(gltf.animations.map((clip) => [clip.name, toInPlace(clip, def)]));
       const props = new Map<string, THREE.Group>();
-      for (const p of loadedProps) {
+      for (const p of [...loadedProps, ...held]) {
         if (!p) continue;
         // A prop keeps its authored colors (no body tint or recolor) and
         // fades with its champion.

@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import own_body as ob
 import ysmer_coat as coat
+import ysmer_held
 from dain_motion import yaw
 from ysmer_motion import KEYS, sample
 
@@ -69,6 +70,20 @@ def fit(body):
     return coat.weigh(body)
 
 
+def cuffs(body):
+    """The wide cuffs were stiff funnels: drawn in about the forearm, so that the wrist is
+    seen to come out of them."""
+    for v in body.data.vertices:
+        d = abs(v.co.x)
+        if v.co.z > 0.6 and 0.2 < d < 0.34:
+            y, z = v.co.y + 0.010, v.co.z - 0.767
+            r = max(1e-6, (y * y + z * z) ** 0.5)
+            wide = max(0, r - 0.036)
+            k = (0.036 + 0.45 * wide) / r if wide else 1
+            k = 1 + (k - 1) * ramp(d, 0.2, 0.25) * ramp(d, 0.345, 0.325)
+            v.co.y, v.co.z = y * k - 0.010, z * k + 0.767
+
+
 def center(rig):
     # In bind, the elbows were on the front seam (Y -35 and -32 mm).
     # Fit the axes down the paired sleeves and inside the boots.
@@ -119,6 +134,8 @@ def prepare(rig, body):
     bpy.ops.object.mode_set(mode="EDIT")
     coat.bones(rig)
     bpy.ops.object.mode_set(mode="OBJECT")
+    coat.tuck(body)
+    cuffs(body)
     cloth = fit(body)
     accent(body, cloth)
     staff_hand = ob.fists(
@@ -132,7 +149,7 @@ def prepare(rig, body):
         rig,
         body,
         {"L_Hand": (0, 0, -1)},
-        [(0.066, 0.022, 20), (0.091, 0.022, 26), (0.116, 0.018, 20)],
+        [(0.066, 0.022, 34), (0.091, 0.022, 38), (0.116, 0.018, 28)],
     )
     return {**staff_hand, **free_hand}
 
@@ -237,9 +254,9 @@ def bake(rig, body, fingers, name, end, held):
     beats = [sample(rig, fingers, name, i, held) for i in range(end + 1)]
     hips = [b[3] for b in beats]
     rest = rig.data.bones["Hip"].head_local.z
-    wanted = [coat.needs(b[2], held["floor"] + rest - b[3].z) for b in beats]
+    wanted = [coat.needs(b[2], held["floor"] + rest - b[3].z - b[4], min(1, b[4])) for b in beats]
     cloth = coat.follow(wanted, hips, name in ("Idle", "Walk"))
-    for i, (offset, turns, _, _) in enumerate(beats):
+    for i, (offset, turns, _, _, _) in enumerate(beats):
         turns.update(coat.pose(rig, cloth[i]))
         for bone, q in turns.items():
             if bone in previous and previous[bone].dot(q) < 0:
@@ -284,7 +301,7 @@ def main():
         bpy.context.scene.frame_set(0)
         bpy.ops.wm.save_as_mainfile(filepath=blend)
         rig.animation_data.action = None
-    ob.export(rig, body, out)
+    ob.export(rig, body, out, [ysmer_held.hang(rig)])
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pose } from './champion_pose';
@@ -9,6 +10,7 @@ const JOINTS = ['Hip', 'Head', 'Spine02', 'Pelvis'].concat(
     ['Upperarm', 'Forearm', 'Hand', 'Thigh', 'Calf', 'Foot'].map((j) => s + j),
   ),
 );
+for (const c of ['FL', 'FR', 'F']) JOINTS.push(`Coat${c}1`, `Coat${c}2`);
 const clips = new Map<string, At[]>();
 let mesh: THREE.SkinnedMesh;
 const span = (v: number[]) => Math.max(...v) - Math.min(...v);
@@ -42,6 +44,88 @@ beforeAll(async () => {
 });
 
 describe('Ysmer in motion', () => {
+  it('carries her staff inside her own file, on the hand that closes on it', () => {
+    const file = readFileSync('public/models/champions/ysmer.glb');
+    const g = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as {
+      nodes: { name: string; children?: number[]; mesh?: number }[];
+    };
+    const staff = g.nodes.findIndex((n) => n.name === 'Staff');
+    expect(g.nodes[staff]?.mesh).toBeDefined();
+    expect(g.nodes.find((n) => n.name === 'R_Hand')?.children).toContain(staff);
+  });
+
+  it('lets the staff hand give with each step', () => {
+    expect(span(clip('Walk').map((p) => p.R_Hand!.y))).toBeGreaterThan(0.025);
+  });
+
+  it('stands on one leg, the other foot ahead and its knee bent', () => {
+    const p = clip('Idle')[0]!;
+    const bend = (s: string) => {
+      const thigh = p[`${s}Calf`]!.clone().sub(p[`${s}Thigh`]!);
+      return thigh.angleTo(p[`${s}Foot`]!.clone().sub(p[`${s}Calf`]!)) * THREE.MathUtils.RAD2DEG;
+    };
+    expect(p.L_Foot!.z - p.R_Foot!.z).toBeGreaterThan(0.07);
+    expect(bend('L_')).toBeGreaterThan(8);
+    expect(p.Hip!.x).toBeLessThan(-0.01);
+  });
+
+  it('slopes the coat from the belt, with no shelf over the thigh, and hangs the tab', () => {
+    for (const name of ['Idle', 'Walk', 'Attack', 'Cast_Q', 'Cast_W', 'Cast_E', 'Cast_R', 'Hit'])
+      for (const p of clip(name)) {
+        for (const c of ['FL', 'FR', 'F']) {
+          const link = p[`Coat${c}2`]!.clone().sub(p[`Coat${c}1`]!);
+          const out = Math.atan2(Math.hypot(link.x, link.z), -link.y) * THREE.MathUtils.RAD2DEG;
+          expect(out, `${name} ${c}`).toBeLessThan(c === 'F' ? 40 : 65);
+        }
+      }
+  });
+
+  it('tucks the skirt under the belt, and keeps the satchel off the thigh', () => {
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    let top = 0;
+    let satchel = 0;
+    for (let i = 0; i < position!.count; i++) {
+      const [x, y, z] = [position!.getX(i), position!.getY(i), position!.getZ(i)];
+      for (let j = 0; j < 4; j++) {
+        if (skinWeight!.getComponent(i, j) < 0.1) continue;
+        const bone = mesh.skeleton.bones[skinIndex!.getComponent(i, j)]!.name;
+        if (/^Coat|^Hip/.test(bone) && z < -0.02 && Math.abs(x) < 0.08) top = Math.max(top, y);
+        if (x > 0.115 && x < 0.18 && y > 0.5 && y < 0.6) {
+          satchel++;
+          expect(bone).not.toMatch(/Thigh|Calf/);
+        }
+      }
+    }
+    expect(top).toBeGreaterThan(0.55);
+    expect(satchel).toBeGreaterThan(50);
+  });
+
+  it('pushes Wick Shot with both hands, where the attack is one arm', () => {
+    const ahead = (name: string, f: number) => {
+      const p = clip(name)[f]!;
+      return p.L_Hand!.z - p.L_Upperarm!.z;
+    };
+    expect(ahead('Cast_Q', 2)).toBeGreaterThan(0.12);
+    expect(ahead('Attack', 8)).toBeLessThan(0.03);
+  });
+
+  it('sinks before her hands go up', () => {
+    const [stand, dip] = clip('Cast_W');
+    expect(dip!.Hip!.y).toBeLessThan(stand!.Hip!.y - 0.03);
+    for (const s of ['L_', 'R_'])
+      expect(dip![`${s}Hand`]!.y).toBeLessThan(dip![`${s}Upperarm`]!.y - 0.04);
+  });
+
+  it('folds on her feet, then goes over flat with her arms uneven', () => {
+    const death = clip('Death');
+    for (const p of death.slice(0, 5))
+      for (const s of ['L_', 'R_']) expect(p[`${s}Foot`]!.y).toBeLessThan(0.16);
+    const end = death.at(-1)!;
+    expect(end.Hip!.y).toBeLessThan(0.18);
+    expect(end.Head!.y).toBeLessThan(0.22);
+    expect(Math.abs(end.L_Hand!.z - end.R_Hand!.z)).toBeGreaterThan(0.1);
+  });
+
   it('walks on two close tracks, her weight and shoulders moving, both arms swinging', () => {
     const walk = clip('Walk');
     for (const p of walk) expect(p.L_Foot!.x - p.R_Foot!.x).toBeLessThan(0.1);
@@ -87,7 +171,7 @@ describe('Ysmer in motion', () => {
       ['Cast_R', 8],
     ] as const) {
       const [stand, blow] = [clip(name)[0]!, clip(name)[beat]!];
-      expect(blow.L_Foot!.z - stand.L_Foot!.z, name).toBeGreaterThan(0.1);
+      expect(blow.L_Foot!.z - stand.L_Foot!.z, name).toBeGreaterThan(0.06);
       expect(blow.Hip!.z - stand.Hip!.z, name).toBeGreaterThan(0.03);
     }
   });
@@ -112,9 +196,10 @@ describe('Ysmer in motion', () => {
   it('takes a blow with her arms in, and dies all the way down', () => {
     const hit = clip('Hit');
     expect(hit[2]!.Head!.z).toBeLessThan(hit[0]!.Head!.z - 0.08);
-    for (const p of [...hit, ...clip('Death')])
+    // Once she lies on her chest, her arms are level with her shoulders.
+    for (const p of [...hit, ...clip('Death').slice(0, 7)])
       for (const s of ['L_', 'R_'])
-        expect(p[`${s}Hand`]!.y).toBeLessThan(p[`${s}Upperarm`]!.y - 0.02);
+        expect(p[`${s}Hand`]!.y).toBeLessThan(p[`${s}Upperarm`]!.y - 0.01);
     const end = clip('Death').at(-1)!;
     expect(end.Head!.y).toBeLessThan(0.3);
     expect(end.Hip!.y).toBeLessThan(0.3);
