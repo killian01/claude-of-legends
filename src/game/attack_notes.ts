@@ -20,6 +20,20 @@ export function attacksFrom(events: readonly (SimEvent | SnapEvent)[]): AttackNo
   });
 }
 
+// A tower taking aim (CONTEXT.md: Tower aim), from either host.
+export interface AimNote {
+  unitId: number;
+  targetId: number;
+}
+
+export function aimsFrom(events: readonly (SimEvent | SnapEvent)[]): AimNote[] {
+  return events.flatMap((e) =>
+    ('type' in e && e.type === 'aim') || ('e' in e && e.e === 'aim')
+      ? [{ unitId: e.unitId, targetId: e.targetId }]
+      : [],
+  );
+}
+
 export type CrescentShot = Omit<Extract<SnapEvent, { e: 'crescent' }>, 'e'>;
 
 // Keep the impact point even if the intruder dies before the next frame.

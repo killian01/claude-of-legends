@@ -412,6 +412,8 @@ export function buildSnapshot(
         targetId: ev.targetId,
         ...(ev.voidmaulAttack ? { voidmaulAttack: ev.voidmaulAttack } : {}),
       });
+    } else if (ev.type === 'aim' && sim.isVisible(team, ev.unitId)) {
+      snapEvents.push({ e: 'aim', unitId: ev.unitId, targetId: ev.targetId });
     } else if (ev.type === 'voidmaul_slam' && sim.isVisible(team, ev.unitId)) {
       const { type: _type, ...impact } = ev;
       snapEvents.push({ e: 'voidmaul_slam', ...impact });

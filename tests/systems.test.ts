@@ -44,7 +44,8 @@ describe('towers', () => {
   it('fires at an enemy champion in range', () => {
     const sim = new Sim(21);
     const champ = sim.addChampion(0, { x: 110, z: 110 });
-    runTicks(sim, 60);
+    // The aim (tower_aim.ts), then two shots.
+    runTicks(sim, 90);
     expect(champ.maxHp - champ.hp).toBeGreaterThan(250);
   });
 

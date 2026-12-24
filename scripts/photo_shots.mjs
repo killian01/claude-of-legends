@@ -634,6 +634,9 @@ const BEHIND_LENS = drift.at(-0.5, -10.5);
 // The middle of the mid lane, seen from beside it: blue comes from the left.
 const midway = frame([114.5, 114.5], [-1, -1]);
 
+// The blue side's first tower of mid, seen from the middle of the lane.
+const underTower = frame([102.59, 105.68], [-1, -1]);
+
 const snow = [
   {
     id: 'opening-march',
@@ -667,6 +670,33 @@ const snow = [
       { t: 2, ev: 0.35, view: midway.view([-8.7, -1.8, 0.8], [0, -2.6, 2.25], 46) },
       { t: 2, ev: 0.35, view: midway.view([-8.4, -3.2, 1.2], [0, -2.4, 2.1], 46) },
       { t: 2.05, ev: 0.35, view: midway.view([-8.6, -2.2, 0.9], [0, -2.5, 2.2], 45) },
+    ],
+  },
+  {
+    id: 'tower-aim',
+    family: 'change',
+    about:
+      'The Tower aim of a 5v5 on the Star Orchard: an enemy tower gathers its shot, its reach red on the snow, and Sylra runs out of it.',
+    scene: {
+      place: 'orchard',
+      shadow: 16,
+      snow: true,
+      // Seen by Sylra's own team, with the warnings Sylra gets.
+      viewer: 1,
+      self: 0,
+      cast: [{ who: 'sylra', team: 1, at: underTower.at(0, -30), face: underTower.at(0, -40) }],
+      script: [
+        { t: 0.1, who: 0, do: 'place', at: underTower.at(0.8, -3.2) },
+        { t: 0.1, who: 0, do: 'move', at: underTower.at(1.6, -22) },
+      ],
+    },
+    keep: 4,
+    takes: [
+      { t: 1.05, ev: 0.3, view: underTower.view([-1.6, -13.4, 1.5], [0.1, -4, 2.7], 52) },
+      { t: 1.05, ev: 0.3, view: underTower.view([-0.4, -13, 1.2], [0.1, -4, 2.8], 54) },
+      { t: 1.15, ev: 0.3, view: underTower.view([-3.2, -14, 2.6], [0.1, -4, 2.3], 52) },
+      { t: 0.95, ev: 0.3, view: underTower.view([3.8, -12.6, 2], [0.2, -4, 2.5], 54) },
+      { t: 1.4, ev: 0.3, view: underTower.view([-2, -15.4, 1.8], [0.3, -4, 2.8], 48) },
     ],
   },
   {

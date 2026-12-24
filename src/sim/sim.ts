@@ -128,6 +128,8 @@ export type SimEvent =
       q?: 1;
     }
   | { type: 'attack'; unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }
+  // A tower takes aim at a champion before its first shot (tower_aim.ts).
+  | { type: 'aim'; unitId: number; targetId: number }
   | {
       type: 'crescent';
       team: TeamId;

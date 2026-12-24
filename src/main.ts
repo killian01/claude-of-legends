@@ -10,7 +10,7 @@
 // and closing the tab asks first.
 
 import { versioned } from './game/asset_version';
-import { attacksFrom, crescentShotsFrom } from './game/attack_notes';
+import { aimsFrom, attacksFrom, crescentShotsFrom } from './game/attack_notes';
 import {
   type CastNote,
   type KillNote,
@@ -622,6 +622,7 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
           hits,
           combat: personalCombat(events, self.id, (id) => sim.isVisible(self.team, id)),
           attacks: attacksFrom(events),
+          aims: aimsFrom(events),
           crescentShots: crescentShotsFrom(events, self.team),
           voidmaulSlams: voidmaulSlamsFrom(events),
           swaps: swapsFrom(events),
@@ -797,6 +798,7 @@ async function runReplay(source: number, at?: number, follow?: number): Promise<
           casts,
           hits: [],
           attacks: attacksFrom(events),
+          aims: aimsFrom(events),
           crescentShots: crescentShotsFrom(events, rec.picks[viewerIdx]!.team),
           voidmaulSlams: voidmaulSlamsFrom(events),
           swaps: swapsFrom(events),
@@ -962,6 +964,7 @@ async function runSpectate(matchId: number, team: TeamId): Promise<PostMatchActi
             casts,
             hits: [],
             attacks: attacksFrom(msg.events),
+            aims: aimsFrom(msg.events),
             crescentShots: crescentShotsFrom(msg.events),
             voidmaulSlams: voidmaulSlamsFrom(msg.events),
             swaps: swapsFrom(msg.events),
@@ -1383,6 +1386,7 @@ async function runOnline(choice: HomeChoice, guest = false, returning = false): 
           hits,
           combat: msg.events.filter((e) => e.e === 'contact' || e.e === 'hurt'),
           attacks: attacksFrom(msg.events),
+          aims: aimsFrom(msg.events),
           crescentShots: crescentShotsFrom(msg.events),
           voidmaulSlams: voidmaulSlamsFrom(msg.events),
           swaps: swapsFrom(msg.events),
