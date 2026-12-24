@@ -10,7 +10,7 @@
 // by the game.
 
 import * as THREE from 'three';
-import { attacksFrom } from '../game/attack_notes';
+import { aimsFrom, attacksFrom } from '../game/attack_notes';
 import { swapsFrom } from '../game/swap_notes';
 import { ALL_CHAMPION_VISUALS, CHAMPION_VISUALS } from '../render/champions/manifest';
 import { whenChampionModelsReady } from '../render/champions/readiness';
@@ -76,6 +76,8 @@ interface Scene extends SetScene {
   viewer?: number;
   // The sun down to a moon: how much of its light is left, 0 to 1.
   night?: number;
+  // The actor whose own warnings on the ground are drawn (a tower's aim).
+  self?: number;
 }
 
 interface Take {
@@ -206,6 +208,8 @@ const renderer = new Renderer(app, set.world, set.terrain);
 const r = renderer as unknown as Insides;
 renderer.setViewerTeam(scene.viewer ?? 0);
 if (scene.night !== undefined) moonlight(scene.night);
+const own = scene.self === undefined ? undefined : actors[scene.self];
+if (own) renderer.followUnit(own.id);
 renderer.setEdgePanGate(() => false);
 renderer.flashMarker = () => {};
 r.fct.spawn = () => {};
@@ -506,6 +510,7 @@ function tick(live: boolean): void {
       casts,
       hits: [],
       attacks: attacksFrom(events),
+      aims: aimsFrom(events),
       swaps: swapsFrom(events),
     });
   } catch {

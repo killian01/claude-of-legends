@@ -58,6 +58,19 @@ export const NEWS: readonly NewsEntry[] = [
     link: { label: 'See the champions', to: 'champions' },
   },
   {
+    day: '2026-12-24',
+    title: 'A tower takes aim before it fires at you',
+    body: [
+      'Walk up to an enemy tower in the 5v5 and it no longer shoots at once. For a second and a ' +
+        'half its crown gathers, the ground in its reach turns red, a line runs from it to you ' +
+        'and three ticks count down. Step out of the red in time and it costs you nothing.',
+      'It warns you once: come straight back and it fires at sight. Hit an enemy champion under ' +
+        'their tower and it answers at once, as it always has. Towers treat the bots the same.',
+    ],
+    image: 'tower-aim.webp',
+    link: { label: 'Play 5v5', to: 'play' },
+  },
+  {
     day: '2026-12-23',
     title: 'Play a champion, earn its new look, spells and all',
     body: [

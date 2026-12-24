@@ -136,6 +136,10 @@ export interface Unit {
   // The Opening march's share of speed (opening_march.ts), zero in a match
   // without one.
   marchBonus: number;
+  // The Tower aim (tower_aim.ts): until when a tower holds its first shot,
+  // and the last time a tower had this champion as its target.
+  aimUntil: number;
+  underTowerAt: number;
   // The share a mode's rules scale a champion's maximum health by (the
   // battle royale's sturdier champions, ADR 0031); 1 everywhere else,
   // where the product is the sum it always was.
@@ -349,6 +353,8 @@ function baseUnit(id: number, team: TeamId, kind: UnitKind, pos: Vec2): Unit {
     lastDealtDamageAt: -999,
     outOfCombatBonus: 0,
     marchBonus: 0,
+    aimUntil: 0,
+    underTowerAt: -999,
     hpScale: 1,
     dmgScale: 1,
     stature: 0,

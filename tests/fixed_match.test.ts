@@ -66,4 +66,5 @@ describe('a recorded 5v5', () => {
 // Moved when Throngbreaker went on sale: house fighters buy toward it first.
 // The Opening march (src/sim/opening_march.ts) quickens the first minute's walk.
 // Sabran went on sale: the seats are dealt from fourteen ids.
-const PINNED = 675456689;
+// The Tower aim (src/sim/tower_aim.ts) holds a tower's first shot at a champion.
+const PINNED = 527185572;

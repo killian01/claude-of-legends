@@ -2,12 +2,14 @@
 // which towers and how strongly): a ring where the fire starts and a soft
 // band just inside it, draped over the terrain so a slope never swallows
 // it, in the tower's own amber, brightening toward its ivory core on each
-// shot at the viewer's champion. One pair of meshes per tower, built the
+// shot at the viewer's champion. While the tower aims at that champion both
+// turn red and beat, and a thin line runs from its crown to the champion's
+// chest. One pair of meshes per tower, built the
 // first time it shows and kept hidden after. Presentation only.
 
 import * as THREE from 'three';
 import type { GroundHeight } from '../terrain';
-import { type ReachSelf, type ReachTower, reachRings } from '../tower_reach';
+import { aimPulse, type ReachSelf, type ReachTower, reachRings } from '../tower_reach';
 import { CORE, GOLD } from '../tower_shot';
 import { basicMat } from './shapes';
 
@@ -19,6 +21,12 @@ const RING_OPACITY = 0.6;
 const BAND_OPACITY = 0.12;
 const FLASH_RING_OPACITY = 0.35;
 const FLASH_BAND_OPACITY = 0.2;
+const AIM_RED = 0xff2a1a;
+const AIM_BAND_OPACITY = 0.5;
+const LINE_RADIUS = 0.07;
+const LINE_OPACITY = 0.8;
+const CHEST = 1.7;
+const UP = new THREE.Vector3(0, 1, 0);
 
 interface Drawn {
   radius: number;
@@ -66,6 +74,12 @@ export class TowerReachFx {
   private readonly shotAt = new Map<number, number>();
   private readonly gold = new THREE.Color(GOLD);
   private readonly core = new THREE.Color(CORE);
+  private readonly red = new THREE.Color(AIM_RED);
+  private readonly aimedAt = new Map<number, number>();
+  private readonly crownY = new Map<number, number>();
+  private line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
+  private readonly from = new THREE.Vector3();
+  private readonly to = new THREE.Vector3();
 
   constructor(
     private readonly scene: THREE.Object3D,
@@ -77,13 +91,25 @@ export class TowerReachFx {
     this.shotAt.set(towerId, nowMs);
   }
 
+  // A tower takes aim at the viewer's own champion, from its crown.
+  noteAim(towerId: number, crownY: number, nowMs: number): void {
+    this.aimedAt.set(towerId, nowMs);
+    this.crownY.set(towerId, crownY);
+  }
+
+  // The warning is up: the tower aims and the champion stands in its reach.
+  aiming(towerId: number): boolean {
+    return this.line?.visible === true && this.aimedAt.has(towerId);
+  }
+
   update(
     self: ReachSelf | null,
     at: { x: number; z: number } | null,
     units: Iterable<ReachTower>,
     nowMs: number,
   ): void {
-    const rings = reachRings(self, at, units, this.shotAt, nowMs);
+    const rings = reachRings(self, at, units, this.shotAt, nowMs, this.aimedAt);
+    if (this.line) this.line.visible = false;
     const shown = new Set<number>();
     for (const r of rings) {
       shown.add(r.towerId);
@@ -92,8 +118,42 @@ export class TowerReachFx {
       d.ring.material.opacity = r.strength * RING_OPACITY + r.flash * FLASH_RING_OPACITY;
       d.band.material.opacity = r.strength * BAND_OPACITY + r.flash * FLASH_BAND_OPACITY;
       d.ring.material.color.copy(this.gold).lerp(this.core, r.flash);
+      d.band.material.color.copy(this.gold);
+      if (r.aim > 0 && at) {
+        const beat = aimPulse(r.aim);
+        d.ring.material.opacity = 1;
+        d.band.material.opacity = AIM_BAND_OPACITY * beat;
+        d.ring.material.color.copy(this.red);
+        d.band.material.color.copy(this.red);
+        this.drawLine(r.x, this.crownY.get(r.towerId) ?? 0, r.z, at, beat);
+      }
     }
     for (const [id, d] of this.drawn) if (!shown.has(id)) d.group.visible = false;
+  }
+
+  private drawLine(
+    x: number,
+    y: number,
+    z: number,
+    at: { x: number; z: number },
+    beat: number,
+  ): void {
+    if (!this.line) {
+      this.line = new THREE.Mesh(
+        new THREE.CylinderGeometry(LINE_RADIUS, LINE_RADIUS, 1, 6, 1, true),
+        basicMat(AIM_RED, LINE_OPACITY),
+      );
+      this.scene.add(this.line);
+    }
+    this.from.set(x, y, z);
+    this.to.set(at.x, this.heightAt(at.x, at.z) + CHEST, at.z);
+    const line = this.line;
+    line.visible = true;
+    line.position.copy(this.from).lerp(this.to, 0.5);
+    this.to.sub(this.from);
+    line.scale.set(1, Math.max(0.01, this.to.length()), 1);
+    line.quaternion.setFromUnitVectors(UP, this.to.normalize());
+    line.material.opacity = LINE_OPACITY * beat;
   }
 
   private drawnFor(towerId: number, x: number, z: number, radius: number): Drawn {
@@ -129,5 +189,13 @@ export class TowerReachFx {
   dispose(): void {
     for (const [id, d] of [...this.drawn]) this.drop(id, d);
     this.shotAt.clear();
+    this.aimedAt.clear();
+    this.crownY.clear();
+    if (this.line) {
+      this.scene.remove(this.line);
+      this.line.geometry.dispose();
+      this.line.material.dispose();
+      this.line = null;
+    }
   }
 }

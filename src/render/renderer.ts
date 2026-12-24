@@ -4,7 +4,7 @@
 // ticks for smooth motion.
 
 import * as THREE from 'three';
-import type { CrescentShot } from '../game/attack_notes';
+import type { AimNote, CrescentShot } from '../game/attack_notes';
 import {
   attackSoundOf,
   castSoundOf,
@@ -43,6 +43,7 @@ import type { Projectile } from '../sim/projectiles';
 import { snowballOf } from '../sim/snowfall';
 import { hasStillward } from '../sim/stillward';
 import { otherTeam } from '../sim/teams';
+import { AIM_S } from '../sim/tower_aim';
 import { type AbilityKey, DT, type TeamId, type Vec2 } from '../sim/types';
 import type { Unit } from '../sim/unit';
 import { aimColor, aimGuideOpacity } from '../ui/aim_blocked';
@@ -147,6 +148,7 @@ import { closeRenderer, ProgramKeeper } from './program_keeper';
 import { ProgramWarmup, whenLinked } from './program_warmup';
 import { QualityDial } from './quality_dial';
 import { buildRampart } from './rampart';
+import { watchRenderer } from './renderer_hold';
 import { RING_FOG_EDGE, ringFogOpening } from './ring_fog';
 import {
   type CueProjection,
@@ -166,6 +168,7 @@ import { crownHeight, crownLift, flightProgress, isStill } from './structure_fir
 import { buildSwornPennant, flutterPennant } from './sworn_pennant';
 import { retintTeam } from './team_tint';
 import type { RenderTerrain } from './terrain';
+import { AIM_TICKS_S } from './tower_reach';
 import { CHARGE_S, nextChargeDelayS } from './tower_shot';
 import { buildUnitBar, type UnitBar, waveColor } from './unit_bar';
 import {
@@ -359,6 +362,8 @@ export interface CombatNotes {
   hits: readonly HitNote[];
   // Auto-attacks fired by visible units, for swing animations.
   attacks: readonly { unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }[];
+  // Towers taking aim (CONTEXT.md: Tower aim), at whomever.
+  aims?: readonly AimNote[];
   crescentShots?: readonly CrescentShot[];
   voidmaulSlams?: readonly VoidmaulSlamNote[];
   // Trades of places (CONTEXT.md: Trade places): a thread of lamplight
@@ -718,7 +723,7 @@ export class Renderer {
     };
     window.addEventListener(SETTINGS_EVENT, applyGraphics);
     this.cleanups.push(() => window.removeEventListener(SETTINGS_EVENT, applyGraphics));
-    this.gl = new THREE.WebGLRenderer({ antialias: this.dial.lean.antialias });
+    this.gl = watchRenderer(new THREE.WebGLRenderer({ antialias: this.dial.lean.antialias }));
     // A build asks the driver nothing about a program it has linked: each
     // answer (the link's status, its log, the shaders' logs) is waited
     // for, on the first frame that program draws in.
@@ -1769,6 +1774,25 @@ export class Renderer {
         for (const shot of volley) gain = Math.max(gain, this.sfxGain(shot.x, shot.z));
         if (gain > 0) playSfx('towershot', gain);
       }
+    }
+    // A tower takes aim: the gather at its crown fills over the whole aim,
+    // and for the champion it aims at, its reach turns red and the ticks count down.
+    for (const aim of notes.aims ?? []) {
+      const t = this.tracked.get(aim.unitId);
+      const topY = t?.mesh.userData.topY;
+      if (!t?.mesh.visible || typeof topY !== 'number') continue;
+      const now = performance.now();
+      const crownY = this.groundHeight(t.curr.x, t.curr.z) + crownHeight(topY);
+      this.towerShots.charge(aim.unitId, t.curr.x, crownY, t.curr.z, AIM_S, now);
+      if (aim.targetId !== this.followId) continue;
+      this.towerReach.noteAim(aim.unitId, crownY, now);
+      // Three ticks, each sooner than the last, while it still stands there.
+      playSfx('tick');
+      AIM_TICKS_S.forEach((s, i) => {
+        this.vfx.schedule(s * 1000, () => {
+          if (this.towerReach.aiming(aim.unitId)) playSfx('tick', 1, { pitch: 1.2 + 0.2 * i });
+        });
+      });
     }
     // Auto-attack swings: the attacker snaps to face its target and lunges,
     // so kiting (attack while retreating) visibly lands hits.

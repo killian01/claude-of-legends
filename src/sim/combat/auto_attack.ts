@@ -14,6 +14,7 @@ import { copy, dist } from '../geo';
 import { ringGoal } from '../oathfield';
 import { passiveOf, runItemAttackHits } from '../passives';
 import type { CombatCtx } from '../sim_context';
+import { isAiming } from '../tower_aim';
 import { hostile, type Unit } from '../unit';
 import { bodyStrike, bodyStruck, towerShare, towerSplash } from '../wights/hooks';
 import { contact } from './contact';
@@ -325,6 +326,7 @@ export function stepAutoAttacks(ctx: CombatCtx): void {
       }
     } else {
       u.path = [];
+      if (isAiming(u, ctx.time)) continue;
       if (u.stats.attackSpeed > 0 && ctx.time >= u.attackReadyAt && !u.pendingAttack) {
         beginWindup(ctx, u, target);
       }

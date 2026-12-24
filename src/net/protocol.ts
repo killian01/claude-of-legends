@@ -397,6 +397,8 @@ export type SnapEvent =
   | { e: 'crescent'; team: TeamId; targetId: number; x: number; z: number }
   // A visible unit fired an auto-attack; drives swing animations.
   | { e: 'atk'; unitId: number; targetId: number; voidmaulAttack?: VoidmaulAttackKind }
+  // A visible tower takes aim at a champion (CONTEXT.md: Tower aim).
+  | { e: 'aim'; unitId: number; targetId: number }
   // Resolved ground contact, including its committed position and area.
   | ({ e: 'voidmaul_slam' } & Omit<VoidmaulSlamEvent, 'type'>)
   // A visible unit's strike landed nothing: it fumbled (CONTEXT.md:

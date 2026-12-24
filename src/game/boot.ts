@@ -51,7 +51,7 @@ import { buildTouchBar, drinkButton } from '../ui/touch_bar';
 import { blockedFlightLine, learnedLine, unlearnedLine } from '../ui/unlearned_line';
 import { WALK_HINT_HOLD_MS, WalkHint, walkHintLine } from '../ui/walk_hint';
 import type { IWorld } from '../world_api';
-import type { AttackNote, CrescentShot } from './attack_notes';
+import type { AimNote, AttackNote, CrescentShot } from './attack_notes';
 import { haltGoal, walkGoal } from './cache_pick';
 import {
   bufferCast,
@@ -131,6 +131,8 @@ export interface WorldNotes {
   hits: readonly HitNote[];
   // Auto-attacks fired by visible units, for swing animations.
   attacks: readonly AttackNote[];
+  // Towers taking aim, for their gather and their reach on the ground.
+  aims?: readonly AimNote[];
   crescentShots?: readonly CrescentShot[];
   voidmaulSlams?: readonly VoidmaulSlamNote[];
   // Trades of places (CONTEXT.md: Trade places), for the thread of light.
@@ -365,7 +367,9 @@ export function startPresentation(
   // A dev probe like the replay viewer's (src/main.ts __replay): the
   // browser e2e scripts read the champion's position off it, and whether
   // the stage is turned.
-  (window as unknown as { __match?: unknown }).__match = { world, selfId, renderer, stage };
+  const handle = { world, selfId, renderer, stage };
+  const probe = window as unknown as { __match?: typeof handle };
+  probe.__match = handle;
 
   // A ground-placed cast aimed beyond range walks into range first, then
   // fires at the EXACT aimed point, like the genre without quickcast. Any
@@ -1141,6 +1145,7 @@ export function startPresentation(
         notes.casts.length > 0 ||
         notes.hits.length > 0 ||
         notes.attacks.length > 0 ||
+        (notes.aims?.length ?? 0) > 0 ||
         (notes.crescentShots?.length ?? 0) > 0 ||
         (notes.voidmaulSlams?.length ?? 0) > 0 ||
         (notes.swaps?.length ?? 0) > 0 ||
@@ -1280,6 +1285,8 @@ export function startPresentation(
       minimap.dispose();
       renderer.dispose();
       stage.dispose();
+      // The handle would keep the whole match just left in memory.
+      if (probe.__match === handle) probe.__match = undefined;
       stopMusic();
       // The screen turns with the phone again once the match is over.
       unlockOrientation();

@@ -1006,6 +1006,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
   // Skin picker: cosmetic variants of the picked champion (CONTEXT.md).
   const teamCss = '#4a7dd6';
   const preview = pickPreview(TEAM_TINT[0]);
+  const skinLabel = el('div', 'menu-label', 'Skin (cosmetic only)');
   const skinRow = el('div', 'menu-skins');
   // What the earned skin's chip counts from (src/ui/earned_pick.ts). Until
   // it is read, and for a visitor, that skin is locked.
@@ -1014,6 +1015,8 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
   // locked one is on the turning body.
   let wornSkin = 0;
   const paintSkins = (): void => {
+    // No champion of one's own picked, no skins to choose from: no heading.
+    skinLabel.hidden = !championId;
     if (!championId) {
       skinRow.textContent = '';
       return;
@@ -1360,7 +1363,7 @@ export function showSelect(container: HTMLElement, opts: SelectOptions): SelectC
   looks.append(
     el('div', 'menu-label', 'Pick two sigils (first on D, second on F)'),
     sigilRow,
-    el('div', 'menu-label', 'Skin (cosmetic only)'),
+    skinLabel,
     skinRow,
   );
   const actions = el('div', 'menu-select-actions');

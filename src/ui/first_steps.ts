@@ -166,7 +166,11 @@ const RULES: Readonly<Record<StepId, StepRule<StepId, StepsView>>> = {
   },
 };
 
-const FIVE: StepTable<StepId, StepsView> = { ids: STEP_IDS, rules: RULES, urgent: ['low_health'] };
+const FIVE: StepTable<StepId, StepsView> = {
+  ids: STEP_IDS,
+  rules: RULES,
+  urgent: ['low_health', 'tower'],
+};
 
 export function guideStart<Id extends string>(
   ids: readonly Id[],
@@ -297,7 +301,7 @@ const MOUSE: Readonly<Record<StepId, string>> = {
   spell: 'An enemy champion: press Q, W or E to cast at your cursor.',
   last_hit: 'Hit enemy minions as their health runs out: the last hit pays gold and points.',
   recall: 'Press B to recall: stand still a few seconds and you are home, healed, at the shop.',
-  tower: 'Enemy towers hit hard: let your minions walk in first.',
+  tower: 'The tower aims at you: step out of the red ring, and let your minions go in first.',
   level_up: 'New level: click the + on a spell to make it stronger.',
   go_shop: 'Gold to spend: press B to recall home, then buy the glowing item in the shop.',
   gold: 'Gold to spend: press P, the glowing item suits your champion.',

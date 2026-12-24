@@ -502,6 +502,15 @@ slice of the victim's max health the shot takes as true damage. What makes a div
 commitment rather than a visit.
 _Avoid_: tower stacks, turret aggro (that is the targeting rule, not the damage)
 
+**Tower aim**:
+The 1.5 seconds an enemy tower takes before its first shot at a champion
+(`src/sim/tower_aim.ts`): its crown gathers, and for the champion it aims at its reach turns
+red on the ground, a line runs down from the crown and three ticks count it. Stepping out of the
+reach in time costs nothing. One warning, not a shelter: a champion a tower had as its target
+in the last 6 seconds gets none, and one that strikes another champion under the tower is shot
+at once. The same for people and bots; a minion is never warned.
+_Avoid_: tower warning, grace (that is the battle royale's), lock-on
+
 **Structure**:
 A tower or a Sanctum. Structures are immune to spells outright: they fall to attacks and to
 minions, never to an ability, and they take no crowd control or displacement. Skillshots fly

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STARTER_COLLECTION } from '../server/laurels';
 import { DAY, missionsAt } from '../src/net/missions';
 import type { Progress } from '../src/net/progress';
 import type { ScoreRow } from '../src/sim/types';
-import { drawMastery, showPickRanks } from '../src/ui/match_honors';
+import { drawMastery, STARTERS, showPickRanks } from '../src/ui/match_honors';
 import { drawProgress } from '../src/ui/progress_panel';
 
 class NodeStub {
@@ -77,7 +78,9 @@ describe('Solo crests and the Prism portrait frame', () => {
 
   it('puts a crest on its own hero before any result, with or without a Starter label', async () => {
     const card = await cardsFor(noGames);
-    expect(card('dain').all('pick-rank')[0]?.textContent).toBe('Starter');
+    expect(card('ashvyn').all('pick-rank')[0]?.textContent).toBe('Starter');
+    // Dain is bought, not given: his crest stands alone.
+    expect(card('dain').all('pick-rank')).toHaveLength(0);
     expect(card('korrath').all('pick-rank')).toHaveLength(0);
     expect(card('sylra').all('solo-crest')).toHaveLength(0);
     for (const id of ['dain', 'korrath']) {
@@ -86,6 +89,10 @@ describe('Solo crests and the Prism portrait frame', () => {
       expect(marks[0]?.attributes['aria-label']).toContain('First takedown in Solo Respawn');
       expect(card(id).dataset.frame).toBeUndefined();
     }
+  });
+
+  it('calls Starter the champions a new account may really pick', () => {
+    expect([...STARTERS].sort()).toEqual([...STARTER_COLLECTION].sort());
   });
 
   it('uses the equipped frame on crest-only heroes, without adding mastery', async () => {

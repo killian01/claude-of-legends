@@ -10,6 +10,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { prepareForgedRun } from '../render/champions/forged';
+import { closeRenderer } from '../render/program_keeper';
+import { watchRenderer } from '../render/renderer_hold';
 
 const BASE = '/models/mannequin/';
 
@@ -56,7 +58,7 @@ export function createAnimPreview(): AnimPreview {
       },
     };
   }
-  const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
+  const renderer = watchRenderer(new THREE.WebGLRenderer({ canvas, context, antialias: true }));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
   root.append(renderer.domElement);
@@ -206,7 +208,7 @@ export function createAnimPreview(): AnimPreview {
     dispose() {
       disposed = true;
       cancelAnimationFrame(frame);
-      renderer.dispose();
+      closeRenderer(renderer);
       root.remove();
     },
   };
