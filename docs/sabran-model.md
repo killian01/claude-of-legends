@@ -417,7 +417,10 @@ between the 24 nearest light bodies and the distant cards.
 
 ## The drowned village
 
-The film runs for 461 frames at 24 fps. Each cut has its own packed Blender
+[Watch the film](../public/films/sabran-drowned-village.mp4), 443 frames at 24 fps with the
+body people play. The scripts below make the cut before it, with the first body.
+
+That cut runs for 461 frames at 24 fps. Each shot has its own packed Blender
 scene and starts at frame zero. `scripts/sabran_cuts.py` sets the lengths,
 board frames and cue boundaries. The shoot uses the shipped champion and
 spell GLBs, including `sabran_shots.glb`, and the source dead in

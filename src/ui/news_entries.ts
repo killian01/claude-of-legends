@@ -49,12 +49,14 @@ export const NEWS: readonly NewsEntry[] = [
       'Sabran, the Graveknock, is our fourteenth champion. This grave keeper strikes the ' +
         'ground, and the drowned dead of his village climb out to do the fighting. Stay behind ' +
         'them, because alone he is frail. Raise more of them where the fight is, point them all ' +
-        'at one enemy, or sink into the earth and come up where one of them stands.',
+        'at one enemy, or sink into the earth and come up where one of them stands. Our new ' +
+        'short film shows him waking his village.',
       'Play him to earn Candlebone, his skin of pale bone and candle light. Kills and assists ' +
         'with him add up: it takes 50 if it is your first earned skin, 200 after that. In ' +
         'Respawn and in Thornfray three count as one, and Practice does not count.',
     ],
-    image: 'sabran.webp',
+    image: 'sabran-drowned-village.webp',
+    video: 'sabran-drowned-village.mp4',
     link: { label: 'See the champions', to: 'champions' },
   },
   {
