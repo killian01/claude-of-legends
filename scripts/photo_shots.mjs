@@ -634,8 +634,10 @@ const BEHIND_LENS = drift.at(-0.5, -10.5);
 // The middle of the mid lane, seen from beside it: blue comes from the left.
 const midway = frame([114.5, 114.5], [-1, -1]);
 
-// The blue side's first tower of mid, seen from the middle of the lane.
-const underTower = frame([102.59, 105.68], [-1, -1]);
+// The violet side's first tower of mid, seen from the middle of the lane, and
+// the chest of who steps into its reach.
+const underTower = frame([127, 128], [1, 1]);
+const CHEST = [-1.2, -8.6, 1.7];
 
 const snow = [
   {
@@ -676,27 +678,29 @@ const snow = [
     id: 'tower-aim',
     family: 'change',
     about:
-      'The Tower aim of a 5v5 on the Star Orchard: an enemy tower gathers its shot, its reach red on the snow, and Sylra runs out of it.',
+      'The Tower aim of a 5v5 on the Star Orchard: an enemy tower gathers its shot, its line on the chest of Sylra, who has just stepped over the red edge of its reach.',
     scene: {
       place: 'orchard',
-      shadow: 16,
+      shadow: 18,
       snow: true,
       // Seen by Sylra's own team, with the warnings Sylra gets.
-      viewer: 1,
+      viewer: 0,
       self: 0,
-      cast: [{ who: 'sylra', team: 1, at: underTower.at(0, -30), face: underTower.at(0, -40) }],
+      cast: [{ who: 'sylra', team: 0, at: underTower.at(0, -30), face: underTower.at(0, -40) }],
+      // Clear of the drift beside the ring: a snowball would hang overhead.
       script: [
-        { t: 0.1, who: 0, do: 'place', at: underTower.at(0.8, -3.2) },
-        { t: 0.1, who: 0, do: 'move', at: underTower.at(1.6, -22) },
+        { t: 0.1, who: 0, do: 'place', at: underTower.at(-2.4, -9.6) },
+        { t: 0.1, who: 0, do: 'face', at: underTower.at(3, -7) },
+        { t: 0.8, who: 0, do: 'move', at: underTower.at(3, -7) },
       ],
     },
-    keep: 4,
+    keep: 0,
+    // The line beats: between two pulses it is glass, not paint.
     takes: [
-      { t: 1.05, ev: 0.3, view: underTower.view([-1.6, -13.4, 1.5], [0.1, -4, 2.7], 52) },
-      { t: 1.05, ev: 0.3, view: underTower.view([-0.4, -13, 1.2], [0.1, -4, 2.8], 54) },
-      { t: 1.15, ev: 0.3, view: underTower.view([-3.2, -14, 2.6], [0.1, -4, 2.3], 52) },
-      { t: 0.95, ev: 0.3, view: underTower.view([3.8, -12.6, 2], [0.2, -4, 2.5], 54) },
-      { t: 1.4, ev: 0.3, view: underTower.view([-2, -15.4, 1.8], [0.3, -4, 2.8], 48) },
+      { t: 1.25, view: underTower.view([5, -16, 2.2], [0, -4.4, 3.5], 49, 0.09, CHEST) },
+      { t: 1.25, view: underTower.view([3.6, -17.4, 3], [0, -4.4, 3.8], 46, 0.09, CHEST) },
+      { t: 1.25, view: underTower.view([6, -17.4, 3.8], [0, -4.4, 3.5], 46, 0.09, CHEST) },
+      { t: 1.25, view: underTower.view([3, -18.6, 5], [0.4, -4.4, 3.2], 43, 0.09, CHEST) },
     ],
   },
   {
