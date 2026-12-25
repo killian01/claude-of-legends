@@ -377,6 +377,9 @@ describe('the dome on the screen', () => {
     const holder = { id: 1, at: new THREE.Vector3(10, 0, 10), team: 4, own: false };
     domes.update([holder], 0, fx);
     expect(domes.group.children).toHaveLength(1);
+    // The planet's chart moves what stands in the scene: not this group, whose
+    // domes already follow their holders.
+    expect(domes.group.userData.chartFixed).toBe(true);
     const [from, at] = [
       { x: 14.5, z: 10 },
       { x: 13.5, z: 10 },

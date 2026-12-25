@@ -215,7 +215,11 @@ export class StillwardDomes {
   private readonly raisedAt = new Map<number, number>();
 
   // `play` sounds one of the bank's casts (game/sfx.ts) at a place.
-  constructor(private readonly play: (cast: string, x: number, z: number) => void) {}
+  constructor(private readonly play: (cast: string, x: number, z: number) => void) {
+    // Each dome is laid over its holder every frame, so the planet's chart,
+    // when it moves, must not carry their group as well.
+    this.group.userData.chartFixed = true;
+  }
 
   // Every dome over its holder this frame. The first frame of one is its
   // raise: sound, dust thrown out along the ground, motes drawn up.
