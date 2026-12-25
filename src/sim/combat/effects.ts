@@ -5,6 +5,7 @@
 // dies before impact.
 
 import { favorBonus } from '../favors';
+import { stoppedByGate } from '../gate_geo';
 import {
   away,
   carry,
@@ -260,7 +261,7 @@ function displace(ctx: CombatCtx, target: Unit, v: Vec2, distance: number): void
   const dir = unit(v);
   if (dir === null || target.moveSpeed <= 0) return;
   const landed = landingOn(ctx.ground, offset(target.pos, dir, pushedBy(target, distance)), 6);
-  if (landed) target.pos = copy(landed);
+  if (landed) target.pos = copy(stoppedByGate(ctx, target, target.pos, landed) ?? landed);
   target.path = [];
 }
 
@@ -288,6 +289,8 @@ function healPower(ctx: CombatCtx, sourceId: number): number {
   return source ? 1 + favorBonus(source.favors, 'resolve') : 1;
 }
 
+const GATE_TAKES: ReadonlySet<EffectSpec['kind']> = new Set(['damage', 'dot', 'conditional']);
+
 export function applyEffects(
   ctx: CombatCtx,
   sourceId: number,
@@ -307,6 +310,9 @@ export function applyEffects(
   // obeys it; auto-attack payloads come through with via 'attack'.
   if (structure && via === 'ability') return;
   for (const spec of specs) {
+    // A planted gate takes blows and nothing else: it is not slowed, marked,
+    // named or traded with.
+    if (target.kind === 'gate' && !GATE_TAKES.has(spec.kind)) continue;
     if (
       structure &&
       (spec.kind === 'slow' ||

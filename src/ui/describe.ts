@@ -262,10 +262,16 @@ export function describeCast(spec: CastSpec, castRange: number): string[] {
           ? `Dashes up to ${spec.range}; the flight is real, and walls stop it.`
           : `Blinks up to ${spec.range} instantly.`,
       ];
+      if (spec.toGate) lines[0] = `Charges to your planted gate, up to ${spec.range} away.`;
       if (spec.toAlly) lines.push('Jumps to an ally in reach and lands against them.');
       if (spec.untargetableDuringTravel) lines.push('You cannot be touched while traveling.');
       if (spec.passThrough?.length) {
         lines.push(`Everyone you pass through: ${sentence(spec.passThrough)}.`);
+      }
+      if (spec.carry) {
+        lines.push(
+          `The first champion struck is carried along. Into a wall: ${sentence(spec.carry.onWall)}.`,
+        );
       }
       if (spec.onLand?.length) {
         lines.push(`On landing (radius ${spec.landRadius ?? 0}): ${sentence(spec.onLand)}.`);
@@ -291,6 +297,20 @@ export function describeCast(spec: CastSpec, castRange: number): string[] {
       if (spec.returnS > 0) lines.push('One struck down meanwhile gets up to strike once more.');
       return lines;
     }
+    case 'gate':
+      return [
+        `Drives your gate into the ground up to ${castRange} away. It stands until it is broken ` +
+          'or taken back.',
+        'Enemies cannot walk or dash through it and their shots stop on it. Friends walk ' +
+          'through, and faster for a moment.',
+        'Press again beside it to take it back. Called from afar, or broken, it is away longer.',
+      ];
+    case 'open_gate':
+      return [
+        `The gate opens for ${spec.duration}s, in hand or planted, and draws in enemies within ` +
+          `${spec.reach} on the side you aim at. A dash breaks out.`,
+        `Then it slams (radius ${spec.slamRadius}): ${sentence(spec.onSlam)}.`,
+      ];
     case 'wall':
       return [
         `Raises a stone rampart (length ${spec.length}) across your aim for ${spec.duration}s.`,

@@ -22,6 +22,8 @@ export function stepAttackMove(sim: Sim): void {
       for (const o of sim.units.values()) {
         // Attack-move never auto-engages the neutral Warden.
         if (o.team === u.team || o.neutral || o.dead) continue;
+        // A planted gate is walked round, struck only on an order of its own.
+        if (o.kind === 'gate') continue;
         if (!sim.isVisible(u.team, o.id)) continue;
         const d = dist(o.pos, u.pos);
         if (d <= ACQUIRE_RADIUS && d < bestD) {

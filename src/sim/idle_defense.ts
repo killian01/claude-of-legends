@@ -24,6 +24,8 @@ export function stepIdleDefense(sim: Sim): void {
     for (const o of sim.units.values()) {
       // The Warden is opt-in: idle defense never walks you into its pit.
       if (o.team === u.team || o.neutral || o.dead) continue;
+      // Nor does it hack at a planted gate nobody told it to break.
+      if (o.kind === 'gate') continue;
       if (!sim.isVisible(u.team, o.id)) continue;
       const edge = dist(o.pos, u.pos) - u.radius - o.radius;
       if (edge <= u.stats.attackRange && edge < bestD) {

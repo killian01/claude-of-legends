@@ -103,6 +103,10 @@ export const PLANET_TUNING: Readonly<Record<string, PlanetTuning>> = {
   // 54%; 1.4 gives 47% and 58% (royale_duel --only ysmer, seeds 1 to 16,
   // 2026-11-27), and about 11 takedowns a Respawn seat, beside Ostrand's.
   ysmer: { hp: 1.15, dmg: 1.4 },
+  // Behind his release switch: at 1 and 1 he won 12% of his landing duels, at
+  // 1.1 and 1.4 73% and 64% after the calm; these give 51% and 46%
+  // (royale_duel --with vorrund, seeds 1 to 6, 2026-12-26).
+  vorrund: { hp: 1.05, dmg: 1.35 },
   // At 1 and 1 Sabran won 81% of the landing
   // duels and 68% after the calm; 0.87 and 1, with the dead at four fifths
   // of their 5v5 health, give 56% and 43% (royale_duel --only sabran --with

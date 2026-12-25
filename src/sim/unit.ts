@@ -24,6 +24,7 @@ import { WARDEN_BODY, WARDEN_GOLD_BOUNTY } from './content/warden';
 import type { PackSpec } from './content/wights';
 import type { DashState } from './dashes';
 import { type FavorStacks, NO_FAVORS } from './favors';
+import { type GateLeaf, type GateState, newGateState } from './gate';
 import { basis, copy } from './geo';
 import { type LurkState, newLurkState } from './lurk';
 import type { LanePreference } from './playbook/types';
@@ -40,7 +41,9 @@ export type UnitKind =
   | 'creature'
   | 'post'
   // A summoned body (ADR 0038): a Siltwight or a Mourner.
-  | 'wight';
+  | 'wight'
+  // The door a champion planted (ADR 0039).
+  | 'gate';
 
 export type MinionVariant = 'melee' | 'caster' | 'siege' | 'vanguard';
 
@@ -122,6 +125,10 @@ export interface Unit {
   mourner: boolean;
   facing: Vec2 | null;
   wight: WightState | null;
+  // The gate of a champion whose passive bears one (gate.ts), and the
+  // planted door's own state on the door; null on every other unit.
+  gate: GateState | null;
+  leaf: GateLeaf | null;
   // Last time ANY damage landed (Shieldskin-style passives).
   lastDamagedAt: number;
   // Per intruder, so one diver cannot soak the entire terrace defence.
@@ -349,6 +356,8 @@ function baseUnit(id: number, team: TeamId, kind: UnitKind, pos: Vec2): Unit {
     mourner: false,
     facing: null,
     wight: null,
+    gate: null,
+    leaf: null,
     lastDamagedAt: -999,
     lastDealtDamageAt: -999,
     outOfCombatBonus: 0,
@@ -449,6 +458,29 @@ export function createChampion(id: number, team: TeamId, pos: Vec2, def: Champio
   u.sigilCooldowns = [0, 0];
   u.lurk = def.passive.lurk ? newLurkState(pos) : null;
   u.pack = def.passive.pack ? newPackState(def.passive.pack) : null;
+  u.gate = def.passive.gate ? newGateState(def.passive.gate) : null;
+  return u;
+}
+
+// A planted gate (ADR 0039): its bearer's team, its own health, set across
+// the way it was planted.
+export function createGate(
+  id: number,
+  bearer: Unit,
+  pos: Vec2,
+  leaf: GateLeaf,
+  hp: number,
+  time: number,
+): Unit {
+  const u = baseUnit(id, bearer.team, 'gate', pos);
+  u.ownerId = bearer.id;
+  u.bornAt = time;
+  u.radius = 1;
+  u.hp = hp;
+  u.maxHp = hp;
+  u.sightRange = 4;
+  u.leaf = leaf;
+  u.facing = copy(leaf.dir);
   return u;
 }
 

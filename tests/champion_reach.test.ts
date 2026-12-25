@@ -34,6 +34,10 @@ function reachOfSpec(spec: CastSpec, castRange: number): number {
       return spec.range;
     case 'barrow':
       return spec.radius;
+    case 'gate':
+      return castRange;
+    case 'open_gate':
+      return spec.reach;
     case 'dash':
       return spec.range;
     case 'zone':

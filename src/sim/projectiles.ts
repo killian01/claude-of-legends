@@ -7,6 +7,8 @@
 import { contact, dodged, lastControl, spellContact } from './combat/contact';
 import { applyEffects, type EffectSpec, type Power } from './combat/effects';
 import { isStealthed, isUntargetable } from './combat/status';
+import { gatesOf } from './gate_geo';
+import { behindGate, gateOnLine, strikeGate } from './gate_line';
 import { advance, along, carry, copy, dirTo, dist, offset, segmentDist, stepToward } from './geo';
 import type { DamageVia } from './passive_types';
 import { passiveOf, runItemAttackHits } from './passives';
@@ -76,6 +78,7 @@ function applySplash(ctx: CombatCtx, p: Projectile, around: Unit): void {
 
 export function stepProjectiles(ctx: CombatCtx, dt: number): void {
   const domes = stillwardHolders(ctx);
+  const gates = gatesOf(ctx);
   for (const p of [...ctx.projectiles.values()]) {
     const from = copy(p.pos);
 
@@ -100,6 +103,18 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
           continue;
         }
       }
+      if (gates.length > 0) {
+        const dir = dirTo(p.pos, target.pos);
+        // Struck this tick, all the way to its middle: the door may stand
+        // between the two.
+        const struck = d <= step + p.radius + target.radius;
+        const met = dir ? gateOnLine(gates, p, dir, struck ? d : step) : null;
+        if (met) {
+          strikeGate(ctx, p, met.gate);
+          ctx.projectiles.delete(p.id);
+          continue;
+        }
+      }
       if (d <= step + p.radius + target.radius) {
         const via = p.via ?? 'ability';
         applyEffects(ctx, p.sourceId, p.power, target, p.onHit, via);
@@ -120,7 +135,10 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
 
     // Cut short at a dome's edge: who stands before it is still struck.
     const whole = Math.min(p.speed * dt, Math.max(0, p.maxRange - p.traveled));
-    const broken = stopsAt(ctx, domes, p, p.dir, whole);
+    const shattered = stopsAt(ctx, domes, p, p.dir, whole);
+    // Or at a planted gate, whichever it meets first.
+    const met = gates.length > 0 ? gateOnLine(gates, p, p.dir, shattered ?? whole) : null;
+    const broken = met?.at ?? shattered;
     const step = broken ?? whole;
     advance(p.pos, p.dir, step);
     p.traveled += step;
@@ -134,6 +152,8 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
       // A spell bolt flies OVER structures: it is neither eaten nor blocked
       // by a tower standing on its line.
       if (spellBolt && !isSpellTarget(u)) continue;
+      // A gate is met along its whole width (gate_line.ts), not at its middle.
+      if (u.kind === 'gate' || behindGate(gates, p, from, u.pos)) continue;
       if (p.hitIds.has(u.id) || u.id === p.sourceId) continue;
       if (segmentDist(u.pos, from, p.pos).d > p.radius + u.radius) continue;
       if (domes.length > 0 && shielded(ctx, domes, p, u)) continue;
@@ -194,6 +214,7 @@ export function stepProjectiles(ctx: CombatCtx, dt: number): void {
     if (despawned) continue;
     if (p.homingTargetId !== null) continue;
     if (broken !== null) {
+      if (met) strikeGate(ctx, p, met.gate);
       ctx.projectiles.delete(p.id);
       continue;
     }

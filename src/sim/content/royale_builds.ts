@@ -37,6 +37,7 @@ export const PLANET_BUILDS: Readonly<Record<string, readonly string[]>> = {
   // Tempest Core's Firstbolt.
   sylra: ['worldheart', 'tempest_core', 'null_engine', 'archmind', 'spirit_ward', 'swift_treads'],
   elowen: ['worldheart', 'tempest_core', 'null_engine', 'archmind', 'spirit_ward', 'swift_treads'],
+  vorrund: ['worldheart', 'swiftplate', 'doombrand', 'rendfang', 'clarity_stone', 'swift_treads'],
   sabran: ['worldheart', 'tempest_core', 'null_engine', 'archmind', 'spirit_ward', 'swift_treads'],
   // The shells that scale on attack damage: a bruiser line, the execute
   // first, then the Heartbeat's two Heart Gems and no more.

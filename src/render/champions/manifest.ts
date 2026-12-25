@@ -776,6 +776,25 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       },
     ],
   },
+  // Vorrund, the Gatewrest, while he is hidden: a borrowed body, never one a
+  // player sees (docs/design/vorrund.md, Slices).
+  vorrund: {
+    url: '/models/champions/torv.glb',
+    teamMeshes: ['Mantle'],
+    height: STONEHORN_HEIGHT,
+    barY: 7.5,
+    clips: {
+      idle: 'Idle',
+      run: 'Walk',
+      attack: 'Punch',
+      cast: 'Cast_Q',
+      windup: 'Brace',
+      death: 'Death',
+      hit: 'HitReact',
+    },
+    runSpeed: 3.7,
+    portrait: { clip: 'attack', time: 0.28, yaw: 0.5, zoom: 0.49 },
+  },
 };
 
 // The roster's visuals, every host's preload and readiness list: a champion

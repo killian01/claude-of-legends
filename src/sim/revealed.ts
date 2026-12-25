@@ -8,7 +8,13 @@
 
 import type { UnitKind } from './unit';
 
-export const REVEALED_KINDS: readonly UnitKind[] = ['tower', 'sanctum', 'warden', 'creature'];
+export const REVEALED_KINDS: readonly UnitKind[] = [
+  'tower',
+  'sanctum',
+  'warden',
+  'creature',
+  'gate',
+];
 
 export function revealedInFog(kind: UnitKind): boolean {
   return REVEALED_KINDS.includes(kind);

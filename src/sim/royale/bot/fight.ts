@@ -14,6 +14,7 @@ import { STATURE, statureShares } from '../../content/bouts/stature';
 import { ITEMS } from '../../content/items';
 import { root } from '../../exact';
 import { addScaled, dirTo, dist, dot, norm, scale, unit, type Vec3 } from '../../geo';
+import { gateCast, gatedOff } from '../../playbook/gate_play';
 import { abilityRange, CHAMPION_ATTACK_RANGE, hardCCd, readySigil } from '../../playbook/micro';
 import { LEVEL_WEIGHT } from '../../playbook/odds';
 import { sextonCast } from '../../playbook/pack_play';
@@ -262,10 +263,16 @@ export function pickCast(
     if (!c) return null;
     return cast(c.key, scatter(c.aim as Vec3, sense.skill.aimError, rng, sense.layout.radius));
   }
+  // A gate's by the gate's (gate_play.ts).
+  if (def.passive.gate) {
+    const c = gateCast(sense.me, s, sense.obs.units);
+    if (!c) return null;
+    return cast(c.key, scatter(c.aim as Vec3, sense.skill.aimError, rng, sense.layout.radius));
+  }
   const at = p3(target);
   const d = dist(sense.me, at);
   // Under an enemy's dome a bolt would be wasted: those spells wait.
-  const wasted = sheltered(sense.obs, target);
+  const wasted = sheltered(sense.obs, target) || gatedOff(sense.obs, target);
   if (ult && s.abilityReady.R && s.recastArmed !== 'R') {
     const r = def.abilities.R;
     const range = abilityRange(r);

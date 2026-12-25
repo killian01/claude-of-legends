@@ -10,6 +10,7 @@ import { CHAMPIONS, type ChampionRole } from '../content/champions';
 import { draughtSlot } from '../content/items';
 import { hypot } from '../exact';
 import type { Action, ObsCamp, ObsCreature, Observation, ObsUnit } from '../policy';
+import { gatedOff } from './gate_play';
 import { draughtStep, nextKitStep } from './kit';
 import {
   BESIDE_RANGE,
@@ -379,6 +380,10 @@ function fight(
   if (cast) return cast;
   const ready = (s.attackReadyAt ?? 0) <= obs.time && !missing;
   const inReach = dc <= range + 0.5;
+  // Behind an enemy's gate its shots die on it: round it, then.
+  if (inReach && gatedOff(obs, champ) && !ctx.inTowerReach(champ.x, champ.z)) {
+    return { kind: 'move', x: champ.x, z: champ.z };
+  }
   if (ready && inReach) return { kind: 'attack', targetId: champ.id };
   if (missing && threat && td < range) return kiteStep(ctx, threat);
   if (threat && td < range * KITE_DANGER_FRAC && !securing) return kiteStep(ctx, threat);

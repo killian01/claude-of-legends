@@ -6,6 +6,7 @@
 export const KILL_CREDIT_WINDOW_S = 10;
 
 import { WRATH_BURN_PCT, WRATH_BURN_S, WRATH_EXECUTE_FRAC } from '../content/rings';
+import { gateGuard } from '../gate';
 import { oathfieldGuard } from '../oathfield';
 import type { DamageVia } from '../passive_types';
 import { applyItemDamageModifiers, passiveOf, runGraftDamaged } from '../passives';
@@ -79,6 +80,8 @@ export function dealDamage(
     // The Oathfield's guard (oathfield.ts): its raiser, inside, takes less
     // from champions outside.
     amount *= oathfieldGuard(ctx.walls, source, target);
+    // A gate in hand (gate.ts): less from the front.
+    amount *= gateGuard(source, target);
   }
   const penFlat =
     source === undefined ? 0 : dtype === 'physical' ? source.stats.armorPen : source.stats.mrPen;
