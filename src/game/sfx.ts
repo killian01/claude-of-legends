@@ -72,6 +72,17 @@ export type SfxName =
   | 'guard_land'
   | 'cinder_break'
   | 'guard_sink'
+  // Ember Flurry's cinder breaking on the struck body (vfx/dain_flurry.ts).
+  | 'flurry_blow'
+  // In My Stead's lanterns, one at each end of the trade
+  // (vfx/ysmer_stead.ts): torn up and shut, then opened. Unthrottled, so
+  // both ends of one tick are heard.
+  | 'stead_rise'
+  | 'stead_open'
+  // The Stillward's dome shut round its holder, and a shot broken on it
+  // (render/stillward_dome.ts).
+  | 'still_raise'
+  | 'still_break'
   | 'jade_step'
   | 'shell_chord'
   | 'grove_impact'
@@ -98,7 +109,7 @@ let bus: AudioBus | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 // Ambient attacks and minions must never swallow the player's next cue.
 const lastPlay = new Map<SfxName, number>();
-const lastAmbient = new Map<SfxName, number>();
+const lastAmbient = new Map<SfxName, { at: number; gain: number }>();
 function throttled(name: SfxName, gain: number): boolean {
   const min =
     MIN_INTERVAL_MS[name] ??
@@ -108,8 +119,13 @@ function throttled(name: SfxName, gain: number): boolean {
   const ambient = gain < 0.85;
   if (name === 'moon_rain' && now - (lastPlay.get('arrow_hit') ?? -Infinity) < 105) return true;
   if (now - (lastPlay.get(name) ?? -Infinity) < min) return true;
-  if (ambient && now - (lastAmbient.get(name) ?? -Infinity) < min * 1.4) return true;
-  (ambient ? lastAmbient : lastPlay).set(name, now);
+  if (ambient) {
+    // One from the edge of hearing never silences the one beside the player:
+    // twice as loud as the last goes through.
+    const last = lastAmbient.get(name);
+    if (last && now - last.at < min * 1.4 && gain < last.gain * 2) return true;
+    lastAmbient.set(name, { at: now, gain });
+  } else lastPlay.set(name, now);
   return false;
 }
 let sfxVolume = 1;
@@ -330,6 +346,9 @@ const MIN_INTERVAL_MS: Partial<Record<SfxName, number>> = {
   guard_land: 160,
   cinder_break: 160,
   guard_sink: 160,
+  flurry_blow: 120,
+  still_raise: 160,
+  still_break: 80,
   jade_step: 185,
   shell_chord: 750,
   grove_impact: 125,
@@ -595,6 +614,34 @@ export function playSfx(name: SfxName, gain = 1, place: SfxPlace = {}): void {
       break;
     case 'guard_sink':
       noise(b, { dur: 0.33, freq: 390 * j, slideTo: 105, type: 'lowpass', vol: 0.3 });
+      break;
+    case 'flurry_blow':
+      // Rock breaking, and the crown of flame thrown off it.
+      noise(b, { dur: 0.05, freq: 2700 * j, slideTo: 800, q: 1, vol: 0.52, attack: 0.001 });
+      tone(b, { freq: 164 * j, slideTo: 58, dur: 0.17, type: 'sine', vol: 0.5 });
+      noise(b, { dur: 0.6, freq: 1900 * j, slideTo: 380, type: 'lowpass', vol: 0.4, verb: 0.25 });
+      break;
+    case 'stead_rise':
+      // The ground torn, then the iron shutting 170 ms in.
+      noise(b, { dur: 0.17, freq: 420 * j, slideTo: 900, vol: 0.36, attack: 0.02 });
+      noise(b, { delay: 0.17, dur: 0.05, freq: 2600, q: 1.8, vol: 0.4, attack: 0.001 });
+      tone(b, { delay: 0.17, freq: 247, dur: 0.28, type: 'triangle', vol: 0.28, verb: 0.4 });
+      break;
+    case 'stead_open':
+      // Glass thrown, and the iron going back into the ground.
+      noise(b, { dur: 0.12, freq: 5200 * j, type: 'highpass', vol: 0.34, attack: 0.001 });
+      tone(b, { freq: 1976 * j, dur: 0.22, type: 'triangle', vol: 0.14, verb: 0.5 });
+      noise(b, { delay: 0.42, dur: 0.34, freq: 330, slideTo: 110, type: 'lowpass', vol: 0.3 });
+      break;
+    case 'still_raise':
+      // Air drawn up and shut like a lid of glass at 200 ms.
+      noise(b, { dur: 0.2, freq: 700 * j, slideTo: 2400, vol: 0.36, attack: 0.12 });
+      tone(b, { delay: 0.2, freq: 523, dur: 0.36, type: 'sine', vol: 0.34, verb: 0.5 });
+      tone(b, { delay: 0.2, freq: 110, slideTo: 62, dur: 0.16, type: 'sine', vol: 0.45 });
+      break;
+    case 'still_break':
+      noise(b, { dur: 0.07, freq: 4300 * j, slideTo: 1500, q: 0.8, vol: 0.46, attack: 0.001 });
+      tone(b, { freq: 523 * j, dur: 0.18, type: 'sine', vol: 0.3, verb: 0.3 });
       break;
     case 'warden_swing':
     case 'jade_step':

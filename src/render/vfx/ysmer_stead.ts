@@ -214,10 +214,12 @@ function lantern(fx: VfxSystem, { x, z }: Spot, foe: boolean, held?: (at: Spot) 
     openedAt = age;
     // Where the lantern stands now: the planet's chart carries it.
     const at = root.position;
+    fx.onSound('stead_open', at.x, at.z);
     fx.glowFlash(at.x, at.y + 2.6, at.z, 2.2, foe ? SPARK.cool : LAMP.glow, 0.16);
     fx.sparkBurst(at.x, at.y + 2.8, at.z, glow, 26, 9, { life: 0.7, size: 0.4, gravity: 7 });
     fx.lightPulse(at.x, at.z, glow, 9, 420);
   };
+  fx.onSound('stead_rise', x, z);
   const root = stand('Ysmer_SteadLantern', 0, cage, panes, flame, glass);
   fx.timed.attach(root, life, (age) => {
     if (openedAt === null) {

@@ -203,6 +203,7 @@ export class CinderFists {
 // struck. The rock breaks there, not in the air before him.
 export function flurryBlow(fx: VfxSystem, x: number, z: number, dirX: number, dirZ: number): void {
   const y = fx.groundAt(x, z);
+  fx.onSound('flurry_blow', x, z);
   fx.glowFlash(x, y + 1.7, z, 1.8, HOT, 0.12);
   fx.sparkBurst(x, y + 1.6, z, FLAME, 26, 11, { life: 0.55, size: 0.42, gravity: 12 });
   fx.rings.spawn(x, z, FLURRY_AUTHORED_RADIUS, FLAME, 320, { alpha: 0.45, width: 0.2 });

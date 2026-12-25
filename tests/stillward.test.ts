@@ -389,7 +389,7 @@ describe('the dome on the screen', () => {
     // Out of sight for a moment, then back: the same dome, raised once.
     domes.update([], 500, fx);
     domes.update([holder], 600, fx);
-    expect(played).toEqual(['ward', 'shatter']);
+    expect(played).toEqual(['still_raise', 'still_break']);
     domes.update([], 2000, fx);
     domes.update([], 2400, fx);
     expect(domes.group.children).toHaveLength(0);

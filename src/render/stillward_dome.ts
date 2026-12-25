@@ -214,8 +214,12 @@ export class StillwardDomes {
   // When each champion last raised one.
   private readonly raisedAt = new Map<number, number>();
 
-  // `play` sounds one of the bank's casts (game/sfx.ts) at a place.
-  constructor(private readonly play: (cast: string, x: number, z: number) => void) {
+  // `play` sounds one of the dome's two calls (game/sfx.ts) at a place. They
+  // are no casts: a sigil's whoosh is one, of the same frame, and one cast
+  // silences the next.
+  constructor(
+    private readonly play: (name: 'still_raise' | 'still_break', x: number, z: number) => void,
+  ) {
     // Each dome is laid over its holder every frame, so the planet's chart,
     // when it moves, must not carry their group as well.
     this.group.userData.chartFixed = true;
@@ -245,7 +249,7 @@ export class StillwardDomes {
         this.group.add(mesh);
         if (known === undefined) {
           this.raisedAt.set(h.id, now);
-          this.play('ward', h.at.x, h.at.z);
+          this.play('still_raise', h.at.x, h.at.z);
           raise(fx, h.at, h.own);
         }
       }
@@ -278,7 +282,7 @@ export class StillwardDomes {
       if (!met) continue;
       dome.hits.push({ x: met.x - c.x, y: SHOT_Y, z: met.z - c.z, at: now });
       if (dome.hits.length > RIPPLES) dome.hits.shift();
-      this.play('shatter', met.x, met.z);
+      this.play('still_break', met.x, met.z);
       shatter(fx, met.x, met.z, met.x - c.x, met.z - c.z, dome.own);
       return true;
     }

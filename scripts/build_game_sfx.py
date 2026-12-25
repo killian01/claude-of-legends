@@ -631,6 +631,9 @@ def render(name, take):
             target = -23
         if name == "guard_sink":
             target = -25
+        # Two of these sound at once, one at each end of the trade.
+        if name in ("stead_rise", "stead_open"):
+            target = -21.5
         if name in ("earthbreak_land", "horizon_blast", "wave_break", "stomp_wave"):
             target = -17.5
         if name in ("cast_piercing_round", "cast_horizon_shot"):

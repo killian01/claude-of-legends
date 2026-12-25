@@ -41,6 +41,10 @@ Repeated strikes alternate takes with a small pitch variation.
 Single-take cues and releases timed to a cast animation stay at their
 authored pitch. Ascendants use a lower version of their own call.
 
+A cue has a shortest gap between two of its plays. One at least twice as
+loud as the last goes through it, so a blow at the edge of hearing never
+silences the one beside you.
+
 The followed champion hears a light knock below 4% of maximum health
 lost in one update, a body blow from 4% and a heavier chest impact from
 12%. Each tier has its own cooldown so chip damage cannot mask a larger
@@ -99,9 +103,20 @@ shots and movement on the isolated stage. Examples of timed effects follow.
 |---|---|---|
 | Dain, Blazing Jab (Q) | `firefist` airs the fist and a short flare | `firefist_hit` layers two impacts with embers |
 | Dain, Cinder Guard (W) | `cinder_guard` curls fire round the leap (0.43 s) | `guard_land` drops him, flings the wall of flame and grinds four slabs up inside 220 ms, then the ground breathes embers every 300 ms (1.25 s). A break plays `cinder_break`: the slabs crack, fly and come down from 400 to 575 ms of the 900 ms throw. Held out, `guard_sink` settles them quietly over 0.42 s |
+| Dain, Ember Flurry (E) | `ember_flurry` swings the arms in, meets the knuckles at 83 ms and grinds the cinder shut round both hands by 283 ms (0.70 s) | `flurry_blow` breaks the rock on the struck body, opens the crown of flame, drops the pieces from 470 to 700 ms and breathes embers at 220, 520 and 820 ms (0.95 s) |
 | Dain, Emberfall (R) | `emberfall` layers a descending whistle over a growing roar of air for 1.28 s before the 1.30 s detonation | `emberfall_impact` sustains the eruption for 1.95 s |
 | Sylra, Overgrowth (R) | `wildroot` gathers over 1.20 s ahead of the 1.25 s detonation | `wildroot_burst` splinters and settles over 2.35 s |
+| Ysmer, In My Stead (R) | `exchange` crosses two glides (0.89 s) | `stead_rise` tears a lantern of iron out of the ground and shuts it at 170 ms (0.56 s), once at each end of the trade. `stead_open` throws its glass as it opens, the glass lands from 440 ms and the iron sinks by 760 ms (0.95 s): a friend's at 340 ms, a foe's when it is no longer held. The pair is mastered 2.5 dB under its peers, since two sound at once |
 | Ashvyn, Eclipse Rain (R) | `eclipse` releases the string at 320 ms | `eclipse_break` lands at 500 ms, then `moon_rain` follows selected individual arrows |
+
+## Sigils
+
+A sigil plays the shared `cast` whoosh. The Stillward adds two sounds of its
+own: `still_raise` draws the air up and shuts it like a lid of glass at
+200 ms, as the dome reaches its height, and `still_break` is a shot breaking
+on the pane. Both carry the same low note (523 Hz). They are events, not
+casts: the whoosh is a cast of the same frame, and one cast silences the
+next for 90 ms.
 
 ## The announcer
 
