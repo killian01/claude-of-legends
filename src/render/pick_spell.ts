@@ -104,6 +104,7 @@ export function previewSpell(
       muzzle: chargePoint,
       at: () => ({ x: body.position.x, z: 0 }),
     });
+    vis?.trade?.(fx, 0, 0, reach, 0);
     if (spec.kind === 'zone') zone(vis, radius, spec.duration, spec.detonateDelay);
     else if (spec.kind === 'trap') {
       zone(spellVisualOf(`${tag}_trap`), spec.radius, spec.armDelay);

@@ -68,6 +68,7 @@ export function sampleSpellArt(
   });
   tryHook(() => vis.impact?.(fx, 0, 0, c));
   tryHook(() => vis.castFx?.(fx, 0, 0, 0, 1, c, 0, 0));
+  tryHook(() => vis.trade?.(fx, 0, 0, 0, 5));
   tryHook(() => vis.detonate?.(fx, 0, 0, RADIUS, c));
   tryHook(() => vis.windupTick?.(fx, 0, 0, 0.5, c, 16));
   tryHook(() => vis.release?.(fx, 0, 0, 2, 2, c));

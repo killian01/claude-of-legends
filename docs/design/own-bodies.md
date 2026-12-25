@@ -106,6 +106,9 @@ finished only once the champion before it has all six.
    build adds to the generated rig (`own_body.fists`, `own_body.settle`), pinned by
    `tests/body_stance.test.ts`. The stage's stride now crosses the pale stone toward
    the lens, and `--walk` writes the crossing frame by frame.
-5. Ysmer's four keys, the ultimate first.
+5. Ysmer's four keys, the ultimate first. Her four gestures are in her body's file. In My
+   Stead (2026-12-25: `Cast_R` and `scripts/build_ysmer_stead.py`): a lantern of iron and
+   brass round each of the two, opened at once for a friend and kept shut on a foe for as
+   long as it is held. Still owed: the shapes of Wick Shot, Hung Lantern and Changeling Spark.
 6. Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera and Rhoka (2026-12-18) now use local
    vertex-painted models. Dedicated gestures per ability remain future work.

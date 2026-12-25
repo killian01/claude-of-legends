@@ -26,6 +26,31 @@ The game moves her through each trade. Neither trade has a travel interval.
 Keys are sampled at 24 fps. Each instant gesture reaches its pose within
 0.083 seconds. The pool, return and trade keep their world positions.
 
+## In My Stead
+
+`scripts/build_ysmer_stead.py` builds `public/models/effects/ysmer_stead.glb` (about 20,400
+triangles, 2.1 MB, six meshes, three painted pictures) from nothing.
+`src/render/vfx/ysmer_stead.ts` plays it when the trade is told, once at each end:
+
+- the gather: six wrung bars of iron tear up out of the ground still hot and lean together
+  under a brass crown, shut within 170 ms;
+- the release: a lamp flame stands through the lantern, blue at its foot and gold above,
+  while two ribbons cross between the spots, the warm one her way, the cool one theirs;
+- the hit: the lantern falls open like a flower and throws its glass. Hers and a friend's
+  open at once. A foe's burns cold, its flame over the captive's head so the body inside
+  is seen, and stays shut while the root holds, so a root cut
+  short opens it early, and so does its death or a push off the spot;
+- what is left: the iron sinks back into the ground, the light of its six windows on the paving, for 3.8 s, and motes out of it.
+
+The cage stands 1.9 out and 7.4 up round a body of 3.9. The fire is drawn with `coverFire`,
+its picture sliding up through it. A foe's fire is the same shapes with the red and the blue
+of their paint changed over. `tests/ysmer_stead.test.ts` holds the file, the beats and the
+hold to the sim's. Until the file is in, the plain thread of a trade is drawn. The stage
+gives the spell the foe or the friend it needs:
+
+    node scripts/present_champion.mjs ysmer <dir> --keys R --with R=foe,5.2,-6.5,near,1 \
+        --near -0.4,2.6,8.6,1.4 --size 1280x720 --keep
+
 ## Body and rebuild
 
 The 26,000 triangles, base colour and UVs come from the hooded biped
