@@ -156,12 +156,6 @@ export function compactAnnounceBox(width: number): ScreenBox {
   };
 }
 
-// The 5v5's announcement on a phone while a target's frame is open (ui/hud.ts
-// .hud-target: 46 px down, 52 tall): under the frame, over the champion's
-// nameplate, one line of 15 px.
-export const COMPACT_UNDER_TARGET_PX = 102;
-export const COMPACT_UNDER_TARGET_LINE_PX = 20;
-
 export function overlaps(a: ScreenBox, b: ScreenBox): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }

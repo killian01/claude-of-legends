@@ -17,7 +17,12 @@ import { seatCasts } from '../game/seat_casts';
 import { getSettings, updateSettings } from '../game/settings';
 import { playSfx } from '../game/sfx';
 import type { CastTouch } from '../game/touch';
-import { followThumbScale, followUiScale, SETTINGS_EVENT } from '../game/ui_scale';
+import {
+  effectiveUiScale,
+  followThumbScale,
+  followUiScale,
+  SETTINGS_EVENT,
+} from '../game/ui_scale';
 import type { HitNote } from '../net/combat_notes';
 import type { FrayResult, FrayStart } from '../net/fray_wire';
 import type { PointsReason, ResumedPoints } from '../net/protocol';
@@ -63,6 +68,16 @@ import type { IWorld } from '../world_api';
 import { abilityIconUrl, passiveIconUrl, sigilIconUrl } from './ability_icons';
 import { Allies } from './allies';
 import { AnnounceLine } from './announce_line';
+import {
+  type CardPlace,
+  cardBoxes,
+  cardPlaceCss,
+  frameBox,
+  keptUnits,
+  placeCard,
+  type UnitEye,
+  unitBox,
+} from './card_place';
 import { setPortrait } from './champion_art';
 import { chargeFace } from './charge_face';
 import {
@@ -177,6 +192,7 @@ import {
   creatureName,
   favorChips,
   favorClaimText,
+  nextObjective,
   objectiveLine,
   wrathChipText,
 } from './objective_line';
@@ -208,7 +224,7 @@ import {
   COMPACT_STEPS_TOP_PX,
   COMPACT_TOAST_FONT_PX,
   COMPACT_UNDER_STEPS_GAP_PX,
-  COMPACT_UNDER_TARGET_PX,
+  type ScreenBox,
   STEPS_CLEAR_MIDDLE_PX,
   STEPS_LEFT_PX,
   STEPS_MAX_W_PX,
@@ -868,7 +884,7 @@ const CSS = `
 .hud.lanes.announce-cover > :is(.hud-steps, .hud-lane-card, .hud-nudge) {
   visibility: hidden; opacity: 0; pointer-events: none; transition: none;
 }
-.hud.lanes:not(:has(> .hud-target.open)) > :is(.hud-steps, .hud-lane-card, .hud-nudge) {
+.hud.lanes > :is(.hud-steps, .hud-lane-card, .hud-nudge) {
   top: calc(50px + var(--safe-top, env(safe-area-inset-top, 0px)));
 }
 .hud-target {
@@ -1203,14 +1219,9 @@ ${shortBarCss()}/* While the Respawn wait's globe shows on a phone, over the glo
 ${compactTapsCss()}
 .hud.compact .hud-chat { display: none; }
 .hud.compact .hud-announce { font-size: 20px; top: 62px; }
-/* Under the target's frame while one is open, on one line and smaller: the
-   line used to be printed across the foe's name and health. */
-.hud.compact:not(.royale):has(> .hud-target.open) > .hud-announce {
-  top: ${COMPACT_UNDER_TARGET_PX}px; font-size: 15px; letter-spacing: 0.3px; white-space: nowrap; }
-/* So does the first steps' card, which hid the foe's name and health. */
-.hud.compact:not(.royale):has(> .hud-target.open) > .hud-steps {
-  top: calc(${COMPACT_UNDER_TARGET_PX}px + env(safe-area-inset-top, 0px)); }
-.hud.compact .hud-spot { font-size: 32px; top: 96px; letter-spacing: 2px; }
+/* The 5v5's cards stand clear of the tower and the foe being fought, and a
+   phone's lines clear of the target's frame (ui/card_place.ts). */
+${cardPlaceCss()}.hud.compact .hud-spot { font-size: 32px; top: 96px; letter-spacing: 2px; }
 .hud.compact .hud-spot.top { font-size: 44px; letter-spacing: 3px; }
 /* A coach seat's bar (ui/coach_bar.ts) holds the top left on a phone and
    leaves on the stage where the feed reads clear of it. */
@@ -1237,7 +1248,7 @@ ${compactTapsCss()}
    ui/hints_fade.ts, not a delay here, since a delay counted the seconds
    the opening shop and the turn wall stood over it. */
 /* On a phone the first steps' line crosses the hint's place: one at a time. */
-.hud.compact:has(.hud-steps.on) .hud-hints { visibility: hidden; }
+.hud.compact:is(.cards-left, :has(.hud-steps.on)) .hud-hints { visibility: hidden; }
 .hud-hints.faded { animation: hud-hints-fade 1s forwards; }
 @keyframes hud-hints-fade { to { opacity: 0; visibility: hidden; } }
 /* The thumb controls (CONTEXT.md: Thumb stick), the whole bottom of a
@@ -1288,11 +1299,15 @@ ${thumbClusterCss()}
 }
 .hud.thumbs .hud-meta {
   max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 17px; font-weight: 700; padding: 2px 10px; border-radius: 6px;
+  color: #fff3d4; background: rgba(8, 17, 27, 0.82);
 }
+.hud.thumbs .hud-meta:empty { display: none; }
 .hud.thumbs .hud-hints {
   max-width: 150px; left: calc(84px + var(--safe-left, env(safe-area-inset-left, 0px)));
   bottom: auto;
-  top: 44px; font-size: 10px;
+  top: 44px; font-size: 10px; padding: 4px 8px; border-radius: 6px;
+  color: #e3e7e1; background: rgba(8, 17, 27, 0.82);
 }
 /* A phone held upright: the stick and the bar need the width. The match
    turns inside the page for it (the rotated view, game/rotated_view.ts);
@@ -1502,6 +1517,9 @@ export class Hud {
   private readonly targetName: HTMLElement;
   private readonly targetHealth: HudHealthBar;
   private targetId: number | null = null;
+  private unitEye: UnitEye | null = null;
+  private cardPlace: CardPlace = 'top';
+  private cardPlacedAt = Number.NEGATIVE_INFINITY;
   private targetKey = '';
   private netHooks: NetHooks = {};
   // Touch two-step casting: a finger tap on an ability or sigil slot arms
@@ -2936,7 +2954,7 @@ export class Hud {
       this.hintsClock,
       this.world.time,
       hintsCovered(
-        this.nudgeBlocked(),
+        this.nudgeBlocked() || this.cardOverHints(),
         this.stepsInput === 'thumbs',
         this.rootEl.classList.contains('wait-globe'),
       ),
@@ -3043,6 +3061,45 @@ export class Hud {
   // (game/boot.ts); null in a replay, and before the first update.
   laneGuide(): LaneGuide | null {
     return this.guideMode === 'watch' ? null : this.guide;
+  }
+
+  // A phone's guide card or its left column stands in the hint's corner: the
+  // hint waits, and so does its clock, or it would fade without being read.
+  private cardOverHints(): boolean {
+    return (
+      this.coarsePointer && (this.cardPlace === 'left' || this.stepsEl.classList.contains('on'))
+    );
+  }
+
+  // Where a unit's feet and the top of its plate are drawn, in the stage's
+  // pixels (game/boot.ts); null when it is not on the screen's side.
+  setUnitEye(eye: UnitEye): void {
+    this.unitEye = eye;
+  }
+
+  // The card clear of what the player must see: the open target's frame and
+  // body, the tower whose reach they stand in (ui/card_place.ts). With no
+  // card up its place is the top again. Ten times a second is enough.
+  private placeCards(self: Readonly<Unit>, now: number): void {
+    if (now - this.cardPlacedAt < 100) return;
+    this.cardPlacedAt = now;
+    const up = [this.laneCardEl, this.stepsEl, this.nudgeEl].some((c) =>
+      c.classList.contains('on'),
+    );
+    const from = up ? this.cardPlace : 'top';
+    const view = stageSizeOf(this.rootEl);
+    const scale = effectiveUiScale(getSettings().uiScale, view.height);
+    const width = view.width / scale;
+    const framed = this.targetFrame.classList.contains('open');
+    const keep: ScreenBox[] = framed ? [frameBox(width)] : [];
+    for (const id of keptUnits(self, this.world.units.values(), framed ? this.targetId : null)) {
+      const seen = this.unitEye?.(id);
+      if (seen) keep.push(unitBox(seen.feet, seen.head, scale));
+    }
+    const place = placeCard(from, cardBoxes(width, this.coarsePointer), keep);
+    this.cardPlace = place;
+    this.rootEl.classList.toggle('cards-left', place === 'left');
+    this.rootEl.classList.toggle('cards-right', place === 'right');
   }
 
   // Keep the lane arrow off whichever card currently owns this slot.
@@ -4029,7 +4086,9 @@ export class Hud {
     const wardenUp = objAt === null;
     const rings = this.world.ringClocks();
     const pit = this.world.wardenPit() ?? undefined;
-    setText(this.metaText, this.range ? '' : objectiveLine(rings, objAt, this.world.time, pit));
+    // A phone has room for one clock at a size that reads (ui/objective_line.ts).
+    const objective = this.stepsInput === 'thumbs' ? nextObjective : objectiveLine;
+    setText(this.metaText, this.range ? '' : objective(rings, objAt, this.world.time, pit));
     const mineBoon = this.world.teamBuff(this.selfTeam);
     const enemyBoon = this.world.teamBuff(otherTeam(this.selfTeam));
     if (this.lastWardenUp !== null && wardenUp !== this.lastWardenUp) {
@@ -4351,6 +4410,7 @@ export class Hud {
     const showTarget =
       target !== undefined && !target.dead && this.world.isVisible(this.selfTeam, target.id);
     this.targetFrame.classList.toggle('open', showTarget);
+    if (lanes && !this.fray) this.placeCards(u, performance.now());
     if (showTarget && target) {
       const key = `${target.id}|${target.level}|${target.aspect}|${target.ascendant}|${target.skin}`;
       if (this.targetKey !== key) {

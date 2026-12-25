@@ -46,6 +46,7 @@ vi.mock('../src/ui/hud', () => ({
     setSlotClick() {}
     setFoeAttack() {}
     setRecall() {}
+    setUnitEye() {}
     movedOnMap() {}
   },
 }));
