@@ -140,7 +140,7 @@ The sources stay in `art_src/logo/` (ignored, like the other raw art).
 ## Painted ability, item, sigil and Graft icons (`public/icons/`)
 
 The paintings that beat the procedural icon painter: every ability,
-all 30 items (the Sapdraught among them), all four sigils, and every
+all 30 items (the Sapdraught among them), all five sigils, and every
 Graft card (Quakestep, Dusksap, Giantfell,
 Thornhide, Bloodsap, Second Breath, Stoneblood, Hunter's Eye, Last
 Rush, Reaping Graft, Chainsap, Overgrowth, Rootbound, Thornburst,

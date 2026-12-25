@@ -20,6 +20,7 @@ import { Renderer } from '../render/renderer';
 import type { RenderTerrain } from '../render/terrain';
 import { specForRank } from '../sim/combat/casting';
 import { draughtSlot } from '../sim/content/items';
+import { SIGILS } from '../sim/content/sigils';
 import { copy, dirTo, dist, onSphere } from '../sim/geo';
 import type { RoyaleVariant } from '../sim/royale/types';
 import { effectiveRank } from '../sim/stats';
@@ -977,7 +978,13 @@ export function startPresentation(
     ability: (key) => {
       if (!pressUnlearned(key)) touch.armAbility(key);
     },
-    sigil: (slot) => touch.armSigil(slot),
+    // A sigil with nothing to aim answers its tap at once.
+    sigil: (slot) => {
+      const u = world.units.get(selfId);
+      if (u && SIGILS[u.sigils[slot] ?? '']?.castRange === 0) {
+        touch.castSigil(slot, selfAt(u));
+      } else touch.armSigil(slot);
+    },
   });
   // A mouse casts by the keys; its click on a slot answers only for a
   // spell not learned yet, the way a finger's tap does.

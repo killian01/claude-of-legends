@@ -158,7 +158,9 @@ export const CLAMOR_S = 3;
 // takeover, without drawing or paying a second Arrival reward.
 // 38: Sabran joins the pool the house seats are dealt from, with his
 // planet tuning, his build and the dead he raises.
-export const ROYALE_RULES_VERSION = 38;
+// 39: the Stillward joins the sigils the house bots are dealt: a bot
+// raises it against a shot on its way, and holds its bolts against one.
+export const ROYALE_RULES_VERSION = 39;
 
 // One of the Dusk's caps: a circle on the sphere, its radius a chord.
 export interface DuskCap {

@@ -1,4 +1,4 @@
-// Sigils gate: the four launch sigils exist and work through castSigil.
+// Sigils gate: the five sigils exist and work through castSigil.
 
 import { describe, expect, it } from 'vitest';
 import { healFactor } from '../src/sim/combat/status';
@@ -6,8 +6,8 @@ import { SIGIL_LIST } from '../src/sim/content/sigils';
 import { Sim } from '../src/sim/sim';
 
 describe('sigils', () => {
-  it('ships four sigils and defaults champions to riftstep and mend', () => {
-    expect(SIGIL_LIST).toHaveLength(4);
+  it('ships five sigils and defaults champions to riftstep and mend', () => {
+    expect(SIGIL_LIST).toHaveLength(5);
     const sim = new Sim(9);
     const a = sim.addChampion(0);
     expect(a.sigils).toEqual(['riftstep', 'mend']);

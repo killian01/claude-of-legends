@@ -142,6 +142,7 @@ import type { RenderTerrain } from './render/terrain';
 import { installVersionedLoading } from './render/versioned_loading';
 import { attachBot } from './sim/content/bots';
 import type { HouseSeat } from './sim/content/bots/house';
+import { houseSigils } from './sim/content/bots/house_sigils';
 import { type FrayGame, type FrayGameId, frayGameOf } from './sim/content/bouts/games';
 import { CHAMPION_LIST } from './sim/content/champions';
 import { contentFingerprint } from './sim/content/fingerprint';
@@ -482,6 +483,7 @@ async function runOffline(pick: OfflinePick, guest = false): Promise<PostMatchAc
     const champions = [self];
     const seat = (team: TeamId, i: number, house: HouseSeat): void => {
       const unit = sim.addChampion(team, undefined, house.championId, i % 3);
+      unit.sigils = houseSigils(house.championId);
       sim.pickLanes(unit.id, [house.lane]);
       attachBot(sim, unit.id, house.bot);
       champions.push(unit);

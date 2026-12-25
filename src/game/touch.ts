@@ -132,6 +132,8 @@ export interface TouchControls {
   cancelWalk(): void;
   armAbility(key: AbilityKey): void;
   armSigil(slot: number): void;
+  // One with nothing to aim: the tap casts it.
+  castSigil(slot: number, at: Vec2): void;
   cancelCasts(): void;
   castTouch: CastTouch;
   dispose(): void;
@@ -380,6 +382,11 @@ export function setupTouchControls(
       handlers.onCast(key, { x: 0, z: 0 });
       gestures.setArmed(true);
       opts.onArmedChange?.(key);
+    },
+    // One with nothing to aim: cast by the tap itself.
+    castSigil: (slot: number, at: Vec2): void => {
+      if (armedAbility !== null || armedSigil !== null) cancelAim();
+      handlers.onCastSigil(slot, at);
     },
     armSigil: (slot: number): void => {
       if (armedSigil === slot) {

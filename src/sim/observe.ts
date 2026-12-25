@@ -211,9 +211,7 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
       radius: p.radius,
       friendly,
       homing: p.homingTargetId !== null,
-      ...(!friendly && p.homingTargetId !== null
-        ? { targetId: p.homingTargetId, by: sim.units.get(p.sourceId)?.kind }
-        : {}),
+      ...(!friendly && p.homingTargetId !== null ? { targetId: p.homingTargetId, by: p.by } : {}),
     });
   }
   const zones: ObsZone[] = [];

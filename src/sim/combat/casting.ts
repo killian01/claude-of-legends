@@ -282,6 +282,7 @@ export function executeCast(
       ctx.projectiles.set(id, {
         id,
         sourceId: caster.id,
+        by: caster.kind,
         team: caster.team,
         pos: copy(caster.pos),
         dir,

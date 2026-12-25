@@ -152,6 +152,7 @@ function strike(ctx: CombatCtx, u: Unit, target: Unit): void {
     ctx.projectiles.set(id, {
       id,
       sourceId: u.id,
+      by: u.kind,
       team: u.team,
       pos: copy(u.pos),
       // A homing bolt steers by its target, never by a heading.
@@ -223,6 +224,7 @@ function towerBolt(ctx: CombatCtx, tower: Unit, target: Unit, share: number): vo
   ctx.projectiles.set(id, {
     id,
     sourceId: tower.id,
+    by: tower.kind,
     team: tower.team,
     pos: copy(tower.pos),
     dir: { x: 0, z: 0 },

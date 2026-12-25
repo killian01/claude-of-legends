@@ -137,6 +137,7 @@ function throwSnowball(ctx: CombatCtx, u: Unit, target: Unit): void {
   ctx.projectiles.set(id, {
     id,
     sourceId: u.id,
+    by: u.kind,
     team: u.team,
     pos: copy(u.pos),
     dir: { x: 0, z: 0 },

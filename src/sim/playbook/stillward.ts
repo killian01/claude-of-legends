@@ -23,23 +23,23 @@ const at = (o: { x: number; z: number; y?: number }): Vec2 =>
   o.y === undefined ? { x: o.x, z: o.z } : { x: o.x, y: o.y, z: o.z };
 
 // Whether the dome, raised now, stops something that would hurt: a spell's
-// bolt on course while the bot is hurt, or any shot near it at its last. Not
-// with an enemy champion already in arm's reach, who shoots inside it.
+// bolt on course while the bot is hurt, or any shot near it at its last. A
+// shot already past where the edge would stand lands anyway, and one still
+// outside came from outside: who else stands in arm's reach changes nothing.
 export function worthStillward(obs: Observation): boolean {
   const s = obs.self;
   if (s.hpFrac >= STILLWARD_HP) return false;
   const me = at(s);
-  const close = (u: ObsUnit): boolean =>
-    !u.friendly && u.kind === 'champion' && dist(me, at(u)) <= STILLWARD_RADIUS;
-  if (obs.units.some(close)) return false;
   for (const p of obs.projectiles ?? []) {
     if (p.friendly) continue;
     const from = at(p);
+    const away = dist(from, me);
+    if (away <= STILLWARD_RADIUS) continue;
     if (p.homing) {
       // A tower's shot, or a creature's, goes through.
       const stopped = p.by === 'champion' || p.by === 'minion';
       if (!stopped || p.targetId !== s.id) continue;
-      if (s.hpFrac < STILLWARD_LAST_HP && dist(from, me) <= HOMING_M) return true;
+      if (s.hpFrac < STILLWARD_LAST_HP && away <= HOMING_M) return true;
       continue;
     }
     const dir: Vec2 =

@@ -144,4 +144,5 @@ export const SIGIL_BLURBS: Readonly<Record<string, string>> = {
   zephyr: 'A burst of speed for six seconds, for itself or an ally.',
   mend: 'A heal for itself or the ally beside it, stronger as it levels.',
   sear: 'A burn on an enemy that also blunts their healing for three seconds.',
+  stillward: 'A dome for two seconds that stops the shots coming from outside it.',
 };

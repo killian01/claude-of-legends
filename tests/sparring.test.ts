@@ -16,6 +16,7 @@ import {
 } from '../src/game/sparring_core';
 import { buildMatchSim, REPLAY_VERSION } from '../src/net/replay';
 import { HOUSE_STYLE_IDS } from '../src/sim/content/bots/house';
+import { houseSigils } from '../src/sim/content/bots/house_sigils';
 import { LANER_PLAYBOOK } from '../src/sim/content/playbooks/laner';
 
 const BOT: SparBot = {
@@ -93,6 +94,7 @@ describe('sparring', () => {
 describe('lanes in sparring', () => {
   it("seats every house bot on its seat's lane, and yields the forest to a bot that asks", () => {
     const picks = sparringPicks(BOT, 3);
+    for (const p of picks.slice(1)) expect(p.sigils).toEqual(houseSigils(p.championId));
     for (const p of picks.slice(1)) {
       expect(p.lanes).toHaveLength(1);
       expect(p.lanes?.[0] === 'jungle').toBe(p.bot === 'jungler');

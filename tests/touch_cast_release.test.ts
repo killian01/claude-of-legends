@@ -12,6 +12,7 @@ import { HOME, planetSim } from './sphere_world';
 
 const view = vi.hoisted(() => ({
   touch: null as CastTouch | null,
+  taps: null as { sigil(slot: number): void } | null,
   menu: false,
   armed: null as string | null,
   opening: null as OpeningFrame | null,
@@ -30,6 +31,7 @@ vi.mock('../src/render/renderer', () => ({
     setAimWorld() {}
     showAimPreview() {}
     hideAimPreview() {}
+    clearPointerHint() {}
     setAttackTarget() {}
   },
 }));
@@ -56,7 +58,9 @@ vi.mock('../src/ui/hud', () => ({
       view.touch = touch;
     }
     setLandscapeLocked() {}
-    setCastTaps() {}
+    setCastTaps(taps: { sigil(slot: number): void }) {
+      view.taps = taps;
+    }
     setSlotClick() {}
     setLaneWalk() {}
     setRecall() {}
@@ -274,5 +278,18 @@ describe('the last point of a thumb cast', () => {
     expect(gestures.up(1, 200, 200)).toBeNull();
     gestures.down(2, 200, 200);
     expect(gestures.up(2, 200, 200)?.kind).toBe('tap');
+  });
+});
+
+describe('a tap on a sigil', () => {
+  it('casts one with nothing to aim at once, and arms the others', () => {
+    const { sim, self } = practice();
+    self.sigils = ['stillward', 'riftstep'];
+    const cast = vi.spyOn(sim, 'castSigil');
+    view.taps!.sigil(1);
+    expect(cast).not.toHaveBeenCalled();
+    view.taps!.sigil(0);
+    expect(cast).toHaveBeenCalledWith(self.id, 0, self.pos);
+    expect(self.sigilCooldowns[0]).toBeGreaterThan(sim.time);
   });
 });

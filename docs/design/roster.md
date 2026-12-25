@@ -17,6 +17,7 @@ authoritative for the vocabulary table and the roster's coverage intent.
 | Move speed sigil | **Zephyr** |
 | Burst heal sigil | **Mend** |
 | Damage-over-time plus healing reduction sigil | **Sear** |
+| Shot-stopping dome sigil | **Stillward** |
 
 Kept as generic genre vocabulary: tower, minion, lane, brush, recall, fog of war, fountain.
 

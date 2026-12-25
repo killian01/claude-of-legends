@@ -195,11 +195,11 @@ launched on. Since ADR 0021 it is the tests' fixture map: the default of the
 _Avoid_: default map, classic map, the old map
 
 **Sigil**:
-One of the utility spells a participant picks two of at champion select. Launch pool: Riftstep, Zephyr, Mend, Sear.
+One of the utility spells a participant picks two of at champion select. The pool: Riftstep, Zephyr, Mend, Sear, Stillward.
 _Avoid_: utility spell, and the names other MOBAs give this pick
 
 **Stillward**:
-The fifth Sigil, not offered yet (`docs/design/stillward.md`): for two seconds a dome of 3 m walks with
+The fifth Sigil (`docs/design/stillward.md`): for two seconds a dome of 3 m walks with
 its holder and stops every enemy champion's and minion's shot that comes from outside it. A shooter who
 steps inside shoots freely. "The dome" for short.
 _Avoid_: shield (that is health), barrier, bubble, wall

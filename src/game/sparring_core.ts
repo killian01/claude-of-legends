@@ -8,6 +8,7 @@
 import { FAST_MATCH_MAX_TICKS, type FastMatchRequest, runFastMatch } from '../fast_match';
 import type { ReplayPick, ReplayRecord } from '../net/replay';
 import { houseName, houseSeats } from '../sim/content/bots/house';
+import { armHouseBots } from '../sim/content/bots/house_sigils';
 import type { StarOrchard } from '../sim/content/star_orchard';
 import type { HeldSeat } from '../sim/fill';
 import type { PlayReport, PlayStats } from '../sim/playbook/report';
@@ -94,7 +95,7 @@ export function sparringPicks(bot: SparBot, seed = 1): ReplayPick[] {
   };
   house(0, [heldBy(bot.championId, bot.playbook)]);
   house(1, []);
-  return picks;
+  return armHouseBots(picks);
 }
 
 export function sparMatch(orchard: StarOrchard, req: SparRequest): SparResult {
@@ -167,7 +168,7 @@ export function seriesPicks(
       });
     }
   }
-  return { picks, botIndex };
+  return { picks: armHouseBots(picks), botIndex };
 }
 
 export interface SeriesMatch {

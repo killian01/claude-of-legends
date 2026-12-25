@@ -36,8 +36,8 @@ dome's edge.
   Best on champions who close in, and beside an ally who is hunted from afar. Worth little against five
   who fight with blades: Riftstep and Mend stay the safe pair.
 - **A bot** raises it when it is under 60 percent of its health and a spell's bolt on course is less
-  than 0.7 s away, or under 30 percent with a ranged attack coming, and no enemy champion stands inside
-  already. It is a reflex of the engine (`src/sim/playbook/stillward.ts`), so an account's own bot has it
+  than 0.7 s away, or under 30 percent with a ranged attack coming, as long as the shot is still outside
+  where the edge would stand. It is a reflex of the engine (`src/sim/playbook/stillward.ts`), so an account's own bot has it
   too; on the planet a bot sees the shot as often as its skill dodges one.
 - **A bot facing one** holds the spells that fly as a bolt while its target is under a dome it stands
   outside of, and keeps fighting with the rest.
@@ -50,19 +50,20 @@ that is where to step in. Green for the viewer's side, ember red for the other. 
 feet in a fifth of a second; a stopped shot flashes at the edge, throws its pieces back and sends a
 ripple of light through the veins; it thins over its last moments.
 
-`node scripts/photo_shoot.mjs <dir> stillward` takes its picture.
+`node scripts/photo_shoot.mjs <dir> stillward-volley stillward-holds` takes its picture and its film.
 
 ## Slices
 
-1. (landed 2026-12-24) The rule, the bots, the wire, the dome and the texts, behind
-   `released: false` on the sigil (`src/sim/content/sigils.ts`): in no list, refused by every host.
-2. The release. The painting at `public/icons/sigils/stillward.webp` and in `SIGIL_ICON_IMAGES`; the
-   switch removed; its name in the Academy's sigil choices (`src/ui/playbook_text.ts`) and in the
-   coach's list (`server/playbook_suggest.ts`), as `src/sim/playbook/validate.ts` takes it from the same
-   table; the Range and both pick screens looked at with five sigils, on a phone too; the house bots
-   that carry it (a champion who fights up close, in the 5v5 too, where the pair is one for all
-   today); the royale's bots draw from five, which moves the pins of `tests/royale_golden.test.ts`;
-   `CONTEXT.md` (Sigil) and `docs/design/game-definition.md` say five; a News entry with its picture.
+1. (landed 2026-12-24) The rule, the bots, the wire, the dome and the texts, behind a switch.
+2. (landed 2026-12-25) The release: the painting, the switch taken out, the Academy's sigil step and
+   condition, the coach's list, all the pick screens, the News.
+
+## Who carries it among the house fighters
+
+In the 5v5, Dain and Ostrand (`src/sim/content/bots/house_sigils.ts`), in place of Riftstep: they walk
+through the shots to reach who sends them, and keep Mend. In place of Mend it cost every fighter more
+than it saved, and Korrath and Rhoka need their way out. In the battle royale and the Thornfray the
+house bots draw two of the five from the match's seed.
 
 ## What it borrows until the artists make its own
 

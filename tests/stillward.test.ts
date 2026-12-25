@@ -1,13 +1,17 @@
 // The Stillward (docs/design/stillward.md): the dome that stops shots, on the
 // Star Orchard's plane and on the planet's sphere, what passes it, the bots
-// that raise it and hold their bolts against one, the wire, and the switch.
+// that raise it and hold their bolts against one, the wire, and who carries it.
 
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { Env } from '../headless/env';
+import { fillWithBots } from '../server/bot_fill';
 import { ccChips } from '../server/snapshot';
 import { metEdge, riseOf, StillwardDomes } from '../src/render/stillward_dome';
 import type { VfxSystem } from '../src/render/vfx/system';
-import { SIGIL_LIST, SIGILS, type SigilDef, STILLWARD } from '../src/sim/content/sigils';
+import { houseSigils } from '../src/sim/content/bots/house_sigils';
+import { CHAMPION_LIST } from '../src/sim/content/champions';
+import { SIGIL_LIST, SIGILS, STILLWARD } from '../src/sim/content/sigils';
 import { STILLWARD_RADIUS, STILLWARD_SECONDS } from '../src/sim/content/stillward';
 import { EFFECT_BOUNDS } from '../src/sim/forge/bounds';
 import { dirTo } from '../src/sim/geo';
@@ -37,6 +41,7 @@ function shoot(sim: Sim, from: Unit, to: Vec2, over: Partial<Projectile> = {}): 
   sim.projectiles.set(id, {
     id,
     sourceId: from.id,
+    by: from.kind,
     team: from.team,
     pos: { x: from.pos.x, z: from.pos.z },
     dir: { x: dx / d, z: dz / d },
@@ -104,6 +109,20 @@ describe('the Stillward stops shots', () => {
     expect(a.hp).toBeLessThan(before - 40);
   });
 
+  it('a minion sent, though the minion died before it landed', () => {
+    for (const homing of [false, true]) {
+      const { sim, a, b } = pair(8);
+      raise(sim, a);
+      const minion = sim.addChampion(1, { x: 83, z: 75 });
+      Object.assign(minion, { kind: 'minion', holding: true });
+      shoot(sim, minion, a.pos, homing ? { homingTargetId: a.id } : {});
+      sim.units.delete(minion.id);
+      b.pos.x += 20;
+      run(sim, 14);
+      expect(a.hp).toBe(a.maxHp);
+    }
+  });
+
   it('not from a shooter who stepped in', () => {
     const { sim, a, b } = pair(STILLWARD_RADIUS - 0.3);
     raise(sim, a);
@@ -121,7 +140,7 @@ describe('the Stillward stops shots', () => {
     run(sim, 20);
     expect(b.hp).toBeLessThan(b.maxHp - 40);
     const tower = [...sim.units.values()].find((u) => u.kind === 'tower' && u.team === 1)!;
-    shoot(sim, b, a.pos, { sourceId: tower.id });
+    shoot(sim, b, a.pos, { sourceId: tower.id, by: 'tower' });
     run(sim, 14);
     expect(a.hp).toBeLessThan(a.maxHp - 40);
   });
@@ -231,8 +250,16 @@ describe('a bot and the Stillward', () => {
     }
   });
 
-  it('keeps it when an enemy already stands inside', () => {
-    expect(worthStillward(seen(0.4, [shot()], STILLWARD_RADIUS - 0.5))).toBe(false);
+  it('raises it with an enemy at reach, for what comes from outside', () => {
+    expect(worthStillward(seen(0.4, [shot()], STILLWARD_RADIUS - 0.5))).toBe(true);
+  });
+
+  it('keeps it when the shot is already past where the edge would stand', () => {
+    const late = shot({ x: 75 + STILLWARD_RADIUS - 0.2 });
+    expect(worthStillward(seen(0.4, [late]))).toBe(false);
+    const me = pair(8).a.id;
+    const arrow = shot({ x: 77, homing: true, dirX: 0, targetId: me, by: 'champion' });
+    expect(worthStillward(seen(0.2, [arrow]))).toBe(false);
   });
 
   it('sees an enemy dome, and that its bolts would die on it from outside', () => {
@@ -261,7 +288,7 @@ describe('the Stillward around the sim', () => {
     const ctx = { units: new Map([a, b].map((u) => [u.id, u])), dead: new Set(), time: 1 };
     const stop = (angle: number, up = 1): number | null => {
       const pos = on(angle, up);
-      const p = { pos, sourceId: b.id, team: b.team } as Projectile;
+      const p = { pos, sourceId: b.id, by: b.kind, team: b.team } as Projectile;
       return stopsAt(ctx as unknown as CombatCtx, [a], p, dirTo(pos, on(0, up))!, 1);
     };
     a.pos = on(0);
@@ -279,29 +306,41 @@ describe('the Stillward around the sim', () => {
     expect(Object.keys(EFFECT_BOUNDS)).not.toContain('stillward');
   });
 
-  it('is offered nowhere while its switch is off', () => {
-    const on = STILLWARD.released !== false;
-    expect(SIGIL_LIST.includes(STILLWARD)).toBe(on);
-    expect(SIGILS.stillward !== undefined).toBe(on);
+  it('is offered with the others', () => {
+    expect(SIGIL_LIST).toContain(STILLWARD);
+    expect(SIGILS.stillward).toBe(STILLWARD);
+  });
+
+  it('is in the hands of the house bots of every 5v5', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const p of fillWithBots([], seed)) {
+        expect(p.sigils, p.championId).toEqual(houseSigils(p.championId));
+        expect(p.sigils.every((id) => SIGILS[id])).toBe(true);
+      }
+    }
+    // The headless match gives them the same.
+    const env = new Env({ seed: 3 });
+    for (const u of env.sim.units.values()) {
+      if (u.kind !== 'champion' || u.id === env.unitIds[0]) continue;
+      expect(u.sigils).toEqual(houseSigils(u.championId!));
+    }
+    expect(houseSigils('dain')).toContain('stillward');
+    // One who shoots from afar keeps the escape.
+    expect(houseSigils('ashvyn')).toEqual(['riftstep', 'mend']);
+    for (const c of CHAMPION_LIST) {
+      expect(houseSigils(c.id).includes('stillward'), c.id).toBe(c.role === 'Fighter');
+    }
   });
 
   it('is cast like a sigil, on its caster', () => {
     const { sim, a } = pair(8);
-    const all = SIGILS as Record<string, SigilDef>;
-    const before = all.stillward;
-    all.stillward = STILLWARD;
-    try {
-      a.sigils = ['stillward', 'mend'];
-      // Aimed anywhere, it stands over whoever pressed it.
-      expect(sim.castSigil(a.id, 0, { x: 90, z: 90 })).toBe(true);
-      expect(hasStillward(a, sim.time)).toBe(true);
-      expect(a.sigilCooldowns[0]).toBeCloseTo(sim.time + STILLWARD.cooldown, 5);
-      expect(ccChips(a, sim.time)).toContainEqual({ k: 'stillward' });
-      expect(sim.castSigil(a.id, 0, a.pos)).toBe(false);
-    } finally {
-      if (before) all.stillward = before;
-      else delete all.stillward;
-    }
+    a.sigils = ['stillward', 'mend'];
+    // Aimed anywhere, it stands over whoever pressed it.
+    expect(sim.castSigil(a.id, 0, { x: 90, z: 90 })).toBe(true);
+    expect(hasStillward(a, sim.time)).toBe(true);
+    expect(a.sigilCooldowns[0]).toBeCloseTo(sim.time + STILLWARD.cooldown, 5);
+    expect(ccChips(a, sim.time)).toContainEqual({ k: 'stillward' });
+    expect(sim.castSigil(a.id, 0, a.pos)).toBe(false);
   });
 
   it('says what it does', () => {

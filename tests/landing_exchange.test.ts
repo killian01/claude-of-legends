@@ -161,13 +161,13 @@ if (process.env.COL_QUIET_BENCH === '1') {
 }
 
 it('allows a single deliberate cache order during a quiet landing', () => {
-  const seat = enter(34, 7, 3, 'walk');
-  expect(seat.loaded).toBe(3);
-  expect(seat.onTime).toBe(false);
-  expect(seat.walked).toBe(true);
-  expect(seat.firstOrder).toBe(10);
-  expect(seat.cache).toBeGreaterThan(10);
-  expect(seat.cache).toBeLessThanOrEqual(30);
+  const walk = enter(35, 7, 3, 'walk');
+  expect(walk.loaded).toBe(3);
+  expect(walk.onTime).toBe(false);
+  expect(walk.walked).toBe(true);
+  expect(walk.firstOrder).toBe(10);
+  expect(walk.cache).toBeGreaterThan(10);
+  expect(walk.cache).toBeLessThanOrEqual(30);
 }, 15000);
 
 it('guides a drop-in against a moving house bot from first sight to both hits', () => {
