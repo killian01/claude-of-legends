@@ -23,6 +23,7 @@ export const EFFECT_FILES: readonly string[] = [
   'dain_cinder_guard.glb',
   'dain_ember_flurry.glb',
   'sabran.glb',
+  'ysmer_stead.glb',
 ];
 
 export function championWarmFiles(): string[] {

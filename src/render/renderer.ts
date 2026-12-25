@@ -197,7 +197,8 @@ import { disposeEffect } from './vfx/timed';
 import { TowerReachFx } from './vfx/tower_reach_fx';
 import { TowerShotFx } from './vfx/tower_shot_fx';
 import { VOIDMAUL_HOLE_ORDER } from './vfx/voidmaul_rift_fx';
-import { tradeThread } from './vfx/ysmer_fx';
+import { preloadYsmerEffects, tradeThread } from './vfx/ysmer_fx';
+import { steadFoe, steadHolds, steadTrade } from './vfx/ysmer_stead';
 import { voidmaulArenaForImpact } from './voidmaul_arena';
 import { voidmaulAttackFeedback } from './voidmaul_attack_feedback';
 import { VoidmaulImpacts } from './voidmaul_impacts';
@@ -1184,6 +1185,7 @@ export class Renderer {
           elowen: preloadElowenEffects,
           dain: preloadDainEffects,
           sabran: preloadSabranEffects,
+          ysmer: preloadYsmerEffects,
         },
       },
       next: sliced(
@@ -2064,16 +2066,27 @@ export class Renderer {
       if (!end) continue;
       const other = seenA && seenB ? b!.curr : end.prev;
       paintEffects(this.vfx, unitPaint(this.world.units, swap.unitId));
-      tradeThread(this.vfx, end.curr.x, end.curr.z, other.x, other.z);
       const source = this.world.units.get(swap.unitId);
       const target = this.world.units.get(swap.otherId);
-      if (
+      const stead =
         source?.championId === 'ysmer' &&
-        notes.casts.some((c) => c.unitId === swap.unitId && c.key === 'R')
-      ) {
-        if (seenA) blessing(this.vfx, a.mesh, 'halo');
-        if (seenB && target)
-          blessing(this.vfx, b.mesh, source.team === target.team ? 'halo' : 'snare');
+        notes.casts.some((c) => c.unitId === swap.unitId && c.key === 'R');
+      // In My Stead takes both of them in a lantern (vfx/ysmer_stead.ts); a
+      // foe's stays shut while it is held where the trade left it.
+      const [hers, theirs] = seenA ? [end.curr, other] : [other, end.curr];
+      const foe = steadFoe(source?.team, target?.team, this.viewerTeam);
+      const held = (at: Vec2) => {
+        const t = this.tracked.get(swap.otherId);
+        const u = this.world.units.get(swap.otherId);
+        if (!t || !u || !(t.mesh.visible || u.dead)) return steadHolds(null, at);
+        const rooted = isRooted(u, this.world.time);
+        return steadHolds({ dead: u.dead, rooted, x: t.curr.x, z: t.curr.z }, at);
+      };
+      if (!stead || !steadTrade(this.vfx, hers, theirs, foe ? held : undefined)) {
+        // Any other trade, or one cast before the lanterns' file is in.
+        tradeThread(this.vfx, end.curr.x, end.curr.z, other.x, other.z);
+        if (stead && seenA) blessing(this.vfx, a.mesh, 'halo');
+        if (stead && seenB && target) blessing(this.vfx, b.mesh, foe ? 'snare' : 'halo');
       }
       paintEffects(this.vfx, null);
       playSfx('chime', 0.8 * this.sfxGain(end.curr.x, end.curr.z));

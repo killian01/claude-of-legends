@@ -90,6 +90,8 @@ Slice 2 (`src/sim/content/bots/hints.ts`, a playbook under `content/playbooks/`)
   hand. She wore the KayKit `mage.glb` until then.
   Elowen already reads as a ghost, so Ysmer is a living lamplighter.
 - The trade: a thin thread of amber light between the two spots for a beat, and a flash at both.
+  In My Stead has shapes of its own since 2026-12-25: a tall lantern closes round each of the
+  two, and a foe's stays shut while it is held (docs/ysmer-model.md).
 - Portrait and the four ability paintings: requested from the harness with the shared style
   blocks (`docs/design/portrait-prompts.md`, `docs/design/icon-art-style.md`),
   `public/portraits/ysmer.webp` and `public/icons/abilities/ysmer_{Q,W,E,R}.webp`.

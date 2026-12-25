@@ -25,6 +25,7 @@ import { preloadDainEffects } from './vfx/dain_fx';
 import { preloadElowenEffects } from './vfx/elowen_fx';
 import { flatDisc } from './vfx/shapes';
 import { preloadSylraEffects } from './vfx/sylra_fx';
+import { preloadYsmerEffects } from './vfx/ysmer_fx';
 
 // Show the weapon's profile without obscuring the face. Long silhouettes
 // need more room in side view, including Vesk's rifle after a shot.
@@ -128,6 +129,7 @@ export class PickStage {
     if (c.id === 'dain') void preloadDainEffects();
     if (c.id === 'sylra') void preloadSylraEffects();
     if (c.id === 'elowen') void preloadElowenEffects();
+    if (c.id === 'ysmer') void preloadYsmerEffects();
     const actor = await createChampionVisual(c.id, teamColor, skin, { ring: false });
     if (generation !== this.generation) {
       if (actor) {

@@ -5,6 +5,7 @@
 // target, lifetime and number; these read the zone's radius and age.
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ornament } from '../figures/spellwork';
 import { asSignal, basicMat, flatDisc, flatRing } from './shapes';
 import { SPRITE } from './sprites';
@@ -17,6 +18,26 @@ export const SPARK = { warm: 0xffc46b, cool: 0x9fd8ff } as const;
 
 // How long the thread of a trade hangs between its two spots.
 export const THREAD_MS = 520;
+
+// In My Stead's shapes (scripts/build_ysmer_stead.py), played by ysmer_stead.ts.
+export const STEAD_FILE = 'ysmer_stead.glb';
+let stead: THREE.Group | undefined;
+let loading: Promise<void> | undefined;
+
+export function steadTemplate(): THREE.Group | undefined {
+  if (!stead) void preloadYsmerEffects();
+  return stead;
+}
+
+export function preloadYsmerEffects(): Promise<void> {
+  const load = (file: string) => new GLTFLoader().loadAsync(`/models/effects/${file}`);
+  loading ??= load('ysmer_stead.glb')
+    .then((g) => {
+      stead = g.scene;
+    })
+    .catch((error: unknown) => console.warn('Ysmer effects failed to load:', error));
+  return loading;
+}
 
 // A bead of lamplight: a hot white core in an amber sheath, round so it
 // reads the same from every heading.
@@ -164,8 +185,9 @@ export function sparkImpact(fx: VfxSystem, x: number, z: number): void {
   fx.sparkBurst(x, 1.0, z, SPARK.cool, 4, 3.5, { life: 0.3, size: 0.28 });
 }
 
-// In My Stead: the lantern raised, a column of lamplight at her feet.
+// In My Stead, until its file is in: a column of lamplight at her feet.
 export function steadRaise(fx: VfxSystem, x: number, z: number): void {
+  if (stead) return;
   fx.pillars.spawn(x, z, 0.9, 4.5, LAMP.main, 420, 0.35);
   fx.rings.spawn(x, z, 1.6, LAMP.glow, 380, { width: 0.2, alpha: 0.8 });
 }

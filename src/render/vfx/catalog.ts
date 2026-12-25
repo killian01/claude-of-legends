@@ -105,6 +105,7 @@ import {
   wickImpact,
   wickTrail,
 } from './ysmer_fx';
+import { steadTrade } from './ysmer_stead';
 
 // The caster's drawn body, for an effect that rides it (a dash): its holder
 // in the scene, and where the sim has the caster now (null once it is gone).
@@ -156,6 +157,10 @@ export interface SpellVisual {
     fromZ?: number,
     body?: CasterBody,
   ) => void;
+  // Fired where two have traded places by this spell: (x, z) is where the
+  // caster stands now. The renderer plays a match's own, which knows who is
+  // held; this is the preview's and the warm-up's.
+  trade?: (fx: VfxSystem, x: number, z: number, otherX: number, otherZ: number) => void;
   // Replace the default zone mesh; hostile tells the viewer's foes apart.
   zone?: (radius: number, colors: SchoolColors, hostile: boolean) => THREE.Object3D;
   // Per-frame while the zone lives; holder is the mesh this entry built.
@@ -1002,10 +1007,12 @@ export const SPELL_VFX: Readonly<Record<string, SpellVisual>> = {
     projectileTick: (fx, x, z, dtMs, _colors, _nowMs, holder) => sparkTick(fx, x, z, holder, dtMs),
     impact: (fx, x, z) => sparkImpact(fx, x, z),
   },
-  // In My Stead: the lantern raised, a column of lamplight where she stood.
+  // In My Stead: a lantern of iron round each of the two (ysmer_stead.ts).
   ysmer_R: {
     castFx: (fx, x, z, _dirX, _dirZ, _colors, fromX, fromZ) =>
       steadRaise(fx, fromX ?? x, fromZ ?? z),
+    trade: (fx, x, z, otherX, otherZ) =>
+      void steadTrade(fx, { x, z }, { x: otherX, z: otherZ }, () => true),
   },
 };
 

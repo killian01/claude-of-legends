@@ -10,6 +10,9 @@
 //     [--alone Q=dx,dz,back,near|view] (that key cast with the champion alone,
 //     aimed dx,dz from its spot, from `back` units behind it so a dash ends
 //     there, the lens riding along; repeatable)
+//     [--with R=foe,dx,dz,near|view,look] (that key cast at `ally`, `foe` or a foe
+//     by its id, `vesk`, standing dx,dz from the champion, nobody else in the frame, the lens
+//     `look` of the way along, 0 to 1; for a trade of places)
 //     [--walk] (also the stride across the frame, every tick, as walk.webp at the
 //     sim's own pace, and walk_sheet.jpg to read the feet frame by frame)
 //
@@ -59,6 +62,14 @@ process.argv.forEach((arg, i) => {
   const [key, spec] = process.argv[i + 1].split('=');
   const [dx, dz, back, camera] = spec.split(',');
   alone.set(key, [Number(dx), Number(dz), Number(back ?? 0), camera ?? 'near']);
+});
+// Keys cast at one other champion alone in the frame with it.
+const paired = new Map();
+process.argv.forEach((arg, i) => {
+  if (arg !== '--with') return;
+  const [key, spec] = process.argv[i + 1].split('=');
+  const [who, dx, dz, camera, look] = spec.split(',');
+  paired.set(key, [who, Number(dx), Number(dz), camera ?? 'near', Number(look ?? 0.5)]);
 });
 // The tick each beat's armed strike is ordered on.
 const strikeAt = new Map();
@@ -152,14 +163,17 @@ try {
     await page.evaluate(() => window.__present.stand());
     await page.evaluate(() => window.__present.step(6));
     const ok = await page.evaluate(
-      (name, by) =>
-        by
-          ? window.__present.castAlone(name, ...by)
-          : name === 'attack'
-            ? window.__present.attack()
-            : window.__present.cast(name),
+      (name, by, pair) =>
+        pair
+          ? window.__present.castWith(name, ...pair)
+          : by
+            ? window.__present.castAlone(name, ...by)
+            : name === 'attack'
+              ? window.__present.attack()
+              : window.__present.cast(name),
       beat.name,
       alone.get(beat.name) ?? null,
+      paired.get(beat.name) ?? null,
     );
     if (!ok) console.error(`${beat.name}: refused`);
     // A key that arms the next strike is shown with that strike.

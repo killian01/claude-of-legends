@@ -258,6 +258,28 @@ const present = {
     face(dx, dz);
     return sim.castAbility(hero.id, key, { x: hero.pos.x + dx, z: hero.pos.z + dz });
   },
+  // A spell that needs somebody at its aim (a trade of places), cast at
+  // `ally`, `foe` or a foe by its champion's id, standing (dx, dz) from the champion, nobody else in the
+  // frame. The lens looks at `look` of the way from where it was
+  // cast, and that point is the open paving where a champion stands alone.
+  castWith(
+    key: AbilityKey,
+    who: string,
+    dx: number,
+    dz: number,
+    camera = 'near',
+    look = 0.5,
+  ): boolean {
+    place(true);
+    const other = who === 'ally' ? ally : (foes.find((f) => f.championId === who) ?? foes[0]);
+    if (!other) return false;
+    hero.pos = { x: STAND_AT.x - dx * look, z: STAND_AT.z - dz * look };
+    other.pos = { x: hero.pos.x + dx, z: hero.pos.z + dz };
+    lens(camera === 'near');
+    aimCamera(STAND_AT);
+    face(dx, dz);
+    return sim.castAbility(hero.id, key, { ...other.pos });
+  },
   attack(): boolean {
     place();
     lens(false);

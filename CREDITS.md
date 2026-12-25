@@ -57,6 +57,7 @@ geometry; no third-party asset.
 | `dain_blazing_jab.glb` | Built in Blender for this project by `scripts/build_dain_jab.py` | killian01 | The repository's `LICENSE` |
 | `dain_cinder_guard.glb` | Built in Blender for this project by `scripts/build_dain_guard.py` | killian01 | The repository's `LICENSE` |
 | `dain_ember_flurry.glb` | Built in Blender for this project by `scripts/build_dain_flurry.py` | killian01 | The repository's `LICENSE` |
+| `ysmer_stead.glb` | Built in Blender for this project by `scripts/build_ysmer_stead.py`, its three pictures painted by the same script | killian01 | The repository's `LICENSE` |
 | `elowen_attack_wisp.glb`, `elowen_mist_lance.glb`, `elowen_veil.glb`, `elowen_step.glb`, `elowen_whiteout.glb` | Modelled in Blender for this project by `scripts/build_elowen_effects.py` (layered mist geometry with generated alpha textures), exported by `scripts/export_elowen_effects.py` (docs/elowen-model.md) | killian01 | The repository's `LICENSE` |
 | `cairn.glb` | The stones at the heart of each point of Hold the Points: modelled from nothing in Blender by `scripts/build_cairn.py` (five rough flat stones, a crown stone of light), drawn by `src/render/point_stones.ts` | killian01 | The repository's `LICENSE` |
 
