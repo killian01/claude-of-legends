@@ -134,10 +134,12 @@ void main() {
   float alpha;
   if ( vGround > 0.5 ) {
     float r = length( vAt.xz );
-    float edge = 1.0 - smoothstep( 0.0, 0.13, abs( r - reach ) );
+    float edge = 1.0 - smoothstep( 0.06, 0.16, abs( r - reach ) );
+    // A dark line round the bright one, so the edge reads on snow too.
+    float line = 1.0 - smoothstep( 0.2, 0.34, abs( r - reach ) );
     float inner = smoothstep( reach - 1.1, reach, r ) * step( r, reach );
-    alpha = max( edge * 0.95, inner * 0.34 ) + light * 0.25;
-    color = mix( uDeep, uRim, clamp( edge + light, 0.0, 1.0 ) );
+    alpha = max( max( edge * 0.95, line * 0.62 ), inner * 0.5 ) + light * 0.25;
+    color = mix( uDeep * ( 1.0 - 0.6 * line ), uRim, clamp( edge + light, 0.0, 1.0 ) );
   } else {
     float facing = abs( dot( normalize( vN ), normalize( vView ) ) );
     float rim = pow( 1.0 - facing, 2.4 );
@@ -145,8 +147,8 @@ void main() {
     float low = 1.0 - smoothstep( 0.0, 1.5, vAt.y );
     float sweep = 1.0 - smoothstep( 0.0, 0.3, abs( fract( uTime * 0.7 ) * 5.6 - vAt.y - 0.3 ) );
     float lit = rim + light + uFlash;
-    alpha = 0.07 + rim * 0.72 + low * 0.16
-      + vein * ( 0.16 + rim * 0.5 + sweep * 0.3 + light * 1.5 + uFlash * 0.6 ) + light * 0.55
+    alpha = 0.12 + rim * 0.72 + low * 0.16
+      + vein * ( 0.3 + rim * 0.5 + sweep * 0.3 + light * 1.5 + uFlash * 0.6 ) + light * 0.55
       + uFlash * 0.18;
     color = mix( uDeep, uRim, clamp( lit * 0.8 + vein * 0.55, 0.0, 1.0 ) );
     color = mix( color, vec3( 1.0 ), clamp( light * 0.55 + rim * rim * 0.35, 0.0, 0.85 ) );
@@ -168,7 +170,7 @@ export function domeGeometry(): THREE.BufferGeometry {
   };
   const dome = new THREE.SphereGeometry(STILLWARD_RADIUS, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2);
   dome.scale(1, HEIGHT, 1);
-  const band = new THREE.RingGeometry(STILLWARD_RADIUS - 1.1, STILLWARD_RADIUS + 0.16, 64, 2);
+  const band = new THREE.RingGeometry(STILLWARD_RADIUS - 1.1, STILLWARD_RADIUS + 0.36, 64, 2);
   band.rotateX(-Math.PI / 2);
   band.translate(0, 0.07, 0);
   const merged = mergeGeometries([mark(band, 1), mark(dome, 0)]);

@@ -45,8 +45,8 @@ dome's edge.
 ## The picture
 
 `src/render/stillward_dome.ts`: one surface, one program, linked before the match with the others. Clear
-in the middle, bright at the rim, veined like a leaf, with a band on the ground at the sim's own radius:
-that is where to step in. Green for the viewer's side, ember red for the other. It snaps up from the
+in the middle, bright at the rim, veined like a leaf, with a band on the ground at the sim's own radius,
+a dark line round it so it reads on snow: that is where to step in. Green for the viewer's side, ember red for the other. It snaps up from the
 feet in a fifth of a second; a stopped shot flashes at the edge, throws its pieces back and sends a
 ripple of light through the veins; it thins over its last moments.
 
