@@ -35,7 +35,6 @@ import { stoneArena, voidmaulStones } from '../sim/combat/voidmaul_stones';
 import type { FrayGameId } from '../sim/content/bouts/games';
 import { heartwoodOf } from '../sim/content/grafts';
 import { creatureOfRing, WRATH_EXECUTE_FRAC } from '../sim/content/rings';
-import { SIGILS } from '../sim/content/sigils';
 import type { VoidmaulAttackKind } from '../sim/content/voidmaul_slam';
 import { onFountain } from '../sim/fountain';
 import { copy, type Vec3 } from '../sim/geo';
@@ -1162,7 +1161,7 @@ export class Renderer {
       art: {
         ...VOIDMAUL_WARM_ART,
         ...(championIds.includes('sabran') ? { sabran_wights: wightWarmArt } : {}),
-        ...(SIGILS.stillward ? { stillward: stillwardWarmArt } : {}),
+        stillward: stillwardWarmArt,
         bolt: () => ({
           root: buildProjectileMesh(WARM_BOLT, this.world, 0xffffff),
           age: () => undefined,

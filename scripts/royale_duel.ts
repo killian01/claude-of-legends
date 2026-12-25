@@ -16,7 +16,7 @@
 //     [--stage both|landing|post-calm] [--only fenn] [--with ostrand]
 // `--with` adds a champion still behind its release switch to the field.
 // `--sigil stillward` gives the first of each pair that sigil in place of its
-// Riftstep, one still behind its switch included, and prints how often it
+// Riftstep and prints how often it
 // wins and how often it was pressed; `--sigil riftstep` is the line to read it against.
 
 import { readFileSync } from 'node:fs';
@@ -25,7 +25,6 @@ import { royalePolicy } from '../src/sim/content/bots/royale';
 import type { RoyaleSkillId } from '../src/sim/content/bots/royale_skills';
 import { CHAMPION_LIST, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';
 import { assemblePlanet } from '../src/sim/content/planet';
-import { SIGILS, type SigilDef, STILLWARD } from '../src/sim/content/sigils';
 import { dist, heading, type Vec3 } from '../src/sim/geo';
 import { SphereGround } from '../src/sim/ground';
 import { royaleHouseChampions } from '../src/sim/royale/fill';
@@ -49,7 +48,6 @@ const skill = opt('--skill', 'normal') as RoyaleSkillId;
 const stageArg = opt('--stage', 'both');
 const only = opt('--only', '');
 const sigil = opt('--sigil', '');
-if (sigil === STILLWARD.id) (SIGILS as Record<string, SigilDef>)[sigil] = STILLWARD;
 // The duels the sigil's holder won, those with a result, and its presses.
 const held = { won: 0, of: 0, pressed: 0 };
 const withIds = opt('--with', '')

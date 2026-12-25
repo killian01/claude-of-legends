@@ -72,7 +72,7 @@ function playPair(mod, styles, a, b) {
       for (const team of [0, 1]) {
         for (const [i, championId] of mod.fillTeam([], rng).entries()) {
           const unit = sim.addChampion(team, undefined, championId, i % 3);
-          unit.sigils = ['riftstep', 'mend'];
+          unit.sigils = mod.houseSigils(championId);
           sim.attachPolicy(unit.id, team === teamA ? styleA.policy : styleB.policy);
         }
       }
@@ -122,6 +122,7 @@ if (!isMainThread) {
       "export { fillTeam } from '../src/sim/fill';",
       "export { Rng } from '../src/sim/rng';",
       "export { HOUSE_STYLES } from '../src/sim/content/bots/house';",
+      "export { houseSigils } from '../src/sim/content/bots/house_sigils';",
       "export { validatePlaybook } from '../src/sim/playbook';",
       "export { playbookPolicy } from '../src/sim/playbook/interpreter';",
       '',

@@ -14,12 +14,14 @@ import type { CombatCtx } from './sim_context';
 import { isSpellTarget } from './spell_targets';
 import { shielded, stillwardHolders, stopsAt } from './stillward';
 import type { TeamId, Vec2 } from './types';
-import type { Unit } from './unit';
+import type { Unit, UnitKind } from './unit';
 import { createWallSegment } from './walls';
 
 export interface Projectile {
   id: number;
   sourceId: number;
+  // What launched it: a dead minion is gone from the units while its shot flies on.
+  by?: UnitKind;
   team: TeamId;
   pos: Vec2;
   dir: Vec2;

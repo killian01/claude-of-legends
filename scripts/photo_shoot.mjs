@@ -12,6 +12,7 @@
 // the scene, a `view` (eye, look, lens) and an exposure `ev`; `keep` is the
 // index of the best one. A shot with a `clip` is filmed as well, frame by
 // frame on the page's own clock: { from, seconds, fps, path: [{ t, view }] }.
+// `size` asks for other pixels than 1920 by 1080.
 //
 // Needs the Vite client running (CLIENT_PORT, default 5178) and ffmpeg. A
 // software-rendered browser takes seconds a draw; the frames come out whole
@@ -140,7 +141,7 @@ async function main() {
     // A browser each: a scene holds a map's textures, and lets go of them all.
     const browser = await openBrowser();
     try {
-      const page = await openScene(browser, shot.scene, proof ? PROOF : FULL);
+      const page = await openScene(browser, shot.scene, proof ? PROOF : (shot.size ?? FULL));
       const takes = shot.takes.map((take, n) => ({ ...take, n }));
       const wanted = proof
         ? takes

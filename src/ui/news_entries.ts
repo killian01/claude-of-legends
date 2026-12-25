@@ -43,6 +43,22 @@ export const NEWS_PICTURES_FROM = '2026-12-15';
 
 export const NEWS: readonly NewsEntry[] = [
   {
+    day: '2026-12-25',
+    title: 'Stillward, a new sigil: a dome that stops their shots',
+    body: [
+      'Press it and a dome of green glass snaps up around you for 2 seconds. It walks with you, ' +
+        'and every shot an enemy champion or minion sends from outside breaks on it: arrows, ' +
+        'bolts, even snowballs. Your friends inside are safe too.',
+      'The way past it is to step inside: a shooter under the dome shoots freely. Towers and ' +
+        'creatures fire through it, and it does not stop blades, blasts or what falls from above.',
+      'Pick it as one of your two sigils in any mode. The house fighters use it too, so watch ' +
+        'for a red dome and hold your best shot until it is gone.',
+    ],
+    image: 'stillward-dome.webp',
+    video: 'stillward-dome.mp4',
+    link: { label: 'Play now', to: 'play' },
+  },
+  {
     day: '2026-12-24',
     title: 'Sabran raises the dead to fight for him',
     body: [

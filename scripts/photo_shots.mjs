@@ -819,6 +819,66 @@ const spells = [
 
 const sigils = [
   {
+    id: 'stillward-volley',
+    family: 'spell',
+    about:
+      'The Stillward, a sigil: Dain stands under a dome of green glass. The lance of Elowen has just broken on its edge, and the arrow of Ashvyn is on its way.',
+    scene: {
+      place: 'orchard',
+      shadow: 16,
+      snow: true,
+      cast: [
+        { who: 'dain', at: midway.at(0, 0), face: midway.at(4, -7) },
+        { who: 'ashvyn', team: 1, at: midway.at(5, 3.8), face: midway.at(0, 0) },
+        { who: 'elowen', team: 1, at: midway.at(6.9, -2), face: midway.at(0, 0) },
+      ],
+      script: [
+        { t: 0.35, who: 0, do: 'dome' },
+        { t: 0.4, who: 2, do: 'cast', key: 'Q', at: midway.at(0, 0) },
+        { t: 0.45, who: 1, do: 'attack', target: 0 },
+      ],
+    },
+    keep: 1,
+    takes: each([0.57, 0.6, 0.63], [midway.view([1.7, -10.5, 2.95], [2.85, 0, 1.8], 44)], {
+      ev: 0.2,
+    }),
+  },
+  {
+    id: 'stillward-holds',
+    family: 'spell',
+    about:
+      'The Stillward, a sigil: a lance flies at Dain, a dome of green glass snaps up around him, and the lance and the arrows after it break on its edge.',
+    scene: {
+      place: 'orchard',
+      shadow: 16,
+      snow: true,
+      cast: [
+        { who: 'dain', at: midway.at(0, 0), face: midway.at(4, -7) },
+        { who: 'ashvyn', team: 1, at: midway.at(5, 3.8), face: midway.at(0, 0) },
+        { who: 'elowen', team: 1, at: midway.at(6.9, -2), face: midway.at(0, 0) },
+      ],
+      script: [
+        { t: 0.4, who: 2, do: 'cast', key: 'Q', at: midway.at(0, 0) },
+        { t: 0.35, who: 0, do: 'dome' },
+        { t: 0.45, who: 1, do: 'attack', target: 0 },
+        { t: 1.05, who: 2, do: 'attack', target: 0 },
+        // The dome is gone, and this one lands.
+        { t: 2.7, who: 1, do: 'cast', key: 'E', at: midway.at(0, 0) },
+      ],
+    },
+    takes: [],
+    size: [1280, 720],
+    clip: {
+      from: 0.1,
+      seconds: 4,
+      fps: 24,
+      path: [
+        { t: 0.1, view: midway.view([1.8, -10.8, 3], [2.9, 0, 1.8], 45) },
+        { t: 4.1, view: midway.view([1, -9.8, 2.7], [2.7, 0, 1.8], 45) },
+      ],
+    },
+  },
+  {
     id: 'stillward',
     family: 'spell',
     about:

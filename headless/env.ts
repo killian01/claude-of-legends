@@ -13,6 +13,7 @@ import { buildMatchSim, type ReplayPick } from '../src/net/replay';
 import { POLICY_PERIOD_TICKS } from '../src/sim/bot_driver';
 import { defaultBotFor } from '../src/sim/content/bots';
 import { houseSeats } from '../src/sim/content/bots/house';
+import { houseSigils } from '../src/sim/content/bots/house_sigils';
 import { TEAM_SIZE } from '../src/sim/fill';
 import type { ForgedChampionDef } from '../src/sim/forge/forged_def';
 import type { LanePreference } from '../src/sim/playbook/types';
@@ -113,7 +114,7 @@ export class Env {
       name: `seat${i}`,
       team: s.team,
       championId: s.championId,
-      sigils: s.sigils ?? ['riftstep', 'mend'],
+      sigils: s.sigils ?? (s.remote ? ['riftstep', 'mend'] : houseSigils(s.championId)),
       ...(s.remote ? {} : { bot: s.bot ?? defaultBotFor(s.lanes) }),
       ...(s.lanes ? { lanes: [...s.lanes] } : {}),
     }));

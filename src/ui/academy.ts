@@ -224,7 +224,7 @@ const CSS = `${BALANCE_CSS}
 .ac-champ-t b { font-size: 12.5px; color: #e0ecf3; }
 .ac-champ-t small { font-size: 10.5px; color: #7f9cae; }
 .ac-champ-blurb { color: #8fa6b6; font-size: 12px; line-height: 1.45; margin: 0 0 10px; }
-/* The sigils as a grid of all four, two of them lit and numbered in the
+/* The sigils as a grid, two of them lit and numbered in the
    order they were picked; a click on another swaps the older one out. */
 .ac-sigils { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px;
   margin: 4px 0 10px; }
@@ -1008,7 +1008,7 @@ export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): 
     return card;
   }
 
-  // The sigils as a grid, all four with what each does, two of them lit
+  // The sigils as a grid, each with what it does, two of them lit
   // and numbered in the order they were picked (ui/academy_steps.ts,
   // pickSigil): a bot always holds exactly two.
   function sigilGrid(
@@ -1169,7 +1169,7 @@ export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): 
           'A bot keeps its champion; make another bot for another one.',
       ),
     );
-    who.append(el('div', 'ac-fieldlabel', 'Sigils, two of the four'));
+    who.append(el('div', 'ac-fieldlabel', 'Sigils, pick two'));
     who.append(
       sigilGrid(bot.sigils, (next) => {
         bot.sigils = next;
@@ -1318,8 +1318,8 @@ export function openAcademy(container: HTMLElement, opts: AcademyOptions = {}): 
         'ac-lead',
         'Top to bottom, the first play whose condition holds and that can act this slot is ' +
           'the one that acts; a play that cannot act (nothing to farm, nothing to buy) passes ' +
-          'the turn down. Dodging, skill points and recall discipline are reflexes the engine ' +
-          'keeps for every bot.',
+          'the turn down. Dodging, the Stillward, skill points and recall discipline are reflexes ' +
+          'the engine keeps for every bot.',
       ),
     );
     def.plays.forEach((play, index) => {

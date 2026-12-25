@@ -94,7 +94,7 @@ function playPair(mod, a, b) {
         const line = team === teamA ? lineA : lineB;
         for (let i = 0; i < TEAM; i++) {
           const unit = sim.addChampion(team, undefined, line[i], i % 3);
-          unit.sigils = ['riftstep', 'mend'];
+          unit.sigils = mod.houseSigils(line[i]);
           const style =
             mod.HOUSE_STYLES.find((s) => s.champion === line[i]) ??
             mod.HOUSE_STYLES.find((s) => s.id === styles[i]);
@@ -140,6 +140,7 @@ if (!isMainThread) {
       "export { Rng } from '../src/sim/rng';",
       "export { CHAMPION_LIST, UNRELEASED_CHAMPIONS } from '../src/sim/content/champions';",
       "export { HOUSE_STYLES, drawHouseStyle } from '../src/sim/content/bots/house';",
+      "export { houseSigils } from '../src/sim/content/bots/house_sigils';",
       '',
     ].join('\n'),
   );

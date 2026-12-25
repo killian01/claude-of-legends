@@ -1,5 +1,4 @@
-// The four launch Sigils (game definition): every participant picks two at
-// champion select (a fixed default until the select screen lands in phase 6).
+// The Sigils (game definition): every participant picks two at champion select.
 // Data-as-code on the same CastSpec primitives as abilities.
 
 import type { CastSpec } from '../combat/casting';
@@ -11,8 +10,6 @@ export interface SigilDef {
   cooldown: number;
   castRange: number;
   spec: CastSpec;
-  // false: made and tested, offered to nobody and taken from nobody yet.
-  released?: false;
 }
 
 // 150 s (down from 210) and range 5.5 (up from 4.5): the old blink was both
@@ -68,8 +65,7 @@ const SEAR: SigilDef = {
   },
 };
 
-// The dome that stops shots (src/sim/stillward.ts). Hidden until its painting
-// is in: docs/design/stillward.md says what the night that turns it on does.
+// The dome that stops shots (src/sim/stillward.ts, docs/design/stillward.md).
 export const STILLWARD: SigilDef = {
   id: 'stillward',
   name: 'Stillward',
@@ -80,13 +76,10 @@ export const STILLWARD: SigilDef = {
     searchRadius: 0,
     effects: [{ kind: 'stillward', duration: STILLWARD_SECONDS }],
   },
-  released: false,
 };
 
-const EVERY_SIGIL: readonly SigilDef[] = [RIFTSTEP, ZEPHYR, MEND, SEAR, STILLWARD];
-
 // What a participant may pick, in the order the screens show them.
-export const SIGIL_LIST: readonly SigilDef[] = EVERY_SIGIL.filter((s) => s.released !== false);
+export const SIGIL_LIST: readonly SigilDef[] = [RIFTSTEP, ZEPHYR, MEND, SEAR, STILLWARD];
 
 export const SIGILS: Readonly<Record<string, SigilDef>> = Object.fromEntries(
   SIGIL_LIST.map((s) => [s.id, s]),

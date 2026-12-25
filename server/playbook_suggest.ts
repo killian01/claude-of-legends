@@ -118,7 +118,7 @@ A playbook is {"version":3,"plays":[Play...],"kit"?:Kit,"lanes"?:["top"|"mid"|"b
 slot (four per second) the bot walks the list top down; the first play whose trigger holds AND
 whose behavior can act this slot is the one that acts. A behavior that cannot act (nothing to
 farm, nothing affordable) passes to the next play. Reflexes run before the list and are not yours
-to write: dodging skillshots and zones, the banked recast home, spending skill points, holding a
+to write: dodging skillshots and zones, the banked recast home, raising the Stillward against a shot on its way, spending skill points, holding a
 recall channel. The micro (last hits, aim, which key is the escape, the steps of a kite) is the
 engine's too.
 The kit is what the bot works toward, as opposed to what it does now:
@@ -144,6 +144,7 @@ least one of the two):
  {"kind":"warden","state":"up"|"spawning"|"down","within"?:seconds,"hpAtMost"?:0..1,"near"?:units} (spawning: due within the seconds, default 20; up narrows to a live Warden at or under hpAtMost of its health and within near units of the bot, what a finish play reads: every new bot has "finish-warden" and "finish-creature" right above "fight", the last strikes on a body in reach whatever is in sight, and they are VALID)
  {"kind":"creature","which"?:"pyrefang"|"voidmaul"|"ascendant"|"any","state":"up"|"spawning"|"down","within"?:seconds,"hpAtMost"?:0..1,"near"?:units} a ring creature (the Pyrefang on the bot ring, the Voidmaul on the top ring, ascendant for either ring's Ascendant, the fourth rise and every later one, a team's fight; any by default): up while one is alive, spawning when due within the seconds (default 20), down when none is
  {"kind":"abilityReady","key":"Q"|"W"|"E"|"R"} {"kind":"sigilReady","id":"riftstep"|"zephyr"|"mend"|"sear"} {"kind":"lane","is":"top"|"mid"|"bot"|"jungle"} (jungle: the seat holds no lane, the forest's)
+ sigilReady takes "stillward" too, the dome that stops shots from outside it
  {"kind":"allyFighting","within":0..200} an allied champion within the radius has an enemy champion within 10 of it
  {"kind":"numbers","within":0..200,"atLeast"?:-10..10,"atMost"?:-10..10} allied champions within the radius (the bot itself counted) minus enemy champions in sight there: atLeast 0 is an even fight or better, atLeast 1 an advantage, atMost -1 outnumbered
  {"kind":"odds","within"?:0..200 (20),"below"?:0..1,"atLeast"?:0..1} the fight's odds: the strength of the allied champions within the radius (the bot itself counted, each weighed by health and level) over both sides' together; 0.5 is an even fight, above it an advantage, below it a losing one

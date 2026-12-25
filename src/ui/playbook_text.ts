@@ -359,7 +359,9 @@ export const TRIGGER_FORMS: Readonly<Record<Trigger['kind'], KindForm>> = {
   },
   sigilReady: {
     label: 'a sigil is ready',
-    choices: [{ key: 'id', label: 'sigil', options: ['riftstep', 'zephyr', 'mend', 'sear'] }],
+    choices: [
+      { key: 'id', label: 'sigil', options: ['riftstep', 'zephyr', 'mend', 'sear', 'stillward'] },
+    ],
   },
   lane: {
     label: 'assigned lane',

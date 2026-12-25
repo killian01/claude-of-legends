@@ -24,6 +24,7 @@
 // Solo Respawn under 34, two opening plans and bot picks on landing.
 // All three again under 38, Sabran joining the pool, and once more before 38
 // shipped: the dead of a Sabran who has faced nowhere yet rise on the ground.
+// All three again under 39, the Stillward joining the sigils they draw.
 //
 // A red run means a seam moved the battle royale: a changed order of random
 // draws in the Dusk, the Seedfalls, the caches, the Grafts, the drop or the
@@ -52,9 +53,9 @@ interface Golden {
 }
 
 const GOLDEN = {
-  respawnSolo7: { landed60: 845750052, end: 2051602616 },
-  oneLifeSolo7: { landed60: 2386920838, end: 2412807713 },
-  oneLifeTrios5: { landed60: 2434576507, end: 617661303 },
+  respawnSolo7: { landed60: 4287699982, end: 2734454321 },
+  oneLifeSolo7: { landed60: 1635865822, end: 2626588218 },
+  oneLifeTrios5: { landed60: 2039322620, end: 1858419259 },
 } satisfies Record<string, Golden>;
 
 const AFTER_LANDING_TICKS = Math.round(60 / DT);

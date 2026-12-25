@@ -75,6 +75,7 @@ export const SIGIL_ICON_IMAGES: ReadonlySet<string> = new Set<string>([
   'zephyr',
   'mend',
   'sear',
+  'stillward',
 ]);
 
 // Item paintings shipped at public/icons/items/<itemId>.webp.

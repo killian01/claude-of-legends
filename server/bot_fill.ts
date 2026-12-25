@@ -15,6 +15,7 @@
 // registers them as players.
 
 import { gentleSeats, houseName, houseSeats } from '../src/sim/content/bots/house';
+import { houseSigils } from '../src/sim/content/bots/house_sigils';
 import { CHAMPIONS } from '../src/sim/content/champions';
 import { earnedSkinIndex, HOUSE_EARNED_ODDS } from '../src/sim/content/skins';
 import { TEAM_SIZE } from '../src/sim/fill';
@@ -103,7 +104,7 @@ export function fillWithBots(
         name: houseName(seat.bot),
         team,
         championId: seat.championId,
-        sigils: ['riftstep', 'mend'],
+        sigils: houseSigils(c.id),
         // Deterministic cosmetic variety; the sim clamps out-of-range picks.
         skin:
           looks.int(HOUSE_EARNED_ODDS) === 0

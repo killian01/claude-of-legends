@@ -355,6 +355,7 @@ const SIGIL_RECIPES: Record<string, { pal: PaletteName; prim: PrimitiveName }> =
   zephyr: { pal: 'wind', prim: 'swirl' },
   mend: { pal: 'life', prim: 'cross' },
   sear: { pal: 'fire', prim: 'flame' },
+  stillward: { pal: 'life', prim: 'ring' },
 };
 
 export function sigilIconUrl(sigil: SigilDef): string {

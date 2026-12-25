@@ -33,16 +33,14 @@ export function shielded(
   p: Readonly<Projectile>,
   u: Readonly<Unit>,
 ): boolean {
-  const source = ctx.units.get(p.sourceId);
-  if (!source || !stoppable(source)) return false;
+  if (!stoppable(p)) return false;
   return holders.some(
     (h) => against(ctx, h, p) && !p.under?.includes(h.id) && within(u.pos, h.pos, STILLWARD_RADIUS),
   );
 }
 
 // A tower's shot, a creature's and a camp's go through.
-const stoppable = (source: Readonly<Unit>): boolean =>
-  source.kind === 'champion' || source.kind === 'minion';
+const stoppable = (p: Readonly<Projectile>): boolean => p.by === 'champion' || p.by === 'minion';
 
 const against = (ctx: CombatCtx, h: Readonly<Unit>, p: Readonly<Projectile>): boolean =>
   h.team !== p.team && !h.dead && !ctx.dead.has(h.id);
@@ -59,8 +57,9 @@ export function stopsAt(
   step: number,
 ): number | null {
   if (holders.length === 0) return null;
+  if (!stoppable(p)) return null;
+  // Gone for a minion that died with its shot in the air: it stands nowhere.
   const source = ctx.units.get(p.sourceId);
-  if (!source || !stoppable(source)) return null;
   const to = offset(p.pos, dir, step);
   let first: number | null = null;
   for (const h of holders) {
@@ -68,7 +67,8 @@ export function stopsAt(
     const near = segmentDist(h.pos, p.pos, to);
     if (near.d > STILLWARD_RADIUS) continue;
     const past = within(p.pos, h.pos, STILLWARD_RADIUS);
-    const inside = !source.dead && within(source.pos, h.pos, STILLWARD_RADIUS);
+    const inside =
+      source !== undefined && !source.dead && within(source.pos, h.pos, STILLWARD_RADIUS);
     if (inside || (past && justRaised(h, ctx.time))) {
       p.under = [...(p.under ?? []), h.id];
       continue;

@@ -106,7 +106,7 @@ const CSS = `
 .br-pick-invite:hover:enabled { border-color: #b6f3eb; }
 .br-pick-invite:disabled { opacity: .5; cursor: default; }
 .br-pick-crew-line { font-size: 11.5px; line-height: 1.4; color: #a9b9cf; margin: 3px 0 0; }
-.br-pick-side .menu-sigil { flex: 1 1 40%; }
+.br-pick-side .menu-sigil { flex: 1 1 30%; }
 .br-pick-actions { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 0; }
 .br-pick-actions .menu-btn { min-height: 44px; }
 .br-pick-play.menu-btn.primary { padding: 14px 10px; font-size: 16px; letter-spacing: 1.4px;

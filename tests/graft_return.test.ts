@@ -35,7 +35,7 @@ function visits(exit: 'leave' | 'disconnect') {
     factory: royaleFactory(loadPlanet),
     newMatchId: () => next++,
     // A seed whose draw gives the returning visitor the same Dain seat.
-    newSeed: () => 5,
+    newSeed: () => 7,
     capacityLeft: () => 50,
     client: (id) => (client.id === id ? client : undefined),
     send: (id, msg) => {
