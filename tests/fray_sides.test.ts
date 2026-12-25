@@ -53,6 +53,7 @@ vi.mock('../src/ui/hud', () => ({
     setSlotClick() {}
     setLaneWalk() {}
     setRecall() {}
+    setUnitEye() {}
     shopCalling = () => false;
     laneGuide = () => null;
     update() {}

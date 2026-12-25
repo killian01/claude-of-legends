@@ -1002,6 +1002,13 @@ export function startPresentation(
     renderer.flashMarker(p.x, p.z, undefined, p.y);
   });
   // The recall key on the bar: the recall B gives.
+  hud.setUnitEye((id) => {
+    const at = world.units.get(id)?.pos;
+    if (!at) return null;
+    const feet = project(at.x, 0, at.z, at.y);
+    const head = project(at.x, renderer.overheadTop(id) ?? ARROW_HEAD_M, at.z, at.y);
+    return feet && head ? { feet, head } : null;
+  });
   hud.setRecall(() => inputHandlers.onRecall());
   // The arrow toward the lane, for a person on the seat only; a battle
   // royale has no lanes.

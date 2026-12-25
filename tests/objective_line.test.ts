@@ -10,6 +10,7 @@ import {
   creatureName,
   favorChips,
   favorClaimText,
+  nextObjective,
   objectiveLine,
   wrathChipText,
 } from '../src/ui/objective_line';
@@ -77,6 +78,15 @@ describe('the objective line', () => {
     );
     expect(creatureName('pyrefang', false)).toBe('Pyrefang');
     expect(creatureName('voidmaul', true)).toBe('Voidmaul Ascendant');
+  });
+
+  it('keeps to one part on a phone: what is up now, else the first to come', () => {
+    expect(nextObjective(rings, 720, 318)).toBe('Pyrefang LIVE Might');
+    const waiting = rings.map((r) => ({ ...r, riseAt: r.ring === 'bot' ? 500 : 390 }));
+    expect(nextObjective(waiting, 720, 318)).toBe('Voidmaul 1:12 Bulwark');
+    expect(nextObjective(waiting, 330, 318)).toBe('Warden 0:12');
+    expect(nextObjective(rings, null, 318)).toBe('Pyrefang LIVE Might · Warden LIVE');
+    expect(nextObjective([], 600, 0)).toBe('Warden 10:00');
   });
 
   it('says only the Warden on a map without rings', () => {

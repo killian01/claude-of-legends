@@ -65,6 +65,7 @@ vi.mock('../src/ui/hud', () => ({
     setSlotClick() {}
     setLaneWalk() {}
     setRecall() {}
+    setUnitEye() {}
     toast() {}
     castPulse = view.pulse;
     update() {}

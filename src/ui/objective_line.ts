@@ -59,6 +59,25 @@ export function objectiveLine(
   return parts.join(' · ');
 }
 
+// The one part of that line a phone shows, large enough to read: whatever is
+// up now, else whichever comes first.
+export function nextObjective(
+  rings: readonly RingClock[],
+  wardenAt: number | null,
+  time: number,
+  pit?: Readonly<WardenPit>,
+): string {
+  const parts = objectiveLine(rings, wardenAt, time, pit).split(' · ');
+  const clocks = (['bot', 'top'] as const).flatMap((r) => {
+    const clock = rings.find((c) => c.ring === r);
+    return clock ? [clock.riseAt] : [];
+  });
+  const at = [...clocks, wardenAt];
+  const live = parts.filter((_, i) => at[i] === null);
+  if (live.length > 0) return live.join(' · ');
+  return parts[at.indexOf(Math.min(...at.map((t) => t ?? 0)))] ?? '';
+}
+
 export interface FavorChip {
   aspect: AspectId;
   stacks: number;
