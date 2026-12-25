@@ -165,6 +165,7 @@ describe('the trade played', () => {
       lightPulse: vi.fn(),
       schedule: vi.fn(),
       onShake: vi.fn(),
+      onSound: vi.fn(),
       groundAt: () => 0,
     } as unknown as VfxSystem;
     live.push(fx);
@@ -221,6 +222,24 @@ describe('the trade played', () => {
     held = false;
     run(50);
     expect(glass(1)).toBe(true);
+  });
+
+  it('sounds at both ends as they rise, then each lantern as it opens', () => {
+    const { fx, run } = system();
+    const sounds = vi.mocked(fx.onSound).mock.calls;
+    let held = true;
+    steadTrade(fx, { x: 0, z: 0 }, { x: 6, z: 0 }, () => held);
+    expect(sounds.splice(0)).toEqual([
+      ['stead_rise', 0, 0],
+      ['stead_rise', 6, 0],
+    ]);
+    run(RISE_MS + CLASP_MS + 100);
+    expect(sounds.splice(0)).toEqual([['stead_open', 0, 0]]);
+    held = false;
+    run(50);
+    expect(sounds.splice(0)).toEqual([['stead_open', 6, 0]]);
+    run(LIGHT_MS);
+    expect(sounds).toHaveLength(0);
   });
 
   it('opens where the lantern stands, once the ground under it was carried', () => {

@@ -95,7 +95,9 @@ describe('duel audio', () => {
       'fetch',
       async (url: string) =>
         new Response(url, {
-          status: /\/sfx\/(cut_hit|cast_twin|cast_eclipse)_/.test(url) ? 200 : 404,
+          status: /\/sfx\/(cut_hit|cast_twin|cast_eclipse|cast|still_raise|stead_rise)_\d/.test(url)
+            ? 200
+            : 404,
         }),
     );
     const b = audioBus()!;
@@ -118,6 +120,28 @@ describe('duel audio', () => {
       '/sfx/cast_eclipse_1.ogg',
     ]);
     expect(recordings[1]?.playbackRate.value).toBeCloseTo(1.2 * 0.96);
+    // Another's Stillward: the sigil's whoosh, of the same frame, does not
+    // silence the dome's own sound. In My Stead's two lanterns are both heard.
+    recordings.splice(0);
+    vi.mocked(performance.now).mockReturnValue(4000);
+    playSfx('cast', 0.7);
+    playSfx('still_raise', 0.7);
+    playSfx('stead_rise', 0.8);
+    playSfx('stead_rise', 0.6);
+    expect(recordings.map((r) => r.buffer)).toEqual([
+      '/sfx/cast_1.ogg',
+      '/sfx/still_raise_1.ogg',
+      '/sfx/stead_rise_1.ogg',
+      '/sfx/stead_rise_2.ogg',
+    ]);
+    // A dome raised at the edge of hearing never silences the one beside you,
+    // while a second as near is still held back.
+    vi.mocked(performance.now).mockReturnValue(6000);
+    recordings.splice(0);
+    playSfx('still_raise', 0.03);
+    playSfx('still_raise', 0.7);
+    playSfx('still_raise', 0.7);
+    expect(recordings).toHaveLength(2);
     expect(pans.map((p) => p.value)).toEqual([-0.49, 0.55, -0.21]);
   });
 });

@@ -12,12 +12,16 @@ import { describe, expect, it } from 'vitest';
 import { castSoundOf } from '../src/game/champion_sounds';
 import { SFX_BANK } from '../src/game/sfx_bank';
 import { beatFallback, trailEnd } from '../src/game/spell_audio';
+import { RISE_MS as DOME_RISE_MS, RIPPLE_MS } from '../src/render/stillward_dome';
 import { spellVisualOf } from '../src/render/vfx/catalog';
 import { ERUPTION_MS } from '../src/render/vfx/dain_emberfall';
+import { CLASH_AT_MS, CLASH_MS, SHARDS_MS } from '../src/render/vfx/dain_flurry';
 import { LANDING_MS, WARD_SINK_MS, WARD_THROW_MS } from '../src/render/vfx/dain_guard';
 import { OVERGROWTH_MS } from '../src/render/vfx/sylra_fx';
+import { CLASP_MS, OPEN_MS, RISE_MS } from '../src/render/vfx/ysmer_stead';
 import { CHAMPION_LIST } from '../src/sim/content/champions';
 import { ATTACK_SOUNDS, CAST_SOUNDS } from '../src/sim/content/sounds';
+import { STILLWARD_SECONDS } from '../src/sim/content/stillward';
 
 const DIR = join(process.cwd(), 'public', 'sfx');
 const FILE_MAX_KB = 80;
@@ -114,6 +118,11 @@ describe('the recorded sound bank', () => {
       expect(played.get(id), id).toBe('embers.ts');
     // Overgrowth's roots tearing up where Sylra's seed bursts.
     expect(played.get('wildroot_burst')).toBe('sylra_fx.ts');
+    // Ember Flurry's cinder breaking on the struck body, and In My Stead's
+    // lanterns coming up and opening.
+    expect(played.get('flurry_blow')).toBe('dain_flurry.ts');
+    for (const id of ['stead_rise', 'stead_open'])
+      expect(played.get(id), id).toBe('ysmer_stead.ts');
     for (const [id, file] of played)
       expect(SFX_BANK[id]?.length ?? 0, `${id} in ${file}`).toBeGreaterThan(1);
   });
@@ -135,10 +144,20 @@ describe('the recorded sound bank', () => {
 
   // Cinder Guard's beats: the landing outlasts its wall of flame while the
   // ground cools, the slabs land with the throw, and the sink ends with them.
+  // Ember Flurry's cast covers the clash and the kindling, its blow the thrown
+  // rock. A lantern rings on past the moment it shuts, and opens until its
+  // iron is gone. The Stillward shuts well before its dome is spent, and one
+  // shot's break is short enough to hear the next.
   it.each([
     ['guard_land', LANDING_MS + 400, 2 * LANDING_MS + 100],
     ['cinder_break', WARD_THROW_MS - 50, WARD_THROW_MS + 10],
     ['guard_sink', WARD_SINK_MS - 50, WARD_SINK_MS + 10],
+    ['cast_ember_flurry', CLASH_AT_MS + CLASH_MS, CLASH_AT_MS + CLASH_MS + 300],
+    ['flurry_blow', SHARDS_MS, SHARDS_MS + 250],
+    ['stead_rise', RISE_MS + CLASP_MS, RISE_MS + CLASP_MS + 250],
+    ['stead_open', OPEN_MS, OPEN_MS + 250],
+    ['still_raise', 2 * DOME_RISE_MS, 1000 * STILLWARD_SECONDS * 0.4],
+    ['still_break', RIPPLE_MS * 0.5, RIPPLE_MS],
   ])('fits %s to its beat, with two takes', (id, least, most) => {
     const takes = SFX_BANK[id] ?? [];
     expect(takes.length).toBeGreaterThan(1);

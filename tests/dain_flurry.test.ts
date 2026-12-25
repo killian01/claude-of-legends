@@ -219,6 +219,14 @@ describe('the blow that spends the fists', () => {
     expect(blows(fx)[0]![0]).toBeCloseTo(72.4);
     expect(blows(fx)[0]![1]).toBeCloseTo(70.8);
     expect(blows(fx)[0]![2]).toBe(FLURRY_AUTHORED_RADIUS);
+    // Heard there too, once.
+    const [call, ...more] = vi.mocked(fx.onSound).mock.calls;
+    expect([call![0], ...call!.slice(1).map((v) => Number(v).toFixed(1))]).toEqual([
+      'flurry_blow',
+      '72.4',
+      '70.8',
+    ]);
+    expect(more).toHaveLength(0);
   });
 
   it('lands where the body stood when the blow kills it', () => {
@@ -245,6 +253,7 @@ describe('the blow that spends the fists', () => {
     const wiped = armed();
     wiped.embers.sync(wiped.dain, 1.3, wiped.fx);
     expect(blows(wiped.fx)).toHaveLength(0);
+    expect(wiped.fx.onSound).not.toHaveBeenCalled();
     const back = armed();
     back.embers.swing(() => ({ x: 72, z: 70 }));
     back.embers.sync(back.dain, 0.5, back.fx);

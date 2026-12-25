@@ -556,8 +556,8 @@ export class Renderer {
   // (fog_dim.ts); null on the planet, which has no sheet.
   private readonly fogDim: FogDimUniforms | null;
   // The Snowfall's picture, null in a match without it.
-  private readonly stillwards = new StillwardDomes((cast, x, z) =>
-    playCastSfx(cast, 0.7 * this.sfxGain(x, z), this.sfxPan(x, z)),
+  private readonly stillwards = new StillwardDomes((name, x, z) =>
+    playSfx(name, 0.7 * this.sfxGain(x, z), { pan: this.sfxPan(x, z) }),
   );
   private snowCover: SnowCover | null = null;
   private snowfall: Snowfall | null = null;
@@ -2087,9 +2087,10 @@ export class Renderer {
         tradeThread(this.vfx, end.curr.x, end.curr.z, other.x, other.z);
         if (stead && seenA) blessing(this.vfx, a.mesh, 'halo');
         if (stead && seenB && target) blessing(this.vfx, b.mesh, foe ? 'snare' : 'halo');
+        // The lanterns sound for themselves.
+        playSfx('chime', 0.8 * this.sfxGain(end.curr.x, end.curr.z));
       }
       paintEffects(this.vfx, null);
-      playSfx('chime', 0.8 * this.sfxGain(end.curr.x, end.curr.z));
     }
     // The viewer's own damage dealt: a crack sound plus numbers over the
     // victim, scaled and recolored by how big the hit is.

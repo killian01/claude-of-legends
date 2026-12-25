@@ -9,7 +9,7 @@ SPELL_LENGTHS = {
     "cast_lunge": 0.38,
     "cast_shadow_flurry": 0.34,
     "cast_cinder_guard": 0.43,
-    "cast_ember_flurry": 0.82,
+    "cast_ember_flurry": 0.7,
     "cast_thorn_bolt": 0.42,
     "cast_brambles": 0.94,
     "cast_verdant_shell": 0.77,
@@ -48,6 +48,11 @@ SPELL_LENGTHS = {
     "guard_land": 1.25,
     "cinder_break": 0.9,
     "guard_sink": 0.42,
+    "flurry_blow": 0.95,
+    "stead_rise": 0.56,
+    "stead_open": 0.95,
+    "still_raise": 0.6,
+    "still_break": 0.44,
     "shield_wave": 0.49,
     "stone_leap": 0.42,
     "horn_run": 0.39,
@@ -260,10 +265,34 @@ def design_spell(v, name):
         v.burst(0.12, 0.035, 0.07, 1500, 5200, 0.34)
         v.wood(0.31, 0.46, 2.5)
     elif name == "cast_ember_flurry":
-        for i, t in enumerate((0, 0.154, 0.27)):
-            v.coals(t, 0.32, 0.87)
-            v.sweep(t, 153 + i * 50, 478, 0.081, 0.45, 0.009, 0.13)
-            v.gust(t + 0.039, 0.045, 0.68, 0.87 + i * 0.37)
+        # The arms swing in, the knuckles meet at 83 ms and throw fire, then
+        # the cinder closes round both hands, shut at 283 ms.
+        v.gust(0.04, 0.034, 0.62, 1.4)
+        v.wood(0.083, 0.88, 0.94)
+        v.burst(0.083, 0.0006, 0.021, 950, 4600, 0.98)
+        v.burst(0.086, 0.011, 0.13, 360, 1750, 1.22)
+        v.splinters(0.085, 0.24, 15, 0.52)
+        v.burst(0.16, 0.05, 0.045, 300, 1300, 0.36)
+        v.wood(0.274, 0.46, 1.6)
+        v.coals(0.13, 0.4, 0.5)
+        v.burst(0.15, 0.06, 0.17, 420, 1900, 0.74)
+        v.gust(0.36, 0.1, 0.66, 1.5)
+    elif name == "flurry_blow":
+        # The cinder breaks on the struck body, a crown of flame opens to the
+        # splash's edge, the pieces come down before 760 ms and the burnt
+        # star breathes embers from 220 ms on, every 300 ms.
+        v.wood(0, 1.2, 1.5)
+        v.drum(0.001, 0.82)
+        v.burst(0, 0.0005, 0.026, 780, 4700, 1.12)
+        v.splinters(0.002, 0.17, 20, 0.62)
+        v.burst(0.008, 0.03, 0.19, 240, 1500, 1.24)
+        v.gust(0.15, 0.115, 1.02, 1.12)
+        for i, t in enumerate((0.47, 0.561, 0.634, 0.7)):
+            v.wood(t, 0.27 - 0.03 * i, 1.05 + 0.2 * (i % 2))
+        for i in range(3):
+            t, level = 0.22 + i * 0.3, 0.8**i
+            v.burst(t, 0.035, 0.11, 420, 2300, 0.62 * level)
+            v.splinters(t, 0.16, 6, 0.5 * level)
 
     # Sylra. A snapped twig, creeping thorns and a hollow seed shell.
     elif name == "cast_thorn_bolt":
@@ -540,6 +569,54 @@ def design_spell(v, name):
         v.sweep(0, 247, 988, 0.172, 0.34)
         v.gust(0.26, 0.106, 0.92, 0.55)
         v.ring(0.29, 659, 0.162, 0.35, 0.19)
+
+    elif name == "stead_rise":
+        # A lantern of iron tears up out of the ground, bar after bar, and
+        # shuts at 170 ms with its flame already standing in it. One plays at
+        # each end of the trade.
+        v.burst(0, 0.006, 0.085, 70, 330, 1.12)
+        v.splinters(0, 0.17, 12, 0.42)
+        for i, t in enumerate((0.012, 0.055, 0.094, 0.131)):
+            v.burst(t, 0.0009, 0.026, 520 + 210 * i, 2300 + 420 * i, 0.5)
+            v.ring(t, 247 * 1.19**i, 0.045, 0.15, 0.93)
+        v.steel(0.17, 0.98)
+        v.wood(0.17, 0.86, 1.7)
+        v.ring(0.171, 247, 0.125, 0.46, 0.93)
+        v.burst(0.07, 0.05, 0.14, 330, 1750, 0.58)
+    elif name == "stead_open":
+        # The latch gives and the glass is thrown at once, the bars swing out,
+        # the glass lands by 700 ms, and from 420 ms the iron goes back into
+        # the ground, gone at 760.
+        v.steel(0, 0.86)
+        v.wood(0, 0.66, 1.05)
+        v.burst(0, 0.0004, 0.034, 2100, 7600, 1.3)
+        shards(v, 0, 0.21, 16, 1480, 0.2)
+        v.splinters(0.004, 0.19, 12, 0.42)
+        v.ring(0.012, 659, 0.15, 0.24, 0.19)
+        v.gust(0.11, 0.09, 0.56, 1.05)
+        v.sweep(0.05, 294, 185, 0.11, 0.2, 0.03, 0.16)
+        shards(v, 0.44, 0.24, 8, 1720, 0.1)
+        v.burst(0.42, 0.07, 0.12, 82, 360, 0.44)
+        v.steel(0.6, 0.12)
+        v.wood(0.745, 0.32, 2.1)
+
+    # The Stillward. The air drawn up and shut like a lid of thick glass at
+    # 200 ms, then a shot breaking on it: its shaft, the pane's own note under
+    # it, the pieces thrown back out.
+    elif name == "still_raise":
+        v.gust(0.115, 0.075, 0.86, 1.5)
+        v.sweep(0, 131, 262, 0.13, 0.34, 0.06, 0.02)
+        v.burst(0.2, 0.0008, 0.024, 620, 2900, 0.74)
+        v.burst(0.2, 0.004, 0.1, 62, 240, 0.95)
+        v.ring(0.2, 523, 0.17, 0.42, 0.12)
+        v.ring(0.204, 784, 0.12, 0.2, 0.12)
+    elif name == "still_break":
+        v.burst(0, 0.0003, 0.013, 2300, 7800, 1.05)
+        v.wood(0, 0.86, 0.72)
+        v.burst(0.002, 0.002, 0.052, 92, 340, 0.8)
+        v.ring(0.003, 523, 0.075, 0.4, 0.12)
+        shards(v, 0.008, 0.24, 13, 1850, 0.17)
+        v.splinters(0.01, 0.16, 9, 0.36)
 
     # Sabran. An iron-shod staff on stony ground, coffin wood and the cold
     # ring of the grave-glass in its cage.
