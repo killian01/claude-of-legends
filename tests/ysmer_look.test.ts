@@ -143,7 +143,8 @@ describe('Ysmer in motion', () => {
         for (const s of ['L_', 'R_']) {
           const arm = p[`${s}Forearm`]!.clone().sub(p[`${s}Upperarm`]!);
           const out = Math.atan2(Math.abs(arm.x), -arm.y) * THREE.MathUtils.RAD2DEG;
-          expect(out, `${name} ${s}`).toBeLessThan(24);
+          // The free hand passes outside her satchel on the walk.
+          expect(out, `${name} ${s}`).toBeLessThan(name === 'Walk' ? 27 : 24);
         }
   });
 

@@ -51,7 +51,7 @@ ART_DIR = os.path.join(ROOT, 'art_src', 'body_rungs')
 # hands and the face at the distance a match is drawn.
 LITE_TRIS = {
     'dain': 7000,
-    'ysmer': 7000,
+    'ysmer': 7400,
     'korrath': 5000,
     'vesk': 5000,
     'sylra': 7600,
@@ -236,7 +236,7 @@ def collapse_parts(champion, parts):
     return body
 
 
-def fall_contacts(rig, body):
+def fall_contacts(rig, body, near=.001):
     """Protect the vertices used to ground the full rig during its fall."""
     tracks = rig.animation_data.nla_tracks
     for track in tracks:
@@ -247,7 +247,7 @@ def fall_contacts(rig, body):
     for frame in range(round(action.frame_range[1]) + 1):
         bpy.context.scene.frame_set(frame)
         ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        support.update(v.index for v in ev.data.vertices if v.co.z < .001)
+        support.update(v.index for v in ev.data.vertices if v.co.z < near)
     rig.animation_data.action = None
     group = body.vertex_groups.new(name='FallContact')
     group.add(sorted(support), 1, 'REPLACE')
@@ -398,11 +398,13 @@ def main():
         rig, body = import_body(champion)
         protect = fall_contacts(rig, body) if champion == 'dain' else None
         if champion == 'ysmer':
-            folds = body.vertex_groups.new(name='SleeveAndKnee')
+            protect = fall_contacts(rig, body, .006)
+            folds = body.vertex_groups[protect]
+            held = {v.index for v in body.data.vertices if any(g.group == folds.index for g in v.groups)}
             folds.add([v.index for v in body.data.vertices
-                       if .26 < v.co.z < .32 or (.6 < v.co.z and .13 < abs(v.co.x) < .24)],
+                       if v.index not in held and (.26 < v.co.z < .32 or (.6 < v.co.z and .11 < abs(v.co.x) < .24)
+                       or v.co.z < .02)],
                       .75, 'REPLACE')
-            protect = folds.name
         collapse(body, LITE_TRIS[champion], protect)
         if champion == 'ysmer':
             # Collapsing across a fold mixes the far sleeve back in.

@@ -97,6 +97,77 @@ it.each([1, -1])('keeps the shaft in the lantern palm at scene scale %i', async 
   }
 });
 
+// How far the lantern leans from hanging straight down, in degrees, and its lean ahead.
+function lean(prop: THREE.Object3D): [number, number] {
+  const down = new THREE.Vector3(0, -1, 0).applyQuaternion(
+    prop.getWorldQuaternion(new THREE.Quaternion()),
+  );
+  const deg = THREE.MathUtils.radToDeg;
+  return [deg(down.angleTo(new THREE.Vector3(0, -1, 0))), deg(Math.atan2(down.z, -down.y))];
+}
+
+it('hangs the lantern from its hook whatever the staff does, and lets it swing', async () => {
+  const { root, rig, template, anchors } = await pose('ysmer');
+  const [staff, lantern] = anchors;
+  const size = new THREE.Box3().setFromObject(lantern!.prop, true).getSize(new THREE.Vector3());
+  expect(Math.abs(size.y - template.def.props![1]!.size!)).toBeLessThan(0.05);
+  const mixer = new THREE.AnimationMixer(rig);
+  for (const clip of template.clips.values()) {
+    const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play();
+    action.clampWhenFinished = true;
+    const ahead: number[] = [];
+    const last = Math.round(clip.duration * 24);
+    let tilted = 0;
+    for (let f = 0; f <= last; f++) {
+      mixer.setTime(f / 24);
+      root.updateMatrixWorld(true);
+      syncPropAnchors(root, anchors);
+      root.updateMatrixWorld(true);
+      const [off, z] = lean(lantern!.prop);
+      ahead.push(z);
+      tilted = Math.max(tilted, lean(staff!.prop)[0]);
+      if (clip.name !== 'Death') expect(off, `${clip.name} ${f}`).toBeLessThan(20);
+      // The hook is one point of both.
+      const hook = staff!.prop.localToWorld(new THREE.Vector3(0, 1.255, 0.5));
+      const top = lantern!.prop.getWorldPosition(new THREE.Vector3());
+      expect(hook.distanceTo(top), `${clip.name} ${f}`).toBeLessThan(0.02);
+      const low = new THREE.Box3().setFromObject(lantern!.prop, true).min.y;
+      expect(low, `${clip.name} ${f}`).toBeGreaterThan(-0.005);
+    }
+    const swing = Math.max(...ahead) - Math.min(...ahead);
+    expect(swing, clip.name).toBeGreaterThan(clip.name === 'Idle' ? 4 : 8);
+    if (clip.name === 'Attack') expect(tilted).toBeGreaterThan(40);
+    // Every gesture opens and closes on the lantern at rest, and the walk closes its loop.
+    if (clip.name !== 'Death') expect(Math.abs(ahead[0]! - ahead[last]!)).toBeLessThan(1);
+    action.stop();
+  }
+});
+
+it('sets the staff down with the left boot, and leaves its foot there until she has passed', async () => {
+  const { root, rig, template, anchors } = await pose('ysmer');
+  const mixer = new THREE.AnimationMixer(rig);
+  mixer
+    .clipAction(template.clips.get('Walk')!)
+    .setLoop(THREE.LoopOnce, 1)
+    .play().clampWhenFinished = true;
+  const foot = (f: number) => {
+    mixer.setTime(f / 24);
+    root.updateMatrixWorld(true);
+    syncPropAnchors(root, anchors);
+    root.updateMatrixWorld(true);
+    return anchors[0]!.prop.localToWorld(new THREE.Vector3(0, -2.42, 0));
+  };
+  const carried = foot(5).y;
+  const set = foot(10);
+  for (let i = 0; i <= 10; i += 0.5) {
+    const p = foot(10 + i);
+    p.z += (i * YSMER.base.moveSpeed) / 24;
+    expect(p.distanceTo(set), `${i}`).toBeLessThan(0.05);
+    expect(p.y).toBeLessThan(0.05);
+  }
+  expect(carried).toBeGreaterThan(0.1);
+});
+
 it('plants each toe at match speed and closes the stride', async () => {
   const { rig, template } = await pose('ysmer');
   const mixer = new THREE.AnimationMixer(rig);
@@ -234,7 +305,9 @@ it('walks with both arms alive, and plants an upright staff when it stands', asy
       const shaft = new THREE.Vector3(0, 1, 0).applyQuaternion(
         prop.getWorldQuaternion(new THREE.Quaternion()),
       );
-      expect(THREE.MathUtils.radToDeg(shaft.angleTo(new THREE.Vector3(0, 1, 0)))).toBeLessThan(10);
+      expect(THREE.MathUtils.radToDeg(shaft.angleTo(new THREE.Vector3(0, 1, 0)))).toBeLessThan(
+        name === 'Idle' ? 10 : 16,
+      );
       const floor = new THREE.Box3().setFromObject(prop, true).min.y;
       if (name === 'Idle') expect(floor).toBeLessThan(0.06);
     }

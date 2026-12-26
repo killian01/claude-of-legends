@@ -17,13 +17,13 @@ The game moves her through each trade. Neither trade has a travel interval.
 | --- | --- | --- |
 | Attack | Draw the staff back, step into the right shoulder and thrust a bead at the target | Frame 8 of 18, scaled to 0.35 at base speed |
 | Wick Shot | Bend forward and spear the wick down the aim line | Instant bolt at 22, frame 2 of 14 |
-| Hung Lantern | Step in and raise the lantern and the open left palm together | Instant pool up to 3 away, frame 2 of 20. A recast returns her within 5 |
-| Changeling Spark | Turn across the lead boot, sweep the staff out and hook it back | Instant spark at 20, frame 2 of 17. Trade on champion impact |
+| Hung Lantern | Sink, then step in and hang the lantern high at arm's length, the free hand low over the ground it lights | Instant pool up to 3 away, frame 2 of 20. A recast returns her within 5 |
+| Changeling Spark | Turn over the lead boot and carry the crook out ahead, the staff's foot swung in | Instant spark at 20, frame 2 of 17. Trade on champion impact |
 | In My Stead | Crouch over the staff on the trade, then step up with both arms thrown high | Instant trade within 11, frame 2 of 22 |
-| Idle | Breathe behind the upright lantern | 2 second loop |
-| Walk | Swing the free arm opposite the planted boot, the staff hand a shorter way against it | 20 frames at 3.65 units per second |
+| Idle | Breathe behind the upright staff, the lantern swaying 5 degrees | 2 second loop |
+| Walk | The staff is set down with the left boot, stays put for as long as it stands, then swings ahead 0.15 off the ground. The free arm swings the other way | 20 frames at 3.65 units per second |
 | Hit | Recoil away from the blow | 0.35 |
-| Death | The knees give by 0.2, then she folds down with her chest on her thighs, the hands and the staff on the floor | 0.55 |
+| Death | The knees give by 0.2, the chest folds over them, then she goes down flat, one arm along her, the staff and the lantern on the floor | 0.55 |
 
 Keys are sampled at 24 fps. Each instant gesture reaches its pose within
 0.083 seconds. The pool, return and trade keep their world positions.
@@ -84,6 +84,21 @@ weights fitted again afterwards. The checker swaps only the mesh,
 keeps the original skin order and cuts each link at three stations
 on every keyed frame. The middle 32 mm of coat spanning both thighs
 is excluded from their sections.
+
+## The lantern
+
+The lantern and its chain are cut off the staff (`scripts/ysmer_held.py`, `hang`) and
+ride a bone of their own, `Lamp`, at the crook's hook. `swing` gives it its motion in
+every clip: a damped pendulum driven by where the hook goes, under 20 degrees from
+hanging straight, closed on the walk's loop and back at rest at the end of each gesture.
+Once she is down it lies over on the floor, away from her. The manifest mounts it as a
+second prop on the node `Lantern`. Measured by `tests/ysmer_motion.test.ts` (it hangs,
+its hook never leaves the crook, the staff's foot stays put on the walk) and by
+`scripts/check_ranged_grips.py` (it never touches her).
+
+The waist was open between the belt, the satchel and the coat: `ysmer_coat.line` closes
+it with a dark lining. The torn flaps over the thighs lie on them (`press`), and the lower
+half of the front panels falls straighter than it was modelled (`PLUMB`).
 
 ## The coat, the feet and the hands
 

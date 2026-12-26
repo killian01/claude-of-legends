@@ -8,6 +8,7 @@ from korrath_rig import File, X, Y, Z, rot, v, np
 from build_vesk_body import Longshot
 from mathutils.bvhtree import BVHTree
 import own_body as ob
+from ysmer_held import HOOK, hangs
 import bpy
 
 folder = Path("public/models/champions")
@@ -54,14 +55,18 @@ def rifle_check():
                     world = rifle @ (rot(X, 90) @ rot(Y, 90)).T + p[12][0] + [0, 0, 1.03]
                 touching = contacts(world, g, b.deform(p), tri, owner)
                 valid = not touching if n in ("Idle", "Carry") else required <= touching <= allowed
-                if not valid or world[:, 1].min() < 0:
+                if not valid or world[np.unique(g), 1].min() < 0:
                     raise ValueError((n, f, touching, world[:, 1].min()))
         print("Rifle clear", len(b.xyz))
 
 
 def lantern_check(full=folder / "ysmer.glb", light=folder / "ysmer_lite.glb"):
     # Swing the mounted prop by the change since the first idle palm.
+    # The lantern swings on a bone of its own: it is held to the body apart.
     staff, g = prop("ysmer_lantern", 3.971)
+    lamp = v([hangs((x, -z, y)) for x, y, z in staff])[g].all(axis=1)
+    lantern = (staff - [HOOK.x, HOOK.z, -HOOK.y]) @ rot(Y, math.degrees(-2.0)).T
+    lit, g = g[lamp], g[~lamp]
     staff = staff @ rot(Y, math.degrees(-2.0)).T + [0, 0, 0.234]
     staff = staff @ (rot(X, -2) @ rot(Z, -3)).T
     rig, b = ob.import_raw(str(full), "Ysmer")
@@ -71,6 +76,8 @@ def lantern_check(full=folder / "ysmer.glb", light=folder / "ysmer_lite.glb"):
     bpy.context.scene.frame_set(0)
     h = rig.pose.bones["R_Hand"]
     q = v(h.matrix.to_quaternion().to_matrix())
+    hook = rig.pose.bones["Lamp"]
+    bind = v(hook.bone.matrix_local.to_quaternion().to_matrix())
     c = rot(X, -90)
     bad = []
     for lite in [False, True]:
@@ -98,6 +105,13 @@ def lantern_check(full=folder / "ysmer.glb", light=folder / "ysmer_lite.glb"):
                     + c @ v(h.head) * 3.9
                 )
                 touching = contacts(world, g, points, tri, owner)
+                hung = (
+                    lantern @ (c @ v(hook.matrix.to_quaternion().to_matrix()) @ bind.T @ c.T).T
+                    + c @ v(hook.head) * 3.9
+                )
+                near = contacts(hung, lit, points, tri, owner)
+                if near:
+                    bad.append((lite, t.name, f, "lantern", sorted(near)))
                 if t.name == "Death":
                     # Down on the floor the coat's hem lies against the fallen staff.
                     touching = {n for n in touching if not n.startswith("Coat")}

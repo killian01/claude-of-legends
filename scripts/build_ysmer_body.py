@@ -2,7 +2,7 @@
 
 import os
 import sys
-from math import degrees
+from math import degrees, radians
 
 import bpy
 from mathutils import Matrix, Vector
@@ -14,6 +14,10 @@ import ysmer_coat as coat
 import ysmer_held
 from dain_motion import yaw
 from ysmer_motion import KEYS, sample
+
+
+# How much brighter the darkest cloth is painted.
+LIFT = 0.6
 
 
 def ramp(x, a, b):
@@ -133,11 +137,14 @@ def prepare(rig, body):
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.ops.object.mode_set(mode="EDIT")
     coat.bones(rig)
+    ysmer_held.bone(rig)
     bpy.ops.object.mode_set(mode="OBJECT")
     coat.tuck(body)
+    coat.press(body)
     cuffs(body)
     cloth = fit(body)
     accent(body, cloth)
+    coat.line(body)
     staff_hand = ob.fists(
         rig,
         body,
@@ -198,15 +205,21 @@ def accent(body, cloth):
             tile = masks[k][lo[1] : hi[1], lo[0] : hi[0]]
             got = np.clip(p0 * (1 - u - v) + p1 * v + p2 * u, 0, 1) * inside
             np.maximum(tile, got, out=tile)
+    # Her dark cloth was lost on the dark paving under the match's light: the darker it is
+    # painted, the more it is lifted, toward the violet of her portrait.
+    light = px[..., :3] @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
+    k = np.clip((light - 0.10) / 0.34, 0, 1)
+    lift = (LIFT * (1 - k * k * (3 - 2 * k)))[..., None]
+    px[..., :3] *= 1 + lift * np.array([1.0, 0.90, 1.16], dtype=np.float32)
     light = px[..., :3] @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
     for k, tint, gain, base in (
-        ("hand", (1.0, 0.80, 0.56), 1.5, 0.27),
-        ("hood", (0.98, 0.72, 0.40), 1.5, 0.24),
+        ("hand", (1.0, 0.80, 0.56), 1.1, 0.30),
+        ("hood", (0.98, 0.72, 0.40), 1.1, 0.27),
     ):
         new = np.clip(base + gain * light, 0, 0.78)[..., None] * np.array(tint, dtype=np.float32)
         m = masks[k][..., None]
         px[..., :3] = px[..., :3] * (1 - m) + new * m
-    cap = np.where(light > 0.30, 0.30 / np.maximum(light, 1e-4), 1)[..., None]
+    cap = np.where(light > 0.38, 0.38 / np.maximum(light, 1e-4), 1)[..., None]
     m = (masks["coat"] * (1 - masks["hand"]))[..., None]
     px[..., :3] *= 1 - m + m * cap
     after = px[..., :3] @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
@@ -228,8 +241,15 @@ def props(rig, body):
     staff = {
         tuple(round(c, 3) for c in (turn @ Vector((x, -z, y)) + Vector((0, -0.234, 0))) / 3.9)
         for x, y, z in points
+        if not ysmer_held.hangs((x, -z, y))
     }
-    result = {"staff": [Vector(p) for p in staff]}
+    # The lantern about its hook.
+    lamp = {
+        tuple(round(c, 3) for c in (turn @ (Vector((x, -z, y)) - ysmer_held.HOOK)) / 3.9)
+        for x, y, z in points
+        if ysmer_held.hangs((x, -z, y))
+    }
+    result = {"staff": [Vector(p) for p in staff], "lamp": [Vector(p) for p in lamp]}
     bones = rig.data.bones
     result["floor"] = min(v.co.z for v in body.data.vertices)
     for side, sign in (("L_", 1), ("R_", -1)):
@@ -251,6 +271,7 @@ def bake(rig, body, fingers, name, end, held):
     rig.animation_data.action = action
     bones = rig.pose.bones
     previous = {}
+    hooks = []
     beats = [sample(rig, fingers, name, i, held) for i in range(end + 1)]
     hips = [b[3] for b in beats]
     rest = rig.data.bones["Hip"].head_local.z
@@ -278,6 +299,26 @@ def bake(rig, body, fingers, name, end, held):
             if i % 4 == 1:
                 print(f"Death {i} floor correction {1000 * (stood - low):.0f} mm")
         bones["Hip"].keyframe_insert("location", frame=i)
+        bpy.context.view_layer.update()
+        hooks.append((bones["Lamp"].head.copy(), bones["R_Hand"].matrix.to_quaternion()))
+    lamp = bones["Lamp"]
+    own = lamp.bone.matrix_local.to_quaternion()
+    held_by = rig.data.bones["R_Hand"].matrix_local.to_quaternion()
+    ground = held["floor"] + 0.001
+    last = None
+    for i, (a, b) in enumerate(ysmer_held.swing([h for h, _ in hooks], name)):
+        hook, palm = hooks[i]
+        q = ysmer_held.tilt(a, b)
+        # On the ground it lies over, away from her.
+        for _ in range(60):
+            if hook.z + min((q @ p).z for p in held["lamp"]) >= ground:
+                break
+            q = ysmer_held.tilt(-radians(2.0), radians(0.8)) @ q
+        q = own.inverted() @ (palm @ held_by.inverted()).inverted() @ q @ own
+        if last and last.dot(q) < 0:
+            q = -q
+        last = lamp.rotation_quaternion = q
+        lamp.keyframe_insert("rotation_quaternion", frame=i)
     for fc in action.fcurves:
         for key in fc.keyframe_points:
             key.interpolation = "LINEAR"
@@ -301,7 +342,7 @@ def main():
         bpy.context.scene.frame_set(0)
         bpy.ops.wm.save_as_mainfile(filepath=blend)
         rig.animation_data.action = None
-    ob.export(rig, body, out, [ysmer_held.hang(rig)])
+    ob.export(rig, body, out, ysmer_held.hang(rig))
 
 
 if __name__ == "__main__":

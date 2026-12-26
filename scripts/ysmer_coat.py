@@ -7,6 +7,7 @@ little behind the hips."""
 
 from math import acos, atan2, cos, degrees, hypot, pi, radians, sin
 
+import bmesh
 from mathutils import Quaternion, Vector
 
 NAMES = ("FL", "SL", "BL", "BR", "SR", "FR")
@@ -21,6 +22,11 @@ MID = Vector((0, -0.005, 0))
 Z = (0.53, 0.34, 0.12)
 R = {"F": (0.080, 0.115, 0.135), "S": (0.095, 0.140, 0.185), "B": (0.040, 0.080, 0.105)}
 FLESH = 0.036
+THIGH = 0.050
+# At rest the lower half of the front falls straighter than it was modelled.
+PLUMB = 15
+# A patch of plain dark cloth in her picture, for the lining.
+LINING = (0.4106, 0.5893)
 
 
 def ramp(x, a, b):
@@ -85,6 +91,29 @@ def tuck(body):
             body.data.vertices[i].co = (q.x, q.y, p.z + 0.075 * k)
 
 
+def strip(piece):
+    """The one torn flap that hangs from the belt over the right thigh alone."""
+    low, high = min(v.co.z for v in piece), max(v.co.z for v in piece)
+    y = sum(v.co.y for v in piece) / len(piece)
+    left, right = min(v.co.x for v in piece), max(v.co.x for v in piece)
+    return 0.33 < low < 0.41 and 0.46 < high < 0.62 and y < -0.045 and -0.13 < left and right < -0.02
+
+
+def press(body):
+    """The torn flaps over the thighs stood a hand off them, and stuck out like a shelf as
+    soon as a knee came up. Their lower ends lie on the thigh and go with it."""
+    cloth = shells(body)
+    for piece in pieces_of(body):
+        low, high = min(v.co.z for v in piece), max(v.co.z for v in piece)
+        y = sum(v.co.y for v in piece) / len(piece)
+        flap = 0.33 < low < 0.41 and 0.46 < high < 0.57 and y < -0.045
+        if not strip(piece) and (not flap or piece[0].index in cloth):
+            continue
+        for v in piece:
+            k = ramp(v.co.z, 0.51, 0.42)
+            v.co.y += 0.85 * k * max(0, -0.068 - v.co.y)
+
+
 def belongings(body, cloth):
     """What hangs at the belt is the hips' (the satchel, the hem of the jacket), and the
     tab between the legs has a chain of its own."""
@@ -135,7 +164,8 @@ def weigh(body):
                 groups[n].remove([i])
             if legs:
                 groups["Hip"].add([i], sum(w for _, w in legs), "REPLACE")
-        cloth = (cloth | tab) - belt
+        flaps = {v.index for piece in pieces_of(body) if strip(piece) for v in piece}
+        cloth = (cloth - flaps | tab) - belt
     for i in cloth:
         v = body.data.vertices[i]
         if v.co.z >= 0.66:
@@ -156,22 +186,78 @@ def weigh(body):
     return cloth
 
 
+def line(body):
+    """A dark lining inside the waist: between the belt, the satchel and the coat one saw
+    through her to the other side."""
+    groups, mesh = body.vertex_groups, body.data
+    first, n = len(mesh.vertices), 12
+    ring = [v.co for v in mesh.vertices if 0.50 < v.co.z < 0.66 and abs(v.co.x) < 0.2]
+    rows = []
+    for z in (0.485, 0.54, 0.60, 0.655):
+        near = [p for p in ring if abs(p.z - z) < 0.03] or ring
+        row = []
+        for i in range(n):
+            a = 2 * pi * i / n
+            o = Vector((cos(a), sin(a), 0))
+            far = sorted(
+                (p - MID).dot(o)
+                for p in near
+                if (p - MID).dot(o) > 0.9 * hypot(p.x - MID.x, p.y - MID.y)
+            )
+            # Under the innermost cloth of that side.
+            row.append(max(0.030, min(0.105, (far[len(far) // 5] if far else 0.06) - 0.006)))
+        rows.append((z, row))
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    uv = bm.loops.layers.uv.active
+    verts = []
+    for z, row in rows:
+        soft = [(row[i - 1] + 2 * row[i] + row[(i + 1) % n]) / 4 for i in range(n)]
+        verts.append(
+            [
+                bm.verts.new(MID + Vector((cos(2 * pi * i / n), sin(2 * pi * i / n), 0)) * r + Vector((0, 0, z)))
+                for i, r in enumerate(soft)
+            ]
+        )
+    for low, high in zip(verts, verts[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            for tri in ((low[i], low[j], high[j]), (low[i], high[j], high[i])):
+                face = bm.faces.new(tri)
+                face.smooth = True
+                for loop in face.loops:
+                    loop[uv].uv = LINING
+    bm.to_mesh(mesh)
+    bm.free()
+    for k, (z, _) in enumerate(rows):
+        up = k / (len(rows) - 1)
+        for i in range(n):
+            v = first + k * n + i
+            groups["Hip"].add([v], 1 - up, "REPLACE")
+            if up:
+                groups["Waist"].add([v], up, "REPLACE")
+
+
 def needs(legs, floor, prone=0):
     """How far each chain's two links must swing out for these legs, in degrees."""
     result = []
+    # Never on the ground when she sinks.
+    low = min(1, max(0, (0.070 - floor) / 0.028))
     for name, angle in zip(CHAINS, HEADINGS):
         o, side = Vector((cos(angle), sin(angle), 0)), Vector((-sin(angle), cos(angle), 0))
         near = []
-        for p in legs:
+        for j, p in enumerate(legs):
             q = p - MID
             if abs(q.dot(side)) < 0.13:
-                near.append((q.dot(o) + FLESH - 0.25 * abs(q.dot(side)), p.z))
+                flesh = THIGH if j % 7 < 3 and name[0] == "F" else FLESH
+                near.append((q.dot(o) + flesh - 0.25 * abs(q.dot(side)), p.z))
         r = R[name[0]]
         s, z, swing = r[0], Z[0], []
         for i in (0, 1):
             length = hypot(r[i + 1] - r[i], Z[i] - Z[i + 1])
             hang = atan2(r[i + 1] - r[i], Z[i] - Z[i + 1])
-            most = hang
+            fall = radians(PLUMB) * (1 - prone) * low if i and name[0] == "F" and len(name) > 1 else 0
+            most = hang - fall
             for ps, pz in near:
                 d = hypot(ps - s, pz - z)
                 if ps > s and 0.03 < d < length * 1.12:
@@ -184,7 +270,7 @@ def needs(legs, floor, prone=0):
                 cap = MOST_TAB if name == "F" else MOST[name[0]]
                 most = min(most, hang + radians(cap))
             if i and hips_up:
-                most = max(most, hang + radians(0.2 * swing[0]))
+                most = max(most, hang - fall + radians(0.2 * swing[0]))
             most = min(most, radians(112))
             if name[0] == "F":
                 # Face down, the front of the coat lies flat under the legs.

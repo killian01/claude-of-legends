@@ -46,9 +46,9 @@ export const NEWS: readonly NewsEntry[] = [
     day: '2026-12-26',
     title: 'Ysmer walks her rounds with the lantern lit',
     body: [
-      'Ysmer stands and walks like someone who has carried a lamp for years. Her staff stands ' +
-        'upright by her boot, her free arm swings with her step, and when she falls she goes ' +
-        'down on her knees, bowed over it.',
+      'Ysmer walks like someone who has carried a lamp for years. She sets her staff down with ' +
+        'every other step and passes it, her free arm swings, and the lantern sways on its chain ' +
+        'whatever she does with the staff.',
       'The staff itself is made anew: furrowed old wood, a waxed cord under her fist, black ' +
         'iron, and a flame behind every pane of the lantern that keeps burning in the shade.',
     ],

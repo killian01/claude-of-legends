@@ -59,7 +59,8 @@ const worn = Object.entries(ALL_CHAMPION_VISUALS).flatMap(([id, def]) =>
 describe('the Armory', () => {
   it('is worn: every file by some champion, at its authored scale, grip on the bone', () => {
     for (const file of ARMORY_FILES) {
-      const wearers = worn.filter((w) => w.prop.url === url(file));
+      // A second node of the same file is a part of it, measured apart below.
+      const wearers = worn.filter((w) => w.prop.url === url(file) && w.prop.node !== 'Lantern');
       expect(wearers.length, file).toBeGreaterThan(0);
       const span = longestSpan(readGltf(url(file)));
       for (const { id, prop } of wearers) {

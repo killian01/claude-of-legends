@@ -251,6 +251,9 @@ function armory(
   return { url: `/models/champions/${file}.glb`, size, anchor: 'origin' };
 }
 
+// Ysmer's lantern with its chain, from its hook to its drop.
+const LAMP_SPAN = 1.224;
+
 const FENN_DAGGER = armory('fenn_dagger', 0.8846);
 
 // The measurements for these grips and contact effects were
@@ -755,15 +758,15 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
     castAim: { Q: 'shot', E: 'shot' },
     launches: {
       A: {},
-      Q: { estimate: { forward: 1.694, y: 2.384, side: -0.423 } },
-      E: { estimate: { forward: 1.219, y: 2.789, side: -1.126 } },
+      Q: { estimate: { forward: 1.66, y: 2.396, side: -0.499 } },
+      E: { estimate: { forward: 1.514, y: 2.79, side: -0.799 } },
     },
     url: '/models/champions/ysmer.glb',
     lite: '/models/champions/ysmer_lite.glb',
     // The file stands 1.0 source metre to the hood; at the made bodies'
     // scale (Sylra, Elowen) she stands near 3.9, under Elowen's halo.
     height: 3.9,
-    barY: 5.92,
+    barY: 5.91,
     clips: {
       idle: 'Idle',
       run: 'Walk',
@@ -779,7 +782,7 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
       spellRelease: { Q: 2 / 24, W: 2 / 24, E: 2 / 24, R: 2 / 24 },
     },
     embeddedMuzzle: { node: 'R_Hand', position: [0, 0.06, 0] },
-    muzzle: { forward: 1.752, y: 2.687, side: -0.363 },
+    muzzle: { forward: 1.828, y: 2.534, side: -0.476 },
     runSpeed: 3.65,
     portrait: { clip: 'idle', time: 0.4, yaw: 0.45 },
     props: [
@@ -790,6 +793,14 @@ const ALL_VISUALS: Readonly<Record<string, ChampionVisualDef>> = {
         grip: 'relative',
         pos: [0, 0.00816648, 0.23385745],
         rot: [-3.0626377, -1.13860786, -3.01631638],
+      },
+      // The lantern on its chain, hung from the crook by a bone of its own.
+      {
+        ...armory('ysmer_lantern', LAMP_SPAN),
+        node: 'Lantern',
+        bone: 'Lamp',
+        grip: 'relative',
+        rot: [0, -2, 0],
       },
     ],
   },

@@ -181,6 +181,9 @@ export function normalizeProp(scene: THREE.Group, size: number, anchor?: 'origin
   return holder;
 }
 
+// One file may give a body several props, each a node of its own.
+const propKey = (p: ChampionPropDef): string => (p.node ? `${p.url}#${p.node}` : p.url);
+
 // A prop the body's own file carries, off its bone and back at its authored origin.
 export function takeNode(scene: THREE.Object3D, name: string): THREE.Group | null {
   const node = scene.getObjectByName(name);
@@ -260,7 +263,7 @@ export function preloadChampion(championId: string, renderer?: THREE.WebGLRender
       const scene = gltf.scene;
       const held = propDefs.flatMap((p) => {
         const own = p.node ? takeNode(scene, p.node) : null;
-        return own ? [{ url: p.url, scene: own, size: p.size ?? 1, anchor: p.anchor }] : [];
+        return own ? [{ url: propKey(p), scene: own, size: p.size ?? 1, anchor: p.anchor }] : [];
       });
       const box = measureScene(scene);
       const height = Math.max(0.001, box.max.y - box.min.y);
@@ -529,7 +532,7 @@ export function instantiateChampion(
     const holder = new THREE.Group();
     // A prop clones from the template with per-instance materials, so a hit
     // flash on one champion never lights another's weapon.
-    const source = template.props.get(propDef.url);
+    const source = template.props.get(propKey(propDef));
     if (!source) continue;
     const prop = source.clone(true);
     prop.traverse((child) => {

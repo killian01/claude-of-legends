@@ -52,7 +52,15 @@ const joints = (g: Gltf): string[] =>
   (g.skins?.[0]?.joints ?? []).map((j) => g.nodes[j]?.name ?? '');
 
 // The textured bodies made for the game, and the skinned parts of each.
-const LIGHT_BODIES = { dain: 1, ysmer: 1, korrath: 1, vesk: 1, sabran: 1, sylra: 8, elowen: 7 } as const;
+const LIGHT_BODIES = {
+  dain: 1,
+  ysmer: 1,
+  korrath: 1,
+  vesk: 1,
+  sabran: 1,
+  sylra: 8,
+  elowen: 7,
+} as const;
 const LIGHT_IDS = Object.keys(LIGHT_BODIES) as (keyof typeof LIGHT_BODIES)[];
 // At most half of the full body: the rung is worth its swap.
 const MAX_LITE_TRIANGLES = 8000;
