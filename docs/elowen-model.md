@@ -17,7 +17,7 @@ The renderer draws `Elowen_Body` whole and the other six at 0.8 (`solidMeshes`
 and `opacity` in the manifest): translucent, her face showed the layers
 behind it in patches. The halo's faces
 are drawn from both sides (`twoSidedMeshes`), or half of the ring is missing. The
-light body, one mesh, is whole and keeps the halo's outer faces alone.
+light body, one mesh, is whole, and its halo carries its second side in the file.
 
 The cloth chains, each bone parented to the one before it so a gesture on
 the parent swings the whole chain:

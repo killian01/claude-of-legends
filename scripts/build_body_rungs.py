@@ -55,7 +55,8 @@ LITE_TRIS = {
     'korrath': 5000,
     'vesk': 5000,
     'sylra': 7600,
-    'elowen': 8000,
+    # The halo's second side is drawn on top of these.
+    'elowen': 7700,
 }
 
 # The bodies of several parts, and the share of its triangles a part keeps
@@ -77,6 +78,10 @@ PARTS = {
         'Elowen_Skirt': 6.0,
     },
 }
+
+
+# Drawn from both sides (`twoSidedMeshes` in the manifest).
+TWO_SIDED = ('Elowen_Halo',)
 
 
 def fail(msg):
@@ -210,6 +215,17 @@ def shared_edges(parts):
     return held
 
 
+def both_sides(part):
+    """Every face a second time, turned over: the joined mesh wears one
+    front-sided material, and the full body's part is drawn from both sides."""
+    bm = bmesh.new()
+    bm.from_mesh(part.data)
+    twice = bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:])['geom']
+    bmesh.ops.reverse_faces(bm, faces=[f for f in twice if isinstance(f, bmesh.types.BMFace)])
+    bm.to_mesh(part.data)
+    bm.free()
+
+
 def collapse_parts(champion, parts):
     """Every part to its share of the target, then one mesh."""
     for part in parts:
@@ -225,6 +241,8 @@ def collapse_parts(champion, parts):
         left -= whole[n]
     for part in parts:
         collapse(part, whole[part.name], 'Shared' if held[part.name] else None)
+        if part.name in TWO_SIDED:
+            both_sides(part)
     bpy.ops.object.select_all(action='DESELECT')
     for part in parts:
         part.select_set(True)
