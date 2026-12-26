@@ -2,12 +2,17 @@
 
 import os
 import sys
+from math import degrees
 
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
 import own_body as ob
+import ysmer_coat as coat
+import ysmer_held
+from dain_motion import yaw
 from ysmer_motion import KEYS, sample
 
 
@@ -62,6 +67,21 @@ def fit(body):
         for n, w in keep:
             if w > 0:
                 groups[n].add([v.index], w / total, "REPLACE")
+    return coat.weigh(body)
+
+
+def cuffs(body):
+    """The wide cuffs were stiff funnels: drawn in about the forearm, so that the wrist is
+    seen to come out of them."""
+    for v in body.data.vertices:
+        d = abs(v.co.x)
+        if v.co.z > 0.6 and 0.2 < d < 0.34:
+            y, z = v.co.y + 0.010, v.co.z - 0.767
+            r = max(1e-6, (y * y + z * z) ** 0.5)
+            wide = max(0, r - 0.036)
+            k = (0.036 + 0.45 * wide) / r if wide else 1
+            k = 1 + (k - 1) * ramp(d, 0.2, 0.25) * ramp(d, 0.345, 0.325)
+            v.co.y, v.co.z = y * k - 0.010, z * k + 0.767
 
 
 def center(rig):
@@ -111,22 +131,133 @@ def prepare(rig, body):
     hand = rig.data.edit_bones["R_Hand"]
     hand.tail = hand.head + Vector((-0.1, 0, 0))
     bpy.ops.object.mode_set(mode="OBJECT")
-    fit(body)
-    return ob.fists(
+    bpy.ops.object.mode_set(mode="EDIT")
+    coat.bones(rig)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    coat.tuck(body)
+    cuffs(body)
+    cloth = fit(body)
+    accent(body, cloth)
+    staff_hand = ob.fists(
         rig,
         body,
         {"R_Hand": (0, 0, -1)},
         [(0.066, 0.022, 68), (0.091, 0.022, 65), (0.116, 0.018, 52)],
     )
+    # The free hand hangs half closed, as a hand at rest does.
+    free_hand = ob.fists(
+        rig,
+        body,
+        {"L_Hand": (0, 0, -1)},
+        [(0.066, 0.022, 34), (0.091, 0.022, 38), (0.116, 0.018, 28)],
+    )
+    return {**staff_hand, **free_hand}
 
 
-def bake(rig, fingers, name, end):
+def accent(body, cloth):
+    """Pale leather on the gloves and cuffs and a worn edge on the hood, so that what she
+    does with her hands reads against the coat, and no pale smear on the coat."""
+    image = next(
+        n.image
+        for n in body.data.materials[0].node_tree.nodes
+        if n.type == "TEX_IMAGE" and any(k.to_socket.name == "Base Color" for k in n.outputs[0].links)
+    )
+    w, h = image.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    image.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    masks = {k: np.zeros((h, w), dtype=np.float32) for k in ("hand", "hood", "coat")}
+    uv = body.data.uv_layers.active.data
+    co = [v.co for v in body.data.vertices]
+
+    def share(v):
+        d = abs(v.x)
+        return {
+            "hand": ramp(d, 0.255, 0.285) if v.z > 0.6 else 0,
+            "hood": ramp(v.y, -0.072, -0.092) if v.z > 0.83 and d < 0.09 else 0,
+        }
+
+    for p in body.data.polygons:
+        t = np.array([uv[i].uv[:] for i in p.loop_indices]) * (w, h)
+        shares = [share(co[i]) for i in p.vertices]
+        values = {k: [s[k] for s in shares] for k in ("hand", "hood")}
+        values["coat"] = [1.0 if i in cloth and co[i].z < 0.5 else 0.0 for i in p.vertices]
+        if not any(any(v) for v in values.values()):
+            continue
+        lo = np.maximum(np.floor(t.min(0)).astype(int) - 1, 0)
+        hi = np.minimum(np.ceil(t.max(0)).astype(int) + 2, (w, h))
+        x, y = np.meshgrid(np.arange(lo[0], hi[0]) + 0.5, np.arange(lo[1], hi[1]) + 0.5)
+        a, b, c = t
+        area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(area) < 1e-9:
+            continue
+        v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / area
+        u = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / area
+        inside = (v > -0.15) & (u > -0.15) & (u + v < 1.15)
+        for k, (p0, p1, p2) in values.items():
+            tile = masks[k][lo[1] : hi[1], lo[0] : hi[0]]
+            got = np.clip(p0 * (1 - u - v) + p1 * v + p2 * u, 0, 1) * inside
+            np.maximum(tile, got, out=tile)
+    light = px[..., :3] @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
+    for k, tint, gain, base in (
+        ("hand", (1.0, 0.80, 0.56), 1.5, 0.27),
+        ("hood", (0.98, 0.72, 0.40), 1.5, 0.24),
+    ):
+        new = np.clip(base + gain * light, 0, 0.78)[..., None] * np.array(tint, dtype=np.float32)
+        m = masks[k][..., None]
+        px[..., :3] = px[..., :3] * (1 - m) + new * m
+    cap = np.where(light > 0.30, 0.30 / np.maximum(light, 1e-4), 1)[..., None]
+    m = (masks["coat"] * (1 - masks["hand"]))[..., None]
+    px[..., :3] *= 1 - m + m * cap
+    after = px[..., :3] @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
+    glove, cloth_light = (after[masks[k] > 0.9].mean() for k in ("hand", "coat"))
+    print(f"Gloves {glove:.2f} against the coat's {cloth_light:.2f}")
+    if glove < 1.3 * cloth_light:
+        ob.fail("the hands are lost against the coat")
+    image.pixels.foreach_set(px.ravel())
+    image.update()
+    image.pack()
+
+
+def props(rig, body):
+    """What touches the floor: the staff about the palm, and the soles about the ankles."""
+    from check_ranged_grips import prop
+
+    points, _ = prop("ysmer_lantern", 3.971)
+    turn = yaw(degrees(-2.0))
+    staff = {
+        tuple(round(c, 3) for c in (turn @ Vector((x, -z, y)) + Vector((0, -0.234, 0))) / 3.9)
+        for x, y, z in points
+    }
+    result = {"staff": [Vector(p) for p in staff]}
+    bones = rig.data.bones
+    result["floor"] = min(v.co.z for v in body.data.vertices)
+    for side, sign in (("L_", 1), ("R_", -1)):
+        result[side + "Foot"] = [
+            v.co - bones[side + "Foot"].head_local
+            for v in body.data.vertices
+            if v.co.z < 0.05 and v.co.x * sign > 0
+        ]
+    return result
+
+
+def lowest(body):
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    return min((body.matrix_world @ v.co).z for v in ev.data.vertices)
+
+
+def bake(rig, body, fingers, name, end, held):
     action = bpy.data.actions.new(name)
     rig.animation_data.action = action
     bones = rig.pose.bones
     previous = {}
-    for i in range(end + 1):
-        offset, turns = sample(rig, fingers, name, i)
+    beats = [sample(rig, fingers, name, i, held) for i in range(end + 1)]
+    hips = [b[3] for b in beats]
+    rest = rig.data.bones["Hip"].head_local.z
+    wanted = [coat.needs(b[2], held["floor"] + rest - b[3].z - b[4], min(1, b[4])) for b in beats]
+    cloth = coat.follow(wanted, hips, name in ("Idle", "Walk"))
+    for i, (offset, turns, _, _, _) in enumerate(beats):
+        turns.update(coat.pose(rig, cloth[i]))
         for bone, q in turns.items():
             if bone in previous and previous[bone].dot(q) < 0:
                 q = -q
@@ -134,6 +265,18 @@ def bake(rig, fingers, name, end):
             bones[bone].rotation_quaternion = q
             bones[bone].keyframe_insert("rotation_quaternion", frame=i)
         bones["Hip"].location = offset
+        if name == "Death":
+            # Knees, boots and hem take the floor in turn: whichever is the
+            # lowest rests where the boots stood, and a hair above it for the
+            # light body, whose hem is cut a little lower.
+            bpy.context.view_layer.update()
+            low = lowest(body)
+            if i == 0:
+                stood = low
+            up = bones["Hip"].bone.matrix_local.to_quaternion().inverted()
+            bones["Hip"].location += up @ Vector((0, 0, stood + 0.0020 * min(1, i / 5) - low))
+            if i % 4 == 1:
+                print(f"Death {i} floor correction {1000 * (stood - low):.0f} mm")
         bones["Hip"].keyframe_insert("location", frame=i)
     for fc in action.fcurves:
         for key in fc.keyframe_points:
@@ -149,15 +292,16 @@ def main():
     source, out, blend = ob.args()
     rig, body = ob.import_raw(source, "Ysmer")
     fingers = prepare(rig, body)
+    held = props(rig, body)
     for name, keys in KEYS.items():
-        bake(rig, fingers, name, keys[-1][0])
-    bake(rig, fingers, "Walk", 20)
+        bake(rig, body, fingers, name, keys[-1][0], held)
+    bake(rig, body, fingers, "Walk", 20, held)
     if blend:
         rig.animation_data.action = bpy.data.actions["Idle"]
         bpy.context.scene.frame_set(0)
         bpy.ops.wm.save_as_mainfile(filepath=blend)
         rig.animation_data.action = None
-    ob.export(rig, body, out)
+    ob.export(rig, body, out, [ysmer_held.hang(rig)])
 
 
 if __name__ == "__main__":

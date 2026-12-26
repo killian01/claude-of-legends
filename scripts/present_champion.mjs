@@ -7,6 +7,9 @@
 //     [--keys Q,R] (only those beats, `none` for the standing and the stride alone)
 //     [--near x,y,z,up] (the close camera's offset, for a taller frame; `up` raises
 //     what it looks at, for the face and the hands from close)
+//     [--at x,z] [--face dx,dz] [--focus dx,dz,height] (where the standing champion
+//     stands, which way it turns, and where the lens looks from its feet)
+//     [--stand] (the standing picture alone)
 //     [--alone Q=dx,dz,back,near|view] (that key cast with the champion alone,
 //     aimed dx,dz from its spot, from `back` units behind it so a dash ends
 //     there, the lens riding along; repeatable)
@@ -55,6 +58,11 @@ const only = keysArg > 0 ? process.argv[keysArg + 1].split(',') : null;
 // thing stands over its head: `--near 0,2.6,8` steps the lens back.
 const nearArg = process.argv.indexOf('--near');
 const nearQuery = nearArg > 0 ? `&near=${process.argv[nearArg + 1]}` : '';
+const standQuery = ['at', 'face', 'focus']
+  .filter((name) => process.argv.includes(`--${name}`))
+  .map((name) => `&${name}=${process.argv[process.argv.indexOf(`--${name}`) + 1]}`)
+  .join('');
+const standOnly = process.argv.includes('--stand');
 // Keys cast with the champion alone, for the picture that announces them.
 const alone = new Map();
 process.argv.forEach((arg, i) => {
@@ -73,7 +81,7 @@ process.argv.forEach((arg, i) => {
 });
 // The tick each beat's armed strike is ordered on.
 const strikeAt = new Map();
-const BEATS = only ? ALL_BEATS.filter((b) => only.includes(b.name)) : ALL_BEATS;
+const BEATS = standOnly ? [] : only ? ALL_BEATS.filter((b) => only.includes(b.name)) : ALL_BEATS;
 
 mkdirSync(outDir, { recursive: true });
 const burstDir = join(outDir, 'burst');
@@ -90,7 +98,7 @@ try {
   await page.setViewport({ width, height });
   page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.goto(
-    `http://localhost:${port}/present.html?champion=${championId}&quality=full${nearQuery}`,
+    `http://localhost:${port}/present.html?champion=${championId}&quality=full${nearQuery}${standQuery}`,
     {
       waitUntil: 'load',
     },
@@ -108,10 +116,12 @@ try {
   await page.evaluate(() => window.__present.step(20));
   await shoot(join(outDir, 'stand.png'));
 
-  await page.evaluate(() => window.__present.stride());
-  // About halfway across: the champion near the frame's middle.
-  await page.evaluate(() => window.__present.step(36));
-  await shoot(join(outDir, 'stride.png'));
+  if (!standOnly) {
+    await page.evaluate(() => window.__present.stride());
+    // About halfway across: the champion near the frame's middle.
+    await page.evaluate(() => window.__present.step(36));
+    await shoot(join(outDir, 'stride.png'));
+  }
 
   if (process.argv.includes('--walk')) {
     // The whole crossing, one frame a tick, the lens held where the stride
@@ -235,5 +245,7 @@ if (frames.length > 0) {
 }
 if (!process.argv.includes('--keep')) rmSync(burstDir, { recursive: true, force: true });
 console.log(
-  `wrote ${outDir}: stand, stride, ${BEATS.map((b) => b.name.toLowerCase()).join(', ')}, kit.webp`,
+  standOnly
+    ? `wrote ${outDir}: stand`
+    : `wrote ${outDir}: stand, stride, ${BEATS.map((b) => b.name.toLowerCase()).join(', ')}, kit.webp`,
 );

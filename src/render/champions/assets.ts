@@ -80,6 +80,7 @@ export function toLambert(
     | 'tint'
     | 'opacity'
     | 'fades'
+    | 'solidMeshes'
     | 'doubleSidedMeshes'
     | 'ignoreVertexColors'
     | 'baseGlow'
@@ -107,8 +108,10 @@ export function toLambert(
       if (recolor !== undefined) out.color.setHex(recolor);
       if (def.tint !== undefined) out.color.multiply(new THREE.Color(def.tint));
       if (def.opacity !== undefined && def.opacity < 1) {
+        // A solid part stays in the translucent pass, so hiding it relinks no
+        // shader, and its parts sort by their order in the file.
         out.transparent = true;
-        out.opacity = def.opacity;
+        out.opacity = def.solidMeshes?.includes(mesh.name) ? 1 : def.opacity;
       }
       if (def.fades) out.transparent = true;
       mat.dispose();
@@ -118,6 +121,20 @@ export function toLambert(
       ? mesh.material.map(convert)
       : convert(mesh.material);
   });
+}
+
+// Every triangle of the named meshes a second time, wound the other way: seen
+// from both sides without a double-sided material, whose shader would be one
+// more to link.
+export function drawBothSides(scene: THREE.Object3D, names: readonly string[]): void {
+  for (const name of names) {
+    const geometry = (scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry;
+    const index = geometry?.getIndex();
+    if (!geometry || !index) continue;
+    const front = Array.from(index.array);
+    const back = front.map((_, i) => front[i - (i % 3) + (2 - (i % 3))]!);
+    geometry.setIndex([...front, ...back]);
+  }
 }
 
 const ROOT_TRACK_NODES = new Set([
@@ -162,6 +179,19 @@ export function normalizeProp(scene: THREE.Group, size: number, anchor?: 'origin
   const holder = new THREE.Group();
   holder.add(scene);
   return holder;
+}
+
+// A prop the body's own file carries, off its bone and back at its authored origin.
+export function takeNode(scene: THREE.Object3D, name: string): THREE.Group | null {
+  const node = scene.getObjectByName(name);
+  if (!node) return null;
+  node.removeFromParent();
+  node.position.set(0, 0, 0);
+  node.quaternion.identity();
+  node.scale.set(1, 1, 1);
+  const own = new THREE.Group();
+  own.add(node);
+  return own;
 }
 
 let sharedLoader: GLTFLoader | undefined;
@@ -211,28 +241,35 @@ export function preloadChampion(championId: string, renderer?: THREE.WebGLRender
   // rig, the prop is just absent from the template.
   const propDefs = def.props ?? [];
   const propScenes = Promise.all(
-    propDefs.map((p) =>
-      loader
-        .loadAsync(p.url)
-        .then((g) => ({
-          url: p.url,
-          scene: g.scene,
-          size: p.size ?? 1,
-          anchor: p.anchor,
-        }))
-        .catch(() => null),
-    ),
+    propDefs
+      .filter((p) => !p.node)
+      .map((p) =>
+        loader
+          .loadAsync(p.url)
+          .then((g) => ({
+            url: p.url,
+            scene: g.scene,
+            size: p.size ?? 1,
+            anchor: p.anchor,
+          }))
+          .catch(() => null),
+      ),
   );
   const promise = Promise.all([loader.loadAsync(def.url), propScenes])
     .then(([gltf, loadedProps]) => {
       const scene = gltf.scene;
+      const held = propDefs.flatMap((p) => {
+        const own = p.node ? takeNode(scene, p.node) : null;
+        return own ? [{ url: p.url, scene: own, size: p.size ?? 1, anchor: p.anchor }] : [];
+      });
       const box = measureScene(scene);
       const height = Math.max(0.001, box.max.y - box.min.y);
       const scale = def.height / height;
       toLambert(scene, def);
+      drawBothSides(scene, def.twoSidedMeshes ?? []);
       const clips = new Map(gltf.animations.map((clip) => [clip.name, toInPlace(clip, def)]));
       const props = new Map<string, THREE.Group>();
-      for (const p of loadedProps) {
+      for (const p of [...loadedProps, ...held]) {
         if (!p) continue;
         // A prop keeps its authored colors (no body tint or recolor) and
         // fades with its champion.
@@ -411,8 +448,10 @@ export function syncPropAnchors(
 function propMaterial(mat: THREE.Material, accent: number): THREE.Material {
   const role = propMaterialRole(mat.name);
   if (role === 'light') {
-    const color = (mat as THREE.MeshLambertMaterial).color?.clone() ?? new THREE.Color(0xffc76a);
-    const lit = new THREE.MeshBasicMaterial({ color });
+    const lambert = mat as THREE.MeshLambertMaterial;
+    const color = lambert.color?.clone() ?? new THREE.Color(0xffc76a);
+    // A painted light (a lantern's glass) keeps its picture.
+    const lit = new THREE.MeshBasicMaterial({ color, map: lambert.map ?? null });
     lit.name = mat.name;
     lit.toneMapped = false;
     return lit;
@@ -422,7 +461,8 @@ function propMaterial(mat: THREE.Material, accent: number): THREE.Material {
     const lambert = out as THREE.MeshLambertMaterial;
     if (lambert.isMeshLambertMaterial) {
       lambert.color.setHex(accent);
-      lambert.emissive.setHex(accent).multiplyScalar(0.35);
+      // A painted accent keeps its wear: a strong glow would lay it flat.
+      lambert.emissive.setHex(accent).multiplyScalar(lambert.map ? 0.04 : 0.35);
     }
   }
   return out;

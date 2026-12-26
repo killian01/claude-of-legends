@@ -8,9 +8,13 @@ body_rung.ts): the skeleton, the clips, the texture and the material stay the
 shipped body's, so only the mesh is written here.
 
 For each body named below the script imports its shipped GLB
-(public/models/champions/<id>.glb), collapses the one skinned mesh to the
+(public/models/champions/<id>.glb), collapses the skinned mesh to the
 target count (the bone weights and the UVs carry over), and exports the mesh
 with its skin and no clip or image to public/models/champions/<id>_lite.glb.
+A body cut into parts (Sylra, Elowen) is collapsed part by part, the edges
+two parts share held in place, then joined into one mesh: its parts wear one
+material, so the light body is also one draw where the full one is seven or
+eight. A held thing that is no part of the skin (Sylra's staff) stays as it is.
 tests/body_rungs.test.ts holds the file to its body: the same joints in the
 same order, the same bounds, the triangle budget.
 
@@ -23,10 +27,13 @@ each beside its full body under art_src/body_rungs/):
       --python scripts/build_body_rungs.py -- [--render] [--only <id>]
 """
 
+import json
 import math
 import os
+import struct
 import sys
 
+import bmesh
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,14 +46,36 @@ MODELS = os.path.join(ROOT, 'public', 'models', 'champions')
 ART_DIR = os.path.join(ROOT, 'art_src', 'body_rungs')
 
 # The light body's triangles: at most half of the shipped body's (26,000 for
-# the two finished here, 15,553 and 10,418 for the two made elsewhere), enough
-# for the silhouette, the hands and the face at the distance a match is drawn.
-# The bodies made of several meshes (Sylra, Elowen) are not on this rung.
+# the two finished here, 15,553 and 10,418 for the two made elsewhere, 20,213
+# and 19,493 for the two of several parts), enough for the silhouette, the
+# hands and the face at the distance a match is drawn.
 LITE_TRIS = {
     'dain': 7000,
     'ysmer': 7000,
     'korrath': 5000,
     'vesk': 5000,
+    'sylra': 7600,
+    'elowen': 8000,
+}
+
+# The bodies of several parts, and the share of its triangles a part keeps
+# beside the others' (1 when it is not named): what a player reads first
+# (a head under its hat, a thin cloth's edge) gives up less.
+PARTS = {
+    'sylra': {
+        'Sylra_Head': 1.3,
+        'Sylra_Hat': 1.5,
+        # Any less and an elbow caves in during the fall.
+        'Sylra_ArmLeft': 1.25,
+        'Sylra_ArmRight': 1.25,
+    },
+    'elowen': {
+        'Elowen_Halo': 3.0,
+        'Elowen_SleeveLeft': 1.6,
+        'Elowen_SleeveRight': 1.6,
+        # Already sparse: any less of it folds over on the front panel.
+        'Elowen_Skirt': 6.0,
+    },
 }
 
 
@@ -62,13 +91,149 @@ def import_body(champion):
     if len(rigs) != 1:
         fail(f'{champion}: expected one armature, found {len(rigs)}')
     # The importer adds a sphere for the bones' display: only the skinned mesh counts.
-    bodies = [o for o in bpy.data.objects if o.type == 'MESH' and o.parent == rigs[0]]
+    bodies = [o for o in bpy.data.objects
+              if o.type == 'MESH' and o.parent == rigs[0] and o.parent_type != 'BONE']
     if len(bodies) != 1:
         fail(f'{champion}: expected one skinned mesh, found {len(bodies)}')
     for o in list(bpy.data.objects):
         if o not in (rigs[0], bodies[0]):
             bpy.data.objects.remove(o, do_unlink=True)
     return rigs[0], bodies[0]
+
+
+def import_parts(champion):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, f'{champion}.glb'))
+    rigs = [o for o in bpy.data.objects if o.type == 'ARMATURE']
+    if len(rigs) != 1:
+        fail(f'{champion}: expected one armature, found {len(rigs)}')
+    parts = sorted(
+        (o for o in bpy.data.objects
+         if o.type == 'MESH' and any(m.type == 'ARMATURE' for m in o.modifiers)),
+        key=lambda o: o.name,
+    )
+    if len(parts) < 2:
+        fail(f'{champion}: expected several skinned parts, found {len(parts)}')
+    if len({p.data.materials[0].name for p in parts}) != 1:
+        fail(f'{champion}: its parts wear several materials, one mesh cannot draw them')
+    unknown = set(PARTS[champion]) - {p.name for p in parts}
+    if unknown:
+        fail(f'{champion}: no part named {sorted(unknown)}')
+    for o in list(bpy.data.objects):
+        if o != rigs[0] and o not in parts:
+            bpy.data.objects.remove(o, do_unlink=True)
+    return rigs[0], parts
+
+
+def weld(body):
+    """Join the copies a file keeps of one vertex along its texture seams.
+
+    The copies carry the same weights and the texture lives on the corners,
+    so only the surface is closed: a collapse then has no seam to open.
+    """
+    mesh = bmesh.new()
+    mesh.from_mesh(body.data)
+    bmesh.ops.remove_doubles(mesh, verts=mesh.verts, dist=1e-6)
+    mesh.to_mesh(body.data)
+    mesh.free()
+
+
+def compact(path):
+    """Weights on a byte and texture coordinates on two, both plain glTF 2.0.
+
+    Thin foliage and ribbons split into many vertices, and the floats weigh
+    more than the shape. The four weights of a vertex still sum to one.
+    """
+    raw = open(path, 'rb').read()
+    size = struct.unpack_from('<I', raw, 12)[0]
+    doc = json.loads(raw[20:20 + size])
+    data = raw[28 + size:]
+    blobs = []
+    for view in doc['bufferViews']:
+        start = view.get('byteOffset', 0)
+        blobs.append(data[start:start + view['byteLength']])
+    attributes = doc['meshes'][0]['primitives'][0]['attributes']
+
+    def floats(name, width):
+        entry = doc['accessors'][attributes[name]]
+        if entry['componentType'] != 5126 or entry.get('byteOffset', 0):
+            fail(f'{path}: {name} is not a plain float accessor')
+        return entry, list(struct.iter_unpack(f'<{width}f', blobs[entry['bufferView']]))
+
+    entry, rows = floats('WEIGHTS_0', 4)
+    out = bytearray()
+    for row in rows:
+        total = sum(row)
+        units = [round(255 * w / total) for w in row]
+        units[row.index(max(row))] += 255 - sum(units)
+        out += bytes(units)
+    blobs[entry['bufferView']] = bytes(out)
+    entry.update(componentType=5121, normalized=True)
+
+    entry, rows = floats('TEXCOORD_0', 2)
+    if any(not 0 <= c <= 1 for row in rows for c in row):
+        fail(f'{path}: a texture coordinate falls outside the picture')
+    blobs[entry['bufferView']] = b''.join(
+        struct.pack('<2H', *(round(c * 65535) for c in row)) for row in rows)
+    entry.update(componentType=5123, normalized=True)
+    entry.pop('min', None)
+    entry.pop('max', None)
+
+    data = bytearray()
+    for view, blob in zip(doc['bufferViews'], blobs):
+        view.update(byteOffset=len(data), byteLength=len(blob))
+        data += blob + bytes(-len(blob) % 4)
+    doc['buffers'][0]['byteLength'] = len(data)
+    text = json.dumps(doc, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(text) + len(data)))
+        f.write(struct.pack('<I4s', len(text), b'JSON') + text)
+        f.write(struct.pack('<I4s', len(data), b'BIN\0') + data)
+    print(f'body_rungs: {path} at {os.path.getsize(path)} bytes')
+
+
+def shared_edges(parts):
+    """Hold the vertices two parts have in common: no crack between them."""
+    owners = {}
+    for part in parts:
+        for v in part.data.vertices:
+            owners.setdefault(tuple(round(c, 5) for c in v.co), set()).add(part.name)
+    held = {}
+    for part in parts:
+        shared = [v.index for v in part.data.vertices
+                  if len(owners[tuple(round(c, 5) for c in v.co)]) > 1]
+        held[part.name] = len(shared)
+        if shared:
+            part.vertex_groups.new(name='Shared').add(shared, 1, 'REPLACE')
+    print('body_rungs: vertices held between parts', held)
+    return held
+
+
+def collapse_parts(champion, parts):
+    """Every part to its share of the target, then one mesh."""
+    for part in parts:
+        weld(part)
+    held = shared_edges(parts)
+    size = {p.name: sum(len(f.vertices) - 2 for f in p.data.polygons) for p in parts}
+    share = {n: size[n] * PARTS[champion].get(n, 1) for n in size}
+    whole, left = {}, LITE_TRIS[champion]
+    # A part whose share would pass its own count keeps it whole.
+    for n in sorted(share, key=lambda n: size[n] / share[n]):
+        rest = sum(share[m] for m in share if m not in whole)
+        whole[n] = min(size[n], round(left * share[n] / rest))
+        left -= whole[n]
+    for part in parts:
+        collapse(part, whole[part.name], 'Shared' if held[part.name] else None)
+    bpy.ops.object.select_all(action='DESELECT')
+    for part in parts:
+        part.select_set(True)
+    body = max(parts, key=lambda p: size[p.name])
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.join()
+    after = sum(len(f.vertices) - 2 for f in body.data.polygons)
+    print(f'body_rungs: {champion} {sum(size.values())} -> {after} triangles, one mesh')
+    return body
 
 
 def fall_contacts(rig, body):
@@ -166,7 +331,8 @@ def render_pair(champion):
                 o.location.x += (i - 0.5) * 1.1
         placed.append(new)
     # The light file has no image: lend it the full body's material.
-    full_mesh = next(o for o in placed[0] if o.type == 'MESH' and o.parent)
+    full_meshes = [o for o in placed[0] if o.type == 'MESH' and o.parent]
+    full_mesh = max(full_meshes, key=lambda o: len(o.data.vertices))
     lite_mesh = next(o for o in placed[1] if o.type == 'MESH' and o.parent)
     for o in list(bpy.data.objects):
         if o.type == 'MESH' and o.parent is None:
@@ -195,7 +361,7 @@ def render_pair(champion):
     bpy.context.view_layer.update()
     lo = Vector((1e9, 1e9, 1e9))
     hi = Vector((-1e9, -1e9, -1e9))
-    for o in (full_mesh, lite_mesh):
+    for o in (*full_meshes, lite_mesh):
         for c in o.bound_box:
             w = o.matrix_world @ Vector(c)
             lo = Vector(map(min, lo, w))
@@ -221,6 +387,13 @@ def main():
         if champion == 'vesk':
             # Its own builder fits both original meshes at their folds.
             print('Keep vesk_lite.glb from scripts/build_vesk_body.py')
+            continue
+        if champion in PARTS:
+            rig, parts = import_parts(champion)
+            body = collapse_parts(champion, parts)
+            out = os.path.join(MODELS, f'{champion}_lite.glb')
+            export_mesh(rig, body, out)
+            compact(out)
             continue
         rig, body = import_body(champion)
         protect = fall_contacts(rig, body) if champion == 'dain' else None

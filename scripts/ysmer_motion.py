@@ -1,107 +1,138 @@
 """Lamplighter poses in Blender space. Distances are millimetres, forward is -Y."""
 
-from math import cos, pi, sin, sqrt
+from math import cos, pi, radians, sin, sqrt
 from mathutils import Quaternion, Vector
 from dain_motion import curve, pitch, roll, yaw
 from own_body import share_roll
 
-# Hip x, forward, height, chest pitch, yaw, bank, right wrist xyz,
-# staff pitch and bank, left wrist xyz. Positive yaw leads the right arm.
-REST = (0, 0, 507, 3, 0, 0, -208, 109, 638, -5, 11, 182, 38, 565)
+# Hip x, forward, height; chest pitch, yaw, bank; staff wrist x, forward, z; staff
+# pitch and bank; free wrist x, forward, z; its bend back and how open the hand is;
+# head yaw and pitch on top of the chest's. Positive yaw leads the right arm.
+# Where each elbow points: out, back.
+POLE = {"L_": (-0.12, 0.6), "R_": (-0.06, 0.6)}
+# How far a sole is turned up once she lies.
+KNEEL = 150
+# Her weight stands on the right leg, the left foot ahead and turned out.
+REST = (-20, 0, 508, 3, 0, -1, -174, 122, 629, -2, 3, 150, 8, 530, 6, 0, 0, 0)
 KEYS = {
     "Idle": [
         (0, REST),
-        (24, (7, 4, 516, 1, 3, 1, -205, 113, 646, -4, 12, 184, 45, 580)),
+        (14, (-29, 3, 513, -2, 4, -2, -176, 128, 632, -1, 2, 150, 18, 537, 9, 0.1, 7, -2)),
+        (30, (-9, 2, 506, 5, -3, 1, -173, 136, 630, -3, 4, 149, 2, 527, 4, 0, -6, 2)),
         (48, REST),
     ],
     "Attack": [
         (0, REST),
-        (4, (-23, -29, 473, -9, -26, 5, -273, 1, 735, -14, -5, 151, 221, 685)),
-        (8, (19, 42, 470, 21, 27, -7, -114, 385, 669, 22, 12, 249, 47, 568)),
-        (10, (21, 48, 463, 24, 30, -8, -111, 382, 642, 27, 16, 245, 24, 554)),
-        (14, (6, 12, 489, 8, 8, -4, -225, 203, 680, 6, 0, 193, 16, 571)),
+        (4, (-8, -28, 492, -8, -40, 4, -238, -112, 716, -10, -4, 150, 90, 620, 10, 0.2, 14, 2)),
+        (8, (22, 72, 482, 18, 34, -5, -96, 440, 712, 24, 8, 176, 0, 576, 10, 0.1, -10, -8)),
+        (10, (22, 78, 478, 20, 36, -5, -96, 440, 700, 27, 9, 176, -6, 576, 10, 0.1, -10, -8)),
+        (14, (6, 34, 496, 10, 12, -2, -160, 230, 652, 8, 5, 170, 0, 556, 6, 0.1, 0, 0)),
         (18, REST),
     ],
+    # Both hands on the shaft: a push, where the attack is one arm's.
     "Cast_Q": [
         (0, REST),
-        (1, (-6, -7, 497, 0, -5, 2, -248, 112, 679, -4, 0, 189, 78, 580)),
-        (2, (-22, 38, 466, 26, 19, -6, -185, 348, 610, 34, 16, 187, 19, 629)),
-        (4, (-27, 45, 454, 30, 21, -6, -180, 364, 575, 39, 19, 188, 0, 631)),
-        (8, (-9, 10, 479, 9, -7, 3, -246, 165, 710, -2, 1, 178, 80, 582)),
+        (1, (-4, -8, 490, 2, -14, 2, -200, 90, 690, -2, 0, 60, 215, 700, 0, 0, 4, 0)),
+        (2, (6, 80, 468, 30, 10, 0, -110, 410, 640, 36, 10, 12, 385, 715, 0, 0, -4, -14)),
+        (4, (6, 90, 458, 33, 11, 0, -110, 420, 610, 40, 11, 12, 395, 690, 0, 0, -4, -16)),
+        (8, (0, 40, 490, 14, 4, 0, -165, 215, 605, 12, 5, 90, 220, 640, 0, 0, 0, 0)),
         (14, REST),
     ],
+    # She sinks with her hands low, then both go up past her face.
     "Cast_W": [
         (0, REST),
-        (1, (4, 4, 490, 7, 4, 0, -222, 130, 639, 4, 0, 163, 91, 602)),
-        (2, (33, -24, 516, -13, -23, 8, -220, 104, 857, 7, 11, 224, 242, 720)),
-        (5, (36, -28, 512, -16, -25, 9, -236, 97, 909, 4, 12, 221, 260, 769)),
-        (12, (18, 8, 485, 12, -9, 5, -262, 178, 699, 14, 6, 195, 234, 614)),
+        (1, (0, 20, 462, 20, 0, 0, -186, 175, 640, 4, 3, 120, 165, 560, 10, 0.2, 0, 12)),
+        (2, (12, 34, 514, -11, -9, 1, -178, 104, 975, -3, 6, 134, 138, 970, 24, 0.9, 0, -8)),
+        (6, (16, 40, 520, -17, -5, 1, -182, 88, 998, -6, 7, 142, 122, 1000, 36, 1, 0, -14)),
+        (12, (4, 16, 505, 2, -2, 0, -200, 178, 770, 0, 4, 170, 110, 720, 14, 0.4, 0, 0)),
         (20, REST),
     ],
     "Cast_E": [
         (0, REST),
-        (1, (7, -8, 497, 2, -8, 3, -237, 86, 652, 0, 0, 181, 87, 617)),
-        (2, (-42, 16, 476, 18, 36, -10, -335, 219, 721, 13, 14, 113, 232, 716)),
-        (4, (-46, 22, 467, 21, 39, -12, -319, 263, 695, 24, 21, 109, 241, 724)),
-        (9, (17, -19, 492, -7, -18, 5, -174, 193, 759, -8, 1, 242, 81, 613)),
+        (1, (-4, 4, 496, 4, -14, 2, -225, 70, 690, 0, 0, 160, 50, 590, 6, 0.2, 4, 0)),
+        (2, (24, 52, 474, 14, 34, -8, -290, 255, 730, 14, 16, 90, 110, 640, 0, 0.1, 10, -4)),
+        (4, (26, 58, 470, 17, 40, -9, -285, 265, 722, 20, 20, 86, 110, 640, 0, 0.1, 10, -4)),
+        (9, (4, 20, 496, 4, -6, 2, -180, 180, 660, -4, 2, 150, 60, 590, 4, 0.1, 0, 0)),
         (17, REST),
     ],
     "Cast_R": [
         (0, REST),
-        (1, (0, 5, 494, 8, -3, 0, -224, 152, 641, 5, 0, 146, 98, 647)),
-        (2, (21, 7, 424, 20, -27, 12, -261, 142, 842, -8, -15, 141, 232, 678)),
-        (5, (25, 19, 405, 26, -32, 13, -295, 148, 859, -10, -18, 153, 249, 669)),
-        (10, (8, -19, 508, -9, 14, -5, -216, 205, 809, 4, -1, 284, 121, 794)),
+        (1, (-6, 6, 482, 10, -10, 2, -205, 110, 680, 2, 0, 150, 100, 640, 0, 0.1, 0, 10)),
+        (2, (0, 22, 436, 27, -22, 4, -215, 230, 590, 24, -2, 90, 150, 640, 0, 0, 0, 16)),
+        (4, (0, 24, 428, 30, -24, 4, -215, 232, 580, 26, -2, 88, 150, 625, 0, 0, 0, 18)),
+        (7, (20, 80, 508, 16, 0, 0, -280, 235, 930, 6, 6, 280, 235, 930, 32, 1, 0, -26)),
+        (11, (20, 84, 506, 18, 0, 0, -280, 240, 925, 8, 7, 280, 240, 925, 34, 1, 0, -28)),
+        (16, (6, 34, 502, 8, 0, 0, -215, 165, 740, 0, 7, 215, 100, 690, 14, 0.4, 0, -4)),
         (22, REST),
     ],
     "Hit": [
         (0, REST),
-        (2, (27, -32, 481, -13, -19, 9, -219, 131, 726, -10, -5, 228, 163, 728)),
-        (5, (11, 12, 461, 18, 9, -6, -238, 195, 632, 14, 7, 196, 205, 606)),
+        (2, (-6, -48, 492, -22, -28, 9, -176, 62, 652, -8, 0, 84, 90, 590, 0, 0, -10, -20)),
+        (5, (-6, -30, 482, 8, -14, 5, -180, 84, 640, 2, 4, 78, 112, 575, 0, 0, 8, 18)),
         (9, REST),
     ],
     "Death": [
         (0, REST),
-        (3, (20, -34, 468, -15, -20, 7, -250, 97, 729, -11, 1, 206, 212, 678)),
-        (7, (7, -21, 364, 15, 10, 9, -268, 169, 486, 48, 9, 239, 177, 395)),
-        (11, (0, -122, 268, 67, 13, 9, -269, 205, 202, 80, 24, 225, 252, 154)),
-        (13, (0, -122, 266, 64, 13, 8, -270, 199, 195, 81, 25, 225, 246, 153)),
+        (2, (-6, 10, 462, 8, -14, 7, -178, 110, 640, 2, 0, 120, 90, 560, 0, 0, -8, 10)),
+        (5, (0, 50, 330, 26, -8, 6, -190, 190, 440, 30, 4, 150, 130, 400, 0, 0.1, 0, 20)),
+        (8, (0, 110, 215, 62, 8, 8, -210, 330, 200, 68, 6, 185, 330, 150, 20, 0.4, 18, 10)),
+        (11, (0, 180, 104, 88, 14, 12, -215, 420, 62, 88, 6, 215, 250, 50, 20, 0.5, 48, 2)),
+        (13, (0, 184, 100, 89, 14, 12, -215, 422, 60, 88, 6, 215, 246, 48, 20, 0.5, 52, 2)),
     ],
 }
+# How far the hips themselves have pitched as she goes from her knees to her chest.
+FALL = [(0, (0,)), (5, (6,)), (8, (48,)), (11, (84,)), (13, (86,))]
+# Each foot: out, forward, lift, heel raised, toes out. The left one leads.
+STAND = (60, 62, 0, 0, 20, 54, -26, 0, 0, 12)
+STEP = (60, 128, 0, 0, 10, 60, -26, 0, 30, 12)
+CATCH = (60, 62, 0, 4, 20, 66, -96, 0, 24, 14)
+FEET = {
+    "Attack": [(0, STAND), (4, (60, 80, 18, 0, 14, 54, -26, 0, 0, 12)), (8, STEP), (11, STEP)]
+    + [(15, (60, 86, 14, 0, 14, 58, -26, 0, 8, 12)), (18, STAND)],
+    "Cast_Q": [(0, STAND), (1, (60, 94, 14, 0, 14, 58, -26, 0, 10, 12)), (2, STEP), (5, STEP)]
+    + [(10, (60, 86, 14, 0, 14, 58, -26, 0, 8, 12)), (14, STAND)],
+    "Cast_W": [(0, STAND), (1, STAND), (2, STEP), (8, STEP)]
+    + [(14, (60, 86, 14, 0, 14, 58, -26, 0, 8, 12)), (20, STAND)],
+    "Cast_E": [(0, STAND), (1, (60, 94, 14, 0, 14, 58, -26, 0, 10, 12)), (2, STEP), (6, STEP)]
+    + [(12, (60, 86, 14, 0, 14, 58, -26, 0, 8, 12)), (17, STAND)],
+    "Cast_R": [(0, STAND), (4, STAND), (6, (60, 98, 20, 0, 14, 58, -26, 0, 14, 12)), (7, STEP)]
+    + [(13, STEP), (18, (60, 86, 14, 0, 14, 58, -26, 0, 8, 12)), (22, STAND)],
+    "Hit": [(0, STAND), (2, CATCH), (5, CATCH), (7, (60, 62, 0, 0, 20, 60, -60, 14, 6, 12))]
+    + [(9, STAND)],
+}
+OPEN = -18
 
 
 def walk(frame):
     c, s = cos(frame * pi / 10), sin(frame * pi / 10)
-    return (
-        16 * s,
-        0,
-        489 - 18 * c * c,
-        10,
-        -10 * c,
-        -3 * s,
-        -212,
-        121 - 29 * c,
-        648 + 11 * s,
-        -7 + 2 * c,
-        11,
-        182,
-        65 + 130 * c,
-        580 + 30 * c,
-    )
+    # The trunk goes over the standing foot, the shoulders turn against the hips,
+    # and the staff is set down ahead with the left boot and passed by the body.
+    # The staff's hand is low and gives with each step, and the staff sways after it.
+    late = sin(frame * pi / 10 - 0.7)
+    trunk = (-26 * s, 0, 490 - 16 * c * c, 8 - 2 * c * c, -11 * c, -5 * s)
+    staff = (-174, 112 - 62 * c, 630 + 33 * s * s, -2 - 6 * late, 3 + 2 * s)
+    free = (140 + 14 * s * s, 112 * c - 10, 510 + 12 * c + 22 * c * c, 4, 0)
+    return (*trunk, *staff, *free, 8 * c, 0)
 
 
-def sample(rig, fingers, name, frame):
+def sample(rig, fingers, name, frame, props):
     data = walk(frame) if name == "Walk" else curve(KEYS[name], frame)
     x, forward, height, lean, twist, bank = data[:6]
+    prone = curve(FALL, frame)[0] if name == "Death" else 0
     hip = Vector((x, -forward, height)) * 0.001
     bones = rig.data.bones
     rest = {b.name: b.head_local.copy() for b in bones}
     basis = {b.name: b.matrix_local.to_quaternion() for b in bones}
-    turns = {"Root": Quaternion(), "Hip": yaw(twist * 0.25)}
+    turns = {"Root": Quaternion(), "Hip": yaw(twist * 0.25) @ pitch(prone)}
+    # The hip over the bent knee hangs a little lower.
+    turns["Hip"] = turns["Hip"] @ roll(5 * min(1, max(0, (height - 440) / 60)))
+    if name == "Walk":
+        turns["Hip"] = yaw(-twist * 0.4) @ roll(3.5 * sin(frame * pi / 10))
     for n, k in [("Waist", 0.35), ("Spine01", 0.68), ("Spine02", 1)]:
-        turns[n] = yaw(twist * k) @ pitch(lean * k) @ roll(bank * k)
-    turns["NeckTwist01"] = turns["Spine02"].slerp(pitch(lean * 0.36), 0.5)
-    turns["Head"] = yaw(twist * 0.21) @ pitch(lean * 0.42) @ roll(bank * 0.4)
+        turns[n] = yaw(twist * k) @ pitch(prone + (lean - prone) * k) @ roll(bank * k)
+    turns["NeckTwist01"] = turns["Spine02"].slerp(pitch(prone + (lean - prone) * 0.36), 0.5)
+    turns["Head"] = yaw(twist * 0.21 + data[16]) @ pitch(prone + (lean - prone) * 0.42 + data[17]) @ roll(bank * 0.4)
+    feet = curve(FEET[name], frame) if name in FEET else STAND
 
     def head(n):
         if n == "Hip":
@@ -123,40 +154,60 @@ def sample(rig, fingers, name, frame):
     turns["Pelvis"] = turns["Hip"]
     for side, sign in [("L_", 1), ("R_", -1)]:
         foot = side + "Foot"
-        dest = rest[foot].copy()
-        dest.z += 0.001
-        dest.x = sign * 0.085
-        dest.y = 0.015 + sign * 0.033
+        out, ahead, lift, heel, toes = feet[:5] if sign > 0 else feet[5:]
+        dest = Vector((sign * out * 0.001, 0.012 - ahead * 0.001, 0))
+        lift *= 0.001
         if name == "Walk":
+            # Two tracks close under the body.
             phase = ((frame + (10 if sign > 0 else 0)) % 20) / 10
             swing = max(0, phase - 1)
+            dest.x = sign * 0.041
             dest.y = (
                 0.014 + (phase - 0.5 - 2 * swing * swing * (3 - 2 * swing)) * 3.65 / 3.9 * 10 / 24
             )
-            dest.z += 0.098 * sin(pi * swing) ** 2
-        limb(side + "Thigh", side + "Calf", foot, dest, Vector((sign * 0.28, -1, 0)))
-        turns[foot] = Quaternion()
-        hand = side + "Hand"
-        a, b, c = data[11:] if sign > 0 else data[6:9]
-        if sign > 0:
-            a += 72
-            c += 90 if name != "Death" else max(0, 90 - frame * 12)
+            lift = 0.07 * sin(pi * swing) ** 2
+            heel, toes = 45 * sin(pi * swing) ** 2 * (1 - swing), 0
+        turns[foot] = yaw(sign * toes) @ pitch(heel)
+        # The lowest point of the sole, however the foot is turned, takes the floor.
+        dest.z = lift + props["floor"] + 0.001 - min((turns[foot] @ p).z for p in props[foot])
         if name == "Death":
-            fall = min(1, max(0, (frame - 5) / 5))
-            a += sign * 51 * fall
-            b += 315 * fall
-            c += 180 * fall
+            # The balls of the feet hold the floor while the knees fold ahead of
+            # them. The soles turn up only once the knees are down.
+            fold = min(1, max(0, (frame - (0 if sign < 0 else 0.5)) / 4.5))
+            turns[foot] = yaw(sign * toes * (1 - fold)) @ pitch(62 * fold)
+            sole = min((turns[foot] @ p).z for p in props[foot])
+            dest.z = props["floor"] + 0.001 - sole
+            dest.y += 0.10 * fold
+            lie = min(1, max(0, (frame - 5) / 5))
+            lie *= lie * (3 - 2 * lie)
+            back = Vector((sign * (0.075 if sign > 0 else 0.11), 0.31 if sign > 0 else 0.27, 0.06))
+            dest += lie * (back - dest)
+            turns[foot] = turns[foot].slerp(pitch(KNEEL), lie)
+        limb(side + "Thigh", side + "Calf", foot, dest, pitch(prone) @ Vector((sign * 0.12, -1, 0)))
+        hand = side + "Hand"
+        if sign < 0:
+            a, b, c = data[6:9]
+            staff = pitch(data[9]) @ roll(data[10])
+            turns[hand] = staff @ roll(-90) @ yaw(90)
+            # The hand stays high enough for the staff's foot to clear the floor.
+            clear = min((staff @ p).z for p in props["staff"])
+            c = max(c, 1000 * (0.0012 - clear))
+        else:
+            a, b, c = data[11:14]
         limb(
             side + "Upperarm",
             side + "Forearm",
             hand,
             Vector((a, -b, c)) * 0.001,
-            Vector((sign * 1.35, 0.63, -0.9)),
+            Vector((sign * POLE[side][0], POLE[side][1], -1)).lerp(
+                Vector((sign, 0.3, 0.25)), min(1, prone / 60)
+            ),
         )
-        if sign < 0:
-            turns[hand] = pitch(data[9]) @ roll(data[10]) @ roll(-90) @ yaw(90)
-        else:
-            turns[hand] = turns[side + "Forearm"] @ pitch(12)
+        if sign > 0:
+            turns[hand] = turns[side + "Forearm"] @ roll(-data[14])
+            if name == "Walk":
+                # The wrist gives after the forearm.
+                turns[hand] = pitch(-13 * sin(frame * pi / 10 + 0.5)) @ turns[hand]
 
         # The two-link solve gives pure hinges. Let the cuff and shin
         # follow the turn of the palm and sole about the lower link.
@@ -169,12 +220,15 @@ def sample(rig, fingers, name, frame):
 
     local = {}
     for bone in bones:
-        if bone.parent:
+        if bone.parent and not bone.name.startswith("Coat"):
             parent = turns[bone.parent.name]
             delta = parent.inverted() @ turns.setdefault(bone.name, parent)
             q = basis[bone.name]
             local[bone.name] = q.inverted() @ delta @ q
-    local.update(fingers)
+    for n, q in fingers.items():
+        # An open hand stretches its fingers a little past straight.
+        spread = Quaternion(q.axis, radians(OPEN)) if q.angle else q
+        local[n] = q.slerp(spread, min(1, max(0, data[15]))) if n.startswith("L_") else q
     for side in ("L_", "R_"):
         for link, end, split, hinge in [
             ("Upperarm", "Forearm", (0.55, 0.74), False),
@@ -184,4 +238,12 @@ def sample(rig, fingers, name, frame):
         ]:
             joint, child = side + link, side + end
             share_roll(local, basis, joint, child, rest[child] - rest[joint], split, hinge)
-    return basis["Hip"].inverted() @ (hip - rest["Hip"]), local
+    legs = []
+    for side in ("L_", "R_"):
+        a, b, c = head(side + "Thigh"), head(side + "Calf"), head(side + "Foot")
+        legs += [a.lerp(b, t) for t in (0.4, 0.7, 1)] + [b.lerp(c, t) for t in (0.33, 0.67, 1)]
+        legs += [c + turns[side + "Foot"] @ Vector((0, -0.06, -0.02))]
+    local.pop("Coat", None)
+    place = turns["Hip"].inverted()
+    legs = [place @ (p - hip) + rest["Hip"] for p in legs]
+    return basis["Hip"].inverted() @ (hip - rest["Hip"]), local, legs, hip, prone / 86

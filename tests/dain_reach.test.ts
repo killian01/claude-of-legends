@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { expect, it } from 'vitest';
-import { BodyRung, soleSkinnedMesh } from '../src/render/champions/body_rung';
+import { BodyRung, skinnedParts } from '../src/render/champions/body_rung';
 import { strikePoint } from '../src/render/champions/heavy_melee';
 import { attackWindupSeconds } from '../src/sim/combat/auto_attack';
 import { DAIN } from '../src/sim/content/champions/dain';
@@ -39,10 +39,10 @@ for (const speed of [DAIN.base.attackSpeed, geared.stats.attackSpeed]) {
       const start = body();
       visual.update(216, state);
       const windup = attackWindupSeconds(speed);
-      const mesh = soleSkinnedMesh(rig)!;
+      const mesh = skinnedParts(rig)[0]!;
       const lite = await new GLTFLoader().loadAsync(template.def.lite!);
       const rung = new BodyRung();
-      rung.pair(mesh.geometry, soleSkinnedMesh(lite.scene)!.geometry);
+      rung.pair(mesh.geometry, skinnedParts(lite.scene)[0]!.geometry);
       for (const charged of [false, true]) {
         if (charged) {
           visual.playCast('E');

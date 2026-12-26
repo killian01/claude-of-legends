@@ -59,12 +59,12 @@ def rifle_check():
         print("Rifle clear", len(b.xyz))
 
 
-def lantern_check():
+def lantern_check(full=folder / "ysmer.glb", light=folder / "ysmer_lite.glb"):
     # Swing the mounted prop by the change since the first idle palm.
-    staff, g = prop("ysmer_lantern", 4.531)
-    staff = staff @ rot(Y, math.degrees(-3.1)).T + [0, 0, 0.234]
-    staff = staff @ (rot(X, -5) @ rot(Z, -11)).T
-    rig, b = ob.import_raw(str(folder / "ysmer.glb"), "Ysmer")
+    staff, g = prop("ysmer_lantern", 3.971)
+    staff = staff @ rot(Y, math.degrees(-2.0)).T + [0, 0, 0.234]
+    staff = staff @ (rot(X, -2) @ rot(Z, -3)).T
+    rig, b = ob.import_raw(str(full), "Ysmer")
     for t in rig.animation_data.nla_tracks:
         t.mute = True
     rig.animation_data.action = rig.animation_data.nla_tracks["Idle"].strips[0].action
@@ -72,10 +72,11 @@ def lantern_check():
     h = rig.pose.bones["R_Hand"]
     q = v(h.matrix.to_quaternion().to_matrix())
     c = rot(X, -90)
+    bad = []
     for lite in [False, True]:
         if lite:
             old = set(bpy.data.objects)
-            bpy.ops.import_scene.gltf(filepath=str(folder / "ysmer_lite.glb"))
+            bpy.ops.import_scene.gltf(filepath=str(light))
             b.data = next(
                 o for o in set(bpy.data.objects) - old if o.type == "MESH" and o.find_armature()
             ).data
@@ -97,12 +98,17 @@ def lantern_check():
                     + c @ v(h.head) * 3.9
                 )
                 touching = contacts(world, g, points, tri, owner)
+                if t.name == "Death":
+                    # Down on the floor the coat's hem lies against the fallen staff.
+                    touching = {n for n in touching if not n.startswith("Coat")}
                 if (
                     "R_Hand" not in touching
                     or any(not name.startswith("R_Hand") for name in touching)
                     or world[:, 1].min() < 0
                 ):
-                    raise ValueError((t.name, f, touching, world[:, 1].min()))
+                    bad.append((lite, t.name, f, sorted(touching), round(world[:, 1].min(), 3)))
+        if bad:
+            raise ValueError("\n".join(map(str, bad)))
         print("Lantern clear", len(points))
 
 

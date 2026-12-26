@@ -13,6 +13,12 @@ champion is named.
 | `ElowenRig` | The armature: the 41 bones of the Tripo biped rig (root, hips, spine, neck, head, limbs with twist bones, feet) plus 43 cloth bones in chains, one right knee helper, 85 deform bones in all. No control bones: every clip is keyed on the deform bones. |
 | `Elowen_Body`, `Elowen_Hair`, `Elowen_Halo`, `Elowen_Skirt`, `Elowen_Legs`, `Elowen_SleeveLeft`, `Elowen_SleeveRight` | The body, skinned, one material (`Elowen_Body`, a 1024 base colour as JPEG). The halo rides the head bone and shares the material. |
 
+The renderer draws `Elowen_Body` whole and the other six at 0.8 (`solidMeshes`
+and `opacity` in the manifest): translucent, her face showed the layers
+behind it in patches. The halo's faces
+are drawn from both sides (`twoSidedMeshes`), or half of the ring is missing. The
+light body, one mesh, is whole and keeps the halo's outer faces alone.
+
 The cloth chains, each bone parented to the one before it so a gesture on
 the parent swings the whole chain:
 
@@ -182,6 +188,22 @@ and the open space between the panels.
 
 Run `tests/caster_outline.test.ts`, `tests/caster_motion.test.ts`, `tests/caster_skin.test.ts`,
 `tests/champion_launch.test.ts` and `tests/colossus_scale.test.ts`.
-There is no light file. A light rung would need to pair meshes by name,
-keep shared boundaries and their weights together, preserve the material
-of each part and swap the complete set on the live skeleton.
+
+### The light body
+
+On the dial's shadowless rungs she is drawn on `elowen_lite.glb`: seven skinned parts
+collapsed one by one by `scripts/build_body_rungs.py`, the vertices two parts
+share held in place, then joined into one mesh on the same skeleton, 19,493
+triangles down to 7,998 and seven draws down to one (488 KB). They wear one
+material, so the largest part draws the whole and the others step off the
+camera's layer. The skirt is
+kept whole: it is sparse already, and a lighter one folded over itself on
+the front panel.
+`tests/body_rungs.test.ts` holds the file to its body, and
+`tests/caster_skin.test.ts` takes the right knee and the ground through every clip:
+
+```
+blender -b --factory-startup --python scripts/build_body_rungs.py -- --only elowen --render
+```
+
+Rebuild it after any change to `elowen.glb`.

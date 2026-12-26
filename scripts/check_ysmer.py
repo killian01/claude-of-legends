@@ -35,8 +35,19 @@ def sections(body):
     return cuts
 
 
+# Each sleeve hangs beside a flared coat and its satchel, and its ragged cuff
+# brushes them. The hand never enters them; the cuff may, by this many of its
+# triangles (the coat hides them). Pushed clear, the arm stood out like a wing.
+CUFF = 160
+
+
 def check(rig, body):
     faces = regions(body)
+    owners = [
+        body.vertex_groups[max(v.groups, key=lambda g: g.weight).group].name
+        for v in body.data.vertices
+    ]
+    brush = 0
     active = set()
     cuts = sections(body)
     base = measure(
@@ -59,8 +70,20 @@ def check(rig, body):
             }
             for arm in ("RArm", "LArm"):
                 for part in ("Torso", "LLeg", "RLeg", "LArm"):
-                    if arm != part and trees[arm].overlap(trees[part]):
-                        ob.fail(f"{t.name} {f} intersection of {arm} with {part}")
+                    if arm == part:
+                        continue
+                    met = {i for i, _ in trees[arm].overlap(trees[part])}
+                    if part != "LArm":
+                        cuff = {
+                            i
+                            for i in met
+                            if all(owners[v].startswith(arm[0] + "_ForearmTwist") for v in faces[arm][i])
+                        }
+                        brush = max(brush, len(cuff))
+                        met -= cuff
+                    if met or brush > CUFF:
+                        who = sorted({owners[v] for i in met for v in faces[arm][i]})
+                        ob.fail(f"{t.name} {f} intersection of {arm} with {part}, {who} {brush}")
             check_twists(rig, t.name, f, active)
             co = np.array([v.co[:] for v in ev.data.vertices])
             low.append(co[:, 2].min() * 3.9)
@@ -80,6 +103,7 @@ def check(rig, body):
         )
         if ratio < 0.90 or min(low) < -0.001 or max(low) > 0.016:
             ob.fail("section or floor")
+    print(f"The free cuff brushes the coat by {brush} triangles of {len(faces['LArm'])} at most")
     if len(active) != 16:
         ob.fail(f"expected all sixteen twists, saw {sorted(active)}")
 

@@ -59,12 +59,13 @@ remains available for future iterations.
 5. Manifest entry, weapon props on the new hand bone (the Armory's weapons carry over),
    `CREDITS.md`, `docs/<id>-model.md`, the id added to `OWN_BODIES` in
    `tests/champion_visuals.test.ts`, News.
-6. Its light rung: the id added to `scripts/build_body_rungs.py`, which collapses the
+6. Its light rung (Sylra and Elowen took theirs on 2026-12-22, their parts joined into one
+   mesh): the id added to `scripts/build_body_rungs.py`, which collapses the
    shipped body to half of its triangles or fewer on the same skeleton (`<id>_lite.glb`), the
    manifest's `lite`, and the id in `tests/body_rungs.test.ts`. A page drawing a match a
    few frames a second draws it once the quality dial has given up the shadows. A held
    thing stays a prop's weight: a few thousand triangles in a few materials, the small
-   colours painted on its vertices (the lamplighter's staff: 2,046 triangles, four).
+   matters baked on one 512 picture (the lamplighter's staff: three draws, `scripts/armory_paint.py`).
 
 Bots and the sim are untouched: a body is how a champion looks, never how it plays.
 
@@ -110,5 +111,11 @@ finished only once the champion before it has all six.
    Stead (2026-12-25: `Cast_R` and `scripts/build_ysmer_stead.py`): a lantern of iron and
    brass round each of the two, opened at once for a friend and kept shut on a foe for as
    long as it is held. Still owed: the shapes of Wick Shot, Hung Lantern and Changeling Spark.
+   Her carriage (2026-12-24): the free arm
+   that stood out like a wing hangs and swings, the staff that leaned with its foot
+   off the floor stands upright by her boot, the lantern hung outward, both elbows
+   near the ribs in every gesture. The staff's cap, bowl and collar were rebuilt.
 6. Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera and Rhoka (2026-12-18) now use local
-   vertex-painted models. Dedicated gestures per ability remain future work.
+   vertex-painted models. All but Fenn have a gesture per ability since 2026-12-20.
+7. Fenn, on a textured body: the brief is `docs/fenn-model.md` (2026-12-22), the raw
+   body is asked for. He is finished once the champions before him have their spells.
