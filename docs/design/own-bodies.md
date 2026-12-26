@@ -115,6 +115,9 @@ finished only once the champion before it has all six.
    that stood out like a wing hangs and swings, the staff that leaned with its foot
    off the floor stands upright by her boot, the lantern hung outward, both elbows
    near the ribs in every gesture. The staff's cap, bowl and collar were rebuilt.
+   Her lantern and her step (2026-12-26): the lantern hangs from a bone of its own at
+   the crook and sways, upright however the staff leans; the staff is set down and
+   passed with every other step; each gesture has its own outline (`docs/ysmer-model.md`).
 6. Fenn, Ashvyn, Ostrand, Nisk, Torv, Maera and Rhoka (2026-12-18) now use local
    vertex-painted models. All but Fenn have a gesture per ability since 2026-12-20.
 7. Fenn, on a textured body: the brief is `docs/fenn-model.md` (2026-12-22), the raw
