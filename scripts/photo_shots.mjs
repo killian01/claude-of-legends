@@ -269,6 +269,32 @@ const bodies = [
     ),
   },
   {
+    id: 'ysmer-walks-her-rounds',
+    family: 'body',
+    about:
+      'Ysmer walks her rounds on a lane of the Star Orchard, her staff planted ahead of her and the lantern lit at the end of its chain.',
+    scene: {
+      place: 'orchard',
+      shadow: 10,
+      lamp: { who: 0, bone: 'Lamp', drop: 0.85, strength: 3 },
+      // On the side of the tower beside her, which would shoot at her otherwise.
+      viewer: 1,
+      cast: [{ who: 'ysmer', team: 1, at: lane.at(0, 6.4), face: lane.at(0, -14) }],
+      script: [{ t: 0, who: 0, do: 'move', at: lane.at(0, -14) }],
+    },
+    size: [1280, 720],
+    keep: 0,
+    // The lens keeps step with her, on the side away from the staff.
+    takes: [1.4, 1.35, 1.45].map((t) => {
+      const away = 6.4 - 3.65 * t;
+      return {
+        t,
+        ev: 0.3,
+        view: lane.view([-2.6, away - 7.8, 1.8], [0.8, away, 2.12], 43, 0.012, [0, away, 2.6]),
+      };
+    }),
+  },
+  {
     id: 'ysmer-hangs-a-lantern',
     family: 'body',
     about:

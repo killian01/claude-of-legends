@@ -78,6 +78,9 @@ interface Scene extends SetScene {
   night?: number;
   // The actor whose own warnings on the ground are drawn (a tower's aim).
   self?: number;
+  // The photographer's warm light, held in the lamp an actor carries: the
+  // match draws the lamp lit and lets it light nothing.
+  lamp?: { who: number; bone: string; drop: number; strength: number };
 }
 
 interface Take {
@@ -552,6 +555,21 @@ for (let i = 0; i < Math.round((scene.settle ?? 1.5) / DT); i++) {
   place(0);
 }
 const zeroMs = clockMs;
+
+// `drop` meters under the bone the lamp hangs from.
+function lightLamp(): void {
+  if (!scene.lamp) return;
+  const { who, bone, drop, strength } = scene.lamp;
+  const holder = r.tracked.get(actors[who]?.id ?? -1)?.mesh.getObjectByName(bone);
+  if (!holder) return;
+  holder.updateWorldMatrix(true, false);
+  const spot = holder.getWorldPosition(new THREE.Vector3());
+  spot.y -= drop;
+  const light = new THREE.PointLight(0xffa040, strength, 7);
+  light.position.copy(holder.worldToLocal(spot));
+  holder.add(light);
+}
+lightLamp();
 
 const photo = {
   scene,
