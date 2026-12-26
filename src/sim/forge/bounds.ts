@@ -410,6 +410,10 @@ export function checkCastSpec(errors: string[], path: string, spec: unknown, wal
       break;
     case 'dash': {
       checkFields(errors, path, s, bounds, ['range']);
+      // Vorrund's: what he carries, and the way home to his gate.
+      for (const own of ['carry', 'toGate'] as const) {
+        if (s[own] !== undefined) errors.push(`${path}.${own}: not offered by the Forge`);
+      }
       checkOptBool(errors, `${path}.untargetableDuringTravel`, s.untargetableDuringTravel);
       checkEffectList(errors, `${path}.onLand`, s.onLand, 1, walk, false);
       checkEffectList(errors, `${path}.selfEffects`, s.selfEffects, 1, walk, false);
@@ -447,6 +451,7 @@ function checkAbility(errors: string[], key: string, def: unknown): void {
   if (a.look !== undefined) errors.push(...spellLookErrors(a.look, `${path}.look`));
   // A store of charges is the roster's (Nisk's Sourpods); not the Forge's.
   if (a.charges !== undefined) errors.push(`${path}.charges: not offered by the Forge`);
+  if (a.planted !== undefined) errors.push(`${path}.planted: not offered by the Forge`);
   checkNum(errors, `${path}.manaCost`, a.manaCost, ABILITY_BOUNDS.manaCost);
   checkNum(errors, `${path}.castRange`, a.castRange, ABILITY_BOUNDS.castRange);
   checkOptNum(errors, `${path}.windup`, a.windup, ABILITY_BOUNDS.windup);

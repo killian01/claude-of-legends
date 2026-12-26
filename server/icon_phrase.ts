@@ -24,6 +24,8 @@ const DELIVERY: Record<CastSpec['kind'], string> = {
   crack: 'a crack splitting the ground as the dead climb out',
   hollow: 'sinking into the earth to rise elsewhere',
   barrow: 'a ring of open graves around the caster',
+  gate: 'half a fortress gate driven into the ground',
+  open_gate: 'a great gate swinging open on a lit hall',
 };
 
 // The effect kinds worth drawing, in the order they should be mentioned;
@@ -73,7 +75,10 @@ function effectLists(spec: CastSpec): readonly (readonly EffectSpec[] | undefine
     case 'crack':
     case 'hollow':
     case 'barrow':
+    case 'gate':
       return [];
+    case 'open_gate':
+      return [spec.onSlam];
     case 'dash':
       return [spec.onLand, spec.selfEffects, spec.passThrough];
     case 'wall':

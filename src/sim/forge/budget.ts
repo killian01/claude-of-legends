@@ -311,6 +311,9 @@ export function costOfCast(spec: CastSpec, castRange: number): number {
     case 'crack':
     case 'hollow':
     case 'barrow':
+    // And the gate, which only its bearer has.
+    case 'gate':
+    case 'open_gate':
       return 0;
   }
 }

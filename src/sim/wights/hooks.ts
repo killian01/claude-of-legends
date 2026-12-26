@@ -87,7 +87,7 @@ export function noteFallen(ctx: CombatCtx, fallen: Unit, killerId: number): void
     getUpAgain(ctx, fallen, killerId);
     return;
   }
-  if (fallen.kind === 'post') return;
+  if (fallen.kind === 'post' || fallen.kind === 'gate') return;
   for (const u of ctx.units.values()) {
     const pack = u.pack;
     if (!pack || u.dead || u.id === fallen.id || ctx.dead.has(u.id)) continue;

@@ -439,6 +439,16 @@ when a rise finds Sabran's sixteen already standing. Every Siltwight is one for 
 Sabran's ultimate.
 _Avoid_: elite, champion (a person's or a bot's own), giant
 
+**Vorrund**:
+The Gatewrest (docs/design/vorrund.md), a champion still behind his release switch: the keeper of a
+betrayed hill fort who tore its gate off its hinges and carries it.
+_Avoid_: shieldbearer, doorman, guardian
+
+**Gate**:
+What Vorrund carries and plants: a door 4 m wide that his team walks through and that stops the other
+side and its shots, standing until it is broken or taken back (ADR 0039). In hand it guards his front.
+_Avoid_: wall (that stops everyone), shield (that is health), barrier, portal
+
 **Lurk**:
 Hiding by stillness: a champion whose passive lurks is hidden from its enemies once it has
 kept still, or kept to one brush, for a beat, until it acts, moves in the open or leaves the

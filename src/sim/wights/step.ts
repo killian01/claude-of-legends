@@ -126,6 +126,8 @@ function knock(ctx: CombatCtx, owner: Unit, pack: PackState, standing: number): 
 // Whether the dead may go for this unit at all.
 function fair(ctx: CombatCtx, owner: Unit, u: Unit, world: PackWorld): boolean {
   if (u.dead || ctx.dead.has(u.id) || !hostile(owner, u) || u.kind === 'post') return false;
+  // A planted gate only on the summoner's order.
+  if (u.kind === 'gate' && owner.attackTargetId !== u.id) return false;
   if (isStealthed(u, ctx.time) || isUntargetable(u, ctx.time)) return false;
   if ((u.kind === 'tower' || u.kind === 'sanctum') && isInvulnerable(ctx.units, u)) return false;
   if (u.neutral && !world.huntsNeutrals) {

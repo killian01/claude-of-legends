@@ -51,6 +51,8 @@ function acquire(ctx: CombatCtx, u: Unit): void {
   for (const o of ctx.units.values()) {
     // Minions never fight the neutral Warden; only champions do.
     if (o.team === u.team || o.neutral || o.dead || ctx.dead.has(o.id)) continue;
+    // A planted gate is walked round (gate_line.ts), never a wave's quarry.
+    if (o.kind === 'gate') continue;
     if (isStealthed(o, ctx.time)) continue;
     const d = hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z);
     if (d > AGGRO_RADIUS) continue;

@@ -22,6 +22,7 @@ import { SABRAN } from './sabran';
 import { SYLRA } from './sylra';
 import { TORV } from './torv';
 import { VESK } from './vesk';
+import { VORRUND } from './vorrund';
 import { YSMER } from './ysmer';
 
 export interface ChampionBaseStats {
@@ -127,6 +128,7 @@ const ALL: readonly ChampionDef[] = [
   OSTRAND,
   YSMER,
   SABRAN,
+  VORRUND,
 ];
 
 const RELEASED: readonly ChampionDef[] = ALL.filter((c) => c.released !== false);

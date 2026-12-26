@@ -15,6 +15,7 @@ import { hypot } from '../exact';
 import { onFountain } from '../fountain';
 import type { Action, Observation, ObsSelf, ObsUnit } from '../policy';
 import type { Rng } from '../rng';
+import { bearsGate, gateCast, gatedOff } from './gate_play';
 import { type ActiveKit, resolveKit } from './kit';
 import {
   clearPackCast,
@@ -182,10 +183,12 @@ export function abilityRange(def: AbilityDef): number {
 export function pickCast(ctx: SlotContext, champ: ObsUnit, engage = true): Action | null {
   const { s, obs, def, hints, enemyChampions } = ctx;
   // A sexton's keys are pressed by the pack's own rules (packPress).
-  if (!def || def.passive.pack) return null;
+  // And a gate's by the gate's.
+  if (!def || def.passive.pack || def.passive.gate) return null;
   const dc = hypot(champ.x - s.x, champ.z - s.z);
   // Under an enemy's dome a bolt would be wasted: those spells wait.
-  const wasted = sheltered(obs, champ);
+  // So would one at whoever stands behind an enemy's gate.
+  const wasted = sheltered(obs, champ) || gatedOff(obs, champ);
 
   // The ultimate first, behind its gates: a held R is a threat, a wasted
   // one is a minute of nothing.
@@ -528,12 +531,17 @@ export function dodge(ctx: SlotContext): Action | null {
   return null;
 }
 
-// A summoned pack (pack_play.ts): the sexton works its keys by the dead it
+// A gate's bearer works its keys by where the gate is (gate_play.ts). A
+// summoned pack (pack_play.ts): the sexton works its keys by the dead it
 // has standing, and everyone else spends an area spell on a pack with no
 // champion to spend it on.
 export function packPress(ctx: SlotContext): Action | null {
   const { s, obs } = ctx;
-  const cast = isSexton(s.championId) ? sextonCast(s, s, obs.units) : null;
+  const cast = isSexton(s.championId)
+    ? sextonCast(s, s, obs.units)
+    : bearsGate(s.championId)
+      ? gateCast(s, s, obs.units, (at) => ctx.inTowerReach(at.x, at.z))
+      : null;
   return cast ? { kind: 'cast', key: cast.key, x: cast.aim.x, z: cast.aim.z } : null;
 }
 

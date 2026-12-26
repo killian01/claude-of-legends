@@ -113,6 +113,8 @@ export function burstOfSpec(spec: CastSpec): number {
     case 'crack':
     case 'hollow':
     case 'barrow':
+    case 'gate':
+    case 'open_gate':
       return 0;
     case 'champion_target':
       return burstOfEffects(spec.onEnemy);

@@ -8,6 +8,8 @@
 
 import { contact, lastControl, spellContact } from './combat/contact';
 import { applyEffects, type EffectSpec, type Power } from './combat/effects';
+import { isUntargetable } from './combat/status';
+import { stoppedByGate } from './gate_geo';
 import { assign, copy, dist, offset, onSphere, segmentDist } from './geo';
 import type { CombatCtx } from './sim_context';
 import { isSpellTarget } from './spell_targets';
@@ -28,6 +30,9 @@ export interface DashState {
   hitIds: Set<number>;
   power: Power;
   vfx: string | null;
+  // The first champion struck is carried ahead of the body until the flight
+  // ends, and takes `onWall` when the ground ends it (Vorrund's walk).
+  carry?: { onWall: readonly EffectSpec[]; id: number | null };
 }
 
 const SAMPLE_STEP = 0.3;
@@ -71,6 +76,37 @@ function land(ctx: CombatCtx, u: Unit, dash: DashState): void {
   if (dash.selfEffects.length > 0) {
     applyEffects(ctx, u.id, dash.power, u, dash.selfEffects, 'ability', fx);
   }
+}
+
+// Farther than this from the body carrying it, it got away (a blink, a dash).
+const CARRY_LOST_M = 2.5;
+
+// Sets the carried champion ahead of the body; true once the ground there
+// ends the flight.
+function carryAhead(ctx: CombatCtx, u: Unit, dash: DashState, from: Vec2): boolean {
+  const load = dash.carry!;
+  if (load.id === null) {
+    for (const id of dash.hitIds) {
+      const hit = ctx.units.get(id);
+      if (hit?.kind !== 'champion' || hit.steady || hit.dead || ctx.dead.has(id)) continue;
+      load.id = id;
+      break;
+    }
+  }
+  const held = load.id === null ? undefined : ctx.units.get(load.id);
+  if (!held || held.dead || ctx.dead.has(held.id)) return false;
+  if (held.activeDash || isUntargetable(held, ctx.time)) return false;
+  if (dist(held.pos, from) > CARRY_LOST_M + held.radius) return false;
+  const at = offset(dash.from, dash.dir, dash.traveled + u.radius + held.radius);
+  // His own gate lets him by, not the one he carries: it drops there.
+  if (stoppedByGate(ctx, held, held.pos, at)) return false;
+  if (!ctx.ground.isWalkableAt(at)) {
+    applyEffects(ctx, u.id, dash.power, held, load.onWall);
+    return true;
+  }
+  assign(held.pos, at);
+  held.path = [];
+  return false;
 }
 
 export function stepDashes(ctx: CombatCtx, dt: number): void {
@@ -125,6 +161,7 @@ export function stepDashes(ctx: CombatCtx, dt: number): void {
       }
     }
 
+    if (dash.carry && carryAhead(ctx, u, dash, from)) blocked = true;
     if (blocked || dash.remaining <= 1e-9) land(ctx, u, dash);
   }
 }

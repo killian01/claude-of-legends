@@ -154,13 +154,14 @@ describe('a body standing in the fog', () => {
     'camp',
     'creature',
     'post',
+    'gate',
   ];
 
   it('darkens every kind the sim shows inside the fog, on a map with a sheet only', () => {
     // A body drawn in the fog rises past the sheet (the Warden, a ring's
     // creature): every revealed kind takes the fog, the rest are only
     // ever drawn where their viewer sees, under no fog at all.
-    expect(REVEALED_KINDS).toEqual(['tower', 'sanctum', 'warden', 'creature']);
+    expect(REVEALED_KINDS).toEqual(['tower', 'sanctum', 'warden', 'creature', 'gate']);
     for (const kind of ALL) {
       const dress = bodyDress(kind, { authored: false, planet: false, sheet: true });
       expect(dress.fog).toBe(REVEALED_KINDS.includes(kind));

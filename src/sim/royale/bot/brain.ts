@@ -48,6 +48,7 @@ import {
 } from '../../content/bots/royale_skills';
 import type { BoutBots } from '../../content/bouts/types';
 import { dirTo, dist, dot, norm, scale, sub, turnLeft, type Vec3 } from '../../geo';
+import { gateBack, gatedOff } from '../../playbook/gate_play';
 import {
   fumbled,
   KITE_DANGER_FRAC,
@@ -340,6 +341,9 @@ function fight(sense: Sense, target: ObsUnit, rng: Rng): Action {
     const step = awayPoint(sense, KITE_STEP);
     return depthInside(sense.now, step) > 2 ? move(step) : NOOP;
   }
+  // Its shots would die on an enemy's gate: it walks at whoever stands
+  // behind, and the gate itself turns it round the end (gate_line.ts).
+  if (sense.attackRange >= RANGED_MIN_RANGE && gatedOff(obs, target)) return move(p3(target));
   const d = dist(sense.me, p3(target));
   if (
     sense.skill.kite &&
@@ -658,6 +662,10 @@ export function decide(
 
   const pack = facePack(sense);
   if (pack) return why('pack', pack);
+
+  // A gate nobody is near anymore goes back in hand before it walks on.
+  const back = gateBack(sense.me, sense.s, obs.units);
+  if (back) return why('gate', { kind: 'cast', key: back.key, ...p3(back.aim as Vec3) });
 
   // What the bout's kind asks first (bout_calls.ts boutStep).
   const first = boutStep(sense, rng);

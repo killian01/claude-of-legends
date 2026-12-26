@@ -105,6 +105,10 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
     abilityRanks[key] = effectiveRank(u, key);
     abilityReady[key] =
       (u.cooldowns[key] ?? 0) <= sim.time && u.mana >= a.manaCost && abilityRanks[key] > 0;
+    // A planted gate comes back to hand for no mana, and not while open.
+    if (a.spec.kind === 'gate' && u.gate && u.gate.plantedId !== null) {
+      abilityReady[key] = (u.cooldowns[key] ?? 0) <= sim.time && !u.gate.open;
+    }
     if (a.charges) {
       const n = chargesOf(u, key);
       abilityCharges = { ...(abilityCharges ?? {}), [key]: n };
@@ -162,6 +166,10 @@ export function buildObservation(sim: Sim, unitId: number): Observation | null {
     if (other.kind === 'wight') {
       row.ownerId = other.ownerId;
       if (other.mourner) row.mourner = true;
+    }
+    if (other.kind === 'gate') {
+      row.ownerId = other.ownerId;
+      if (other.facing) row.facing = copy(other.facing);
     }
     if (other.kind === 'champion') {
       const visible = visibleStatuses(other, sim.time);

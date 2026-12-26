@@ -6,6 +6,7 @@
 
 import type { CastSoundId } from '../content/sounds';
 import { cos } from '../exact';
+import { gateFits, liftGate, type OpenGateSpec, openGate, plantedGate, plantGate } from '../gate';
 import { away, basis, copy, delta, dirTo, dist, dot, norm, offset } from '../geo';
 import { landingOn } from '../ground';
 import { raiseOathfield } from '../oathfield';
@@ -130,6 +131,11 @@ export type CastSpec =
       toAlly?: { searchRadius: number };
       // The flight itself cannot be targeted or damaged (Fenn's R strike).
       untargetableDuringTravel?: boolean;
+      // The first champion struck is carried along, and takes `onWall` when
+      // the ground stops them both (dashes.ts).
+      carry?: { onWall: readonly EffectSpec[] };
+      // The dash goes to the caster's own planted gate, wherever the aim.
+      toGate?: true;
     }
   // A temporary rampart perpendicular to the cast direction (walls.ts).
   | { kind: 'wall'; length: number; duration: number }
@@ -153,7 +159,12 @@ export type CastSpec =
   // `count` of the dead climb out of a ring of `radius`; for `duration`
   // every one is a Mourner, its strikes slowing, and at a rank with
   // `returnS` one struck down gets up again that long to strike once.
-  | ({ kind: 'barrow' } & BarrowSpec);
+  | ({ kind: 'barrow' } & BarrowSpec)
+  // Vorrund's (gate.ts). `gate`: the door goes into the ground at the aim,
+  // or, planted, comes back to hand. `open_gate`: it draws the foes on the
+  // side it faces, then slams on them.
+  | { kind: 'gate' }
+  | ({ kind: 'open_gate' } & OpenGateSpec);
 
 export interface AbilityDef {
   name: string;
@@ -180,6 +191,9 @@ export interface AbilityDef {
   // Full spec replacements unlocked at rank thresholds (kits-v2 per-rank
   // overrides): the highest entry at or below the live rank wins.
   atRank?: readonly { rank: number; spec: CastSpec }[];
+  // What the key does instead while the caster's gate stands planted
+  // (gate.ts): the hands are free.
+  planted?: { spec: CastSpec; castRange: number; windup?: number };
   // ADR 0005: pressing the same key again inside `window` seconds resolves
   // the follow-up: `returnBlink` blinks the caster back to where it
   // pressed the first cast; `toSworn` flies it at `speed` to its Sworn
@@ -205,6 +219,21 @@ export function specForRank(def: AbilityDef, rank: number): CastSpec {
     }
   }
   return spec;
+}
+
+// The ability as the caster has it now: the one of its free hands while its
+// gate stands planted.
+export function abilityNow(
+  ctx: Pick<CombatCtx, 'units' | 'dead'>,
+  caster: Unit,
+  def: AbilityDef,
+): AbilityDef {
+  return def.planted ? abilityWithGate(def, plantedGate(ctx, caster) !== null) : def;
+}
+
+export function abilityWithGate(def: AbilityDef, planted: boolean): AbilityDef {
+  if (!planted || !def.planted) return def;
+  return { ...def, windup: undefined, atRank: undefined, ...def.planted };
 }
 
 // The unit direction from the caster toward a point, east when the point
@@ -416,6 +445,11 @@ export function executeCast(
       return true;
     case 'hollow':
       return hollowStep(ctx, caster, spec.range, vfx ?? '');
+    case 'gate':
+      return plantGate(ctx, caster, clampToRange(caster.pos, aim, castRange));
+    case 'open_gate':
+      openGate(ctx, caster, spec, aim, power);
+      return true;
     case 'barrow':
       openBarrow(ctx, caster, spec, vfx ?? '');
       return true;
@@ -455,6 +489,7 @@ export function executeCast(
           hitIds: new Set(),
           power,
           vfx,
+          ...(spec.carry ? { carry: { onWall: spec.carry.onWall, id: null } } : {}),
         };
         if (spec.untargetableDuringTravel) {
           addStatus(caster, {
@@ -539,9 +574,10 @@ export function castAbility(
   ctx: CombatCtx,
   caster: Unit,
   key: AbilityKey,
-  def: AbilityDef,
+  kit: AbilityDef,
   aim: Vec2,
 ): boolean {
+  const def = abilityNow(ctx, caster, kit);
   if (ctx.dead.has(caster.id) || caster.dead) return false;
   if (isStunned(caster, ctx.time)) return false;
 
@@ -583,6 +619,14 @@ export function castAbility(
   if ((caster.cooldowns[key] ?? 0) > ctx.time) return false;
   if (def.charges) openStore(caster, key, def.charges, rank, ctx.time);
   if (def.charges && chargesOf(caster, key) < 1) return false;
+  if (spec.kind === 'gate' && caster.gate && caster.gate.plantedId !== null) {
+    // Planted, the same key takes it back: no mana, no windup.
+    if (!liftGate(ctx, caster)) return false;
+    breakStealth(caster);
+    caster.actedAt = ctx.time;
+    ctx.events.push({ type: 'cast', unitId: caster.id, key, recast: true });
+    return true;
+  }
   if (caster.mana < def.manaCost) return false;
 
   const power = {
@@ -603,6 +647,12 @@ export function castAbility(
   if (spec.kind === 'oathfield' && !nearestEnemyChampion(ctx, caster, spec.reach)) return false;
   // Hollow Step needs one of the dead to climb out at.
   if (spec.kind === 'hollow' && !farthestBody(ctx, caster, spec.range)) return false;
+  // The gate needs ground with a way round it.
+  if (spec.kind === 'gate') {
+    const at = clampToRange(caster.pos, aim, def.castRange);
+    if (!caster.gate || caster.gate.open || !gateFits(ctx.ground, caster, caster.gate.spec, at))
+      return false;
+  }
   // An ally-seeking dash needs an ally the same way: no jump, no charge.
   if (spec.kind === 'dash' && spec.toAlly) {
     const at = clampToRange(caster.pos, aim, def.castRange);
@@ -613,6 +663,11 @@ export function castAbility(
   // and went nowhere (the maintainer, after the forest round). A wall
   // raised mid-air still stops the flight at its face (dashes.ts); a
   // blink hops over terrain and keeps its landing rule.
+  if (spec.kind === 'dash' && spec.toGate) {
+    const g = plantedGate(ctx, caster);
+    if (!g || dist(g.pos, caster.pos) > spec.range) return false;
+    aim = copy(g.pos);
+  }
   if (spec.kind === 'dash' && spec.speed !== undefined && spec.speed > 0) {
     const goal = spec.toAlly
       ? (allyDashAim(ctx, caster, aim, spec.range, spec.toAlly.searchRadius) ?? aim)
@@ -625,6 +680,7 @@ export function castAbility(
   caster.mana -= def.manaCost;
   breakStealth(caster);
   caster.actedAt = ctx.time;
+  if (caster.gate) caster.gate.heading = headingTo(caster.pos, aim);
   passiveOf(caster)?.onCast?.(ctx, caster, key);
   // A Graft's say on the cooldown just set (Overgrowth); none in the 5v5.
   if (caster.grafts.length > 0) runGraftCast(ctx, caster, key);
@@ -663,8 +719,9 @@ export function stepWindups(ctx: CombatCtx): void {
     if (ctx.time < u.pendingSpell.resolveAt) continue;
     const pending = u.pendingSpell;
     u.pendingSpell = null;
-    const def = u.champion?.abilities[pending.key];
-    if (!def) continue;
+    const kit = u.champion?.abilities[pending.key];
+    if (!kit) continue;
+    const def = abilityNow(ctx, u, kit);
     const rank = effectiveRank(u, pending.key);
     const power = {
       ad: u.stats.ad,

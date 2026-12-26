@@ -172,6 +172,8 @@ function materializeUnit(s: SnapUnit): Unit {
     mourner: false,
     facing: null,
     wight: null,
+    gate: null,
+    leaf: null,
     lastDamagedAt: -999,
     lastDealtDamageAt: -999,
     outOfCombatBonus: 0,

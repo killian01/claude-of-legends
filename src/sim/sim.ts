@@ -40,6 +40,8 @@ import { startDraught, stepDraughts } from './draught';
 import { Favors, favorBonus } from './favors';
 import type { ForgedChampionDef } from './forge/forged_def';
 import { applyFountainRegen, fountainSeat, withinFountain } from './fountain';
+import { stepGates } from './gate';
+import { beforeGates, holdAtGates } from './gate_line';
 import { copy, point } from './geo';
 import { type Ground, PlaneGround } from './ground';
 import { stepIdleDefense } from './idle_defense';
@@ -1155,6 +1157,7 @@ export class Sim {
     stepShieldBursts(ctx);
     for (const u of this.units.values()) expireStatuses(u, this.time);
     stepWalls(ctx);
+    const stood = beforeGates(ctx);
 
     stepDots(ctx);
     stepDraughts(ctx);
@@ -1211,6 +1214,7 @@ export class Sim {
       huntsNeutrals: royale !== null,
       playing: royale === null || royale.state.stage === 'play',
     });
+    stepGates(ctx);
     stepAttackMove(this);
     stepIdleDefense(this);
     stepWindups(ctx);
@@ -1241,6 +1245,7 @@ export class Sim {
 
     royale?.stepPads(this, ctx);
     stepSeparation(ctx, this.options.separation ?? MINIONS_ONLY);
+    holdAtGates(ctx, stood);
     stepProjectiles(ctx, DT);
     stepZones(ctx);
     if (royale && this.winner === null) {
@@ -1355,7 +1360,8 @@ export class Sim {
             }
           }
         }
-        if (u.moveSpeed <= 0) this.ground.unblockCircle(u.pos, staticFootprint(u));
+        if (u.moveSpeed <= 0 && u.kind !== 'gate')
+          this.ground.unblockCircle(u.pos, staticFootprint(u));
         this.units.delete(id);
         if (u.kind === 'sanctum' && this.winner === null) {
           this.winner = otherTeam(u.team);

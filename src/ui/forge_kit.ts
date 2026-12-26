@@ -382,6 +382,10 @@ export function defaultCast(kind: CastSpec['kind']): CastSpec {
       return { kind, range: 12 };
     case 'barrow':
       return { kind, radius: 2.2, count: 6, duration: 6, slowPct: 0.2, slowS: 1, returnS: 0 };
+    case 'gate':
+      return { kind };
+    case 'open_gate':
+      return { kind, reach: 7, pull: 4.2, duration: 1.5, slamRadius: 3.2, onSlam: [] };
     case 'oathfield':
       return { kind, reach: 4.5, radius: 5, duration: 4 };
     case 'trap':
@@ -437,6 +441,8 @@ const CAST_LISTS: Record<CastSpec['kind'], readonly { key: string; label: string
   crack: [],
   hollow: [],
   barrow: [],
+  gate: [],
+  open_gate: [],
 };
 
 export function buildCastEditor(holder: { spec: CastSpec }, hooks: KitHooks): HTMLElement {

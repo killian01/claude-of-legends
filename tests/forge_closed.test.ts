@@ -70,6 +70,18 @@ describe('the Forge refuses what it does not offer', () => {
     expect(errorsOf(many).join(' ')).toContain('hits: not offered');
   });
 
+  it("refuses what is Vorrund's: a carry, the way to a gate, a key for free hands", () => {
+    const dash = (own: object) =>
+      withQ({ spec: { kind: 'dash', range: 5, speed: 12, ...own } as never });
+    expect(errorsOf(dash({ carry: { onWall: [] } })).join(' ')).toContain('carry: not offered');
+    expect(errorsOf(dash({ toGate: true })).join(' ')).toContain('toGate: not offered');
+    const spec = { kind: 'gate' } as const;
+    expect(errorsOf(withQ({ spec })).join(' ')).toContain("unknown cast kind 'gate'");
+    expect(errorsOf(withQ({ planted: { spec, castRange: 1 } })).join(' ')).toContain(
+      'planted: not offered',
+    );
+  });
+
   it('still accepts every twin of the calibration set', () => {
     for (const twin of FORGED_TWINS) expect(validateForged(twin).ok, twin.id).toBe(true);
   });

@@ -2,6 +2,7 @@
 // hooked into fixed engine points. Passives must stay deterministic: sim
 // state and ctx only, no wall clock, no unseeded randomness.
 
+import type { GateSpec } from './content/gate';
 import type { PackSpec } from './content/wights';
 import type { LurkSpec } from './lurk';
 import type { CombatCtx } from './sim_context';
@@ -19,6 +20,9 @@ export interface ChampionPassive {
   // Data, not a hook: the champion raises a pack of its own (wights/, ADR
   // 0038), stepped by the engine every tick.
   pack?: PackSpec;
+  // Data, not a hook: the champion bears a gate it can plant (gate.ts, ADR
+  // 0039), stepped by the engine every tick.
+  gate?: GateSpec;
   // After an auto-attack of `self` lands on `target`.
   onAttackHit?(ctx: CombatCtx, self: Unit, target: Unit): void;
   // After `self` pays for an ability cast (before it resolves).

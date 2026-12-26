@@ -21,7 +21,7 @@ import type {
   RoyaleStage,
   RoyaleVariant,
 } from './royale/types';
-import type { AbilityKey, TeamId } from './types';
+import type { AbilityKey, TeamId, Vec2 } from './types';
 import type { UnitKind } from './unit';
 
 export const POLICY_CONTRACT_VERSION = 0;
@@ -79,6 +79,9 @@ export interface ObsUnit {
   // screen.
   ownerId?: number;
   mourner?: boolean;
+  // A planted gate only (additive v0 field, ADR 0039; its bearer is its
+  // ownerId): the way it is set, which it stands across.
+  facing?: Vec2;
   // Champions only: the items in its bag (additive v0 field, plan-bots
   // phase 12): what a viewer reads by clicking a visible champion.
   items?: readonly string[];
